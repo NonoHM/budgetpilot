@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
 	import { page } from '$app/state';
+	import PermissionPicker from '$lib/components/api/PermissionPicker.svelte';
+	import { permissionLines } from '$lib/components/api/permissionText';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import DialogPhoneHeader from '$lib/components/ui/DialogPhoneHeader.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
-	import CheckRow from '$lib/components/ui/CheckRow.svelte';
-	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import DayPicker from '$lib/components/ui/DayPicker.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
@@ -18,9 +18,6 @@
 	import {
 		ACCESS_TOKEN_NAME_MAX,
 		accessTokenDayChoices,
-		API_READ_SCOPES,
-		API_SCOPES,
-		API_WRITE_SCOPES,
 		DEFAULT_API_SCOPES,
 		defaultAccessTokenDays,
 		type ApiScope
@@ -49,8 +46,6 @@
 		expiry === OTHER_DAY ? parseDate(lastDay).compare(today(getLocalTimeZone())) : Number(expiry)
 	);
 	let scopes = $state<ApiScope[]>([...DEFAULT_API_SCOPES]);
-	/** One group open at a time, so the dialog keeps its height on a phone. */
-	let openGroup = $state<'read' | 'write' | null>(null);
 	const createDialog = new ReauthDialog(
 		() => 'tokenError',
 		() => (creating = false)
@@ -78,60 +73,7 @@
 		expiry = String(usualDays);
 		calendarOpen = false;
 		scopes = [...DEFAULT_API_SCOPES];
-		openGroup = null;
 		creating = true;
-	}
-
-	const SCOPE_LABEL: Record<ApiScope, () => string> = {
-		'accounts:read': m.api_scope_accounts,
-		'transactions:read': m.api_scope_transactions,
-		'budgets:read': m.api_scope_budgets,
-		'net-worth:read': m.api_scope_net_worth,
-		'net-worth-history:read': m.api_scope_net_worth_history,
-		'goals:read': m.api_scope_goals,
-		'rules:read': m.api_scope_rules,
-		'notes:read': m.api_scope_notes,
-		'recurring:read': m.api_scope_recurring,
-		'alerts:read': m.api_scope_alerts,
-		'exchange-rates:read': m.api_scope_exchange_rates,
-		'reports:read': m.api_scope_reports,
-		'imports:read': m.api_scope_imports,
-		'bank-connections:read': m.api_scope_bank_connections,
-		'statement-balances:read': m.api_scope_statement_balances,
-		'receipts:read': m.api_scope_receipts,
-		'accounts:write': m.api_scope_accounts,
-		'transactions:write': m.api_scope_transactions,
-		'categories:write': m.api_scope_categories,
-		'tags:write': m.api_scope_tags,
-		'budgets:write': m.api_scope_budgets,
-		'net-worth:write': m.api_scope_net_worth,
-		'goals:write': m.api_scope_goals,
-		'rules:write': m.api_scope_rules,
-		'recurring:write': m.api_scope_recurring,
-		'alerts:write': m.api_scope_alerts,
-		'exchange-rates:write': m.api_scope_exchange_rates,
-		'transaction-details:write': m.api_scope_transaction_details,
-		'receipts:write': m.api_scope_receipts,
-		'statement-balances:write': m.api_scope_statement_balances
-	};
-	const listFormatter = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
-	/** « everything » the group offers, or the names. */
-	const namesOf = (group: readonly ApiScope[], granted: readonly ApiScope[]) =>
-		group.every((scope) => granted.includes(scope))
-			? m.api_everything()
-			: listFormatter.format(
-					group
-						.filter((scope) => granted.includes(scope))
-						.map((scope) => SCOPE_LABEL[scope]().toLocaleLowerCase())
-				);
-	const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
-	function permissionsOf({ scopes: granted }: Token): string[] {
-		const reads = namesOf(API_READ_SCOPES, granted);
-		const writes = namesOf(API_WRITE_SCOPES, granted);
-		return [
-			...(reads ? [m.api_reads({ what: reads })] : []),
-			...(writes ? [m.api_writes({ what: writes })] : [])
-		];
 	}
 
 	type Token = PageProps['data']['tokens'][number];
@@ -182,48 +124,6 @@
 	</div>
 {/snippet}
 
-{#snippet permissions(
-	kind: 'read' | 'write',
-	label: string,
-	info: string,
-	group: readonly ApiScope[]
-)}
-	{@const chosen = group.filter((scope) => scopes.includes(scope))}
-	<div>
-		<Collapsible
-			{label}
-			{info}
-			value={chosen.length === 0 ? m.api_scope_none() : capitalized(namesOf(group, chosen))}
-			open={openGroup === kind}
-			ontoggle={() => (openGroup = openGroup === kind ? null : kind)}
-		>
-			<div class="px-3 pb-2">
-				{#each group as scope (scope)}
-					{@const on = scopes.includes(scope)}
-					<CheckRow
-						name="scope"
-						value={scope}
-						checked={on}
-						onchange={(kept) =>
-							(scopes = API_SCOPES.filter((each) =>
-								each === scope ? kept : scopes.includes(each)
-							))}
-						class="min-h-11 gap-4"
-					>
-						<span class="min-w-0 flex-1 text-sm {on ? 'text-zinc-900' : 'text-zinc-500'}">
-							{SCOPE_LABEL[scope]()}
-						</span>
-					</CheckRow>
-				{/each}
-			</div>
-			{#snippet folded()}
-				<!-- What is ticked is sent whether its group is open or not. -->
-				{#each chosen as scope (scope)}<input type="hidden" name="scope" value={scope} />{/each}
-			{/snippet}
-		</Collapsible>
-	</div>
-{/snippet}
-
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
 		<PageTrail of="/settings/api" />
@@ -252,7 +152,7 @@
 					<li class="flex items-center gap-3 px-5 py-4">
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-medium break-words text-zinc-900">{token.name}</p>
-							{#each permissionsOf(token) as permission (permission)}
+							{#each permissionLines(token.scopes) as permission (permission)}
 								<p class="mt-0.5 text-xs text-zinc-500">{permission}</p>
 							{/each}
 							<p class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-zinc-500 tabular-nums">
@@ -325,18 +225,7 @@
 					placeholder={m.api_name_placeholder()}
 				/>
 			</label>
-			<div class="space-y-2">
-				<span class={fieldLabel}>{m.api_permissions_label()}</span>
-				<div class="divide-y divide-zinc-200 rounded-xl border border-zinc-200">
-					{@render permissions('read', m.api_scope_label(), m.api_scope_info(), API_READ_SCOPES)}
-					{@render permissions(
-						'write',
-						m.api_scope_write_label(),
-						m.api_scope_write_info(),
-						API_WRITE_SCOPES
-					)}
-				</div>
-			</div>
+			<PermissionPicker bind:scopes onchange={createDialog.resume} />
 			<div class="space-y-2">
 				<span class={fieldLabel}>{m.api_expiry_label()}</span>
 				<input type="hidden" name="days" value={days} />

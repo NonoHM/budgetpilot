@@ -253,9 +253,15 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   without the content sliding. What the reader is on stays visible under a folded heading. In the
   navigation column each group with a heading folds, remembered per browser like the column, and
   shows whole while the column is icons only. The first group has no heading and never folds.
-  In a form (owner 2026-12-27, the permissions of an access token), a list of choices folds the same
-  way: `Collapsible` with a `value` is a row whose right side says what is chosen (« Everything », « Accounts
-  and transactions », « Nothing »), one open at a time. What is ticked is sent folded or not.
+  In a form (owner 2026-12-27), a list of choices folds the same way: `Collapsible` with a `value` is a
+  row whose right side says what is chosen, one open at a time. A `value` of several lines goes under
+  the label. What is chosen is sent folded or not.
+- **Many permissions** (`PermissionPicker`, #1856, owner 2026-12-30): one line per subject and one menu
+  per line (Nothing, Read, Change, Read and change), in a few folded families that say what is chosen
+  in them. Never one list per verb: the same subject came back in each. Columns of checks were drawn and
+  set aside: three of them leave no room for the names at 390. GitHub's fine-grained tokens and
+  Stripe's restricted keys, read on 2026-12-30, give one level per resource too. The menu is a `quiet`
+  `Select`: no border, at the end of its row.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its
