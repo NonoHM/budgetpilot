@@ -7,15 +7,23 @@ import { browserCookie } from './browserCookie';
  * To add one: its id here, its words in `components/export/formatText.ts`, its writer in
  * `server/export/formats.ts`. The type of the two others refuses a format left half added.
  */
-export const EXPORT_FORMATS = ['xlsx', 'pdf', 'csv', 'ofx', 'qif'] as const;
+export const EXPORT_FORMATS = ['xlsx', 'pdf', 'csv', 'ofx', 'qif', 'json'] as const;
 
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 /**
- * The formats another finance app reads as a bank statement. Folded in the dialog, since few members
- * need them; each holds whole transactions, one file per account.
+ * Folded in the dialog, since few members need them. Each holds whole transactions, never the part
+ * of a split that a category filter kept.
  */
-export const STATEMENT_FORMATS = ['ofx', 'qif'] as const satisfies readonly ExportFormat[];
+export const RARE_FORMATS = ['ofx', 'qif', 'json'] as const satisfies readonly ExportFormat[];
+
+export const isRareFormat = (format: ExportFormat) => RARE_FORMATS.some((one) => one === format);
+
+/** The rare formats another finance app reads as a bank statement: one file per account. */
+export const STATEMENT_FORMATS = [
+	'ofx',
+	'qif'
+] as const satisfies readonly (typeof RARE_FORMATS)[number][];
 
 export const isStatementFormat = (format: ExportFormat) =>
 	STATEMENT_FORMATS.some((one) => one === format);

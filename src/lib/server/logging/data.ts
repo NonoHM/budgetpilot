@@ -130,7 +130,8 @@ const EXPORT_SCOPE: { [X in DataExport]: DataScope } = {
 	transactions_xlsx: 'selection',
 	transactions_pdf: 'selection',
 	transactions_ofx: 'selection',
-	transactions_qif: 'selection'
+	transactions_qif: 'selection',
+	transactions_json: 'selection'
 };
 
 /** A count is the engine's answer, so anything else is a defect upstream, refused loudly. */

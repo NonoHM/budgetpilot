@@ -26,6 +26,7 @@
 	import {
 		EXPORT_FORMATS,
 		exportFormatCookie,
+		isRareFormat,
 		isStatementFormat,
 		lastExportFormat,
 		type ExportFormat
@@ -140,14 +141,14 @@
 
 	/** What the chosen format does that its row does not say. */
 	const formatNote = $derived.by(() => {
-		if (!isStatementFormat(format)) return '';
+		if (!isRareFormat(format)) return '';
 		const list = source.kind === 'list' ? source : null;
 		const several = list
 			? list.severalAccounts
 			: source.kind === 'choose' && source.accounts.length > 1 && account === ALL_ACCOUNTS;
 		return [
 			EXPORT_FORMAT_TEXT[format].loses?.(),
-			several && m.export_statement_accounts(),
+			isStatementFormat(format) && several && m.export_statement_accounts(),
 			list?.cutsSplits && m.export_statement_splits()
 		]
 			.filter(Boolean)
@@ -336,8 +337,8 @@
 					<OptionRows
 						legend={m.export_format()}
 						name="format"
-						options={rowsOf(formats.filter((id) => !isStatementFormat(id)))}
-						more={rowsOf(formats.filter(isStatementFormat))}
+						options={rowsOf(formats.filter((id) => !isRareFormat(id)))}
+						more={rowsOf(formats.filter(isRareFormat))}
 						moreLabel={m.export_formats_more()}
 						bind:value={() => format, (next) => (format = next as ExportFormat)}
 						autofocus

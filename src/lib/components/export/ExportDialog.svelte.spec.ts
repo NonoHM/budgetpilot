@@ -138,7 +138,7 @@ describe('opened from the list', () => {
 	});
 
 	describe('with the formats of other apps', () => {
-		const ALL = [...TWO, 'ofx', 'qif'] as const;
+		const ALL = [...TWO, 'ofx', 'qif', 'json'] as const;
 		const more = () => page.getByRole('button', { name: /^Autres formats/ });
 		const shown = () =>
 			page
@@ -149,7 +149,7 @@ describe('opened from the list', () => {
 		it('folds them under a row that names them, then the one chosen', async () => {
 			await show(list(), ALL);
 			expect(shown()).toEqual(['xlsx', 'csv']);
-			await expect.element(more()).toHaveAccessibleName('Autres formats OFX, QIF');
+			await expect.element(more()).toHaveAccessibleName('Autres formats OFX, QIF, JSON');
 
 			await more().click();
 			expect(shown()).toEqual(ALL);
@@ -195,6 +195,17 @@ describe('opened from the list', () => {
 				.poll(note)
 				.toBe(
 					"Sans étiquettes. Un fichier par compte, dans un ZIP s'il y en a plusieurs. " +
+						'Transactions réparties exportées en entier : le total peut différer de la liste.'
+				);
+		});
+
+		it('says that JSON is no backup and keeps splits whole, in one file for all accounts', async () => {
+			document.cookie = 'bp-export=json; path=/';
+			await show(list({ severalAccounts: true, cutsSplits: true }), ALL);
+			await expect
+				.poll(note)
+				.toBe(
+					'Pas une sauvegarde : restauration impossible. ' +
 						'Transactions réparties exportées en entier : le total peut différer de la liste.'
 				);
 		});

@@ -275,7 +275,8 @@ export type DataExport =
 	| 'transactions_xlsx'
 	| 'transactions_pdf'
 	| 'transactions_ofx'
-	| 'transactions_qif';
+	| 'transactions_qif'
+	| 'transactions_json';
 
 /**
  * The creations and updates logged so far (#1087): a bank connection stored or renewed, what a sync

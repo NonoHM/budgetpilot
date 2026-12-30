@@ -147,4 +147,5 @@ difference nobody can see on screen.
 Tags are yours and stay local, like everything else. They are included in
 backups and restored with them.
 
-The Excel export has a **Tags** column. The other formats have none.
+The Excel export has a **Tags** column, and the JSON export gives the tags of each
+transaction. The other formats have none.
