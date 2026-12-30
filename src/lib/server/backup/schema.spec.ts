@@ -1265,6 +1265,8 @@ describe('backupExportSchema alertSettings', () => {
 		budgetLimit: true,
 		largeChargeCents: 1_000_000_000_000,
 		lowBalanceCents: -10_000_000_000_000,
+		unusualPercent: 50,
+		unusualFromCents: 1_000_000_000_000,
 		currency: 'EUR',
 		exponent: 2
 	};
@@ -1281,6 +1283,8 @@ describe('backupExportSchema alertSettings', () => {
 				...settings,
 				largeChargeCents: 10_000_000_000,
 				lowBalanceCents: 100_000_000_000,
+				unusualPercent: null,
+				unusualFromCents: null,
 				currency: 'JPY',
 				exponent: 0
 			}),
@@ -1293,12 +1297,21 @@ describe('backupExportSchema alertSettings', () => {
 		['a negative charge', { largeChargeCents: -1 }],
 		['a charge past what the form takes', { largeChargeCents: 1_000_000_000_001 }],
 		['a balance past what the form takes', { lowBalanceCents: -10_000_000_000_001 }],
+		['an increase the form does not offer', { unusualPercent: 31 }],
+		['an unusual amount of zero', { unusualFromCents: 0 }],
+		['an unusual amount past what the form takes', { unusualFromCents: 1_000_000_000_001 }],
 		['an exponent that is not the currency’s', { exponent: 0 }],
 		['a code that is no currency', { currency: 'XYZ' }],
 		['a font over the size limit', { font: 'A'.repeat(1_100_000) }],
 		['a key it does not know', { userId: 'someone-else' }]
 	])('refuses %s', (_name, change) => {
 		expect(parse({ ...settings, ...change })).toBe(false);
+	});
+
+	it('gives a file written before the unusual spending choice its default (#1739)', () => {
+		const { unusualPercent: _percent, unusualFromCents: _from, ...older } = settings;
+		const file = backupExportSchema.parse({ ...buildValidPayload(), alertSettings: [older] });
+		expect(file.alertSettings[0]).toMatchObject({ unusualPercent: 30, unusualFromCents: null });
 	});
 
 	it('refuses two rows for one member', () => {

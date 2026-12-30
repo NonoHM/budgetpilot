@@ -1284,6 +1284,7 @@ describe('alerts', () => {
 			budgetLimit: false,
 			largeCharge: c.threshold,
 			lowBalance: null,
+			unusualSpending: { percent: 30, from: '20.00' },
 			currency: 'EUR'
 		});
 		await prisma.alertSettings.update({
@@ -4127,6 +4128,12 @@ describe('writing', () => {
 					largeCharge: null,
 					lowBalance: '-20.00'
 				});
+				const unusualSpending = { percent: 50, from: '75.50' };
+				await choose(token, { unusualSpending, currency: 'EUR' });
+				await choose(token, { weeklyDigest: true });
+				expect(await read()).toMatchObject({ unusualSpending, lowBalance: '-20.00' });
+				await choose(token, { unusualSpending: null });
+				expect((await read()).unusualSpending).toBeNull();
 
 				const before = await everything(e.id);
 				for (const [body, status] of [
@@ -4134,6 +4141,10 @@ describe('writing', () => {
 					[{ largeCharge: '0', currency: 'EUR' }, 400],
 					[{ largeCharge: '5' }, 400],
 					[{ largeCharge: '5', currency: 'JPY' }, 409],
+					[{ unusualSpending }, 400],
+					[{ unusualSpending: { percent: 31, from: '20' }, currency: 'EUR' }, 400],
+					[{ unusualSpending: { percent: 30 }, currency: 'EUR' }, 400],
+					[{ unusualSpending: { percent: 30, from: '0' }, currency: 'EUR' }, 400],
 					[{ currency: 'EUR' }, 400],
 					[{}, 400],
 					[{ address: 'https://example.com' }, 400],

@@ -41,7 +41,7 @@ than a smaller one you can, so the app only counts what it is sure about,
 and still shows you the rest.
 
 This is a **calendar month** figure. The dashboard's Upcoming bills card
-shows a **rolling 30 days**, and the cash-flow forecast runs to the end of
+shows a **rolling 30 days**, or the 7 or 90 you choose there, and the cash-flow forecast runs to the end of
 the month. Three windows, three questions. When two of them agree it is
 because the bills happen to fall inside both.
 

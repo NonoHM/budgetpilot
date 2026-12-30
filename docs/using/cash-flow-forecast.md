@@ -60,10 +60,11 @@ curve then shows the **net movement** from zero rather than a real balance,
 and a line above it says so. That is still useful for the shape, not for
 the level. Recording one checking account fixes it.
 
-## The three-month version
+## A longer look ahead
 
 The **Forecast** tab of **Reports** carries the same projection over
-**three months** instead of to the end of the current month.
+**three months** instead of to the end of the current month. Choose **1 month** or **6 months** above
+the curve to change that.
 
 ![The reports page's projected balance over three months, with a Today marker and a dotted future](../screenshots/forecast/reports-projection-desktop.png)
 

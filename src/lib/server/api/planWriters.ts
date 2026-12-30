@@ -343,7 +343,7 @@ export async function decidePayment(
 
 export async function changeAlertChoices(
 	caller: ApiCaller,
-	{ currency, ...body }: ApiBody<'/api/v1/alerts/settings', 'PATCH'>,
+	{ currency, unusualSpending, ...body }: ApiBody<'/api/v1/alerts/settings', 'PATCH'>,
 	event: RequestEvent
 ): Promise<ApiAnswer<'/api/v1/alerts/settings', 'PATCH'>> {
 	const { userId } = caller;
@@ -364,6 +364,7 @@ export async function changeAlertChoices(
 				largeCharge: kept(stored.largeChargeCents),
 				lowBalance: kept(stored.lowBalanceCents),
 				...body,
+				unusual: unusualSpending,
 				currency: unit.currency,
 				// `1234.500` is a decimal number in the API, never 1,234,500.
 				allowThousandsSeparator: false

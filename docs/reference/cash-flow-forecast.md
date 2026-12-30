@@ -121,11 +121,13 @@ returns by itself once a flow qualifies.
 
 ## The three horizons
 
-| Where                                    | Window                  |
-| ---------------------------------------- | ----------------------- |
-| The dashboard's forecast card            | To the end of the month |
-| The **Forecast** tab of **Reports**      | Three months (90 days)  |
-| The dashboard's **Upcoming bills** total | A rolling 30 days       |
+| Where                                    | Window                                           |
+| ---------------------------------------- | ------------------------------------------------ |
+| The dashboard's forecast card            | To the end of the month                          |
+| The **Forecast** tab of **Reports**      | Three months (90 days), or one (30) or six (180) |
+| The dashboard's **Upcoming bills** total | A rolling 30 days, or 7 or 90                    |
+
+The last two are chosen on the screen itself and kept by the browser.
 
 Three different questions. Two of them coincide on the documented fixture
 because of when the bills fall, which is a property of that data and not a

@@ -1,3 +1,4 @@
+import { BILLS_DAYS_COOKIE, parseBillsDays } from '$lib/domain/lookAhead';
 import { isFlowDirection, signedByDirection } from '$lib/domain/forecast';
 import { userFacingErrorMessage } from '$lib/server/errors';
 import { fail, type Actions } from '@sveltejs/kit';
@@ -42,7 +43,7 @@ import type { PageServerLoad } from './$types';
 /** Mirrors MAX_ALERTS in server/dashboard/insights.ts — the dashboard widget stays terse. */
 const MAX_DASHBOARD_GOALS = 2;
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
 	const period = parseDateRange(url.searchParams);
 	const periodData = await readDashboardPeriodData(user.id, period);
@@ -84,7 +85,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		// full-year transaction read of a dashboard load. All three run concurrently here, so
 		// latency and correctness are unaffected; the sharing simply does not exist, and a future
 		// consolidation starts by knowing that.
-		loadUpcomingBillsWidget(user.id),
+		loadUpcomingBillsWidget(user.id, parseBillsDays(cookies.get(BILLS_DAYS_COOKIE))),
 		// UNCONDITIONAL, and that is the decision worth defending rather than re-deriving: it
 		// joins six already-concurrent queries here at no serial cost, whereas running it only
 		// when the period turned out empty would add a second round trip to exactly the case

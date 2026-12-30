@@ -14,6 +14,7 @@
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
+	import { consentState } from '$lib/domain/alerts';
 	import Spinner from '$lib/components/ui/Spinner.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
@@ -121,8 +122,6 @@
 		label: code
 	}));
 
-	/** "Expire bientôt" is a DISPLAY derivation only — status stays `active` in the data. */
-	const EXPIRING_SOON_DAYS = 14;
 	const DAY_MS = 24 * 60 * 60 * 1000;
 
 	const bankOptions = $derived((data.banks ?? []).map((name) => ({ value: name, label: name })));
@@ -135,10 +134,15 @@
 		return connection.status === 'expired' || connection.status === 'revoked';
 	}
 
-	function isExpiringSoon(connection: Connection): boolean {
-		if (connection.status !== 'active' || !connection.consentExpiresAt) return false;
+	/** "Expires soon" is a DISPLAY derivation only: status stays `active` in the data. On the day the
+	 *  alert starts (#1739), and past the end until a sync says so. */
+	function isExpiringSoon({ status, consentExpiresAt }: Connection): boolean {
 		return (
-			new Date(connection.consentExpiresAt).getTime() - Date.now() <= EXPIRING_SOON_DAYS * DAY_MS
+			status === 'active' &&
+			consentState(
+				{ status, consentExpiresAt: consentExpiresAt ? new Date(consentExpiresAt) : null },
+				new Date()
+			) !== null
 		);
 	}
 

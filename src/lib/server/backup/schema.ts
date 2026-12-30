@@ -1,3 +1,4 @@
+import { DEFAULT_UNUSUAL_PERCENT, UNUSUAL_PERCENTS } from '$lib/domain/alerts';
 import { DESIGNATION_LAYERS } from '$lib/domain/designationLayer';
 import { AMOUNT_SIGNS } from '$lib/domain/amountSign';
 import { denominationOf } from '$lib/domain/currencies';
@@ -943,14 +944,18 @@ const backupAlertSettingsSchema = z
 		budgetLimit: z.boolean(),
 		largeChargeCents: z.number().int().positive().nullable(),
 		lowBalanceCents: z.number().int().nullable(),
+		// Absent from a file written before #1739.
+		unusualPercent: z.literal(UNUSUAL_PERCENTS).nullable().default(DEFAULT_UNUSUAL_PERCENT),
+		unusualFromCents: z.number().int().positive().nullable().default(null),
 		currency: listedCurrencyCode,
 		exponent: z.number().int()
 	})
 	.strict()
-	.refine(({ largeChargeCents, lowBalanceCents, ...pair }) => {
+	.refine(({ largeChargeCents, lowBalanceCents, unusualFromCents, ...pair }) => {
 		return (
 			denominationOf(pair.currency)?.exponent === pair.exponent &&
-			(largeChargeCents ?? 0) <= maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, pair) &&
+			Math.max(largeChargeCents ?? 0, unusualFromCents ?? 0) <=
+				maxMinorUnits(MAX_MANUAL_AMOUNT_MAJOR, pair) &&
 			Math.abs(lowBalanceCents ?? 0) <= maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, pair)
 		);
 	});

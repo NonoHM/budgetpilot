@@ -135,6 +135,7 @@ function buildData(
 		cashFlowForecast,
 		upcomingBills: {
 			rows: [],
+			daysAhead: 30 as const,
 			overdueCount: 0,
 			remainingExpenseCents: 0,
 			hasStreams: upcomingBillsHasStreams,

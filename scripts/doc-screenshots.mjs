@@ -1296,7 +1296,7 @@ const GROUPS = {
 		{
 			file: 'forecast/reports-projection-desktop.png',
 			url: '/reports?view=forecast',
-			clipAround: 'Projected balance (3 months)',
+			clipAround: 'Projected balance',
 			clipMinHeight: 300
 		}
 	],

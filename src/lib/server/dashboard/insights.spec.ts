@@ -172,6 +172,23 @@ describe('computeUnusualSpendingInsight', () => {
 		expect(result).toBeNull();
 	});
 
+	// The member's own thresholds (#1739). Each value sits on the bound it separates.
+	it.each([
+		['at the increase chosen', { percent: 50, fromCents: 2000 }, 33_000, true],
+		['one cent under it', { percent: 50, fromCents: 2000 }, 32_999, false],
+		['at the amount chosen', { percent: 20, fromCents: 33_000 }, 33_000, true],
+		['one cent under the amount', { percent: 20, fromCents: 33_001 }, 33_000, false]
+	])('%s', (_name, threshold, currentCents, listed) => {
+		const usual = new Map([['Alimentation', 22_000]]);
+		const result = computeUnusualSpendingInsight(
+			new Map([['Alimentation', currentCents]]),
+			[usual, usual, usual],
+			new Set(),
+			threshold
+		);
+		expect(result !== null).toBe(listed);
+	});
+
 	it('ignores categories with no historical baseline (median of 0)', () => {
 		const result = computeUnusualSpendingInsight(new Map([['NouvelleCategorie', 5000]]), [
 			new Map([['Alimentation', 22000]]),

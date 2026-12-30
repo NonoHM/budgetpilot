@@ -117,7 +117,8 @@ follow the period selector.
 **Upcoming bills** lists what is due next, from the recurring payments the
 app detected in your history and the ones you declared on the
 **Upcoming bills** page. The total underneath is for the **next 30 days**,
-counted from today. A badge appears beside the title only when a bill is
+counted from today. Select that period to see the next 7 or 90 days instead.
+A badge appears beside the title only when a bill is
 overdue.
 
 **Cash-flow forecast** leads with the estimated balance at the **end of the
@@ -127,8 +128,8 @@ See [the cash-flow forecast](./cash-flow-forecast.md).
 
 Those two windows are different on purpose, and the labels say which is
 which. On the last day of a month they are as different as they get: the
-forecast has almost nothing left to project while the 30-day total still
-holds a month of bills. If the two totals disagree, that is why.
+forecast has almost nothing left to project while the total of the next 30 days
+still holds a month of bills. If the two totals disagree, that is why.
 
 ## On a phone
 

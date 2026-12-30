@@ -33,7 +33,9 @@
 	import { formatPercent, labelledValue } from '$lib/domain/typography';
 	import { apportionPercentages } from '$lib/domain/apportion';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { FORECAST_DAYS, forecastDaysCookie, parseForecastDays } from '$lib/domain/lookAhead';
+	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import { resolve } from '$app/paths';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -76,7 +78,12 @@
 	const report = $derived(data.report);
 	const period = $derived(data.period);
 	const cashFlowForecast = $derived(data.cashFlowForecast);
-	const forecastHorizonMonths = $derived(data.forecastHorizonMonths);
+
+	/** Kept by this browser, which the server reads before it projects. */
+	function chooseForecastDays(raw: string): void {
+		document.cookie = forecastDaysCookie(parseForecastDays(raw), location.protocol === 'https:');
+		void invalidateAll();
+	}
 	// "Included in the calculation" table: only the flows that actually feed the projection ledger
 	// right now (`feedsProjection`, computed server-side from `feedsCashFlowProjection`) — a
 	// low-confidence, merely-tentative, or gone-stale flow only ever appears in the Annexes'
@@ -875,9 +882,23 @@
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{#if cashFlowForecast.emptyState === null}
 					<div class="mt-3 {cardBase} p-5">
-						<h3 class="text-sm font-medium text-zinc-600">
-							{m.reports_forecast_chart_title({ months: forecastHorizonMonths })}
-						</h3>
+						<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+							<h3 class="text-sm font-medium text-zinc-600">{m.reports_forecast_chart_title()}</h3>
+							<div class="lg:w-72">
+								<SegmentedControl
+									ariaLabel={m.reports_forecast_months_aria()}
+									options={FORECAST_DAYS.map((days) => ({
+										value: String(days),
+										label:
+											days === 30
+												? m.reports_forecast_months_one()
+												: m.reports_forecast_months_many({ count: days / 30 })
+									}))}
+									value={String(data.forecastDays)}
+									onValueChange={chooseForecastDays}
+								/>
+							</div>
+						</div>
 						<div class="mt-3">
 							<CashFlowForecastChart
 								days={cashFlowForecast.days}

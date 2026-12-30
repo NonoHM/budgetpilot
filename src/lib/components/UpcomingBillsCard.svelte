@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { textEms } from '$lib/domain/textFit';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
@@ -12,7 +11,10 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { UpcomingBillsWidgetView } from '$lib/server/upcoming-bills/service';
 	import { baseDenomination } from '$lib/money/baseDenomination';
+	import { invalidateAll } from '$app/navigation';
+	import { BILLS_DAYS, billsDaysCookie, parseBillsDays } from '$lib/domain/lookAhead';
 	import Icon from './ui/Icon.svelte';
+	import Select from './ui/Select.svelte';
 
 	const MS_PER_DAY = 86_400_000;
 	/** Rows past this index are hidden below `lg` — the widget always fetches at most 5, but the
@@ -24,7 +26,7 @@
 	const NEAR_HORIZON_DAYS = 7;
 
 	/**
-	 * Dashboard sidebar widget for the "upcoming bills" feature (rolling 30-day horizon).
+	 * Dashboard sidebar widget for the "upcoming bills" feature (rolling window of 7, 30 or 90 days).
 	 *
 	 * `widget` is entirely pre-computed server-side by `loadUpcomingBillsWidget` — rows are already
 	 * filtered (open occurrences only, uncertain tier excluded, capped at 5, date ascending) and
@@ -32,12 +34,10 @@
 	 * re-filters or re-totals: doing so here would silently diverge from the server's total the
 	 * moment the two lists disagree (e.g. a 6th kept occurrence that never reaches `rows`).
 	 *
-	 * The footer's "30 prochains jours" label is a locked product decision: whenever there is a
-	 * total to show it renders in full, on both breakpoints — the neighbouring cash-flow forecast
-	 * card directly below this one uses a CALENDAR-MONTH horizon, and this widget uses a ROLLING
-	 * 30-DAY one, so the label is what keeps a reader from conflating the two totals. It is omitted
-	 * only in the "nothing to show" empty state, where there is no total to confuse it with (design
-	 * planche A3).
+	 * The period the total covers is always written beside it, on both breakpoints: the forecast card
+	 * directly below runs to the end of the MONTH and this one over a ROLLING window, so the label is
+	 * what keeps a reader from conflating the two totals. It is also the control that changes the
+	 * window (#1739), so it stays when nothing is due in it, or a short choice could not be undone.
 	 *
 	 * `widget.todayIso` is the server's own UTC date (same field as `UpcomingBillsMonthView`). Every
 	 * relative date below is computed against it, never against the browser clock: a client past
@@ -97,7 +97,27 @@
 			? formatCents(0, getLocale(), baseUnit)
 			: `−${formatCents(widget.remainingExpenseCents, getLocale(), baseUnit)}`
 	);
+
+	/** Kept by this browser, which the server reads: the rows and the total come back together. */
+	function lookAhead(raw: string): void {
+		document.cookie = billsDaysCookie(parseBillsDays(raw), location.protocol === 'https:');
+		void invalidateAll();
+	}
 </script>
+
+{#snippet period()}
+	<Select
+		quiet
+		class="-ml-2 whitespace-nowrap text-zinc-700"
+		ariaLabel={m.dashboard_upcoming_days_aria({ days: widget.daysAhead })}
+		options={BILLS_DAYS.map((days) => ({
+			value: String(days),
+			label: m.dashboard_upcoming_days({ days })
+		}))}
+		value={String(widget.daysAhead)}
+		onValueChange={lookAhead}
+	/>
+{/snippet}
 
 <div class="{cardBase} p-5">
 	<div class="flex items-baseline justify-between gap-2">
@@ -156,8 +176,9 @@
 			class="mt-3"
 			card={false}
 			icon={emptyIcon}
-			title={m.dashboard_upcoming_none_due_title()}
+			title={m.dashboard_upcoming_none_due_title({ days: widget.daysAhead })}
 		/>
+		<div class="mt-4 border-t border-zinc-100 pt-2">{@render period()}</div>
 	{:else}
 		<div class="mt-3 divide-y divide-zinc-100">
 			{#each widget.rows as row, index (row.rowKey)}
@@ -237,22 +258,16 @@
 			{/each}
 		</div>
 
-		<!-- Footer always renders when there is a total to show, on both breakpoints (locked
-		     decision): the neighbouring forecast card uses a calendar-month horizon while this one is
-		     a rolling 30-day window, and this label is what keeps the two totals from being read as
-		     the same thing. -->
-		<div
-			class="mt-4 flex items-center justify-between gap-x-3 border-t border-zinc-100 pt-3 {textEms(
-				remainingExpenseFormatted
-			) > 7
-				? 'flex-wrap'
-				: ''}"
-			data-upcoming-footer
-		>
-			<div class="min-w-0">
-				<div class="text-xs font-semibold text-zinc-700">{m.dashboard_upcoming_footer_label()}</div>
-				<div class="text-sm font-bold text-zinc-900 tabular-nums">
-					{remainingExpenseFormatted}
+		<div class="mt-4 border-t border-zinc-100 pt-2">
+			<div class="flex flex-wrap items-center justify-between gap-x-3" data-upcoming-footer>
+				{@render period()}
+				<div class="ml-auto text-right">
+					<div class="text-xs font-semibold text-zinc-700">
+						{m.dashboard_upcoming_footer_label()}
+					</div>
+					<div class="text-sm font-bold text-zinc-900 tabular-nums">
+						{remainingExpenseFormatted}
+					</div>
 				</div>
 			</div>
 			<TapLink href="/upcoming-bills">{m.dashboard_upcoming_view_all()}</TapLink>
