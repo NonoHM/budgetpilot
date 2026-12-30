@@ -242,6 +242,7 @@ const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
 	await import('$lib/server/alerts/webPush');
 const { assertApiConfigured, assertApiTokenLifeConfigured } =
 	await import('$lib/server/auth/accessTokenPolicy');
+const { assertRequireTwoFactorConfigured } = await import('$lib/server/auth/twoFactorPolicy');
 const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertDatabaseConfigured, 'a connection string and an engine name'],
 	[assertEncryptionKeyConfigured, 'a secret key'],
@@ -258,6 +259,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertAlertChannelsConfigured, 'three switches, on or off'],
 	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
 	[assertApiConfigured, 'a switch, on or off'],
+	[assertRequireTwoFactorConfigured, 'a closed set of words, off, admins or everyone'],
 	[assertApiTokenLifeConfigured, 'a rule across two bounds, each probed on its own'],
 	[assertAlertBrowserConfigured, 'a switch, on or off'],
 	[assertAlertBrowserOriginsConfigured, 'a list of origins']

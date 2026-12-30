@@ -2,7 +2,7 @@ import type { TransactionClient } from '../database/types.ts';
 import { lockMember } from '../database/lockMember.ts';
 
 // What an account's other ways in are ended with, beside its sessions. Relative `.ts` imports:
-// `scripts/reset-password.mjs` loads this in plain Node (#1792).
+// `scripts/reset-password.mjs` and `scripts/reset-two-factor.mjs` load this in plain Node (#1792).
 
 /**
  * Ends every sign-in of the account waiting at its code step (#923): the challenge rows go, so a
@@ -39,4 +39,15 @@ export async function revokeAllAccessTokens(
 		data: { revokedAt: now }
 	});
 	return count;
+}
+
+/**
+ * Every way in the account has, for a reset made by somebody else. Answers how many access tokens it
+ * revoked. The order is the two functions' above: sign-ins waiting at their code step, then the
+ * sessions, then the tokens.
+ */
+export async function endAllAccess(tx: TransactionClient, userId: string): Promise<number> {
+	await endPendingSignIns(tx, userId);
+	await tx.session.deleteMany({ where: { userId } });
+	return revokeAllAccessTokens(tx, userId);
 }

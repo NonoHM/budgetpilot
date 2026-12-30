@@ -15,10 +15,10 @@ export type AppChrome = 'full' | 'desktop' | 'none';
  *
  * A route joins this list only when it renders its OWN full-height chrome AND has no destination
  * to offer: removing the navigation takes away the way out, so a page that merely looks busy does
- * not qualify. `/force-password-change` qualifies because leaving it is the one thing the user
- * must not do.
+ * not qualify. The two steps `handleAuth` holds a member at qualify: leaving one is the one thing the
+ * user must not do.
  */
-const NO_CHROME = ['/force-password-change'];
+const NO_CHROME = ['/force-password-change', '/two-factor-setup'];
 
 /**
  * Routes that keep the DESKTOP chrome and drop the mobile one.
