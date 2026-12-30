@@ -13,9 +13,9 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
 	const scope = await exportScope(user.id, url);
-	const [transactions, { count, bytes }] = await Promise.all([
+	const [transactions, { count, photos, heic, bytes }] = await Promise.all([
 		scope.kind === 'sql' ? prisma.transaction.count({ where: scope.where }) : null,
 		receiptsInScope(user.id, scope)
 	]);
-	return json({ count: transactions, receipts: { count, bytes } });
+	return json({ count: transactions, receipts: { count, photos, heic, bytes } });
 };

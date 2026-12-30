@@ -58,8 +58,9 @@ export function zipStream(
 			sent = false;
 			// A small block can stay in the compressor, and a pull that sends nothing is the last one.
 			while (!sent && !cancelled) {
-				// Other requests get their turn between two steps.
-				await new Promise((resolve) => setImmediate(resolve));
+				// On the server, other requests get their turn between two steps. A browser has no
+				// `setImmediate`, and reads its files off the page's thread.
+				if ('setImmediate' in globalThis) await new Promise((resolve) => setImmediate(resolve));
 				if (!cancelled) await step();
 			}
 		},

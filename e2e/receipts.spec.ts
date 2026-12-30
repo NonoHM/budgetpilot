@@ -5,7 +5,7 @@ import {
 	type BrowserContext,
 	type Page
 } from '@playwright/test';
-import { unzipSync } from 'fflate';
+import { strFromU8, unzipSync } from 'fflate';
 import { expect, test } from './fixtures';
 import { E2E_API_HEADERS, E2E_BASE_URL, E2E_LOCALE } from './config';
 import {
@@ -179,6 +179,57 @@ test('an export takes the receipts along in one ZIP once the box is ticked', asy
 	expect(names.filter((name) => name.endsWith('.xlsx'))).toHaveLength(1);
 	expect(names.filter((name) => /\.(jpg|png|webp)$/.test(name))).toHaveLength(3);
 	await openTransaction();
+});
+
+test('a heavy photo is stored lighter with every pixel, and leaves an export as a JPEG', async () => {
+	const base64 = await page.evaluate(() => {
+		const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 2400 });
+		const ink = canvas.getContext('2d')!;
+		const grain = ink.createImageData(1600, 2400);
+		let seed = 7;
+		for (let at = 0; at < grain.data.length; at += 4) {
+			seed = (seed * 16807) % 2147483647;
+			grain.data.fill(214 + (seed % 36), at, at + 3);
+			grain.data[at + 3] = 255;
+		}
+		ink.putImageData(grain, 0, 0);
+		return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+	});
+	const photo = Buffer.from(base64, 'base64');
+	await attach([{ name: 'lourde.jpg', mimeType: 'image/jpeg', buffer: photo }]);
+	await expect(receipts().getByRole('listitem')).toHaveCount(4);
+	const shown = receipts().getByRole('listitem').filter({ hasText: 'lourde.webp' }).locator('img');
+	await expect.poll(() => shown.evaluate(naturalWidth)).toBe(1600);
+	const stored = await context.request.get((await shown.getAttribute('src'))!);
+	expect(stored.headers()['content-type']).toBe('image/webp');
+	expect((await stored.body()).length).toBeLessThan(photo.length * 0.8);
+
+	await page.goto('/transactions');
+	await page.getByRole('link', { name: m.transactions_export_button(), exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: m.transactions_export_button() });
+	await dialog.getByText(m.export_receipts(), { exact: true }).click();
+	await dialog.getByRole('combobox', { name: m.export_photos() }).click();
+	await page.getByRole('option', { name: 'JPEG' }).click();
+	const saved = page.waitForEvent('download');
+	await dialog.getByRole('button', { name: m.transactions_export_button() }).click();
+	const files = unzipSync(await readFile(await (await saved).path()));
+	const photos = Object.entries(files).filter(([name]) => name.includes('/'));
+	expect(photos).toHaveLength(4);
+	for (const [name, bytes] of photos) {
+		expect(name).toMatch(/\.jpg$/);
+		expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+	}
+	// The list names the files that are really there.
+	const list = Object.entries(files).find(([name]) => /^[^/]+\.xlsx$/.test(name) && name.startsWith(m.receipts_heading()))![1]; // prettier-ignore
+	const sheet = strFromU8(unzipSync(list)['xl/worksheets/sheet1.xml']);
+	for (const [name] of photos) expect(sheet).toContain(name.split('/')[1]);
+
+	await openTransaction();
+	await receipts()
+		.getByRole('button', { name: m.receipts_delete_aria({ name: 'lourde.webp' }) })
+		.click();
+	await page.getByRole('dialog').getByRole('button', { name: m.common_delete() }).click();
+	await expect(receipts().getByRole('listitem')).toHaveCount(3);
 });
 
 test('a receipt is deleted after a confirmation', async () => {

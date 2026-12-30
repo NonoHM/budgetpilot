@@ -1,7 +1,8 @@
 import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { backupArchive } from '$lib/server/backup/archive';
-import { BACKUP_JSON_NAME, isZip, readBackupArchive } from './archive';
+import { isZip } from '$lib/zip/read';
+import { BACKUP_JSON_NAME, readBackupArchive } from './archive';
 import { ascii } from './fixtures.testing';
 
 /** What the app writes (#1459), what a member's own tool makes of it, and what is no backup at all. */

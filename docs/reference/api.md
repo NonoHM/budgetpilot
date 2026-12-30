@@ -14,14 +14,14 @@ Host: budget.example.com
 Authorization: Bearer <your-token>
 ```
 
-| Rule           | Value                                                                                                                        |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Token          | in the `Authorization` header only. In the address or a cookie: refused                                                      |
-| Methods        | the ones under [Routes](#routes), and `HEAD` wherever `GET` is. Anything else: `405`, or `403` when it looks like a web form |
-| Body           | JSON in UTF-8, sent as `Content-Type: application/json`, 16 KiB at most. A field that is not listed here is refused          |
-| Parameters     | an unknown one, or one given twice: `400`                                                                                    |
-| Whose data     | the member who created the token, and nobody else                                                                            |
-| Other websites | no CORS header is sent, so a page on another site cannot read the answer                                                     |
+| Rule           | Value                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Token          | in the `Authorization` header only. In the address or a cookie: refused                                                                                                        |
+| Methods        | the ones under [Routes](#routes), and `HEAD` wherever `GET` is. Anything else: `405`, or `403` when it looks like a web form                                                   |
+| Body           | JSON in UTF-8, sent as `Content-Type: application/json`, 16 KiB at most. A field that is not listed here is refused. A [receipt](#adding-a-receipt) is sent as the file itself |
+| Parameters     | an unknown one, or one given twice: `400`                                                                                                                                      |
+| Whose data     | the member who created the token, and nobody else                                                                                                                              |
+| Other websites | no CORS header is sent, so a page on another site cannot read the answer                                                                                                       |
 
 ## From the token to the answer
 
@@ -31,7 +31,9 @@ Authorization: Bearer <your-token>
 2. **Sending.** The script puts the token in the `Authorization` header of each
    request.
 3. **Checking the token.** The server checks the shape and the checksum, then
-   looks for the SHA-256. Unknown, expired or revoked: `401`.
+   looks for the SHA-256. Unknown, expired or revoked: `401`. So is the token of a
+   member who still has a password to replace, or two-factor authentication to
+   set up because the [instance requires it](../configuration.md#require-two-factor-authentication).
 4. **Checking the request.** In this order: the requests in the last minute
    (`429`), the route (`404`), the method (`405`), the scope (`403`), the requests
    already running (`429`), then the parameters and the body (`400`).
@@ -49,54 +51,57 @@ site cannot use it to call the API.
 
 ## Routes
 
-| Route                                    | Scope                                  | Returns or does                                                                                        |
-| ---------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/accounts`                   | `accounts:read`                        | the accounts transactions belong to, archived ones included                                            |
-| `GET /api/v1/categories`                 | `transactions:read`                    | the categories, by name, with the nature set for each                                                  |
-| `GET /api/v1/tags`                       | `transactions:read`                    | the tags, newest first, one page at a time                                                             |
-| `GET /api/v1/transactions`               | `transactions:read`                    | transactions, newest first, one page at a time                                                         |
-| `GET /api/v1/budgets`                    | `budgets:read`                         | the budgets of the current month (UTC), with what is carried over and spent                            |
-| `GET /api/v1/net-worth`                  | `net-worth:read`                       | the net worth now in the base currency, and each account with its own amount                           |
-| `GET /api/v1/net-worth/history`          | `net-worth-history:read`               | the net worth each time it changed, newest first, one page at a time                                   |
-| `GET /api/v1/goals`                      | `goals:read`                           | the savings goals and their progress, newest first, one page at a time                                 |
-| `GET /api/v1/rules`                      | `rules:read`                           | the categorization rules, newest first, one page at a time. When several match, the oldest applies     |
-| `GET /api/v1/notes`                      | `notes:read`                           | the transactions with a note, or with one on a part, newest first, one page at a time                  |
-| `GET /api/v1/recurring`                  | `recurring:read`                       | the recurring payments of a month, found by the app or planned by hand, last first, one page at a time |
-| `GET /api/v1/recurring/schedules`        | `recurring:read`                       | the planned payments added by hand, newest first, one page at a time                                   |
-| `GET /api/v1/alerts`                     | `alerts:read`                          | the alerts of now, the most pressing first                                                             |
-| `GET /api/v1/alerts/settings`            | `alerts:read`                          | which alerts are on, and from which amount                                                             |
-| `GET /api/v1/exchange-rates`             | `exchange-rates:read`                  | the exchange rates you entered, the last added first, one page at a time                               |
-| `GET /api/v1/reports`                    | `reports:read`                         | what came in and went out over a period, in all and by category                                        |
-| `GET /api/v1/reports/monthly`            | `reports:read`                         | what came in and went out each month: the last 12 and this one                                         |
-| `GET /api/v1/reports/forecast`           | `reports:read`                         | the balance day by day: the last 90 days, then the 90 to come                                          |
-| `GET /api/v1/imports`                    | `imports:read`                         | the imports, from a file or a bank connection, newest first, one page at a time                        |
-| `GET /api/v1/bank-connections`           | `bank-connections:read`                | the bank connections, their state and last sync, newest first, one page at a time                      |
-| `GET /api/v1/statement-balances`         | `statement-balances:read`              | the last statement balance recorded for each account, one page at a time                               |
-| `GET /api/v1/receipts`                   | `receipts:read`                        | the receipts, without their files, newest first, one page at a time                                    |
-| `GET /api/v1/receipts/{id}/file`         | `receipts:read`                        | the file of a receipt, as a download                                                                   |
-| `POST /api/v1/accounts`                  | `accounts:write`                       | adds an account                                                                                        |
-| `PATCH /api/v1/accounts/{id}`            | `accounts:write`                       | changes its name, whether it is archived, or the net worth account it feeds                            |
-| `POST /api/v1/transactions`              | `transactions:write`                   | adds a transaction                                                                                     |
-| `PATCH /api/v1/transactions/{id}`        | `transactions:write`                   | changes its category, tags or note                                                                     |
-| `POST /api/v1/categories`                | `categories:write`                     | adds a category                                                                                        |
-| `PATCH /api/v1/categories/{id}`          | `categories:write`                     | changes its name or its nature, and says how much follows                                              |
-| `POST /api/v1/tags`                      | `tags:write`                           | adds a tag                                                                                             |
-| `PATCH /api/v1/tags/{id}`                | `tags:write`                           | changes its name or its color                                                                          |
-| `POST /api/v1/budgets`                   | `budgets:write`                        | adds a budget to a category that has none                                                              |
-| `PATCH /api/v1/budgets/{id}`             | `budgets:write`                        | changes its limit, or whether what is left is carried over                                             |
-| `POST /api/v1/net-worth/accounts`        | `net-worth:write`                      | adds an asset or a debt                                                                                |
-| `PATCH /api/v1/net-worth/accounts/{id}`  | `net-worth:write`                      | changes its name or its balance                                                                        |
-| `POST /api/v1/goals`                     | `goals:write`                          | adds a savings goal                                                                                    |
-| `PATCH /api/v1/goals/{id}`               | `goals:write`                          | changes its name, target, date, what is saved or the account it follows                                |
-| `POST /api/v1/rules`                     | `rules:write`                          | adds a categorization rule                                                                             |
-| `PATCH /api/v1/rules/{id}`               | `rules:write`                          | changes it, or turns it on or off                                                                      |
-| `POST /api/v1/rules/apply`               | `rules:write` and `transactions:write` | files past transactions by the rules                                                                   |
-| `PATCH /api/v1/recurring/{id}`           | `recurring:write`                      | marks a payment as paid, or ignores it                                                                 |
-| `POST /api/v1/recurring/schedules`       | `recurring:write`                      | adds a planned payment                                                                                 |
-| `PATCH /api/v1/recurring/schedules/{id}` | `recurring:write`                      | changes it                                                                                             |
-| `PATCH /api/v1/alerts/settings`          | `alerts:write`                         | changes which alerts are on, and from which amount                                                     |
-| `POST /api/v1/exchange-rates`            | `exchange-rates:write`                 | adds an exchange rate                                                                                  |
-| `PATCH /api/v1/exchange-rates/{id}`      | `exchange-rates:write`                 | changes it                                                                                             |
+| Route                                     | Scope                                  | Returns or does                                                                                        |
+| ----------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/accounts`                    | `accounts:read`                        | the accounts transactions belong to, archived ones included                                            |
+| `GET /api/v1/categories`                  | `transactions:read`                    | the categories, by name, with the nature set for each                                                  |
+| `GET /api/v1/tags`                        | `transactions:read`                    | the tags, newest first, one page at a time                                                             |
+| `GET /api/v1/transactions`                | `transactions:read`                    | transactions, newest first, one page at a time                                                         |
+| `GET /api/v1/budgets`                     | `budgets:read`                         | the budgets of the current month (UTC), with what is carried over and spent                            |
+| `GET /api/v1/net-worth`                   | `net-worth:read`                       | the net worth now in the base currency, and each account with its own amount                           |
+| `GET /api/v1/net-worth/history`           | `net-worth-history:read`               | the net worth each time it changed, newest first, one page at a time                                   |
+| `GET /api/v1/goals`                       | `goals:read`                           | the savings goals and their progress, newest first, one page at a time                                 |
+| `GET /api/v1/rules`                       | `rules:read`                           | the categorization rules, newest first, one page at a time. When several match, the oldest applies     |
+| `GET /api/v1/notes`                       | `notes:read`                           | the transactions with a note, or with one on a part, newest first, one page at a time                  |
+| `GET /api/v1/recurring`                   | `recurring:read`                       | the recurring payments of a month, found by the app or planned by hand, last first, one page at a time |
+| `GET /api/v1/recurring/schedules`         | `recurring:read`                       | the planned payments added by hand, newest first, one page at a time                                   |
+| `GET /api/v1/alerts`                      | `alerts:read`                          | the alerts of now, the most pressing first                                                             |
+| `GET /api/v1/alerts/settings`             | `alerts:read`                          | which alerts are on, and from which amount                                                             |
+| `GET /api/v1/exchange-rates`              | `exchange-rates:read`                  | the exchange rates you entered, the last added first, one page at a time                               |
+| `GET /api/v1/reports`                     | `reports:read`                         | what came in and went out over a period, in all and by category                                        |
+| `GET /api/v1/reports/monthly`             | `reports:read`                         | what came in and went out each month: the last 12 and this one                                         |
+| `GET /api/v1/reports/forecast`            | `reports:read`                         | the balance day by day: the last 90 days, then the 90 to come                                          |
+| `GET /api/v1/imports`                     | `imports:read`                         | the imports, from a file or a bank connection, newest first, one page at a time                        |
+| `GET /api/v1/bank-connections`            | `bank-connections:read`                | the bank connections, their state and last sync, newest first, one page at a time                      |
+| `GET /api/v1/statement-balances`          | `statement-balances:read`              | the last statement balance recorded for each account, one page at a time                               |
+| `GET /api/v1/receipts`                    | `receipts:read`                        | the receipts, without their files, newest first, one page at a time                                    |
+| `GET /api/v1/receipts/{id}/file`          | `receipts:read`                        | the file of a receipt, as a download                                                                   |
+| `POST /api/v1/accounts`                   | `accounts:write`                       | adds an account                                                                                        |
+| `PATCH /api/v1/accounts/{id}`             | `accounts:write`                       | changes its name, whether it is archived, or the net worth account it feeds                            |
+| `POST /api/v1/transactions`               | `transactions:write`                   | adds a transaction                                                                                     |
+| `PATCH /api/v1/transactions/{id}`         | `transactions:write`                   | changes its category, tags or note                                                                     |
+| `POST /api/v1/categories`                 | `categories:write`                     | adds a category                                                                                        |
+| `PATCH /api/v1/categories/{id}`           | `categories:write`                     | changes its name or its nature, and says how much follows                                              |
+| `POST /api/v1/tags`                       | `tags:write`                           | adds a tag                                                                                             |
+| `PATCH /api/v1/tags/{id}`                 | `tags:write`                           | changes its name or its color                                                                          |
+| `POST /api/v1/budgets`                    | `budgets:write`                        | adds a budget to a category that has none                                                              |
+| `PATCH /api/v1/budgets/{id}`              | `budgets:write`                        | changes its limit, or whether what is left is carried over                                             |
+| `POST /api/v1/net-worth/accounts`         | `net-worth:write`                      | adds an asset or a debt                                                                                |
+| `PATCH /api/v1/net-worth/accounts/{id}`   | `net-worth:write`                      | changes its name or its balance                                                                        |
+| `POST /api/v1/goals`                      | `goals:write`                          | adds a savings goal                                                                                    |
+| `PATCH /api/v1/goals/{id}`                | `goals:write`                          | changes its name, target, date, what is saved or the account it follows                                |
+| `POST /api/v1/rules`                      | `rules:write`                          | adds a categorization rule                                                                             |
+| `PATCH /api/v1/rules/{id}`                | `rules:write`                          | changes it, or turns it on or off                                                                      |
+| `POST /api/v1/rules/apply`                | `rules:write` and `transactions:write` | files past transactions by the rules                                                                   |
+| `PATCH /api/v1/recurring/{id}`            | `recurring:write`                      | marks a payment as paid, or ignores it                                                                 |
+| `POST /api/v1/recurring/schedules`        | `recurring:write`                      | adds a planned payment                                                                                 |
+| `PATCH /api/v1/recurring/schedules/{id}`  | `recurring:write`                      | changes it                                                                                             |
+| `PATCH /api/v1/alerts/settings`           | `alerts:write`                         | changes which alerts are on, and from which amount                                                     |
+| `POST /api/v1/exchange-rates`             | `exchange-rates:write`                 | adds an exchange rate                                                                                  |
+| `PATCH /api/v1/exchange-rates/{id}`       | `exchange-rates:write`                 | changes it                                                                                             |
+| `PATCH /api/v1/transactions/{id}/details` | `transaction-details:write`            | splits a transaction, sets its nature, links or unlinks a transfer                                     |
+| `POST /api/v1/transactions/{id}/receipts` | `receipts:write`                       | attaches a receipt to a transaction                                                                    |
+| `PATCH /api/v1/statement-balances/{id}`   | `statement-balances:write`             | records what a statement says an account holds                                                         |
 
 A token is given its scopes when it is created, under **Can read** and **Can
 change**. They cannot be changed afterwards: create another token. Every answer holds its content
@@ -189,6 +194,64 @@ others. Sent twice, it gives the same result.
 
 When one field is refused, none is changed. Of two changes at once, the last one
 stays.
+
+## Splitting a transaction, its nature and its transfer
+
+`PATCH /api/v1/transactions/{id}/details` changes the fields you name and keeps the others.
+Sent twice, it gives the same result. When one field is refused, none is changed.
+
+| Field               | Value                                                                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `splits`            | every part, 2 to 20 of them, replacing the ones it has with their notes. `[]` undoes the split                                                           |
+| `splits[].category` | the name of a category that exists                                                                                                                       |
+| `splits[].amount`   | as text, with the sign `GET` gives the amount of the transaction: `"-10.00"` for an expense. Not zero. The parts add up to that amount exactly, or `400` |
+| `splits[].note`     | optional. Up to 80 characters                                                                                                                            |
+| `nature`            | `income`, `spending`, `transfer`, `investment`, `refund`, `fee` or `uncategorized`. `null` goes back to the one of its category                          |
+| `transferPairId`    | the `id` of the other side of a transfer, or `null` to unlink both sides                                                                                 |
+
+The two sides of a transfer are in two accounts, one going out and the other coming in, with the
+same amount when the currency is the same. Two transactions that do not match answer `409`, and so
+does a side that is split, linked to another transaction, or the adjustment of a statement. An `id`
+that names no other transaction answers `400`. Splitting one side unlinks both.
+
+A transaction that a statement covers takes these changes, as in the app: none of them moves a
+balance.
+
+## Adding a receipt
+
+`POST /api/v1/transactions/{id}/receipts` attaches a file to a transaction. The body is the file
+itself, not JSON and not a form.
+
+| Header            | Value                                                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `Content-Type`    | required. `image/jpeg`, `image/png`, `image/webp`, `image/heic`, `application/pdf`, or `application/octet-stream` for any of them |
+| `File-Name`       | optional. The name to show, percent-encoded in UTF-8: `caf%C3%A9.pdf`                                                             |
+| `Idempotency-Key` | required: see [Sending again without adding twice](#sending-again-without-adding-twice)                                           |
+
+The answer is `201`, with the `id` of the receipt. The checks are the ones of the app: the format is
+read from the file, the data hidden in a picture is removed, and the same limits apply. A file that is no
+receipt answers `415`, a damaged one `400`, one that is too large `413`, and a transaction or an
+account with no room left `409`. Once the receipts of the
+member, however they were added, fill half of their room, a token adds no more: the rest is for the app. They are stored one at a time.
+
+## Recording a statement balance
+
+`PATCH /api/v1/statement-balances/{id}` records what a statement says an account holds. The `id`
+is the one of the account.
+
+| Field     | Value                                                                                                |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `date`    | the last day of the statement, `YYYY-MM-DD`. Not in the future, and not before the last one recorded |
+| `balance` | as text, in the currency of the account: `"1500.00"`                                                 |
+
+```json
+{ "data": { "id": "…", "compared": true } }
+```
+
+`compared` is `false` for the first statement of an account: it sets the starting balance, with
+nothing to compare. From the second one, the transactions have to add up to `balance`. When they do not,
+the answer is `409`, nothing is recorded, and the difference is shown only in the app, where the gap
+can be closed.
 
 ## Adding a category
 
@@ -499,13 +562,14 @@ An answer that is not data is `application/problem+json`
 | `404`  | no such route, or nothing with this `id`. Another member's answers the same. Also every route when the API is turned off                                                                                                                                                                                                                                                                                                                                                    |
 | `405`  | a method the route does not take. `Allow` lists the ones it does                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `409`  | this cannot be added or changed as it is, or what this key added was deleted. `detail` says which. Also a new category or tag once the member has 2,500, a new account past 500, archived ones included, a new net worth account past 500, removed ones included, a net worth balance past 20,000, a goal past 500, deleted ones included, a rule past 500, predefined ones included, a planned payment past 50, a payment marked past 250, and an exchange rate past 5,000 |
-| `415`  | the body is not sent as `application/json`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `413`  | the file is larger than a receipt can be                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `415`  | the body is not sent as `application/json`, or a file is not one a receipt can be                                                                                                                                                                                                                                                                                                                                                                                           |
 | `422`  | this `Idempotency-Key` was sent before with other fields, or on another route                                                                                                                                                                                                                                                                                                                                                                                               |
-| `429`  | too many requests, or too many changes in 24 hours. `Retry-After` gives the seconds to wait                                                                                                                                                                                                                                                                                                                                                                                 |
+| `429`  | too many requests, too many changes in 24 hours, or too many files in 15 minutes. `Retry-After` gives the seconds to wait                                                                                                                                                                                                                                                                                                                                                   |
 | `500`  | the server failed. Its log says why                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 A few requests are refused before the API sees them, and answer in plain text: a
-body over 16 KiB (`413`) or with no length (`411`), an address that cannot
+body over 16 KiB, or over the size of a receipt for a receipt (`413`), or with no length (`411`), an address that cannot
 be read (`400`), and a method other than `GET` sent like a web form (`403`).
 
 ## Limits
@@ -515,6 +579,7 @@ be read (`400`), and a method other than `GET` sent like a web form (`403`).
 | Requests in a minute      | 60 for one member                                                 | `BP_API_RATE_LIMIT_PER_MINUTE`                   |
 | Requests at the same time | 3 for one member                                                  | `BP_API_CONCURRENT_REQUESTS`                     |
 | Changes in 24 hours       | 200 for one member, counted from the first until a day has passed | `BP_API_WRITES_PER_DAY`                          |
+| Files in 15 minutes       | twice what one member can hold, in number and in size             | `BP_RECEIPTS_MEMBER_QUOTA_MB`, for the size      |
 | Active tokens             | 20 for one member                                                 | `BP_API_TOKENS_PER_MEMBER`                       |
 | Life of a token           | 1 to 365 days, 90 offered first. It always ends                   | `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKEN_MAX_DAYS` |
 | Name of a token           | 60 characters                                                     | none                                             |
@@ -522,7 +587,11 @@ be read (`400`), and a method other than `GET` sent like a web form (`403`).
 The person who runs the instance can change them, or turn the API off with
 `BP_API`: see [The API](../configuration.md#the-api).
 
-All the tokens of a member share the first three limits.
+All the tokens of a member share the first four limits.
+
+A split, a link, a receipt or a statement balance refused for what the account holds counts as a
+change too, or a token that only writes could guess an amount by trying. So does a file that is
+damaged or is no receipt.
 
 ## Tokens
 
@@ -552,7 +621,8 @@ new version, `/api/v2`.
 ## What it does not do
 
 - **Delete, or change what a transaction is.** Its date, label, amount and account
-  stay as added: delete it in the app, then add it again. Categories,
+  stay as added: delete it in the app, then add it again. Receipts and statement balances are removed
+  in the app, and so is the adjustment that closes a gap with a statement added there. Categories,
   tags, budgets, net worth accounts, goals, rules, planned payments and rates are deleted in the app too.
 - **Give a token more than it had.** An update of the app never adds a permission
   to a token that exists.

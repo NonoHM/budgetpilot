@@ -11,6 +11,9 @@ export const REAUTH_FIELDS = {
 	code: 'code'
 } as const;
 
+/** The code of the authenticator being set up in place of another, beside the two above (#1740). */
+export const NEW_TOTP_CODE_FIELD = 'newCode';
+
 /**
  * The ways a member can confirm access where one factor is enough, each with the field it posts. The
  * page offers the ones the account has, in this order. A further method (#193) adds its name here,

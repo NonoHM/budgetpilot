@@ -8,7 +8,7 @@ import { readDevice } from '$lib/domain/sessionDevice';
 
 /**
  * THE MEMBER'S OWN SECURITY ACTIVITY (#1192 C1), and the only code that writes or
- * reads the table, the two resets below apart.
+ * reads the table, the resets below apart.
  * A view for the member, not the audit record: the stdout log stays authoritative and sealed
  * (`docs/logging.md`), though a password change and a two-factor change still have no stdout event
  * of their own (#938, #1082), so for those two this row is the only trace. A closed kind, a time and
@@ -23,6 +23,7 @@ import { readDevice } from '$lib/domain/sessionDevice';
  * - `recovery_code_used`: `consumeRecoveryCode`, with the spend, at sign-in and at `disableTotp`.
  * - `password_reset_by_admin` / `password_reset_on_server`: `setTemporaryPassword`, with the reset;
  *   the second is stored with a count of 0 until `serverResets.ts` has put it in the log (#1792).
+ * - `two_factor_reset_on_server`: `resetTwoFactor` (#155), stored and logged the same way.
  * - the rest: the settings and forced-change actions, inside the change's transaction, and
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
@@ -35,10 +36,12 @@ export const SECURITY_EVENT_KINDS = [
 	'second_factor_failed',
 	'recovery_code_used',
 	'two_factor_enabled',
+	'two_factor_replaced',
 	'two_factor_disabled',
 	'password_changed',
 	'password_reset_by_admin',
 	'password_reset_on_server',
+	'two_factor_reset_on_server',
 	'session_ended',
 	'other_sessions_ended',
 	'access_token_created',
@@ -67,14 +70,19 @@ function retentionCutoff(now: Date): Date {
 
 /**
  * One row, written inside the caller's transaction so the row exists exactly when the change does.
- * A reset by somebody else has its own writer, `setTemporaryPassword`, which keeps no origin.
+ * A reset by somebody else has its own writer (`setTemporaryPassword`, `resetTwoFactor`), which keeps
+ * no origin.
  */
 export async function recordSecurityEvent(
 	tx: TransactionClient,
 	userId: string,
 	kind: Exclude<
 		SecurityEventKind,
-		FailedSignInKind | 'password_reset_by_admin' | 'password_reset_on_server' | 'api_write'
+		| FailedSignInKind
+		| 'password_reset_by_admin'
+		| 'password_reset_on_server'
+		| 'two_factor_reset_on_server'
+		| 'api_write'
 	>,
 	origin: RequestOrigin | null
 ): Promise<void> {
@@ -152,7 +160,8 @@ const FAILED_KINDS: FailedSignInKind[] = ['sign_in_failed', 'second_factor_faile
  * Counts one change made through the API (#1731), or says how many seconds until the next one is
  * allowed. One row holds a day of them, from the first: it is what the member sees, and the limit
  * `BP_API_WRITES_PER_DAY`, whatever the number of tokens. In the database, so a restart gives
- * nothing back, and in the change's own transaction, so what is refused is not counted.
+ * nothing back, and in the change's own transaction, so what is refused is not counted, except where
+ * a refusal tells something about an amount (`countBefore`, #1802).
  *
  * The caller holds the member's row (`lockMember`), or two at once would both read the last place.
  */

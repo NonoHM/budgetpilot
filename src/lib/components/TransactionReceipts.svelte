@@ -5,12 +5,15 @@
 	import { resolve } from '$app/paths';
 	import { RECEIPT_FORMATS, isPreviewable } from '$lib/domain/receipts/file';
 	import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
+	import { readBrowserCookie } from '$lib/domain/browserCookie';
+	import { PHOTO_WEIGHT_COOKIE, makesPhotosLighter } from '$lib/domain/receipts/photoFormats';
 	import { receiptRefusalLabel } from '$lib/i18n/receiptLabel';
 	import * as m from '$lib/paraglide/messages';
 	import { fileSizeText } from '$lib/i18n/fileSize';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { portal } from '$lib/portal';
 	import { pressable } from '$lib/press';
+	import { lighterPhoto } from '$lib/receipts/photo';
 	import type { ReceiptItem } from '$lib/server/receipts/service';
 	import { pressSurface, pressTransition, transitionHover } from '$lib/styles';
 	import AlertBanner from './AlertBanner.svelte';
@@ -109,8 +112,11 @@
 			return;
 		}
 		sending += chosen.length;
-		for (const file of chosen) {
+		const lighter = makesPhotosLighter(readBrowserCookie(document.cookie, PHOTO_WEIGHT_COOKIE));
+		for (const original of chosen) {
 			let refusal: string | null;
+			// Before the limit: a photo over it may well be under once lighter.
+			const file = lighter ? await lighterPhoto(original) : original;
 			if (file.size > maxBytes) {
 				refusal = receiptRefusalLabel('too-large', maxMegabytes);
 			} else {

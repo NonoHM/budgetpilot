@@ -36,6 +36,10 @@ describe('chromeFor', () => {
 		expect(chrome).not.toBe('none');
 	});
 
+	it('leaves the required two-factor setup with no chrome at all', () => {
+		expect(chromeFor('/two-factor-setup')).toBe('none');
+	});
+
 	it('leaves the forced password change with no chrome at all', () => {
 		expect.assertions(1);
 
