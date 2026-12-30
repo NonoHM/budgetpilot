@@ -216,6 +216,7 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	}
 	await toggle(creation, m.api_scope_write_label, m.api_scope_transactions);
 	await expect(write).toBeChecked();
+	await toggle(creation, m.api_scope_write_label, m.api_scope_receipts);
 	// Folds it: what is ticked stays named on its row, and is still sent.
 	await unfold(creation, m.api_scope_label);
 	// The reads of 1.6 are ticked. A later one is the member's own choice (#1799).
@@ -253,6 +254,7 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	await expect(shown.locator('code')).toHaveCount(1);
 	await shown.getByRole('button', { name: m.api_done() }).click();
 	const row = page.getByRole('listitem').filter({ hasText: name });
+	await expect(row).toContainText(m.api_scope_receipts().toLowerCase());
 	await expect(row).toContainText(m.api_writes({ what: m.api_scope_transactions().toLowerCase() }));
 	await expect(row).not.toContainText(m.api_reads({ what: '' }).trim());
 
@@ -276,7 +278,23 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	const changed = await request.patch(`${url}/${id}`, { headers, data: { note: 'Two baguettes' } });
 	expect(changed.status(), await changed.text()).toBe(200);
 
+	// A file goes past the 16 KiB of every other body, and only with a token (#1802).
+	const file = {
+		'Content-Type': 'application/pdf',
+		'File-Name': 'caf%C3%A9.pdf',
+		'Idempotency-Key': 'e2e-receipt-1'
+	};
+	const bytes = Buffer.from(`%PDF-1.4\n%${'x'.repeat(60_000)}\n%%EOF\n`);
+	const attached = await request.post(`${url}/${id}/receipts`, {
+		headers: { ...headers, ...file },
+		data: bytes
+	});
+	expect(attached.status(), await attached.text()).toBe(201);
+	const refused = await request.post(`${url}/${id}/receipts`, { headers: file, data: bytes });
+	expect([refused.status(), refused.headers()['connection']]).toEqual([401, 'close']);
+
 	await page.goto(`/transactions?selected=${id}`);
+	await expect(page.getByText('café.pdf').filter({ visible: true }).first()).toBeVisible();
 	await expect(page.getByText(data.label).filter({ visible: true }).first()).toBeVisible();
 	await page
 		.getByRole('button', { name: m.transactions_traceability_heading() })
@@ -288,7 +306,7 @@ test('a token allowed to change transactions adds one, files it, and leaves a tr
 	await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible();
 
 	await page.goto('/settings?view=account');
-	await expect(page.getByText(m.settings_activity_api_write_many({ count: 2 }))).toBeVisible();
+	await expect(page.getByText(m.settings_activity_api_write_many({ count: 3 }))).toBeVisible();
 
 	// The specs share one database, and others count what is unfiled and untagged.
 	const db = openSqlite('e2e/.data/test.db');

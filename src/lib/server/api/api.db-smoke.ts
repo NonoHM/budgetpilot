@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +24,12 @@ import { readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { join as bytesOf, ascii, jpeg, pdf, PLANTED } from '$lib/domain/receipts/fixtures.testing';
 import { attachReceipt, readReceipt } from '$lib/server/receipts/service';
 import { lockMember } from '$lib/server/receipts/removals';
+import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
+import { clearSplits, replaceSplits, replaceSplitsWithin } from '$lib/server/transactions/splits';
+import {
+	confirmTransferPair,
+	confirmTransferPairWithin
+} from '$lib/server/transactions/transferPairs';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
@@ -86,6 +92,10 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/categories/[id]': () => import('../../../routes/api/v1/categories/[id]/+server'),
 	'/api/v1/transactions': () => import('../../../routes/api/v1/transactions/+server'),
 	'/api/v1/transactions/[id]': () => import('../../../routes/api/v1/transactions/[id]/+server'),
+	'/api/v1/transactions/[id]/details': () =>
+		import('../../../routes/api/v1/transactions/[id]/details/+server'),
+	'/api/v1/transactions/[id]/receipts': () =>
+		import('../../../routes/api/v1/transactions/[id]/receipts/+server'),
 	'/api/v1/budgets': () => import('../../../routes/api/v1/budgets/+server'),
 	'/api/v1/budgets/[id]': () => import('../../../routes/api/v1/budgets/[id]/+server'),
 	'/api/v1/net-worth': () => import('../../../routes/api/v1/net-worth/+server'),
@@ -116,13 +126,15 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/imports': () => import('../../../routes/api/v1/imports/+server'),
 	'/api/v1/bank-connections': () => import('../../../routes/api/v1/bank-connections/+server'),
 	'/api/v1/statement-balances': () => import('../../../routes/api/v1/statement-balances/+server'),
+	'/api/v1/statement-balances/[id]': () =>
+		import('../../../routes/api/v1/statement-balances/[id]/+server'),
 	'/api/v1/receipts': () => import('../../../routes/api/v1/receipts/+server'),
 	'/api/v1/receipts/[id]/file': () => import('../../../routes/api/v1/receipts/[id]/file/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
 const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
 const WRITES = ALL_ROUTES.flatMap((route) =>
-	API_METHODS.filter((method) => operationOf(route, method)?.body).map(
+	API_METHODS.filter((method) => method !== 'GET' && operationOf(route, method)).map(
 		(method) => [method, route] as const
 	)
 );
@@ -1811,6 +1823,8 @@ describe('writing', () => {
 					where: { transaction: { userId } },
 					orderBy: { id: 'asc' }
 				}),
+				prisma.receipt.findMany({ where: { transaction: { userId } }, orderBy: { id: 'asc' } }),
+				prisma.receiptFileRemoval.findMany({ where: { userId }, orderBy: { fileId: 'asc' } }),
 				prisma.apiCreation.findMany({ where: { userId }, orderBy: { id: 'asc' } }),
 				prisma.securityEvent.findMany({
 					where: { userId, kind: 'api_write' },
@@ -1852,7 +1866,8 @@ describe('writing', () => {
 		rules: 8,
 		recurring: 9,
 		alerts: 0,
-		'exchange-rates': 10
+		'exchange-rates': 10,
+		'statement-balances': 0
 	};
 	it.each(WRITES)(
 		'%s %s takes its own scopes and refuses all the others',
@@ -4116,6 +4131,558 @@ describe('writing', () => {
 				await choose(token, { weeklyDigest: false });
 				expect(await read()).toMatchObject({ consentExpiry: true, weeklyDigest: false });
 			});
+		});
+	});
+
+	describe('splits, natures, transfers, receipts and statements', () => {
+		const DETAILS = '/api/v1/transactions/[id]/details';
+		const RECEIPTS = '/api/v1/transactions/[id]/receipts';
+		const STATEMENTS = '/api/v1/statement-balances/[id]';
+		const details = (token: string, id: string, body: unknown, rest: Partial<Sent> = {}) =>
+			patch(token, id, body, {
+				path: DETAILS.replace('[id]', encodeURIComponent(id)),
+				routeId: DETAILS,
+				...rest
+			});
+		const state = (token: string, id: string, body: unknown, rest: Partial<Sent> = {}) =>
+			patch(token, id, body, {
+				path: STATEMENTS.replace('[id]', encodeURIComponent(id)),
+				routeId: STATEMENTS,
+				...rest
+			});
+		const attach = (
+			token: string,
+			id: string,
+			bytes: Uint8Array,
+			{ headers, ...rest }: Partial<Sent> = {},
+			key: string | null = `file-${(keys += 1)}`
+		) =>
+			send({
+				path: RECEIPTS.replace('[id]', encodeURIComponent(id)),
+				routeId: RECEIPTS,
+				params: { id },
+				method: 'POST',
+				headers: {
+					'content-type': 'application/octet-stream',
+					...bearer(token),
+					...(key === null ? {} : { 'idempotency-key': key }),
+					...headers
+				},
+				body: bytes as BodyInit,
+				...rest
+			});
+		/** Everything but the day's count, which a refused try adds to on purpose. */
+		const uncounted = async (userId: string) => {
+			const all = JSON.parse(await everything(userId)) as unknown[];
+			return JSON.stringify(all.slice(0, -1));
+		};
+		const wood = (who: Member) => `${who.mark} food`;
+		const halves = (who: Member) => [
+			{ category: wood(who), amount: '-10.00', note: 'bread' },
+			{ category: wood(who), amount: '-2.50' }
+		];
+		/** The other side of the 12.50 that left: the same amount, in another account. */
+		const arrival = async (who: Member, amountCents = 1250n) => {
+			const account = await prisma.account.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: who.id,
+					name: `${who.mark} ${crypto.randomUUID()}`,
+					source: 'import'
+				}
+			});
+			const { id } = await prisma.transaction.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: who.id,
+					accountId: account.id,
+					categoryId: who.ids[1],
+					date: now,
+					label: `${who.mark} arrival`,
+					amountCents,
+					type: 'income',
+					source: 'csv'
+				}
+			});
+			return id;
+		};
+		const pairOf = async (id: string) =>
+			(await prisma.transaction.findUniqueOrThrow({ where: { id } })).transferPairId;
+
+		it('splits a transaction as the list then shows it, replaces the parts, and undoes them', async () => {
+			const e = await member('Rowan');
+			const id = e.ids[2];
+			expect((await details(e.token, id, { splits: halves(e) })).body).toEqual({ data: { id } });
+			expect((await listed(e, id)).splits).toMatchObject([
+				{ category: wood(e), amount: '-10.00' },
+				{ category: wood(e), amount: '-2.50' }
+			]);
+			// Sent again, as it is.
+			expect((await details(e.token, id, { splits: halves(e) })).status).toBe(200);
+			expect(await prisma.transactionSplit.count({ where: { transactionId: id } })).toBe(2);
+			// What the list gives can be sent back.
+			const { splits } = await listed(e, id);
+			const given = splits.map(({ category, amount }: Record<string, string>) => ({ category, amount })); // prettier-ignore
+			expect((await details(e.token, id, { splits: given })).status).toBe(200);
+			expect((await details(e.token, id, { splits: [] })).status).toBe(200);
+			expect((await listed(e, id)).splits).toEqual([]);
+			expect((await details(e.token, id, { splits: [] })).status).toBe(200);
+		});
+
+		it('takes the parts of an imported expense with the sign it shows, not the one it stores', async () => {
+			const e = await member('Sorrel');
+			const id = e.ids[2];
+			await prisma.transaction.update({ where: { id }, data: { amountCents: 1250n } });
+			expect((await listed(e, id)).amount).toBe('-12.50');
+			expect((await details(e.token, id, { splits: halves(e) })).status).toBe(200);
+			expect(
+				(await prisma.transactionSplit.findMany({ where: { transactionId: id }, orderBy: { position: 'asc' } })).map(({ amountCents }) => Number(amountCents)) // prettier-ignore
+			).toEqual([1000, 250]);
+			expect((await listed(e, id)).splits[0].amount).toBe('-10.00');
+			const positive = halves(e).map((part) => ({ ...part, amount: part.amount.slice(1) }));
+			expect((await details(e.token, id, { splits: positive })).status).toBe(400);
+		});
+
+		it('reads the parts at the precision the transaction is stored with', async () => {
+			const e = await member('Tamarind');
+			await prisma.transaction.update({
+				where: { id: e.ids[2] },
+				data: { currency: 'JPY', exponent: 0, amountCents: -1250n }
+			});
+			const parts = (amounts: string[]) => amounts.map((amount) => ({ category: wood(e), amount }));
+			expect((await details(e.token, e.ids[2], { splits: parts(['-1000', '-250']) })).status).toBe(
+				200
+			);
+			const answer = await details(e.token, e.ids[2], { splits: parts(['-1000.5', '-249.5']) });
+			expect([answer.status, answer.body.detail]).toEqual([
+				400,
+				expect.stringContaining('splits.0.amount')
+			]);
+		});
+
+		it('refuses what it does not take, writes nothing, and never says the amount', async () => {
+			const e = await member('Teak');
+			const id = e.ids[2];
+			const before = await uncounted(e.id);
+			const [one, two] = halves(e);
+			for (const [body, says] of [
+				[{}, 'Name at least one'],
+				[{ splits: [one] }, 'parts'],
+				[{ splits: Array(21).fill(one) }, 'splits'],
+				[{ splits: [one, { ...two, amount: '-2.49' }] }, 'add up'],
+				[{ splits: [one, { ...two, amount: '-2.51' }] }, 'add up'],
+				[
+					{
+						splits: [
+							{ ...one, amount: '-15.00' },
+							{ ...two, amount: '2.50' }
+						]
+					},
+					'splits.1.amount'
+				],
+				[
+					{
+						splits: [
+							{ ...one, amount: '-12.50' },
+							{ ...two, amount: '0' }
+						]
+					},
+					'splits.1.amount'
+				],
+				[{ splits: [{ ...one, amount: '-10.001' }, two] }, 'splits.0.amount'],
+				[{ splits: [{ ...one, amount: '-1e1' }, two] }, 'splits.0.amount'],
+				[{ splits: [one, { ...two, category: 'Nowhere' }] }, 'splits.1.category'],
+				[{ splits: [one, { ...two, category: `${d.mark} food` }] }, 'splits.1.category'],
+				[{ splits: [one, { ...two, category: UNCLASSIFIED_CATEGORY }] }, 'splits.1.category'],
+				[{ splits: [one, { ...two, note: 'n'.repeat(81) }] }, 'splits.1.note'],
+				[{ splits: [one, { ...two, categoryId: e.ids[1] }] }, 'categoryId'],
+				[{ nature: 'Gift' }, 'nature'],
+				[{ nature: 'investment', userId: d.id }, 'userId'],
+				[{ nature: 'investment', amount: '-1' }, 'amount'],
+				[{ splits: halves(e), transferPairId: 'x' }, 'transferPairId'],
+				[{ transferPairId: id }, 'itself'],
+				[{ transferPairId: 'nothing' }, 'no transaction'],
+				[{ transferPairId: ' ' }, 'no transaction'],
+				[{ transferPairId: '' }, 'no transaction'],
+				[{ nature: 'investment', transferPairId: d.ids[2] }, 'no transaction'],
+				[{ splits: [], nature: 'investment', transferPairId: e.ids[3] }, 'same account']
+			] as const) {
+				const answer = await details(e.token, id, body);
+				expect(answer.status, JSON.stringify(body)).toBeGreaterThanOrEqual(400);
+				expect(answer.status, JSON.stringify(body)).toBeLessThan(500);
+				expect(answer.body.detail, JSON.stringify(body)).toContain(says);
+				expect(answer.text.replace('such as -12.50', '')).not.toMatch(/12[.,]?50/);
+			}
+			expect(await uncounted(e.id)).toBe(before);
+		});
+
+		it('sets the nature, and null goes back to the one of the category', async () => {
+			const e = await member('Thuja');
+			const id = e.ids[2];
+			const automatic = (await listed(e, id)).nature;
+			const other = automatic === 'investment' ? 'transfer' : 'investment';
+			expect((await details(e.token, id, { nature: other })).status).toBe(200);
+			expect((await listed(e, id)).nature).toBe(other);
+			expect((await details(e.token, id, { nature: null })).status).toBe(200);
+			expect((await listed(e, id)).nature).toBe(automatic);
+		});
+
+		it('links the two sides of a transfer, again without harm, and unlinks both', async () => {
+			const e = await member('Tulip');
+			const id = e.ids[2];
+			const other = await arrival(e);
+			for (const [from, to] of [
+				[id, other],
+				[id, other],
+				[other, id]
+			]) {
+				expect((await details(e.token, from, { transferPairId: to })).status).toBe(200);
+				expect([await pairOf(id), await pairOf(other)]).toEqual([other, id]);
+			}
+			// Another one is refused while it is linked, from either side.
+			const third = await arrival(e);
+			expect((await details(e.token, id, { transferPairId: third })).status).toBe(409);
+			expect((await details(e.token, third, { transferPairId: id })).status).toBe(409);
+			expect([await pairOf(id), await pairOf(other), await pairOf(third)]).toEqual([
+				other,
+				id,
+				null
+			]);
+			for (let twice = 0; twice < 2; twice += 1) {
+				expect((await details(e.token, other, { transferPairId: null })).status).toBe(200);
+				expect([await pairOf(id), await pairOf(other)]).toEqual([null, null]);
+			}
+			const unequal = await arrival(e, 1249n);
+			expect((await details(e.token, id, { transferPairId: unequal })).status).toBe(409);
+		});
+
+		it('unlinks both sides when one is split, and links one whose split it undoes', async () => {
+			const e = await member('Upas');
+			const id = e.ids[2];
+			const other = await arrival(e);
+			await details(e.token, id, { transferPairId: other });
+			expect((await details(e.token, id, { splits: halves(e) })).status).toBe(200);
+			expect([await pairOf(id), await pairOf(other)]).toEqual([null, null]);
+			expect((await details(e.token, id, { transferPairId: other })).status).toBe(409);
+			expect((await details(e.token, id, { splits: [], transferPairId: other })).status).toBe(200);
+			expect([await pairOf(id), await pairOf(other)]).toEqual([other, id]);
+			expect((await details(e.token, id, { splits: halves(e), transferPairId: null })).status).toBe(
+				200
+			);
+			expect([await pairOf(id), await pairOf(other)]).toEqual([null, null]);
+		});
+
+		it('keeps the parts equal to the transaction, and one link per row, when the page writes at once', async () => {
+			const e = await member('Viburnum');
+			const id = e.ids[2];
+			const others = [await arrival(e), await arrival(e)];
+			const parts = (first: number) =>
+				[first, 1250 - first].map((cents) => ({
+					category: wood(e),
+					amount: (-cents / 100).toFixed(2)
+				}));
+			const statuses = new Set<number>();
+			for (let round = 0; round < 6; round += 1) {
+				const answers = await Promise.all([
+					details(e.token, id, { splits: parts(100 + round) }),
+					details(e.token, id, { splits: parts(700 + round) }),
+					details(e.token, others[0], { transferPairId: id }),
+					// The page retries nothing: a write it loses is no failure of the data.
+					replaceSplits(e.id, id, [
+						{ categoryId: e.ids[1], amountCents: -300 },
+						{ categoryId: e.ids[1], amountCents: -950 }
+					]).catch(() => null),
+					confirmTransferPair(e.id, id, others[1]).catch(() => null),
+					clearSplits(e.id, id).catch(() => null)
+				]);
+				for (const answer of answers.slice(0, 3) as Awaited<ReturnType<typeof details>>[]) {
+					expect(answer.status, answer.text).toBeLessThan(500);
+					statuses.add(answer.status);
+				}
+				const kept = await prisma.transactionSplit.findMany({ where: { transactionId: id } });
+				const sum = kept.reduce((total, { amountCents }) => total + Number(amountCents), 0);
+				expect(kept.length === 0 ? -1250 : sum).toBe(-1250);
+				const pair = await pairOf(id);
+				if (pair) {
+					expect(kept).toHaveLength(0);
+					expect(await pairOf(pair)).toBe(id);
+				}
+				for (const other of others) if (other !== pair) expect(await pairOf(other)).toBeNull();
+			}
+			expect(statuses.has(200)).toBe(true);
+		});
+
+		it.each(['a split', 'a link'])(
+			'sees %s the page commits while a link waits for the row',
+			async (what) => {
+				const e = await member('Walnut');
+				const id = e.ids[2];
+				const [mine, theirs] = [await arrival(e), await arrival(e)];
+				let linking: ReturnType<typeof details> | undefined;
+				await prisma.$transaction(async (tx) => {
+					if (what === 'a split') {
+						await replaceSplitsWithin(tx, e.id, id, [
+							{ categoryId: e.ids[1], amountCents: -300 },
+							{ categoryId: e.ids[1], amountCents: -950 }
+						]);
+					} else {
+						expect(await confirmTransferPairWithin(tx, e.id, id, theirs)).toEqual({ ok: true });
+					}
+					linking = details(e.token, id, { transferPairId: mine });
+					await new Promise((resolve) => setTimeout(resolve, 400));
+				});
+				expect((await linking!).status).toBe(409);
+				expect(await pairOf(mine)).toBeNull();
+				expect(await pairOf(id)).toBe(what === 'a split' ? null : theirs);
+			}
+		);
+
+		it('links no statement adjustment as the side of a transfer', async () => {
+			const e = await member('Wahoo');
+			const adjustment = await arrival(e);
+			await prisma.transaction.update({
+				where: { id: adjustment },
+				data: { source: 'adjustment' }
+			});
+			for (const [id, transferPairId] of [
+				[e.ids[2], adjustment],
+				[adjustment, e.ids[2]]
+			]) {
+				const answer = await details(e.token, id, { transferPairId });
+				expect([answer.status, answer.text]).toEqual([409, expect.stringContaining('adjustment')]);
+			}
+			expect(await pairOf(adjustment)).toBeNull();
+		});
+
+		it('leaves half the room for receipts to the page', async () => {
+			const e = await member('Waratah');
+			process.env.BP_RECEIPTS_MEMBER_QUOTA_MB = '100';
+			try {
+				const kept = await attach(e.token, e.ids[2], pdf());
+				await prisma.receipt.update({
+					where: { id: kept.body.data.id },
+					data: { sizeBytes: 50_000_000 - pdf().length + 1 }
+				});
+				expect((await attach(e.token, e.ids[2], pdf())).status).toBe(409);
+				const file = { name: 'a.pdf', bytes: pdf() };
+				expect(await attachReceipt(e.id, e.ids[2], file)).toMatchObject({ ok: true });
+			} finally {
+				delete process.env.BP_RECEIPTS_MEMBER_QUOTA_MB;
+			}
+		});
+
+		it('attaches a file as the page does: cleaned, named, listed, once for its key', async () => {
+			const e = await member('Willowherb');
+			const id = e.ids[3];
+			const named = { headers: { 'content-type': 'image/jpeg', 'file-name': 're%C3%A7u.png' } };
+			const [first, ...again] = await Promise.all(
+				Array.from({ length: 4 }, () => attach(e.token, id, jpeg(), named, 'ticket'))
+			);
+			expect(first.status, first.text).toBe(201);
+			for (const answer of again) expect(answer.body).toEqual(first.body);
+			const rows = await prisma.receipt.findMany({ where: { transactionId: id } });
+			expect(rows).toMatchObject([{ id: first.body.data.id, fileName: 'reçu.jpg' }]);
+			const { body } = await get(e, '/api/v1/receipts');
+			expect(body.data[0]).toMatchObject({ transactionId: id, mediaType: 'image/jpeg' });
+			const stored = await readReceipt(e.id, rows[0].id);
+			expect(stored!.file!.size).toBeLessThan(jpeg().length);
+			// Nothing waits to be removed: no other file was written.
+			expect(await prisma.receiptFileRemoval.count({ where: { userId: e.id } })).toBe(0);
+			expect(await counted(e.id)).toEqual([1]);
+			expect(lines.filter((line) => JSON.stringify(line).includes('attach_receipt'))).toHaveLength(1); // prettier-ignore
+
+			// The same key for another file, name or transaction is another request.
+			expect((await attach(e.token, id, pdf(), named, 'ticket')).status).toBe(422);
+			expect((await attach(e.token, id, jpeg(), {}, 'ticket')).status).toBe(422);
+			expect((await attach(e.token, e.ids[2], jpeg(), named, 'ticket')).status).toBe(422);
+			expect(await prisma.receipt.count({ where: { transactionId: id } })).toBe(1);
+
+			await prisma.receipt.delete({ where: { id: rows[0].id } });
+			expect((await attach(e.token, id, jpeg(), named, 'ticket')).status).toBe(409);
+		});
+
+		it('keeps the key of a receipt as long as it exists', async () => {
+			const e = await member('Wisteria');
+			const first = await attach(e.token, e.ids[2], pdf(), {}, 'old');
+			await prisma.apiCreation.updateMany({
+				where: { userId: e.id },
+				data: { createdAt: new Date(now.getTime() - 31 * 86_400_000) }
+			});
+			expect((await post(e.token, row)).status).toBe(201);
+			expect((await attach(e.token, e.ids[2], pdf(), {}, 'old')).body).toEqual(first.body);
+		});
+
+		it('refuses a file the page refuses, and leaves none on the disk', async () => {
+			const e = await member('Yucca');
+			const id = e.ids[2];
+			const before = await uncounted(e.id);
+			const folder = () => readdirSync(receiptsRoot, { recursive: true }).length;
+			const files = folder();
+			for (const [bytes, status, options] of [
+				[new Uint8Array(), 400],
+				[ascii('<svg onload="alert(1)"/>'), 415],
+				[ascii('%PDF-1.7 cut'), 400],
+				[jpeg().slice(0, 30), 400],
+				[pdf(), 415, { headers: { 'content-type': 'application/json' } }],
+				[pdf(), 415, { headers: { 'content-type': 'image/svg+xml' } }],
+				[pdf(), 400, { headers: { 'file-name': '%E9' } }],
+				[pdf(), 400, { headers: { 'file-name': 'caf\u00e9.pdf' } }]
+			] as [Uint8Array, number, Partial<Sent>?][]) {
+				const answer = await attach(e.token, id, bytes, options);
+				expect(answer.status, answer.text).toBe(status);
+			}
+			expect((await attach(e.token, id, pdf(), {}, null)).status).toBe(400);
+			process.env.BP_RECEIPT_MAX_MB = '1';
+			const large = bytesOf(pdf(), new Uint8Array(1_000_000), ascii('%%EOF'));
+			expect((await attach(e.token, id, large)).status).toBe(413);
+			delete process.env.BP_RECEIPT_MAX_MB;
+			expect(await uncounted(e.id)).toBe(before);
+
+			for (let more = 1; more < MAX_RECEIPTS_PER_TRANSACTION; more += 1) {
+				expect((await attach(e.token, id, pdf())).status).toBe(201);
+			}
+			expect((await attach(e.token, id, pdf())).status).toBe(409);
+			expect(folder()).toBe(files + MAX_RECEIPTS_PER_TRANSACTION - 1);
+		});
+
+		it('names a file by its last part only, whatever path the header holds', async () => {
+			const e = await member('Zelkova');
+			const answer = await attach(e.token, e.ids[2], pdf(), {
+				headers: { 'file-name': '..%2F..%2Fetc%2Fpass%0D%0Awd%E2%80%AE.exe' }
+			});
+			const kept = await prisma.receipt.findUniqueOrThrow({ where: { id: answer.body.data.id } });
+			expect(kept.fileName).toBe('passwd.exe.pdf');
+		});
+
+		it('records a first statement, then one that agrees, and refuses one that does not', async () => {
+			const e = await member('Zinnia');
+			const account = await prisma.account.create({
+				data: { ...DEFAULT_DENOMINATION, userId: e.id, name: 'Zinnia joint', source: 'import' }
+			});
+			const spend = (date: string, amountCents: bigint) =>
+				prisma.transaction.create({
+					data: {
+						...DEFAULT_DENOMINATION,
+						userId: e.id,
+						accountId: account.id,
+						categoryId: e.ids[1],
+						date: new Date(`${date}T00:00:00.000Z`),
+						label: 'Zinnia shop',
+						amountCents,
+						type: 'expense',
+						source: 'csv'
+					}
+				});
+			await spend('2026-01-10', 1000n);
+			const first = await state(e.token, account.id, { date: '2026-01-31', balance: '90.00' });
+			expect(first.body).toEqual({ data: { id: account.id, compared: false } });
+			expect(await prisma.account.findUniqueOrThrow({ where: { id: account.id } })).toMatchObject({
+				openingBalanceCents: 10_000,
+				statementBalanceCents: 9_000
+			});
+
+			await spend('2026-02-10', 500n);
+			const before = await uncounted(e.id);
+			const count = Number((await counted(e.id))[0]);
+			const gap = await state(e.token, account.id, { date: '2026-02-28', balance: '84.99' });
+			expect(gap.status).toBe(409);
+			expect(gap.text).not.toMatch(/0[.,]01|85/);
+			const refusals: [unknown, number][] = [
+				[{ date: '2026-01-30', balance: '90.00' }, 409],
+				[{ date: '2026-02-28', balance: '85.001' }, 400],
+				[{ date: '2026-02-30', balance: '85.00' }, 400],
+				[{ date: '9998-01-01', balance: '85.00' }, 400],
+				[{ date: '2026-02-28' }, 400],
+				[{ date: '2026-02-28', balance: '85.00', adjust: true }, 400]
+			];
+			for (const [body, status] of refusals) {
+				expect((await state(e.token, account.id, body)).status, JSON.stringify(body)).toBe(status);
+			}
+			expect(await uncounted(e.id)).toBe(before);
+			// Each guess of the balance or of the day costs a change; a body that is none does not.
+			expect(await counted(e.id)).toEqual([count + 4]);
+
+			for (let twice = 0; twice < 2; twice += 1) {
+				const answer = await state(e.token, account.id, { date: '2026-02-28', balance: '85.00' });
+				expect(answer.body).toEqual({ data: { id: account.id, compared: true } });
+			}
+		});
+
+		it("answers another member's like ones that do not exist, and changes neither", async () => {
+			const e = await member('Acacia');
+			const [mine, theirs] = [await uncounted(e.id), await everything(d.id)];
+			for (const request of [
+				(id: string) => details(e.token, id, { nature: 'investment' }),
+				(id: string) => details(e.token, id, { splits: halves(d) }),
+				(id: string) => details(e.token, id, { splits: [], transferPairId: null }),
+				(id: string) => details(e.token, id, { transferPairId: e.ids[2] }),
+				(id: string) => attach(e.token, id, pdf()),
+				(id: string) =>
+					state(e.token, id === d.ids[2] ? d.accountId : id, { date: today, balance: '1' })
+			]) {
+				lines.length = 0;
+				const other = await request(d.ids[2]);
+				expect(logged()).toContain('authz_fail');
+				const none = await request('cnothingofthekind00000000');
+				expect([other.status, other.text]).toEqual([404, none.text]);
+				expect((await request(' ')).status).toBe(404);
+			}
+			expect(await uncounted(e.id)).toBe(mine);
+			expect(await everything(d.id)).toBe(theirs);
+		});
+
+		it('counts every try in the day, refused ones too, before a file is written', async () => {
+			const e = await member('Banksia');
+			process.env.BP_API_WRITES_PER_DAY = '3';
+			const wrong = { splits: [halves(e)[0], { ...halves(e)[1], amount: '-2.49' }] };
+			expect((await details(e.token, e.ids[2], wrong)).status).toBe(400);
+			expect((await state(e.token, e.accountId, { date: today, balance: '1' })).status).toBe(409);
+			expect((await attach(e.token, e.ids[2], ascii('no file'), {}, 'b')).status).toBe(415);
+			expect(await counted(e.id)).toEqual([3]);
+			const before = await everything(e.id);
+			expect((await details(e.token, e.ids[2], wrong)).status).toBe(429);
+			expect((await details(e.token, e.ids[2], { nature: 'investment' })).status).toBe(429);
+			expect((await state(e.token, e.accountId, { date: today, balance: '1' })).status).toBe(429);
+			expect((await attach(e.token, e.ids[2], pdf())).status).toBe(429);
+			expect(await everything(e.id)).toBe(before);
+		});
+
+		it('writes nothing for a token revoked meanwhile, and names the token in the log', async () => {
+			const e = await member('Cassia');
+			const before = await everything(e.id);
+			const requests = [
+				(token: string, rest: Partial<Sent>) =>
+					details(token, e.ids[2], { nature: 'investment' }, rest),
+				(token: string, rest: Partial<Sent>) => attach(token, e.ids[2], pdf(), rest),
+				(token: string, rest: Partial<Sent>) =>
+					state(token, e.accountId, { date: today, balance: '1' }, rest)
+			];
+			for (const request of requests) {
+				const { id, token } = await mint(e.id);
+				const answer = await request(token, {
+					meanwhile: () => revokeAccessToken(e.id, id, null)
+				});
+				expect(answer.status).toBe(401);
+			}
+			expect(await everything(e.id)).toBe(before);
+
+			await prisma.account.update({
+				where: { id: e.accountId },
+				data: {
+					openingDate: null,
+					openingBalanceCents: null,
+					statementDate: null,
+					statementBalanceCents: null
+				}
+			});
+			lines.length = 0;
+			const { id, token } = await mint(e.id);
+			for (const request of requests) expect((await request(token, {})).status).toBeLessThan(300);
+			const named = lines.filter((line) =>
+				JSON.stringify(line).includes(`"budgetpilot.token.id":"${id}"`)
+			);
+			expect(named).toHaveLength(3);
+			expect(logged()).not.toContain(token);
 		});
 	});
 

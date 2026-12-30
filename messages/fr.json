@@ -2230,6 +2230,7 @@
 	"api_scope_bank_connections": "Connexions bancaires",
 	"api_scope_statement_balances": "Soldes de relevé",
 	"api_scope_receipts": "Reçus",
+	"api_scope_transaction_details": "Répartitions, natures et virements",
 	"api_reads": "Lecture : {what}",
 	"api_everything": "tout",
 	"api_error_scope": "Choisir au moins une permission.",
