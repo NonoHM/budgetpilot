@@ -49,7 +49,7 @@ describe('DataTable.svelte (#1879)', () => {
 		expect(cells.map((td) => td.textContent?.trim())).toEqual(['3', '12 Jun', 'Bakery']);
 	});
 
-	// `aria-sort` on one title at most, as the ARIA Authoring Practices ask of a sortable table.
+	// `aria-sort` on one title at most: the list has one order.
 	it('says which column sorts, and which way', async () => {
 		const { container, rerender } = await mount({ key: 'day', dir: 'desc' });
 		const said = () => ['day', 'name', 'price'].map((key) => head(container, key).ariaSort);
