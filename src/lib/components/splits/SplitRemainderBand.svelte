@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { getLocale } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
-	import { formatCents } from '$lib/domain/budget';
-	import { money, toDecimalString, type Denomination } from '$lib/domain/money';
+	import { formatCents, formatSpokenCents } from '$lib/money/display';
+	import type { Denomination } from '$lib/domain/money';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { createPoliteAnnouncer } from '$lib/announce';
 	import type { RemainderState } from '$lib/domain/splitDraft';
@@ -46,16 +46,7 @@
 	 * « Reste à répartir, 20,00 euros. » Screen-reader pronunciation of "€" is not consistent enough
 	 * to carry the unit, and the design chose the spelled form rather than leaving it to chance.
 	 */
-	function spokenAmount(cents: number): string {
-		// The currency's name, from Intl, in the reader's language (#1451): « 20,00 euros », « 500 yens ».
-		return new Intl.NumberFormat(getLocale(), {
-			style: 'currency',
-			currency: unit.currency,
-			currencyDisplay: 'name',
-			minimumFractionDigits: unit.exponent,
-			maximumFractionDigits: unit.exponent
-		}).format(Number(toDecimalString(money(cents, unit.currency, unit.exponent))));
-	}
+	const spokenAmount = (cents: number) => formatSpokenCents(cents, unit);
 
 	function sentenceFor(s: RemainderState): string {
 		if (s.kind === 'zero') return m.splits_announce_zero();

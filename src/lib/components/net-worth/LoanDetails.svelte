@@ -4,7 +4,7 @@
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
 	import SplitBar from '$lib/components/ui/SplitBar.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import type { LoanTerms } from '$lib/domain/loan';
 	import { loanOutlook, type LoanStart } from '$lib/domain/loanTracking';

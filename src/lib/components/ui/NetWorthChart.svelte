@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { NetWorthTimelinePoint } from '$lib/domain/netWorth';

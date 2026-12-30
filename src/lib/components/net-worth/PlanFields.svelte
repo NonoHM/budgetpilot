@@ -5,7 +5,7 @@
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatMonthLabel } from '$lib/domain/dateFormat';
 	import { money, toInputValue, type Denomination } from '$lib/domain/money';
 	import {

@@ -8,7 +8,7 @@
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import type { Alert } from '$lib/domain/alerts';
 	import { alertTitle } from '$lib/domain/alertText';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { enhance } from '$lib/forms/enhance';
 	import * as m from '$lib/paraglide/messages';

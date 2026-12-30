@@ -27,6 +27,13 @@ describe('RollingAmount', () => {
 		expect(moving(container)).toBe('62');
 	});
 
+	it('does not roll the same amount hidden or shown again', async () => {
+		const { container, rerender } = await render(RollingAmount, { cents: 285000, text: '●●●●' });
+		await rerender({ cents: 285000, text: '2 850,00 €' });
+		expect(container.textContent).toBe('2 850,00 €');
+		expect(moving(container)).toBe('');
+	});
+
 	it('lands on the latest amount when a change interrupts another', async () => {
 		const { container, rerender } = await render(RollingAmount, { cents: 100, text: '1,00 €' });
 		await rerender({ cents: 200, text: '2,00 €' });

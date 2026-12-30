@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { refreshAll } from '$app/navigation';
 	import { enhance } from '$lib/forms/enhance';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import {
 		type BudgetProposal,

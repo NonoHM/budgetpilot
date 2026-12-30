@@ -248,3 +248,9 @@ export const answerCard = `flex min-h-[88px] flex-col items-start justify-center
 
 /** A link of the line above a page's title: `BackLink`, and each part of `PageTrail`. */
 export const trailLink = `inline-flex min-h-11 min-w-11 items-center rounded-lg text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-500 focus-visible:outline-none ${transitionHover} ${pressTransition} ${pressNeutral}`;
+
+/**
+ * An amount field while the amounts are hidden (#1826): the same four dots until the member goes into
+ * it, drawn in layout.css. The value is untouched, so the form sends the same thing.
+ */
+export const hiddenField = 'hidden-amount-field';

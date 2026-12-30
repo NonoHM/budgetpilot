@@ -71,6 +71,18 @@ describe('root layout load', () => {
 		}
 	});
 
+	it('carries the hidden amounts, so the first paint is already masked (#1826)', async () => {
+		const read = async (value?: string) =>
+			(await load({
+				locals: { user: null },
+				url: new URL('http://localhost/'),
+				cookies: { get: (name: string) => (name === 'bp-amounts' ? value : undefined) }
+			} as never)) as { amountsHidden?: boolean };
+		expect((await read('hidden')).amountsHidden).toBe(true);
+		expect(await read('shown')).not.toHaveProperty('amountsHidden');
+		expect(await read()).not.toHaveProperty('amountsHidden');
+	});
+
 	it('carries the collapsed column only for the listed cookie value', async () => {
 		expect((await run(null, 'collapsed')).navCollapsed).toBe(true);
 		expect((await run(null, 'expanded')).navCollapsed ?? false).toBe(false);

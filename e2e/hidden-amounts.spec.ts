@@ -1,0 +1,169 @@
+import { readdirSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { E2E_BASE_URL } from './config';
+import { openSqlite } from './support/sqlite';
+import { E2E_USER_EMAIL } from './seed';
+import * as m from '../src/lib/paraglide/messages';
+
+/**
+ * #1826: with the amounts hidden, no page writes one: not in the server's HTML, so the first paint is
+ * already masked, and not once the scripts have run, `aria-label` and chart titles included. Every
+ * page of the app is in one of the two lists, so a new screen has to be put in one.
+ */
+const SHOWS_AMOUNTS = [
+	'/',
+	'/transactions',
+	'/budgets',
+	'/reports',
+	'/net-worth',
+	'/upcoming-bills'
+];
+const SHOWS_NONE_HERE = [
+	'/alerts',
+	'/categories',
+	'/import',
+	'/imports',
+	'/imports/bank-connections',
+	'/rules',
+	'/settings',
+	'/settings/alerts',
+	'/settings/api',
+	'/settings/exchange-rates'
+];
+const NOT_VISITED: Record<string, string> = {
+	'/force-password-change': 'before the app',
+	'/login': 'before the app',
+	'/login/verify-totp': 'before the app',
+	'/register': 'before the app',
+	'/setup/origin-mismatch': 'before the app',
+	'/two-factor-setup': 'before the app',
+	'/admin': 'no amount, and closed to a member',
+	'/admin/pdf': 'made-up amounts, to show the look of a file',
+	'/settings/pdf': 'made-up amounts, to show the look of a file',
+	'/import/columns': 'shows cells of the file, which the member reads to answer',
+	'/imports/[batchId]/columns': 'shows cells of the file, compared with the statement',
+	'/net-worth/[accountId]': 'opened below',
+	'/settings/accounts/[accountId]': 'opened below'
+};
+
+/** A digit against a currency sign, on either side: « 1 234,56 € », « €1,234.56 ». */
+const AMOUNT = /\d[\d\s.,]*(?:€|EUR|euros?\b)|(?:€|EUR)\s?\d/g;
+
+/** What the server sends, without the data its scripts carry. */
+const written = (html: string) => html.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
+
+async function amountsOn(page: Page): Promise<string[]> {
+	const texts = await page.evaluate(() => {
+		const found: string[] = [];
+		for (const element of document.body.querySelectorAll('*')) {
+			if (element.closest('script, style')) continue;
+			if (element.childElementCount === 0) found.push(element.textContent ?? '');
+			else
+				for (const node of element.childNodes)
+					if (node.nodeType === Node.TEXT_NODE) found.push(node.textContent ?? '');
+			for (const name of ['aria-label', 'aria-valuetext', 'title', 'alt'])
+				found.push(element.getAttribute(name) ?? '');
+		}
+		return found;
+	});
+	return texts.flatMap((text) => text.match(AMOUNT) ?? []);
+}
+
+/** Gives the address of the page of a debt being repaid, which no seed holds. */
+async function createLoan(page: Page, name: string): Promise<string> {
+	await page.goto('/net-worth');
+	await page.getByRole('button', { name: m.net_worth_new() }).first().click();
+	const dialog = page.getByRole('dialog');
+	await dialog.locator('input[name=name]').fill(name);
+	await dialog.getByRole('combobox', { name: 'Type' }).click();
+	await page.getByRole('option', { name: m.net_worth_type_debt() }).click();
+	await dialog.locator('input[name=balance]').fill('12000');
+	await dialog.getByRole('button', { name: new RegExp(m.loan_section()) }).click();
+	await dialog.locator('input[name=loanPayment]').fill('1100');
+	await dialog.getByLabel(m.loan_end_label()).fill(`05/12/${new Date().getUTCFullYear() + 1}`);
+	await expect(dialog.getByText(m.loan_found_rate(), { exact: true })).toBeVisible();
+	await dialog.getByRole('button', { name: m.common_save() }).click();
+	await expect(dialog).toBeHidden();
+	const link = page.locator('a[href^="/net-worth/"]').first();
+	return (await link.getAttribute('href'))!;
+}
+
+test('every page is listed', () => {
+	const pages = readdirSync('src/routes', { recursive: true, encoding: 'utf8' })
+		.filter((file) => /(^|\/)\+page\.svelte$/.test(file))
+		.map((file) => `/${file.replace(/\/?\+page\.svelte$/, '')}`);
+	expect(pages.length).toBeGreaterThan(20);
+	expect(pages.sort()).toEqual(
+		[...SHOWS_AMOUNTS, ...SHOWS_NONE_HERE, ...Object.keys(NOT_VISITED)].sort()
+	);
+});
+
+test('no page writes an amount once they are hidden', async ({ page, context }) => {
+	test.setTimeout(120_000);
+	const loan = `loan-${Date.now()}`;
+	const db = openSqlite('e2e/.data/test.db');
+	try {
+		const loanPage = await createLoan(page, loan);
+		// An account checked against a statement, whose page shows both balances.
+		const day = '2026-01-01T00:00:00.000+00:00';
+		db.prepare(
+			`INSERT INTO Account (id, userId, name, currency, exponent, source, openingDate,
+				openingBalanceCents, statementDate, statementBalanceCents, createdAt, updatedAt)
+			SELECT ?, id, ?, 'EUR', 2, 'csv', ?, 100000, ?, 123456, ?, ? FROM User WHERE email = ?`
+		).run(loan, loan, day, day, day, day, E2E_USER_EMAIL);
+		const routes = [...SHOWS_AMOUNTS, loanPage, `/settings/accounts/${loan}`];
+
+		// The detector first, on the pages as they are: one that finds nothing there proves nothing below.
+		for (const route of routes) {
+			const html = written(await (await page.request.get(route)).text());
+			expect(html.match(AMOUNT) ?? [], `${route}, shown`).not.toEqual([]);
+			await page.goto(route);
+			expect(await amountsOn(page), `${route}, shown`).not.toEqual([]);
+		}
+
+		await context.addCookies([{ name: 'bp-amounts', value: 'hidden', url: E2E_BASE_URL }]);
+		for (const route of [...routes, ...SHOWS_NONE_HERE]) {
+			const response = await page.request.get(route);
+			expect([response.status(), new URL(response.url()).pathname]).toEqual([200, route]);
+			expect(written(await response.text()).match(AMOUNT) ?? [], `${route}, server`).toEqual([]);
+			await page.goto(route);
+			expect(await amountsOn(page), `${route}, browser`).toEqual([]);
+		}
+	} finally {
+		// The other specs count the accounts of the page.
+		db.prepare('DELETE FROM NetWorthAccount WHERE name = ?').run(loan);
+		db.prepare('DELETE FROM Account WHERE id = ?').run(loan);
+		db.close();
+	}
+});
+
+for (const width of [390, 1280]) {
+	test(`the button hides at once, and the choice outlives the page, at ${width}`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto('/');
+		await page.getByRole('button', { name: m.nav_amounts_hide() }).click();
+		await expect.poll(() => amountsOn(page)).toEqual([]);
+
+		await page.goto('/budgets');
+		expect(await amountsOn(page)).toEqual([]);
+		await page.getByRole('button', { name: m.nav_amounts_show() }).press('Enter');
+		await expect.poll(() => amountsOn(page)).not.toEqual([]);
+		await page.reload();
+		expect(await amountsOn(page)).not.toEqual([]);
+	});
+}
+
+test('an export is the same file, hidden or shown', async ({ page, context }) => {
+	const download = async () => {
+		const response = await page.request.get('/transactions/export');
+		expect(response.status()).toBe(200);
+		return response.text();
+	};
+	const shown = await download();
+	expect(shown).toMatch(/\d/);
+	await context.addCookies([{ name: 'bp-amounts', value: 'hidden', url: E2E_BASE_URL }]);
+	expect(await download()).toBe(shown);
+});
