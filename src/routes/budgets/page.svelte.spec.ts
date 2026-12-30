@@ -144,7 +144,7 @@ describe('/budgets carry (#1456)', () => {
 		await expect.element(line).toBeInTheDocument();
 		// The whole sentence, so a doubled or missing part fails (AGENTS.md, substring assertions).
 		expect(line.element().textContent?.replace(/\s/g, ' ')).toBe('Dont 40,00 € reporté');
-		await expect.element(screen.getByText(/\/ 140,00\s€/).first()).toBeInTheDocument();
+		await expect.element(screen.getByText(/sur 140,00\s€/)).toBeInTheDocument();
 	});
 
 	it('opens the edit form with the box ticked for a budget that carries', async () => {
@@ -224,60 +224,65 @@ describe('/budgets at 1280: the total leads (#1295)', () => {
 			} as Partial<PageData>),
 			form: null
 		});
-		const total = [...document.querySelectorAll('div')].find(
-			(d) => d.textContent?.trim() === 'Budget total' && d.checkVisibility()
-		)!;
+		const total = document.querySelector('[data-hero]')!;
 		const card = screen.getByRole('button', { name: 'Actions pour Alimentation' }).element();
 		expect(total.getBoundingClientRect().top).toBeLessThan(card.getBoundingClientRect().top);
 	});
 });
 
-// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
-describe('/budgets: the two totals on a phone (#1744)', () => {
-	it.each([
-		[320, 170_685, 1],
-		[390, 426_712_500_000, 1],
-		[320, 426_712_500_000, 2],
-		[390, 4_267_125_000_000_000, 2]
-	])('keeps both readable at %i (%i)', async (width, cents, lines) => {
-		await page.viewport(width, 844);
-		const { container } = await render(Page, {
-			data: baseData({
-				budgets: [
-					{
-						id: 'b4',
-						categoryName: 'Alimentation',
-						amountCents: cents,
-						amountEuros: '100,00',
-						spentCents: cents,
-						carryFromMonth: null,
-						carriedCents: 0,
-						availableCents: cents,
-						createdAt: '2026-06-01T00:00:00.000Z',
-						updatedAt: '2026-06-01T00:00:00.000Z'
-					}
-				]
-			} as Partial<PageData>),
-			form: null
-		});
-		await document.fonts.ready;
-		const total = container.querySelector<HTMLElement>('[data-budget-total]')!;
-		const [spent, limit] = [total.previousElementSibling!, total].map((block) => {
-			const figure = block.querySelector('.tabular-nums')!;
-			const range = document.createRange();
-			range.selectNodeContents(figure);
-			expect(parseFloat(getComputedStyle(figure).fontSize)).toBeGreaterThanOrEqual(11.99);
-			return range.getBoundingClientRect();
-		});
-		expect(limit.right).toBeLessThanOrEqual(
-			total.parentElement!.getBoundingClientRect().right + 0.5
-		);
-		expect(limit.top >= spent.bottom - 1 ? 2 : 1).toBe(lines);
-		if (lines === 1) expect(limit.left).toBeGreaterThanOrEqual(spent.right);
-		else expect(limit.left).toBeCloseTo(spent.left, 0);
+describe('/budgets: what is left leads (#1877)', () => {
+	const budget = (categoryName: string, spentCents: number, availableCents: number) =>
+		({
+			id: categoryName,
+			categoryName,
+			amountCents: availableCents,
+			amountEuros: '100,00',
+			spentCents,
+			carryFromMonth: null,
+			carriedCents: 0,
+			availableCents,
+			createdAt: '2026-06-01T00:00:00.000Z',
+			updatedAt: '2026-06-01T00:00:00.000Z'
+		}) as PageData['budgets'][number];
+	const show = async (budgets: PageData['budgets']) => {
+		const { container } = await render(Page, { data: baseData({ budgets }), form: null });
+		return {
+			container,
+			hero: [...container.querySelectorAll('[data-hero] dd')].map((e) =>
+				e.textContent!.replace(/\s/g, ' ').trim()
+			)
+		};
+	};
+
+	it('adds up what is left, what is spent and the limits', async () => {
+		const { container, hero } = await show([
+			budget('Alimentation', 14_922, 30_000),
+			budget('Transport', 5_010, 6_200)
+		]);
+		expect(hero).toEqual(['162,68 €', '199,32 €', '362,00 €']);
+		expect(container.querySelector('[data-hero]')!.textContent).toContain('55% utilisé');
+	});
+
+	it('goes below zero once more is spent than every limit together', async () => {
+		const { hero } = await show([budget('Alimentation', 11_550, 8_000)]);
+		expect(hero[0]).toBe('-35,50 €');
+	});
+
+	it('puts the budgets that need a look first', async () => {
+		const { container } = await show([
+			budget('Abonnements', 1_199, 4_500),
+			budget('Restauration', 11_550, 8_000),
+			budget('Transport', 5_010, 6_200)
+		]);
+		expect(
+			[...container.querySelectorAll('button[aria-label^="Actions pour"]')].map((e) =>
+				e.getAttribute('aria-label')
+			)
+		).toEqual(['Actions pour Restauration', 'Actions pour Transport', 'Actions pour Abonnements']);
 	});
 });
 
+// Owner 2026-12-05 (#1295): one rule for every header's actions at 390, read by the shared helper.
 describe('header actions at 390 (#1295)', () => {
 	it('draws every action as a 44 px button, full row or half, the primary first', async () => {
 		await page.viewport(390, 844);
@@ -385,7 +390,7 @@ describe('/budgets: a new budget on a category that has one (#1561)', () => {
 	});
 });
 
-// #1670: saving a budget moves the digits of the totals it changed, on both surfaces.
+// #1670: saving a budget moves the digits of the totals it changed: what is left, then the limits.
 describe('/budgets totals', () => {
 	it('moves the changed digits when a budget changes', async () => {
 		const budget = (amountCents: number) =>
@@ -407,7 +412,7 @@ describe('/budgets totals', () => {
 		});
 		await rerender({ data: baseData({ budgets: [budget(27000)] }) });
 		expect([...container.querySelectorAll('[data-rolling]')].map((e) => e.textContent)).toEqual([
-			'7',
+			'6',
 			'7'
 		]);
 	});

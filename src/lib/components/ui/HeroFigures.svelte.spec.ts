@@ -62,6 +62,20 @@ describe('HeroFigures', () => {
 		expect(getComputedStyle(interest).color).not.toBe(getComputedStyle(lead).color);
 	});
 
+	it('writes a note under a figure, and an amount with no direction in plain ink', async () => {
+		const { container } = await render(HeroFigures, {
+			lead: { label: 'Reste', cents: 1500, note: '52 % épargnés' },
+			figures: [
+				{ label: 'Budget total', cents: 9000 },
+				{ label: 'Dépensé', cents: 7500, tone: 'out' as const, note: '+3,00 €' }
+			]
+		});
+		const [lead, leadNote, total, spent, spentNote] = [...container.querySelectorAll('dd')];
+		expect([leadNote.textContent, spentNote.textContent]).toEqual(['52 % épargnés', '+3,00 €']);
+		expect(getComputedStyle(total).color).toBe(getComputedStyle(lead).color);
+		expect(getComputedStyle(spent).color).not.toBe(getComputedStyle(lead).color);
+	});
+
 	// The card is dark in both themes, so its text must be too: a token left on the page's side
 	// paints near-black on ink in the light theme only.
 	it.each([
@@ -71,7 +85,11 @@ describe('HeroFigures', () => {
 		['dark', true]
 	])('keeps every text at 4.5:1 or more in the %s theme, busy: %s', async (theme, busy) => {
 		document.documentElement.setAttribute('data-theme', theme);
-		const { container } = await render(HeroFigures, { ...props(-242138), busy });
+		const { container } = await render(HeroFigures, {
+			...props(-242138),
+			lead: { label: 'Solde', cents: -242138, note: '+6,98 €' },
+			busy
+		});
 		const ground = luminance(
 			getComputedStyle(container.querySelector('[data-hero]')!).backgroundColor
 		);

@@ -144,6 +144,13 @@ nothing the list does not, so it has no legend and is not read aloud. The list i
 group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
 repeats the heading (« Paid », « fixed ») is left out.
 
+**The Main Figure First Rule** (#1877, owner 2026-12-30). A screen that answers « how much » leads
+with that amount in the ink card: what is left on Budgets, the balance on Reports, the difference on
+Transactions, where the card follows the filters. A figure that only explains another one goes small,
+as its `note` or on one line under the card. In a list, each row leads the same way (« 150,78 € left »,
+then the bar, then « spent of limit »), what needs a look comes first, and a badge is kept only for a
+state the figure does not say: « Near limit » stays, « OK » and « Over » are gone.
+
 A debt's card (#191) leads with what is left to repay, then a date in plain ink and the interest to
 come in rose: a figure that is not an amount takes no colour. The notes on how it was worked out
 stay outside the card, behind an « i ».

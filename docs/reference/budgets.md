@@ -15,27 +15,29 @@ title until it is saved again for the same category.
 
 ## The three states
 
-| Badge          | Condition                   |
-| -------------- | --------------------------- |
-| **OK**         | Below 80% of the limit      |
-| **Near limit** | 80% of the limit or more    |
-| **Over**       | Above the limit, which wins |
+| State      | Condition                   | On the card                         |
+| ---------- | --------------------------- | ----------------------------------- |
+| Over       | Above the limit, which wins | The amount **over**, and a red bar  |
+| Near limit | 80% of the limit or more    | The badge **Near limit**, amber bar |
+| Under      | Below 80% of the limit      | The amount **left**, and no badge   |
+
+The cards are listed in that order. Within a state, they are sorted by category.
 
 The 80% boundary was measured rather than read: €50.10 against a €63.00
-limit is 79.5% and shows **OK**; the same €50.10 against €62.00 is 80.8% and
+limit is 79.5% and shows no badge; the same €50.10 against €62.00 is 80.8% and
 shows **Near limit**.
 
-## The summary strip
+## The card at the top
 
 | Figure                    | What it counts                                      |
 | ------------------------- | --------------------------------------------------- |
+| Left to spend this month  | Total budget minus spent, below zero once over      |
 | Spent in these categories | Spending this month in **budgeted categories only** |
 | Total budget              | The sum of every limit, carried amounts included    |
-| _n_ % used                | Spent over total budget, rounded                    |
-| Amount beside it          | Total budget minus spent, or how far over it        |
+| _n_% used                 | Spent over total budget, rounded, 100% at most      |
 
 **Spent in these categories is not your total spending.** Spending in a
-category with no budget is not in it. The strip answers "how am I doing
+category with no budget is not in it. The card answers "how am I doing
 against the limits I set", nothing wider.
 
 ## Amounts
