@@ -26,10 +26,10 @@
 	import { rowLeave } from '$lib/motion';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents, formatAmountRangeBounds } from '$lib/money/display';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
-	import { formatAmountRangeBounds, toBillRowDomKey } from '$lib/domain/upcomingBills';
+	import { toBillRowDomKey } from '$lib/domain/upcomingBills';
 	import {
 		cardBase,
 		headerAction,

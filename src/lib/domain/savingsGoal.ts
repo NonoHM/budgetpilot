@@ -145,7 +145,9 @@ export interface GoalDelta {
 export function formatGoalDelta(
 	status: SavingsGoalStatus,
 	remainingCents: number,
-	denomination: Denomination = DEFAULT_DENOMINATION
+	denomination: Denomination = DEFAULT_DENOMINATION,
+	/** A screen passes its own (`$lib/money/display`), which can hide the amount (#1826). */
+	format: typeof formatCents = formatCents
 ): GoalDelta {
 	if (status === 'reached') {
 		return { tone: 'positive', text: m.savings_goal_status_reached() };
@@ -156,7 +158,7 @@ export function formatGoalDelta(
 	return {
 		tone: 'neutral',
 		text: m.savings_goal_delta_remaining({
-			amount: formatCents(remainingCents, undefined, denomination)
+			amount: format(remainingCents, undefined, denomination)
 		})
 	};
 }

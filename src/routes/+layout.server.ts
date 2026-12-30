@@ -1,4 +1,5 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { AMOUNTS_COOKIE, areAmountsHidden } from '$lib/domain/amountsHidden';
 import {
 	foldedNavGroups,
 	isNavCollapsed,
@@ -30,6 +31,7 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 		// Present only when set: a required field here is one more line in every page's spec.
 		...(isNavCollapsed(cookies.get(NAV_COLUMN_COOKIE)) && { navCollapsed: true }),
 		...(navFolded.length > 0 && { navFolded }),
+		...(areAmountsHidden(cookies.get(AMOUNTS_COOKIE)) && { amountsHidden: true }),
 		// Not awaited, so it is streamed after the page: a budget carried over for years takes half a
 		// second to add up, and no page may wait for the bell. It never rejects.
 		...(member && { alertCount: countUnreadAlerts(member.id) })

@@ -6,7 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
 	import { tick } from 'svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { textPx } from '$lib/domain/textFit';
 	import { ADD_TRANSACTION_LINK } from '$lib/domain/addTransactionLink';
 	import { categoryColor, hexToBgClass } from '$lib/domain/colors';

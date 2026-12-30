@@ -26,7 +26,7 @@
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { importTimestamp } from '$lib/i18n/importTimestamp';
 	import { lockedRowsOutcome } from '$lib/i18n/statementLock';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
 	import type { CollidingBatchView } from '$lib/domain/importCollision';
 	import Icon from '$lib/components/ui/Icon.svelte';

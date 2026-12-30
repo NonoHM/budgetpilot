@@ -167,6 +167,17 @@ On a computer only. A phone keeps its bar at the bottom of the screen.
 The **Organize** group folds the same way: open by default, kept for 1 year in that
 browser, in the cookie `bp-nav-folded`.
 
+## Hidden amounts
+
+|           |                                                   |
+| --------- | ------------------------------------------------- |
+| Choices   | **Hide amounts**, **Show amounts**                |
+| Default   | shown                                             |
+| Stored in | a cookie, `bp-amounts`                            |
+| Lifetime  | 1 year                                            |
+| Scope     | that browser, not the account                     |
+| Unchanged | exports, backups, API answers, alerts sent to you |
+
 ## Export format
 
 |           |                               |

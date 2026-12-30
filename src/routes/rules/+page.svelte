@@ -22,7 +22,8 @@
 		inputBase,
 		tableHead,
 		pageShell,
-		pageTitle
+		pageTitle,
+		hiddenField
 	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TagPicker from '$lib/components/ui/TagPicker.svelte';
@@ -30,7 +31,8 @@
 	import RuleSuggestions from '$lib/components/RuleSuggestions.svelte';
 	import { isTagColorToken, type TagColorToken } from '$lib/domain/tags';
 	import { RULE_CONDITION_ANY as ANY } from '$lib/domain/ruleConditions';
-	import { formatCents } from '$lib/domain/budget';
+	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
+	import { formatCents } from '$lib/money/display';
 	import { toInputValue } from '$lib/domain/money';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
@@ -860,20 +862,26 @@
 								{m.rules_field_amount_min()}
 								<input
 									name="amountMin"
+									placeholder=" "
 									inputmode="decimal"
 									autocomplete="off"
 									value={amountInput(editingRule, editingRule?.amountMinMinor ?? null)}
-									class="{inputBase} w-full min-w-0 tabular-nums"
+									class="{inputBase} w-full min-w-0 tabular-nums {amountsHidden()
+										? hiddenField
+										: ''}"
 								/>
 							</label>
 							<label class="grid gap-1 text-sm font-medium text-zinc-700">
 								{m.rules_field_amount_max()}
 								<input
 									name="amountMax"
+									placeholder=" "
 									inputmode="decimal"
 									autocomplete="off"
 									value={amountInput(editingRule, editingRule?.amountMaxMinor ?? null)}
-									class="{inputBase} w-full min-w-0 tabular-nums"
+									class="{inputBase} w-full min-w-0 tabular-nums {amountsHidden()
+										? hiddenField
+										: ''}"
 								/>
 							</label>
 						</div>

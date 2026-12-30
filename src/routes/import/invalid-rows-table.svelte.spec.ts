@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Page from './+page.svelte';
 import type { CsvRefusalFact, CsvRefusalScope } from '$lib/server/import/refusals';
+import { toggleAmounts } from '$lib/money/amountsHidden.svelte';
 import { refusalLabel } from '$lib/i18n/refusalLabel';
 
 /**
@@ -71,6 +72,29 @@ function formWith(invalidRowDetails: ReturnType<typeof detail>[]) {
 const DATA = {} as any;
 
 describe('the import invalid rows table', () => {
+	it.each([390, 1280])('hides the amounts of the rows it quotes, at %i (#1826)', async (width) => {
+		await page.viewport(width, 800);
+		toggleAmounts();
+		try {
+			const { container } = await render(Page, {
+				data: DATA,
+				form: formWith([
+					detail(
+						0,
+						{ kind: 'row', line: 3 },
+						{ code: 'invalid-date', column: 'date', value: '31/02/2026' },
+						{ field: 'date', preview: '31/02/2026 | RENT | -850.00' }
+					)
+				])
+			});
+			expect(container.textContent).toContain('RENT | ●●●●');
+			expect(container.textContent).not.toContain('850');
+		} finally {
+			toggleAmounts();
+			document.cookie = 'bp-amounts=; path=/; max-age=0';
+		}
+	});
+
 	it('gives a row scoped refusal its real line number', async () => {
 		expect.assertions(2);
 		await page.viewport(1280, 800);

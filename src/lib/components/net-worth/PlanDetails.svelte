@@ -7,7 +7,7 @@
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import RollingAmount from '$lib/components/ui/RollingAmount.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import type { Denomination } from '$lib/domain/money';
 	import type { NetWorthAccountType } from '$lib/domain/netWorth';

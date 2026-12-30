@@ -170,7 +170,8 @@ Two faces (owner 2026-12-27), so the app does not read as a stock template:
 
 Both files ship with the app and are preloaded, so no page calls a font host. Each has a stand-in of
 the same width and line height for the moment before it arrives. `npm run fonts:build` writes them;
-`webFonts.spec.ts` fails when one lacks a character of the catalogues, the amounts or the dates, U+202F included. A code,
+`webFonts.spec.ts` fails when one lacks a character of the catalogues, the amounts or the dates, U+202F included. The dot of a
+hidden amount (U+25CF) is in neither source: the build draws it. A code,
 an address or a rule pattern takes `font-mono`, the system's own.
 
 `text-sm` is the working size; `text-xs` labels and metadata. Weight carries hierarchy
@@ -238,6 +239,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
   dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
   Courier's in-app centre.
+- **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`, on
+  every page, first paint included. Always four dots, never one per digit, which would give the size
+  away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its scale goes
+  blank. No reveal on hover: a pointer crossing a shared screen would show them. A field shows its
+  dots until it has the focus. The button sits beside the bell, a row in the open column and the eye
+  alone elsewhere, named by what it does next. A screen formats an amount through `$lib/money/display`
+  and never through `$lib/domain`, or ESLint refuses it. Patterns read on 2026-12-30: YNAB (six dots
+  whatever the amount, kept per browser), Actual Budget (an eye in the header).
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».

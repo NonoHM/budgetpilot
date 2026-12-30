@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fitFontSize } from '$lib/domain/textFit';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
 	import { afterNavigate, goto } from '$app/navigation';

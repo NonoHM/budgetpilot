@@ -379,6 +379,32 @@ input[aria-hidden='true'][tabindex='-1'] {
 }
 
 /*
+ * An amount field while the amounts are hidden (#1826): four dots, those of `HIDDEN_AMOUNT`, whatever
+ * is typed in it. `text-security` alone draws one per character, which tells 45 from 45,000; it stays
+ * for forced colors, which paint a transparent text back.
+ */
+@utility hidden-amount-field {
+	&:not(:focus, :placeholder-shown) {
+		--side: left;
+		--dot: radial-gradient(circle closest-side, var(--color-zinc-950) 90%, transparent);
+		color: transparent;
+		-webkit-text-security: disc;
+		background-image: var(--dot), var(--dot), var(--dot), var(--dot);
+		background-size: 0.34em 0.34em;
+		background-repeat: no-repeat;
+		background-origin: content-box;
+		background-position:
+			var(--side) 0.05em center,
+			var(--side) 0.49em center,
+			var(--side) 0.93em center,
+			var(--side) 1.37em center;
+		&.text-right {
+			--side: right;
+		}
+	}
+}
+
+/*
  * One global honouring of prefers-reduced-motion, rather than a per-component
  * media query.
  *
