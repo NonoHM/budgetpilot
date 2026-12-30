@@ -100,6 +100,17 @@
 			id: 'signin',
 			title: m.admin_settings_group_signin(),
 			rows: [
+				{
+					name: 'BP_REQUIRE_TWO_FACTOR',
+					label: m.admin_settings_two_factor(),
+					info: m.admin_settings_two_factor_info(),
+					show: (value) =>
+						value === 'everyone'
+							? m.admin_settings_two_factor_everyone()
+							: value === 'admins'
+								? m.admin_settings_two_factor_admins()
+								: m.admin_settings_two_factor_off()
+				},
 				{ name: 'SESSION_TTL_DAYS', label: m.admin_settings_session(), show: days },
 				{
 					name: 'BP_SESSION_IDLE_TIMEOUT_HOURS',
@@ -227,9 +238,13 @@
 	const shown = (name: InstanceSettingName) => chosen[name] ?? rows[name].value;
 
 	let confirming = $state<{ row: Row; group: string; value: string } | null>(null);
-	let failure = $state<{ name: InstanceSettingName; message: string; answered: boolean } | null>(
-		null
-	);
+	let failure = $state<{
+		name: InstanceSettingName;
+		message: string;
+		answered: boolean;
+		/** The administrator's own two-factor is what is missing: the line links to it. */
+		ownFactor?: boolean;
+	} | null>(null);
 	let saving = $state<InstanceSettingName | null>(null);
 	const slow = createDelayedFlag();
 	// Two effects: `set` reads `shown`, so a cleanup in the same one would drop the timer it starts.
@@ -264,6 +279,22 @@
 					: []),
 				...(own
 					? [{ what: m.admin_settings_outcome_own(), becomes: m.admin_settings_outcome_ended() }]
+					: [])
+			];
+		}
+		if (row.name === 'BP_REQUIRE_TWO_FACTOR') {
+			const heldBack = (by: string) =>
+				losses.BP_REQUIRE_TWO_FACTOR[by as 'admins' | 'everyone'] ?? { members: 0, tokens: 0 };
+			// Those the value in force already holds back are not this change's doing.
+			const [next, already] = [heldBack(value), heldBack(rows[row.name].value)];
+			const members = next.members - already.members;
+			const tokens = next.tokens - already.tokens;
+			return [
+				...(members > 0
+					? [{ what: m.admin_settings_outcome_two_factor(), becomes: count(String(members)) }]
+					: []),
+				...(tokens > 0
+					? [{ what: m.admin_settings_outcome_tokens(), becomes: count(String(tokens)) }]
 					: [])
 			];
 		}
@@ -330,6 +361,15 @@
 	function change(row: Row, group: string, value: string): void {
 		if (value === shown(row.name)) return;
 		failure = null;
+		// The server refuses it too: said at once, before a password is asked for nothing.
+		if (row.name === 'BP_REQUIRE_TWO_FACTOR' && value !== 'off' && !asksCode) {
+			const message = m.admin_settings_two_factor_own_first();
+			failure = { name: row.name, message, answered: true, ownFactor: true };
+			// Shown, then put back: a value that never moved would leave the list on the refused one.
+			chosen[row.name] = value;
+			void tick().then(() => delete chosen[row.name]);
+			return;
+		}
 		chosen[row.name] = value;
 		queue = queue.then(() => {
 			const asks =
@@ -473,6 +513,11 @@
 				{failure.message}
 				{#if !failure.answered}
 					<TapLink onclick={() => location.reload()}>{m.admin_settings_refresh()}</TapLink>
+				{/if}
+				{#if failure.ownFactor}
+					<TapLink href="{resolve('/settings')}?view=account">
+						{m.admin_settings_two_factor_own_link()}
+					</TapLink>
 				{/if}
 			</p>
 		{/if}

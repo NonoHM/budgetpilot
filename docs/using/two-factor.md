@@ -52,8 +52,8 @@ keep them somewhere that is not the phone holding the authenticator app: a
 password manager, a printed sheet, another device.
 
 **There is no way to generate a new set** without turning two-factor off and
-on again, and turning it off needs a working code. So a set of ten is what
-you have for as long as two-factor stays on.
+on again, and turning it off needs a working code. Where the instance requires
+two-factor, [**Set up again**](#if-your-instance-requires-it) gives a new set.
 
 Once enabled, the card in Settings says so:
 
@@ -76,7 +76,43 @@ Each code works once. If you are asked for a code just after typing one, for
 example to change a setting right after signing in, wait for your app to show
 a new code.
 
+## If your instance requires it
+
+An administrator can require two-factor authentication. If you do not have it
+yet, the app opens on this page when you sign in:
+
+![The Two-factor authentication required page: a QR code, the same key with a copy button, a password field, a code field and an Enable button](../screenshots/two-factor/required-desktop.png)
+
+1. Scan the QR code with your authenticator app, or copy the key into it.
+2. Enter your password and the six-digit code your app shows.
+3. Select **Enable**.
+4. Save the ten recovery codes, then continue to the app.
+
+The rest of the app opens once this is done. Your access tokens are revoked:
+create new ones in **Settings** > **API access**.
+
+In **Settings**, the switch is replaced by **Required** and a **Set up again**
+button:
+
+![The Two-factor authentication section of Settings when the instance requires it: a Required badge and a Set up again button](../screenshots/two-factor/settings-required-desktop.png)
+
+To move to a new phone or app:
+
+1. Select **Set up again**, and scan the new QR code.
+2. Enter the code the new app shows, your password, then a code from your current
+   app or one of your recovery codes.
+3. Select **Replace**, and save the ten new recovery codes. The old ones stop
+   working.
+
+![The Set up two-factor authentication again dialog: a QR code and its key, then the code from the new app, the current password, and the current code or a recovery code](../screenshots/two-factor/replace-desktop.png)
+
+Your current app keeps working until then, so you can stop halfway. A recovery
+code counts as used once you select **Replace**, even if the password is wrong.
+
 ## Turn it off
+
+If your instance requires two-factor, you cannot turn it off: see
+[the section above](#if-your-instance-requires-it).
 
 1. In **Settings**, on the **Account and security** tab, turn off the
    **Two-factor authentication** switch.
@@ -96,7 +132,10 @@ If signing in says _Codes from your authenticator app can't be checked for
 this account any more. Use a recovery code._, your app is fine: the server
 can no longer read your two-factor setup, usually after a change made by
 whoever runs it. They may be able to undo that change; ask them first if you
-have few recovery codes left. Otherwise:
+have few recovery codes left. Otherwise, set it up again.
+
+If your instance [requires two-factor](#if-your-instance-requires-it), sign in with
+a recovery code, then select **Set up again** and give another one. If not:
 
 1. Sign in with a recovery code.
 2. In **Settings**, on the **Account and security** tab, turn off the
@@ -114,8 +153,8 @@ This is the part to read before enabling, not after.
 
 **With a recovery code**, sign in as usual and put the code in the same
 field. That code is then spent; you have one fewer. To move two-factor to a
-new phone, turn it off with your password and **another recovery code**, then
-turn it on again: the steps are the ones in
+new phone, set it up again with your password and **another recovery code**: the
+steps are the ones in
 [If your codes stop being accepted](#if-your-codes-stop-being-accepted).
 
 **With no phone and no recovery codes left, you cannot sign in, and no
@@ -128,18 +167,15 @@ button anywhere in BudgetPilot will change that.** In particular:
 - There is **no "disable two-factor for this user"** action in the admin
   panel.
 
-The only way back is on the server, in the database, by whoever runs the
-instance. If that is you, [operations](../operations.md) is where the
-database lives; the three columns to clear are `totpEnabled`,
-`totpSecretEncrypted` and `totpLastUsedStep` on your row in the `User` table.
-If the instance is run by someone else, they can do it and you cannot.
+The only way back is a command on the server, run by whoever runs the instance.
+Ask them: they will want to be sure that the request comes from you. If that is
+you, follow
+[I lost my two-factor device](../troubleshooting.md#i-lost-my-two-factor-device).
 
-That is the whole trade: two-factor buys real protection, and on a
-self-hosted instance the fallback is a person with database access rather
-than a support form. Save the ten codes.
+Afterwards, you sign in with your password alone, on every device again. Your
+password and your data have not changed. Set two-factor up again right away.
 
 ---
 
-For the exact figures, what each step verifies, and what happens when the
-codes run out, see the
-[two-factor reference](../reference/two-factor.md).
+To require two-factor authentication on your instance, see
+[configuration](../configuration.md#require-two-factor-authentication).

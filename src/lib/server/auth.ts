@@ -49,6 +49,8 @@ export interface AuthUser {
 	email: string;
 	role: Role;
 	forcePasswordChange: boolean;
+	/** What `twoFactorPolicy.ts` judges, read again at each request. */
+	totpEnabled: boolean;
 	/**
 	 * The `Session` row this request was authenticated by, set only by `readSessionUser`. It is what
 	 * the re-authentication counter is keyed by (#879), so it comes from the row the hook resolved
@@ -470,7 +472,8 @@ export async function readSessionUser(token: string | undefined): Promise<AuthUs
 					id: true,
 					email: true,
 					role: true,
-					forcePasswordChange: true
+					forcePasswordChange: true,
+					totpEnabled: true
 				}
 			}
 		}

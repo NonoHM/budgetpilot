@@ -52,6 +52,25 @@ describe('root layout load', () => {
 		expect(inbox.countUnreadAlerts).not.toHaveBeenCalled();
 	});
 
+	// The password alone brought them this far, so nothing of the account may follow (#1740).
+	it.each([
+		['a password to replace', { forcePasswordChange: true, totpEnabled: true }, 'off'],
+		['two-factor to set up', { forcePasswordChange: false, totpEnabled: false }, 'everyone']
+	])('sends a member held on %s none of their data', async (_, state, required) => {
+		inbox.countUnreadAlerts.mockClear();
+		db.prisma.user.findUnique.mockClear();
+		vi.stubEnv('BP_REQUIRE_TWO_FACTOR', required);
+		try {
+			const data = await run({ id: 'user-a', email: 'a@example.test', role: 'USER', ...state });
+			expect(data).not.toHaveProperty('alertCount');
+			expect(data.baseDenomination).toEqual({ currency: 'EUR', exponent: 2 });
+			expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
+			expect(inbox.countUnreadAlerts).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it('carries the collapsed column only for the listed cookie value', async () => {
 		expect((await run(null, 'collapsed')).navCollapsed).toBe(true);
 		expect((await run(null, 'expanded')).navCollapsed ?? false).toBe(false);

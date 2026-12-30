@@ -15,6 +15,7 @@
 		"seed:dev": "node scripts/seed-dev.mjs",
 		"db:normalize-names": "node scripts/normalize-names.mjs",
 		"db:reset-password": "node --env-file-if-exists=.env scripts/reset-password.mjs",
+		"db:reset-two-factor": "node --env-file-if-exists=.env scripts/reset-two-factor.mjs",
 		"db:reset-category-authors": "node scripts/reset-category-authors.mjs",
 		"db:generate": "node scripts/generate-prisma-clients.mjs",
 		"db:schemas": "node scripts/generate-prisma-schemas.mjs",

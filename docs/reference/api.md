@@ -31,7 +31,9 @@ Authorization: Bearer <your-token>
 2. **Sending.** The script puts the token in the `Authorization` header of each
    request.
 3. **Checking the token.** The server checks the shape and the checksum, then
-   looks for the SHA-256. Unknown, expired or revoked: `401`.
+   looks for the SHA-256. Unknown, expired or revoked: `401`. So is the token of a
+   member who still has a password to replace, or two-factor authentication to
+   set up because the [instance requires it](../configuration.md#require-two-factor-authentication).
 4. **Checking the request.** In this order: the requests in the last minute
    (`429`), the route (`404`), the method (`405`), the scope (`403`), the requests
    already running (`429`), then the parameters and the body (`400`).
