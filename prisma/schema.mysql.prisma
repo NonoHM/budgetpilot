@@ -160,6 +160,7 @@ model User {
   alertReads                      AlertRead[]
   alertPush                       AlertPush?
   alertDevices                    AlertDevice[]
+  alertMail                       AlertMail?
   alertsSent                      AlertSent[]
 }
 
@@ -1622,7 +1623,7 @@ model AlertRead {
 }
 
 /// How a member has their alerts sent outside the app: to an address (#1458), to browsers
-/// (`AlertDevice`), or both. No row = nothing leaves the app, the default.
+/// (`AlertDevice`), by mail (`AlertMail`), or several. No row = nothing leaves the app, the default.
 model AlertPush {
   userId           String    @id
   /// The address, encrypted at rest via $lib/server/crypto: on ntfy whoever knows the topic reads
@@ -1668,6 +1669,23 @@ model AlertDevice {
 
   @@index([userId])
   @@index([sessionId])
+}
+
+/// Where a member's alerts go by mail (#1735), through the operator's server. No row = nowhere. What a
+/// message says, and in which language, is on `AlertPush`, for every way out at once.
+model AlertMail {
+  userId           String    @id
+  /// Confirmed: a code sent there came back. In clear, as `User.email`: knowing it opens nothing.
+  address          String? @db.VarChar(254)
+  /// Messages in a row that this address, or its own server, did not take.
+  failures         Int
+  /// An address not confirmed yet and the code it was sent, encrypted together by
+  /// $lib/server/crypto: six figures would be found from any hash of them.
+  pendingEncrypted String? @db.Text
+  codeExpiresAt    DateTime?
+  /// Codes typed for the pending address, right or wrong.
+  codeTries        Int
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// An alert already announced outside the app (#1458). The row is written BEFORE the message leaves,

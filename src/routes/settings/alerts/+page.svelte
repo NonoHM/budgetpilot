@@ -3,6 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import AlertDetails from '$lib/components/AlertDetails.svelte';
 	import AlertDevices from '$lib/components/AlertDevices.svelte';
+	import AlertMailCard from '$lib/components/AlertMailCard.svelte';
 	import AlertPushCard from '$lib/components/AlertPushCard.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
@@ -27,8 +28,8 @@
 	/** The currency the amounts on screen are in, posted with them. */
 	let unit = $state(untrack(() => data.currency));
 
-	/** Another app being set up, whose button then leads the card. */
-	let settingUp = $state(false);
+	/** The way out being set up, whose button then leads the card. */
+	let settingUp = $state({ mail: false, push: false });
 
 	let element = $state<HTMLFormElement>();
 	let saved = $state(false);
@@ -200,19 +201,29 @@
 			</div>
 		</form>
 
-		{#if data.sending.browser || data.sending.push}
+		{#if data.sending.browser || data.sending.mail || data.sending.push}
 			<div class="{cardBase} divide-y divide-zinc-100 px-5 py-1">
 				<h2 class="{sectionTitle} flex min-h-14 items-center text-zinc-900">
 					{m.alert_ways_title()}
 				</h2>
 				{#if data.sending.browser}
-					<AlertDevices browser={data.sending.browser} isSecondary={settingUp} />
+					<AlertDevices
+						browser={data.sending.browser}
+						isSecondary={settingUp.mail || settingUp.push}
+					/>
+				{/if}
+				{#if data.sending.mail}
+					<AlertMailCard
+						mail={data.sending.mail}
+						asksCode={data.asksCode}
+						bind:isOpen={settingUp.mail}
+					/>
 				{/if}
 				{#if data.sending.push}
 					<AlertPushCard
 						push={data.sending.push}
 						asksCode={data.asksCode}
-						bind:isOpen={settingUp}
+						bind:isOpen={settingUp.push}
 					/>
 				{/if}
 				{#if data.sending.details !== null}<AlertDetails details={data.sending.details} />{/if}
