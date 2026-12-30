@@ -2,7 +2,7 @@
 	import { fade } from 'svelte/transition';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import SplitBar from '$lib/components/ui/SplitBar.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { loanYears, type LoanPayment } from '$lib/domain/loan';
 	import type { Denomination } from '$lib/domain/money';

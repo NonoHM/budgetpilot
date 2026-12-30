@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { fitRowFontSize, textEms, widestEms } from '$lib/domain/textFit';

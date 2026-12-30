@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { formatCents } from '$lib/domain/budget';
-	import { formatMoney, money } from '$lib/domain/money';
+	import { formatCents, formatMoney } from '$lib/money/display';
+	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
+	import { money } from '$lib/domain/money';
 	import type { MonthIncomeExpense } from '$lib/domain/incomeExpenseByMonth';
 	import { keepInside, textPx, widestEms } from '$lib/domain/textFit';
 	import * as m from '$lib/paraglide/messages';
@@ -60,13 +61,17 @@
 	const widestLabel = (labels: string[]) =>
 		Math.max(0, ...labels.map((label) => textPx(label, AXIS_TEXT)));
 	const axisLabels = $derived.by(() => {
+		// Hidden, the lines stay and lose their amounts: dots on each would say nothing.
+		if (amountsHidden()) return scale.ticks.map(() => '');
 		const full = scale.ticks.map((tick) => wholeAmount(tick));
 		return widestLabel(full) <= AXIS_ROOM
 			? full
 			: scale.ticks.map((tick) => wholeAmount(tick, true));
 	});
 	/** Room for the widest axis amount, so none is cut at the chart's edge (#1744). */
-	const GUTTER = $derived(Math.max(52, Math.ceil(widestLabel(axisLabels)) + 8));
+	const GUTTER = $derived(
+		amountsHidden() ? 0 : Math.max(52, Math.ceil(widestLabel(axisLabels)) + 8)
+	);
 	const slot = $derived((width - GUTTER) / Math.max(1, months.length));
 	const barWidth = $derived(Math.min(28, slot * 0.34));
 

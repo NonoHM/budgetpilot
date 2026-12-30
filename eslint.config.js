@@ -94,6 +94,28 @@ const TYPED_GLYPH = {
 	message: 'A typed sign is not an icon: use <Icon name="…" /> (#1693).'
 };
 
+/**
+ * EVERY AMOUNT ON A SCREEN CAN BE HIDDEN (#1826). The domain's formatters write the amount whatever
+ * the member chose; `$lib/money/display` has the same ones, which write dots. `amountDoor.spec.ts`
+ * lints planted imports against this config.
+ */
+const AMOUNT_MESSAGE =
+	'On a screen, format an amount with $lib/money/display, so the member can hide it (#1826).';
+const AMOUNT_DOOR = {
+	group: [
+		'**/domain/budget',
+		'**/domain/money',
+		'**/domain/savingsGoal',
+		'**/domain/upcomingBills'
+	],
+	importNamePattern: '^format',
+	message: AMOUNT_MESSAGE
+};
+const AMOUNT_BY_HAND = {
+	selector: "Property[key.name='style'] > Literal[value='currency']",
+	message: AMOUNT_MESSAGE
+};
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
@@ -222,6 +244,19 @@ export default defineConfig(
 				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR] }
 			],
 			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH]
+		}
+	},
+	{
+		// Components alone: a file, the API and the log always carry the amount. The PDF preview shows
+		// made-up ones.
+		files: ['src/**/*.svelte'],
+		ignores: ['src/lib/components/pdf/PdfPreview.svelte'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR, AMOUNT_DOOR] }
+			],
+			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH, AMOUNT_BY_HAND]
 		}
 	},
 	{

@@ -1470,6 +1470,22 @@ const GROUPS = {
 			clip: { x: 0, y: 0, width: 640, height: 560 }
 		},
 		{
+			file: 'account/amounts-hidden-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Hide amounts' }).click();
+			},
+			assert: async (page) => {
+				if (/[€$£]\s?\d/.test(await page.locator('main').innerText())) {
+					throw new Error('[docs] amounts-hidden-desktop: an amount is still on the page');
+				}
+			},
+			// The choice is a cookie: left on, every later shot would show dots.
+			after: async (page) => {
+				await page.getByRole('button', { name: 'Show amounts' }).click();
+			}
+		},
+		{
 			file: 'account/overview-desktop.png',
 			url: '/settings',
 			contentClip: true

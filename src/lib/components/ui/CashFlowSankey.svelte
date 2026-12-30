@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import type { CashFlowSankey, SankeyNode } from '$lib/domain/cashFlowSankey';
 	import * as m from '$lib/paraglide/messages';

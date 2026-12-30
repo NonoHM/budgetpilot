@@ -8,6 +8,8 @@
 
 <script lang="ts">
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
+	import { hiddenField } from '$lib/styles';
 	import { currencySymbol, DEFAULT_CURRENCY } from '$lib/domain/money';
 
 	// Shared amount text field: currency suffix, right-aligned tabular-nums,
@@ -133,7 +135,7 @@
 			aria-disabled={softDisabled ? 'true' : undefined}
 			data-allow-zero={allowZero}
 			data-allow-negative={allowNegative}
-			class="{baseInputClass} {inputClass}"
+			class="{baseInputClass} {inputClass} {amountsHidden() ? hiddenField : ''}"
 			oninput={(event) => oninput?.((event.currentTarget as HTMLInputElement).value)}
 		/>
 		<span

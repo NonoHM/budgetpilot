@@ -43,7 +43,7 @@
 	import { TAG_COLOR_TOKENS } from '$lib/domain/tags';
 	import { tagColorBgClass } from '$lib/domain/colors';
 	import { resolve } from '$app/paths';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import ExportDialog from '$lib/components/export/ExportDialog.svelte';
 	import { EXPORT_FORMAT_TEXT } from '$lib/components/export/formatText';
