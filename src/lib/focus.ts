@@ -32,7 +32,11 @@ export function focusFirst(container: HTMLElement | null): void {
 // Remembers the element focused before an overlay opened, and restores it on
 // close. restore() is idempotent — safe to call from both the close branch and
 // the destroy cleanup ({#if}-removal) without double-focusing.
-export function createFocusRestore(): { save: () => void; restore: () => void } {
+export function createFocusRestore(): {
+	save: () => void;
+	restore: () => void;
+	forget: () => void;
+} {
 	let previous: HTMLElement | null = null;
 	return {
 		save(): void {
@@ -44,6 +48,10 @@ export function createFocusRestore(): { save: () => void; restore: () => void } 
 		},
 		restore(): void {
 			previous?.focus();
+			previous = null;
+		},
+		/** The overlay led to another page: the focus follows it there. */
+		forget(): void {
 			previous = null;
 		}
 	};

@@ -10,7 +10,8 @@ const props = {
 	collapsed: false,
 	ontoggle: () => {},
 	folded: [],
-	onfold: () => {}
+	onfold: () => {},
+	onsearch: () => {}
 };
 
 const PAGES = {

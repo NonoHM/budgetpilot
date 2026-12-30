@@ -622,7 +622,7 @@
 		{#if view === 'preferences'}
 			<!-- LANGUE + APPARENCE: one row at 1280, each card holds one short control. -->
 			<div class="grid gap-4 lg:grid-cols-2">
-				<div class={card}>
+				<div id="language" class={card}>
 					<h2 class="{sectionTitle} text-zinc-900">
 						{m.settings_language_heading()}
 					</h2>
@@ -640,6 +640,7 @@
 					<form
 						method="POST"
 						action="?/setBaseCurrency"
+						id="base-currency"
 						class="mt-4 lg:max-w-xs"
 						bind:this={baseCurrencyForm}
 						use:enhance={() =>
@@ -701,7 +702,7 @@
 				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One
 		     tap: each choice posts on change, and the enhanced result repaints this page through the
 		     root attribute. -->
-				<div class={card}>
+				<div id="appearance" class={card}>
 					<h2 class="{sectionTitle} text-zinc-900">
 						{m.settings_appearance_heading()}
 					</h2>
@@ -841,7 +842,7 @@
 
 		{#if view === 'account'}
 			<!-- SÉCURITÉ -->
-			<div class={card}>
+			<div id="password" class={card}>
 				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_security_heading()}
 				</h2>
@@ -874,7 +875,7 @@
 			</div>
 
 			<!-- MFA (TOTP) -->
-			<div class={card}>
+			<div id="two-factor" class={card}>
 				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_mfa_heading()}
 				</h2>
@@ -1056,7 +1057,7 @@
 		{/if}
 
 		{#if view === 'data'}
-			<div class={card}>
+			<div id="export" class={card}>
 				<h2 class="{sectionTitle} text-zinc-900">{m.settings_export_heading()}</h2>
 				<div class="mt-3 rounded-xl border border-zinc-200 px-4 py-3.5">
 					<div class="flex flex-wrap items-center justify-between gap-4">
@@ -1100,7 +1101,7 @@
 			</div>
 
 			<!-- SAUVEGARDE ET RESTAURATION -->
-			<div class={card}>
+			<div id="backup" class={card}>
 				<h2 class="{sectionTitle} text-zinc-900">
 					{m.settings_backup_heading()}
 				</h2>
@@ -1679,7 +1680,7 @@
 
 		{#if view === 'account'}
 			<!-- ZONE DANGER -->
-			<div>
+			<div id="delete-account">
 				<div class="flex items-center gap-2">
 					<h2 class="{sectionTitle} text-rose-600">
 						{m.settings_danger_heading()}

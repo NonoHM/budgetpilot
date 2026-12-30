@@ -13,8 +13,10 @@
 	import AccountMenu from './AccountMenu.svelte';
 	import AlertsLink from './AlertsLink.svelte';
 	import AmountsToggle from './AmountsToggle.svelte';
-	import { isNavToggleShortcut, type NavGroup } from '$lib/domain/navColumn';
+	import SearchButton from './SearchButton.svelte';
+	import type { NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
+	import { isShortcut, onMac, shortcutLabel } from '$lib/domain/shortcut';
 	import * as m from '$lib/paraglide/messages';
 
 	let {
@@ -25,6 +27,7 @@
 		ontoggle,
 		folded: foldedGroups,
 		onfold,
+		onsearch,
 		alertCount = 0
 	}: {
 		active: NavSection | null;
@@ -36,6 +39,7 @@
 		/** The open column's groups shown as their heading alone, plus the current page. */
 		folded: readonly NavGroup[];
 		onfold: (group: NavGroup) => void;
+		onsearch: () => void;
 		/** Alerts not seen yet. */
 		alertCount?: number;
 	} = $props();
@@ -85,11 +89,11 @@
 	// Only the browser knows its keyboard, so the server renders the common case.
 	let mac = $state(false);
 	onMount(() => {
-		mac = /mac/i.test(navigator.platform);
+		mac = onMac();
 	});
 
 	function handleShortcut(event: KeyboardEvent): void {
-		if (!isNavToggleShortcut(event, mac) || event.defaultPrevented) return;
+		if (!isShortcut(event, 'b', mac) || event.defaultPrevented) return;
 		const typing =
 			event.target instanceof HTMLElement &&
 			(event.target.isContentEditable || event.target.matches('input, textarea, select'));
@@ -149,7 +153,7 @@
 		<!-- Open, a bubble beside the button would cut through the wordmark, so it goes below. -->
 		<Tooltip
 			label={toggleLabel}
-			shortcut={mac ? '⌘B' : 'Ctrl+B'}
+			shortcut={shortcutLabel('B', mac)}
 			side={collapsed ? 'right' : 'below'}
 		>
 			<!-- The symbol rests here and gives way to the icon when the brand is pointed at, its name
@@ -173,6 +177,9 @@
 		{#if !collapsed}
 			<BrandLink symbol={false} />
 		{/if}
+	</div>
+	<div class="px-3 pb-3">
+		<SearchButton {onsearch} {mac} compact={collapsed} />
 	</div>
 	<nav class="flex-1 overflow-x-hidden overflow-y-auto px-3" aria-label={m.nav_aria_main()}>
 		{@render sideList(primaryItems)}
