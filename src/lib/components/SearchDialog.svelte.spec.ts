@@ -124,7 +124,7 @@ describe('the general search', () => {
 				['Paramètres', 'Sauvegarde et restauration Données'],
 				[
 					'Transactions',
-					expect.stringMatching(/^RESTAURANT LE ZINC 4 juil\..* · Restauration [-−]42,50\s€$/),
+					expect.stringMatching(/^RESTAURANT LE ZINC 4 juil\..* · Restauration −42,50\s€$/),
 					'Tout voir'
 				]
 			])

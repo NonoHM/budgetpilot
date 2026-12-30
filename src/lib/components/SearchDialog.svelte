@@ -345,7 +345,7 @@
 				? 'text-emerald-700'
 				: 'text-rose-600 group-data-[selected]:text-rose-700'}"
 		>
-			{formatCents(row.amountMinor, getLocale(), row, 'exceptZero')}
+			{row.amountMinor > 0 ? '+' : '−'}{formatCents(Math.abs(row.amountMinor), getLocale(), row)}
 		</span>
 	{:else}
 		<span class="min-w-0 flex-1 truncate">{@render label(hit)}</span>
