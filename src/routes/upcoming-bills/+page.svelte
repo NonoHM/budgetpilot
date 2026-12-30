@@ -29,6 +29,7 @@
 	import { formatCents, formatAmountRangeBounds } from '$lib/money/display';
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import { outflowCents, toBillRowDomKey } from '$lib/domain/upcomingBills';
 	import {
 		cardBase,
@@ -66,8 +67,6 @@
 	const MS_PER_DAY = 86_400_000;
 	/** Where "Dans les 7 jours" ends. Up to there a row also says how far off it is. */
 	const NEAR_HORIZON_DAYS = 7;
-	/** Rows of the settled group visible before the "show more" link (design planche B1). */
-	const SETTLED_COLLAPSED_ROWS = 3;
 
 	// The ONLY tinted row in the app. Locked pair, carried here as a constant so the two values
 	// appear once.
@@ -258,7 +257,7 @@
 
 	function visibleRows(group: BillGroup): UpcomingBillRowView[] {
 		if (!group.collapsible || settledExpanded) return group.rows;
-		return group.rows.slice(0, SETTLED_COLLAPSED_ROWS);
+		return group.rows.slice(0, SUMMARY_ROWS);
 	}
 
 	function tierLabel(row: UpcomingBillRowView): string {
@@ -607,7 +606,7 @@
 	 * AlertBanner, which auto-dismisses and would strand focus on a removed node.
 	 *
 	 * `revealSettled` is not a nicety. Ignoring or marking paid moves the row INTO the settled
-	 * group, and that group renders only its first `SETTLED_COLLAPSED_ROWS` rows — on design plate
+	 * group, and that group renders only its first `SUMMARY_ROWS` rows — on design plate
 	 * B1's own month ("Réglées ce mois · 5") the row lands past the cut and is never rendered, so
 	 * `getElementById` returns null, the optional call no-ops silently and focus falls to <body>.
 	 * Expanding the group first is what makes the target exist.
@@ -1264,9 +1263,9 @@
 							{/each}
 						</div>
 
-						{#if group.collapsible && !settledExpanded && group.rows.length > SETTLED_COLLAPSED_ROWS}
+						{#if group.collapsible && !settledExpanded && group.rows.length > SUMMARY_ROWS}
 							<TapLink onclick={() => (settledExpanded = true)}>
-								{@const hiddenCount = group.rows.length - SETTLED_COLLAPSED_ROWS}
+								{@const hiddenCount = group.rows.length - SUMMARY_ROWS}
 								{hiddenCount === 1
 									? m.bills_settled_show_more_one({ count: hiddenCount })
 									: m.bills_settled_show_more_many({ count: hiddenCount })}

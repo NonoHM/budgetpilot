@@ -6,9 +6,9 @@ import {
 	exchangeRatesScreen,
 	removeMemberRate,
 	setMemberRate,
-	TYPED_RATES_SHOWN,
 	typedRatesPage
 } from './memberRates';
+import { SUMMARY_ROWS } from '$lib/domain/paging';
 
 /** #1452: the rates a member types, scoped to that member on every read and write. */
 
@@ -430,7 +430,7 @@ describe('#1910: many typed rates', () => {
 		expect(answer.typed.map(({ date }) => date)).toEqual([0, 1, 2].map(nth));
 		expect(answer.total).toBe(STORED);
 		// The summary, the one in force, and at most one for each time the ECB's rates run out.
-		expect(rows).toBeLessThanOrEqual(TYPED_RATES_SHOWN + 2);
+		expect(rows).toBeLessThanOrEqual(SUMMARY_ROWS + 2);
 	});
 
 	it('leaves the rate in force out of the last typed ones', async () => {

@@ -9,7 +9,7 @@ import {
 } from '$lib/domain/exchangeRate';
 import { findRate, oldestWaiting } from '$lib/domain/conversion';
 import { isStorableIsoDate } from '$lib/domain/transaction';
-import { COUNTED_ROWS, pageOf, type Paging } from '$lib/domain/paging';
+import { COUNTED_ROWS, pageOf, SUMMARY_ROWS, type Paging } from '$lib/domain/paging';
 import { loadReferenceRates } from './conversion';
 
 /**
@@ -120,9 +120,6 @@ const newestTyped = (userId: string, currency: string, date: Date) =>
 		orderBy: { date: 'desc' },
 		select: typedRate
 	});
-
-/** How many typed rates the rates screen shows; the others are on their own page (#1910). */
-export const TYPED_RATES_SHOWN = 3;
 
 /** One page of the member's typed rates, the latest day first, and the currencies they are in. */
 export async function typedRatesPage(
@@ -238,7 +235,7 @@ export async function exchangeRatesScreen(
 			select: typedRate,
 			// A restore writes them all at once: the latest day then goes first.
 			orderBy: [{ updatedAt: 'desc' }, { date: 'desc' }, { currency: 'asc' }],
-			take: TYPED_RATES_SHOWN
+			take: SUMMARY_ROWS
 		}),
 		prisma.memberRate.count({ where: { userId }, take: COUNTED_ROWS + 1 })
 	]);

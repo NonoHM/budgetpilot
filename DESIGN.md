@@ -305,8 +305,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   line is an icon, what it is about, its state, and the action in words with a chevron; the whole line
   is the link. A line enters only if the member can act on it, and only if no other card of the page
   already says it (late payments stay on the bills card). Rose for what is over or ended, amber for
-  what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines
-  (owner 2026-12-30: 3 to 5 open at most), then « See all » in place. The heading is a `Collapsible`
+  what soon will be, grey for the rest; the order says the same, so color is never alone. Three
+  lines (`SUMMARY_ROWS`), then « See all » in place. The heading is a `Collapsible`
   inside the card, folded per browser. It must catch the eye (same day): the heading's band and its
   solid count take the tone of the worst line, so a folded list still says how urgent it is, and each
   icon sits in a round tint. Unlike the bell's, this count may be rose: it counts what is over.
@@ -351,10 +351,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
-  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary
-  that opens its own page: three rows (owner 2026-12-30), the last ones, then « See all (2,000) » across the foot of the card,
-  there only when rows are left out (typed exchange rates, #1910). An action on everything found goes beside the count. An
-  action on one row comes back to the same search and the same page (`actionHere`). First use beside a table: `/admin` (#1878).
+  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
+  three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
+  only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
+  opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
+  goes beside the count. An action on one row comes back to the same search and the same page (`actionHere`).
+  First use beside a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
