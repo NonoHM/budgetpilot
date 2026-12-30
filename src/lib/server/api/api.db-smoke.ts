@@ -95,6 +95,7 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 }));
 
 const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unknown>>>> = {
+	'/api/v1/token': () => import('../../../routes/api/v1/token/+server'),
 	'/api/v1/accounts': () => import('../../../routes/api/v1/accounts/+server'),
 	'/api/v1/accounts/[id]': () => import('../../../routes/api/v1/accounts/[id]/+server'),
 	'/api/v1/categories': () => import('../../../routes/api/v1/categories/+server'),
@@ -142,7 +143,8 @@ const HANDLERS: Record<ApiRouteId, () => Promise<Partial<Record<ApiMethod, unkno
 	'/api/v1/receipts/[id]/file': () => import('../../../routes/api/v1/receipts/[id]/file/+server')
 };
 const ALL_ROUTES = Object.keys(API_ROUTES) as ApiRouteId[];
-const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET'));
+/** Every read that gives data of the member, so that needs a permission. `/token` gives none. */
+const ROUTES = ALL_ROUTES.filter((route) => operationOf(route, 'GET')?.scope);
 const WRITES = ALL_ROUTES.flatMap((route) =>
 	API_METHODS.filter((method) => method !== 'GET' && operationOf(route, method)).map(
 		(method) => [method, route] as const
@@ -515,7 +517,7 @@ describe.each(ROUTES)('%s', (route) => {
 	it('answers a token holding its one scope, and refuses one holding any or all of the others', async () => {
 		// Their own member: a request for each permission and route is more than a minute allows one.
 		const c = await member('Cedar');
-		const { scope } = operationOf(route, 'GET')!;
+		const scope = operationOf(route, 'GET')!.scope!;
 		expect(scope).toMatch(/:read$/);
 		const others = API_SCOPES.filter((each) => each !== scope);
 		for (const [scopes, status] of [
@@ -755,6 +757,66 @@ async function everyPage<Row>(caller: Member, path: string): Promise<Row[]> {
 	} while (cursor !== null && rows.length < 20);
 	return rows;
 }
+
+describe('what a token can do (#1636)', () => {
+	const PATH = '/api/v1/token';
+	const ask = (token: string, query = '') =>
+		send({ path: `${PATH}${query}`, routeId: PATH, headers: bearer(token) });
+
+	it('is the only route that takes any token', () => {
+		const open = ALL_ROUTES.flatMap((route) =>
+			API_METHODS.filter((method) => operationOf(route, method)?.scope === null).map((method) => [
+				method,
+				route
+			])
+		);
+		expect(open).toEqual([['GET', PATH]]);
+	});
+
+	it('answers its own permissions and nothing else, whichever it has', async () => {
+		for (const scopes of [['tags:write'], ['accounts:read', 'rules:delete']] as const) {
+			const { id, token } = await mint(a.id, scopes);
+			const { status, body } = await ask(token);
+			expect([status, body]).toEqual([200, { data: { scopes: [...scopes], changes: true } }]);
+			await prisma.personalAccessToken.delete({ where: { id } });
+		}
+	});
+
+	it('leaves out a permission this version does not know', async () => {
+		const { id, token } = await mint(a.id);
+		await prisma.personalAccessToken.update({
+			where: { id },
+			data: { scopes: 'tags:write later:scope' }
+		});
+		expect((await ask(token)).body).toEqual({ data: { scopes: ['tags:write'], changes: true } });
+		await prisma.personalAccessToken.delete({ where: { id } });
+	});
+
+	it('says when the instance takes no change', async () => {
+		vi.stubEnv('BP_API', 'read_only');
+		try {
+			expect((await ask(a.token)).body.data.changes).toBe(false);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it('gives nothing without a valid token, takes no parameter and no other method', async () => {
+		const { id, token } = await mint(a.id);
+		await prisma.personalAccessToken.update({ where: { id }, data: { revokedAt: now } });
+		for (const headers of [{}, bearer(mintAccessToken()), bearer(token)]) {
+			const { status, text } = await send({ path: PATH, routeId: PATH, headers });
+			expect(status).toBe(401);
+			expect(text).not.toContain('accounts:read');
+		}
+		expect((await ask(a.token, `?userId=${b.id}`)).status).toBe(400);
+		for (const method of ['POST', 'PATCH', 'DELETE']) {
+			const answer = await send({ path: PATH, routeId: PATH, method, headers: bearer(a.token) });
+			expect([method, answer.status]).toEqual([method, 405]);
+		}
+		await prisma.personalAccessToken.delete({ where: { id } });
+	});
+});
 
 describe('a token made before the reads of 1.7', () => {
 	it('reads none of the data that has a permission of its own', async () => {
@@ -5275,7 +5337,7 @@ describe('deleting', () => {
 			const e = await member('Maple');
 			const id = idOf(route, e);
 			const before = await rows(e.id);
-			const own = operationOf(route, 'DELETE')!.scope;
+			const own = operationOf(route, 'DELETE')!.scope!;
 			const refused = await ask(route, id, (await mint(e.id, [own])).token, '?force=true');
 			expect(refused.status).toBe(403);
 			expect(refused.headers.get('www-authenticate')).toContain('deletions:force');

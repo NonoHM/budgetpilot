@@ -43,6 +43,8 @@ highest priority.
   password. It reads. Changing anything needs a permission off by default, and is
   limited per day. Tokens are stored as a hash, always expire, and end
   with a password or two-factor change. The session cookie opens nothing there.
+  The MCP server that connects an AI assistant runs on the member's computer and
+  goes through this API, with that token as its only right.
 - **Registration**: closed (`admin_only`) by default, and self-registration
   must be explicitly opted into.
 - **Cookies**: the session cookie is forced `Secure` whenever the instance
