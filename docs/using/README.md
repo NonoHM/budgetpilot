@@ -24,7 +24,7 @@ a new one at once.
    not added twice.
 2. Open **Transactions** > **To classify** and
    [accept or correct the proposed categories](./transactions.md#to-classify).
-3. Read **To review** on the [dashboard](./dashboard.md#act-on-what-needs-review).
+3. Go through **To do** on the [dashboard](./dashboard.md#do-what-is-waiting).
 
 **Each month:**
 
@@ -41,6 +41,8 @@ a new one at once.
 
 - **[Install the app](./install-app.md)**: an icon on your phone or computer,
   and a shortcut to add a transaction.
+- **[Find anything](./search.md)**: one search for the pages, the settings, your
+  categories, accounts and tags, and your transactions.
 - **[The dashboard](./dashboard.md)**: the first screen, its period
   selector, and the two cards that look ahead instead of back.
 - **[Budgets](./budgets.md)**: a monthly limit per category, the three

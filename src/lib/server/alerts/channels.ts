@@ -24,3 +24,9 @@ export function alertChannels(env: NodeJS.ProcessEnv = process.env): AlertChanne
 export function assertAlertChannelsConfigured(): void {
 	alertChannels();
 }
+
+/**
+ * A dead address is not called for ever: after this many failures in a row, three days of hourly
+ * runs on one server, only a test that goes through starts it again.
+ */
+export const PUSH_MAX_FAILURES = 72;

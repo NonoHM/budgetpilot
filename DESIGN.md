@@ -144,6 +144,13 @@ nothing the list does not, so it has no legend and is not read aloud. The list i
 group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
 repeats the heading (« Paid », « fixed ») is left out.
 
+**The Main Figure First Rule** (#1877, owner 2026-12-30). A screen that answers « how much » leads
+with that amount in the ink card: what is left on Budgets, the balance on Reports, the difference on
+Transactions, where the card follows the filters. A figure that only explains another one goes small,
+as its `note` or on one line under the card. In a list, each row leads the same way (« 150,78 € left »,
+then the bar, then « spent of limit »), what needs a look comes first, and a badge is kept only for a
+state the figure does not say: « Near limit » stays, « OK » and « Over » are gone.
+
 A debt's card (#191) leads with what is left to repay, then a date in plain ink and the interest to
 come in rose: a figure that is not an amount takes no colour. The notes on how it was worked out
 stay outside the card, behind an « i ».
@@ -240,6 +247,16 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   **A tooltip shows a shortcut** in grey after its label, without a frame, only where one exists,
   spelled for the reader's keyboard, and the control carries `aria-keyshortcuts`. Patterns read on
   2026-12-26: shadcn-svelte's `sidebar-07` block and Material 3's navigation rail (one menu button).
+- **The general search** (`SearchButton`, `SearchDialog`, #1875, owner 2026-12-30): one search for the
+  whole app, opened by Ctrl+K, ⌘K on a Mac. A row shaped like a field between the brand and the pages,
+  the magnifier alone in the collapsed column and in the phone's header, where the wordmark gives way
+  to the symbol under 360 px. The window is 576 px wide near the top of the screen, and the whole
+  screen on a phone. Results come in groups, five lines at most, the group with the closest match
+  first and transactions always last, so an answer that comes late moves nothing. The matched part is
+  semibold, where the line sits is grey on its right. Before typing: the last three lines opened, then
+  the main pages. Every line is a link. A new page goes in `searchIndex.ts`, or its spec asks why not.
+  Patterns read on 2026-12-30: Monarch (same shortcut, pages and settings), Stripe (groups, « View
+  all » to a filtered list), Copilot Money (transactions among the results).
 - **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
   column, above the account; the bell alone, the number on its corner, in the collapsed column and in
   the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.
@@ -263,8 +280,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
-- **Several ways to one end** (`AlertDevices`, `AlertPushCard`, #1734): the one that needs nothing
-  installed comes first with the primary button, the others follow with a secondary one, all in one
+- **Several ways to one end** (`AlertDevices`, `AlertMailCard`, `AlertPushCard`, #1734, #1735): the one
+  that needs nothing installed comes first with the primary button, the others follow with a secondary one, all in one
   card and any of them at once. What holds for all is one line under them. Where the browser forbids
   the action, the reason and its way out take the button's place: no disabled button. Once
   another way is being set up, its button leads and the first one turns secondary: one primary per
@@ -284,6 +301,16 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   set aside: three of them leave no room for the names at 390. GitHub's fine-grained tokens and
   Stripe's restricted keys, read on 2026-12-30, give one level per resource too. The menu is a `quiet`
   `Select`: no border, at the end of its row.
+- **What the dashboard asks for** (`TodoList`, #1880): one list, never one card style per subject. A
+  line is an icon, what it is about, its state, and the action in words with a chevron; the whole line
+  is the link. A line enters only if the member can act on it, and only if no other card of the page
+  already says it (late payments stay on the bills card). Rose for what is over or ended, amber for
+  what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines
+  (owner 2026-12-30: 3 to 5 open at most), then « See all » in place. The heading is a `Collapsible`
+  inside the card, folded per browser. It must catch the eye (same day): the heading's band and its
+  solid count take the tone of the worst line, so a folded list still says how urgent it is, and each
+  icon sits in a round tint. Unlike the bell's, this count may be rose: it counts what is over.
+  Nothing to do is said in one calm line, never by an empty place.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its
@@ -293,6 +320,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   sub-page adds its trail to `src/lib/navigation/places.ts`. Read on 2026-12-29: NN/g (a breadcrumb
   shows the hierarchy, never the session's history), GOV.UK (a back link and a breadcrumb never
   together; back to the page « in the state they last saw it »), Android (Up never leaves the app).
+- **Many settings** (`SettingsCategories`, #1878, owner 2026-12-30): one page per category, each with its
+  address. From `lg` the list stays beside the settings, so another category is one press away; on a
+  phone the list is a screen, and each line says what is in force. The list itself does not fold: eight
+  lines fit. A limit rarely changed folds at the end of its own category, never in a catch-all
+  « Advanced ». Past fifteen or so lines, group the list under small titles that stay visible. A
+  setting's address is its page and `#setting-<NAME>`, and opens the fold it is in. Read on 2026-12-30:
+  Android (subscreens from 15 settings, the value in force under each title), GitLab (folded sections
+  on one page leave people guessing where a setting is).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. A label never takes two

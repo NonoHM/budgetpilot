@@ -710,9 +710,9 @@ const GROUPS = {
 		{
 			file: 'dashboard/insights-desktop.png',
 			url: '/',
-			// No longer a collapsible panel: the dashboard draws its alerts as a « To review » band
-			// under the figures, always open, and the heading walk frames the band with its cards.
-			clipAround: 'To review',
+			// No longer a collapsible panel: the dashboard draws a « To do » list
+			// under the figures, and the heading walk frames it with its lines.
+			clipAround: 'To do',
 			clipMinHeight: 200
 		},
 		{
@@ -1400,7 +1400,7 @@ const GROUPS = {
 	'two-factor-require': [
 		{
 			file: 'admin/require-two-factor-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/sign-in',
 			before: async (page) => {
 				await page.getByRole('combobox', { name: /^Two-factor authentication,/ }).click();
 				await page.getByRole('option', { name: 'Everyone' }).click();
@@ -1475,6 +1475,53 @@ const GROUPS = {
 			},
 			clipAround: 'Backup and restore',
 			clipMinHeight: 120
+		}
+	],
+	search: [
+		{
+			file: 'search/results-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.keyboard.press('Control+k');
+				await page.getByRole('combobox', { name: 'Search' }).fill('tra');
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
+			// After the two pages this shot opens through the search, which **Recent** then lists.
+			file: 'search/start-desktop.png',
+			url: '/',
+			before: async (page) => {
+				for (const [typed, address] of [
+					['dark', /#appearance$/],
+					['groceries', /category=Groceries/]
+				]) {
+					await page.keyboard.press('Control+k');
+					await page.getByRole('combobox', { name: 'Search' }).fill(typed);
+					await page.getByRole('option').first().click();
+					await page.waitForURL(address);
+					await page.getByRole('dialog').waitFor({ state: 'detached' });
+				}
+				await page.keyboard.press('Control+k');
+				await page.getByRole('option', { name: 'Appearance' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
+			file: 'search/results-mobile.png',
+			url: '/',
+			viewport: MOBILE,
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Search' }).locator('visible=true').click();
+				await page.getByRole('combobox', { name: 'Search' }).fill('tra');
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			}
 		}
 	],
 	account: [
@@ -1909,6 +1956,21 @@ const GROUPS = {
 			assert: (page) => assertVisible(page, 'waiting', ['Not linked yet (2)', 'hardware-store.png'])
 		},
 		{
+			file: 'receipts/match-desktop.png',
+			url: '/receipts',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Link sports-shop.png' }).click();
+				const dialog = page.getByRole('dialog');
+				await dialog.getByRole('textbox', { name: 'Amount on the receipt' }).fill('55.00');
+				await dialog.getByText('Transactions of this amount').waitFor();
+				await page.mouse.move(5, 5);
+				await page.waitForTimeout(600);
+			},
+			assert: (page) =>
+				assertVisible(page, 'match', ['Link to a transaction', 'sports-shop.png', 'Decathlon']),
+			element: '[role="dialog"]:visible'
+		},
+		{
 			file: 'receipts/link-desktop.png',
 			url: '/transactions?q=DECATHLON',
 			before: async (page) => {
@@ -2030,6 +2092,20 @@ const GROUPS = {
 			clipMinHeight: 200
 		},
 		{
+			file: 'alerts/mail-code-desktop.png',
+			url: '/settings/alerts',
+			allowNotifications: true,
+			before: async (page) => {
+				await pretendCodeSent(page);
+				const row = page.locator('form[action="?/mailCode"]');
+				await row.getByRole('button', { name: 'Turn on' }).click();
+				await page.getByLabel('Code received').waitFor();
+			},
+			assert: (page) => assertVisible(page, 'mail-code', ['Code received', 'Confirm']),
+			clipAround: 'Notifications',
+			clipMinHeight: 200
+		},
+		{
 			// Before the list is opened by a later shot: opening it is what clears « New ».
 			file: 'alerts/list-desktop.png',
 			url: '/alerts',
@@ -2111,12 +2187,12 @@ const GROUPS = {
 		},
 		{
 			file: 'admin/settings-desktop.png',
-			url: '/admin?view=settings',
-			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Session length'])
+			url: '/admin/settings',
+			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Sign-in'])
 		},
 		{
 			file: 'admin/mail-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/alerts',
 			assert: (page) => assertVisible(page, 'mail', ['smtp.example.com:587', 'Send a test']),
 			clipAround: 'Email'
 		},
@@ -2740,6 +2816,27 @@ ARRANGE.tags = async (page) => {
 	]);
 	await page.waitForTimeout(500);
 };
+
+/**
+ * The code step of alerts by mail, with no mail: the demo instance's server is `smtp.example.com`,
+ * which exists nowhere. The answer and the page data are what a server that took the mail gives.
+ */
+async function pretendCodeSent(page) {
+	await page.route('**/settings/alerts?/mailCode', (route) =>
+		route.fulfill({ json: { type: 'success', status: 204 } })
+	);
+	await page.route('**/settings/alerts/__data.json*', async (route) => {
+		// One JSON value per line: the page data, then what the page waits for.
+		const [first, ...later] = (await (await route.fetch()).text()).split('\n');
+		const answer = JSON.parse(first);
+		for (const { data } of answer.nodes.filter((node) => node?.data)) {
+			// Each value is written once and named by its place in the list.
+			const mail = data.find((value) => value && Object.hasOwn(value, 'pending'));
+			if (mail) mail.pending = data.push('paul.mercier@example.com') - 1;
+		}
+		await route.fulfill({ body: [JSON.stringify(answer), ...later].join('\n') });
+	});
+}
 
 /** The three alerts that start off, turned on, with the amounts the app proposes. */
 ARRANGE.alerts = async (page) => {

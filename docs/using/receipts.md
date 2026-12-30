@@ -51,7 +51,27 @@ The receipt appears under **Not linked yet**:
 
 ![The Receipts page: the button that adds a file, then the receipts that are not linked yet](../screenshots/receipts/waiting-desktop.png)
 
-When the transaction is there, link them:
+When the transaction is there, link the receipt to it:
+
+1. In **Receipts**, select **Link** beside the receipt. The window lists the
+   transactions of the week before and the week after you added it.
+2. If yours isn't there, enter the amount on the receipt. The window then lists
+   the transactions of exactly that amount, whatever their date.
+3. Select the transaction.
+
+![The window that links a receipt: its photo, the amount read on it, and the transactions of that amount](../screenshots/receipts/match-desktop.png)
+
+The receipt is linked at once. **Undo** puts it back. The app reads nothing on
+the photo and never links a receipt by itself: when two transactions have the
+same amount, it shows both. The transaction doesn't change.
+
+The window shows 10 transactions at most, the closest in date. If yours is
+further away, start from the transaction, as below.
+
+If no transaction has that amount, it may arrive with your next statement. The
+receipt stays under **Not linked yet** until then.
+
+To link several receipts to one transaction, start from the transaction:
 
 1. Open **Transactions** and select the transaction.
 2. In its details, under **Receipts**, select **Choose a kept receipt**.
@@ -60,8 +80,14 @@ When the transaction is there, link them:
 ![The window that links receipts, with one of them selected](../screenshots/receipts/link-desktop.png)
 
 A linked receipt leaves the **Receipts** page and stays with its transaction.
-You can't unlink it. If you linked the wrong one, download it, delete it, then
-add it again.
+
+## Unlink a receipt
+
+If a receipt is on the wrong transaction, open the transaction and select the
+broken link icon beside the receipt. The receipt goes back to the **Receipts**
+page with its file, ready to link to another one. **Undo** cancels it.
+
+## Receipts that aren't linked
 
 A receipt that isn't linked counts toward the space your receipts can take. A
 [backup](./backup-restore.md#receipts) includes it, but an export of your

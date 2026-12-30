@@ -423,7 +423,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['exempt: the queue of files to remove: bookkeeping of a deletion its door logs']
 	},
 	'src/lib/server/receipts/service.ts': {
-		sites: 9,
+		sites: 10,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -484,8 +484,16 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a browser follows its member to a new session or goes with a revoked one, and both write their own line'
 		]
 	},
+	'src/lib/server/alerts/mail.ts': {
+		sites: 8,
+		decisions: [
+			'logged: budgetpilot.mail.send',
+			'covered: #1080, where a member has their alerts mailed (#1735); turning it on is in their security activity',
+			'exempt: a code waiting for its member, counted or cleared'
+		]
+	},
 	'src/lib/server/alerts/push.ts': {
-		sites: 17,
+		sites: 20,
 		decisions: [
 			'logged: budgetpilot.alerts.push',
 			'covered: #1080, where a member has their alerts sent (#1458); turning it on is in their security activity'
@@ -617,7 +625,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			44,
+			45,
 			true
 		]);
 	});
@@ -626,7 +634,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(366);
+		).toBe(378);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -656,6 +664,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([79, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([80, []]);
 	});
 });

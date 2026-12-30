@@ -59,7 +59,8 @@ highest priority.
   operator lists (`BP_ALERT_BROWSER_ORIGINS`, `BP_ALERT_PUSH_ORIGINS`). A
   notification of the browser is encrypted for that browser. Mail goes only to
   the server set in `.env`, over an encrypted connection whose certificate is
-  checked; a clear one has to be asked for, and is refused with a password.
+  checked; a clear one has to be asked for, and is refused with a password. A
+  member's alerts go by mail only to an address whose code came back.
 - **Backup/restore**: exports are scoped to the requesting user only; a
   restore is a full, transactional replacement, never a silent merge.
 

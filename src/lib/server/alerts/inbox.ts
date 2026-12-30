@@ -73,6 +73,23 @@ export async function currentAlerts(
 }
 
 /**
+ * The alerts the dashboard's to-do list shows too (#1880). A bank access is listed whatever the
+ * member chose to be alerted of: until it is renewed no new transaction arrives. A low balance needs
+ * the amount chosen in the alert settings, since nothing else says what low is.
+ */
+export async function readTodoAlerts(
+	userId: string,
+	now: Date
+): Promise<(ConsentAlert | BalanceAlert)[]> {
+	const { lowBalanceCents, denomination } = await readAlertSettings(userId);
+	const groups = await Promise.all([
+		consentAlerts(userId, now),
+		lowBalanceCents === null ? [] : balanceAlerts(userId, lowBalanceCents, denomination, now)
+	]);
+	return groups.flat();
+}
+
+/**
  * One for each token that asked to delete something. The key holds the newest request, so one more
  * shows as new. What is already gone counts until the list on its page, or the next pass, drops it.
  */

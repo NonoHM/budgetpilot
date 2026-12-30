@@ -24,8 +24,10 @@
 </script>
 
 <div>
-	<div class="flex min-h-14 items-center gap-3 py-1.5">
-		<div class="min-w-0 flex-1 text-sm font-medium text-zinc-900">
+	<!-- A name takes several lines beside its control; only a word too long for that sends the control
+	     to the next line. -->
+	<div class="flex min-h-14 flex-wrap items-center justify-end gap-x-3 py-1.5">
+		<div class="min-w-0 flex-[1_1_min-content] text-sm font-medium text-zinc-900">
 			{@render word(label.slice(0, cut))}<span class="whitespace-nowrap">
 				{@render word(label.slice(cut))}{#if info}<span
 						class="-my-3 -ml-1 inline-flex align-middle"

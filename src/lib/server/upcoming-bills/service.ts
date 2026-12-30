@@ -1,3 +1,4 @@
+import type { ChangedChargeTodo } from '$lib/domain/todo';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
@@ -665,16 +666,7 @@ export async function loadLiveExpenseFlows(userId: string): Promise<RecurringFlo
 }
 
 /** A recurring charge at a changed amount, as the Insights card renders it (#1021 candidate 2). */
-export interface ChangedRecurringChargeView {
-	label: string;
-	date: string;
-	amountCents: number;
-	usualMinCents: number;
-	usualMaxCents: number;
-	usualCount: number;
-	/** The member's own transaction ids, linked as `?ids=` so no merchant string reaches a URL. */
-	transactionIds: string[];
-}
+export type ChangedRecurringChargeView = Omit<ChangedChargeTodo, 'kind'>;
 
 /**
  * Reads exactly what `loadUpcomingBillsWidget` reads (the pinned 12-month detection window and

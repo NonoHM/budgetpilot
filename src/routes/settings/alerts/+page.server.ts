@@ -17,9 +17,12 @@ import {
 	readSending,
 	setPushDetails,
 	skipAlertsRaisedBy,
+	testMail,
 	testPush,
 	turnDeviceOff,
 	turnDeviceOn,
+	turnMailOff,
+	turnMailOn,
 	turnPushOff,
 	turnPushOn,
 	type DeviceRefusal
@@ -30,6 +33,13 @@ import {
 	MAX_ALERT_DEVICES,
 	setDeviceCookie
 } from '$lib/server/alerts/devices';
+import {
+	alertMailServer,
+	cancelMailCode,
+	isAccountAddress,
+	parseMailAddress,
+	sendMailCode
+} from '$lib/server/alerts/mail';
 import { parsePushAddress, pushServices } from '$lib/server/alerts/pushTarget';
 import {
 	readAlertSettings,
@@ -45,12 +55,13 @@ import {
 	requireUser,
 	SESSION_COOKIE
 } from '$lib/server/auth';
-import { claimAlertPushTest } from '$lib/server/auth/rateLimit';
+import { claimAlertPushTest, claimMailCode, claimMailTest } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import { readFactorState } from '$lib/server/auth/totpAcceptance';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
+import type { MailOutcome } from '$lib/server/logging/events';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import type { PageServerLoad } from './$types';
@@ -139,6 +150,27 @@ async function pushTestRefused(
 	}
 	return null;
 }
+
+/** As above, for a mail a member asks for. */
+async function mailRefused(
+	userId: string,
+	event: Pick<RequestEvent, 'getClientAddress' | 'request'>
+) {
+	const trip = await claimMailTest(userId, resolveClientAddress(event));
+	if (trip) {
+		logWorkRateLimited('MAIL_TEST', trip, userId);
+		return fail(429, { mailError: m.alert_device_error_rate(), field: null });
+	}
+	return null;
+}
+
+/** The address is the member's to correct, everything else the operator's to mend. */
+const mailError = (outcome: Exclude<MailOutcome, 'sent'> | 'closed', address: string): string =>
+	outcome === 'closed'
+		? m.alert_mail_closed()
+		: outcome === 'recipient'
+			? m.alert_mail_error_recipient({ address })
+			: m.alert_mail_error_failed();
 
 export const actions: Actions = {
 	save: async ({ locals, request }) => {
@@ -239,6 +271,84 @@ export const actions: Actions = {
 		if (await turnDeviceOff(user.id, id)) return;
 		logReferenceRefused(user.id, 'alert_device');
 		return fail(404);
+	},
+
+	/**
+	 * Sends a code to the address of the account, or to the one typed. That one asks for the password,
+	 * the way `pushOn` does: the alerts would go on reaching it after the session that gave it ended.
+	 */
+	mailCode: async (event) => {
+		const user = requireUser(event.locals.user);
+		const server = alertMailServer();
+		if (!server) return fail(403, { mailError: m.alert_mail_closed(), field: null });
+		const form = await event.request.formData();
+		const typed = form.get('address');
+		const address = parseMailAddress(typeof typed === 'string' ? typed : user.email);
+		if (!address) return fail(400, { mailError: m.alert_mail_error_address(), field: null });
+		const isOwn = isAccountAddress(address, user.email);
+		if (!isOwn) {
+			const reauth = await reauthenticate('mailCode', {
+				user,
+				ip: resolveClientAddress(event),
+				form
+			});
+			if (!reauth.ok) {
+				return reauth.reason === 'missing-password'
+					? fail(400, { needsProofFor: address })
+					: fail(400, { mailError: reauthRefusalMessage(reauth) });
+			}
+		}
+		const trip = await claimMailCode(
+			user.id,
+			isOwn ? 'own' : { foreign: address },
+			resolveClientAddress(event)
+		);
+		if (trip) {
+			logWorkRateLimited('MAIL_TEST', trip, user.id);
+			const mailError = trip.daily ? m.alert_mail_error_daily() : m.alert_device_error_rate();
+			return fail(429, { mailError, field: null });
+		}
+		const outcome = await sendMailCode(server, user.id, address, getLocale(), (change) =>
+			isOwn
+				? commitWithLiveSession(user, event.cookies, change)
+				: commitWithRotatedToken(user, event.cookies, change)
+		);
+		if (outcome === 'sent') return { codeSent: true };
+		return fail(400, { mailError: mailError(outcome, address), field: null });
+	},
+
+	mailOn: async (event) => {
+		const user = requireUser(event.locals.user);
+		if (!alertMailServer()) return fail(403, { mailError: m.alert_mail_closed() });
+		const typed = (await event.request.formData()).get('code');
+		const refused = await turnMailOn(
+			user.id,
+			typeof typed === 'string' ? typed : '',
+			getLocale(),
+			requestOrigin(event),
+			(change) => commitWithLiveSession(user, event.cookies, change)
+		);
+		if (!refused) return { mailOn: true };
+		return fail(400, {
+			mailError: refused === 'code' ? m.alert_mail_error_code() : m.alert_mail_error_expired()
+		});
+	},
+
+	mailCancel: async ({ locals }) => {
+		await cancelMailCode(requireUser(locals.user).id);
+	},
+
+	mailTest: async (event) => {
+		const user = requireUser(event.locals.user);
+		const tooMany = await mailRefused(user.id, event);
+		if (tooMany) return tooMany;
+		const { outcome, address } = await testMail(user.id, getLocale());
+		if (outcome === 'sent') return { tested: true };
+		return fail(400, { mailError: mailError(outcome, address) });
+	},
+
+	mailOff: async ({ locals }) => {
+		await turnMailOff(requireUser(locals.user).id);
 	},
 
 	pushDetails: async ({ locals, request }) => {

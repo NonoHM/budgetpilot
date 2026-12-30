@@ -39,6 +39,8 @@ export interface SmtpScript {
 	offersAuth?: boolean;
 	/** Hangs up in place of answering this command. */
 	hangsUpAt?: string;
+	/** Does what this command asks, then hangs up in place of saying so. */
+	answersLostAt?: string;
 	/** The answer to a command, by its first word, in place of the accepting one. `''`: silence. */
 	answers?: Record<string, string>;
 	/** One byte now and then, for ever: never silent, and never done. */
@@ -63,6 +65,7 @@ export async function startSmtpServer(
 		offersStartTls = true,
 		offersAuth = true,
 		hangsUpAt,
+		answersLostAt,
 		answers = {},
 		drips = false
 	}: SmtpScript = {}
@@ -76,7 +79,7 @@ export async function startSmtpServer(
 		let message: string[] | null = null;
 		const say = (line: string) => socket.write(`${line}\r\n`);
 		const answer = (command: string, usual: string) => {
-			if (command === hangsUpAt) return void socket.destroy();
+			if (command === hangsUpAt || command === answersLostAt) return void socket.destroy();
 			const line = answers[command] ?? usual;
 			if (line) say(line);
 		};
@@ -88,7 +91,7 @@ export async function startSmtpServer(
 				if (message) {
 					if (line !== '.') message.push(line);
 					else {
-						if (!answers.END) messages.push(message.join('\r\n'));
+						if (!answers.END && hangsUpAt !== 'END') messages.push(message.join('\r\n'));
 						message = null;
 						answer('END', '250 kept');
 					}
