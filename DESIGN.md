@@ -513,6 +513,10 @@ loads inside it. The click on the row is for the mouse only: the row's name is a
 keyboard and screen readers, and the « ⋮ » starts with the same « View account ». An action asked
 from the card or the menu is sent without a reload, and its error shows in the dialog that asked.
 
+**The space between actions is measured on what is drawn** (owner 2026-12-30): from an icon or a button's
+border to the next one, the same all along the row, 14 px on a phone and 18 px above. A bare icon beside an
+`IconButton` takes the same empty side (`pr-3.5`), since a 44 px area hides 14 px of space around its icon.
+
 **A card that opens something says so.** A tappable card with no visible action ends in a chevron,
 so the member does not have to hover to discover it.
 

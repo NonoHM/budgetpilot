@@ -3,15 +3,21 @@ import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import * as m from '$lib/paraglide/messages';
+import { pageOf } from '$lib/domain/paging';
 import Page from './+page.svelte';
 import '../layout.css';
 
-const { invalidateAll } = vi.hoisted(() => ({ invalidateAll: vi.fn(async () => {}) }));
-vi.mock('$app/navigation', () => ({ invalidateAll, goto: vi.fn() }));
+const { invalidateAll, goto, address } = vi.hoisted(() => ({
+	invalidateAll: vi.fn(async () => {}),
+	goto: vi.fn(),
+	address: { url: new URL('http://localhost/receipts') }
+}));
+vi.mock('$app/navigation', () => ({ invalidateAll, goto }));
+vi.mock('$app/state', () => ({ page: address, navigating: {} }));
 
 const data = (total: number, shown = total) => ({
 	waiting: {
-		total,
+		paging: pageOf(total, address.url.searchParams.get('page')),
 		receipts: Array.from({ length: shown }, (_, i) => ({
 			id: `w${i}`,
 			fileName: `w${i}.pdf`,
@@ -21,7 +27,6 @@ const data = (total: number, shown = total) => ({
 			addedAt: new Date('2025-12-30T12:00:00Z')
 		}))
 	},
-	next: 100,
 	receiptMaxBytes: 10_000_000
 });
 const show = (given: ReturnType<typeof data>) =>
@@ -40,6 +45,8 @@ const drop = () => {
 describe('/receipts (#1759)', () => {
 	beforeEach(async () => {
 		await page.viewport(1280, 800);
+		address.url = new URL('http://localhost/receipts');
+		goto.mockClear();
 	});
 
 	it('says there is nothing to link when none waits', async () => {
@@ -50,20 +57,57 @@ describe('/receipts (#1759)', () => {
 
 	it('lists the ones that wait, with the day each was added, and how many there are', async () => {
 		await show(data(2));
-		await expect
-			.element(page.getByRole('heading', { name: m.receipts_waiting_heading({ count: 2 }) }))
-			.toBeVisible();
+		await expect.element(page.getByText(m.receipts_waiting_heading({ count: 2 }))).toBeVisible();
 		await expect.element(page.getByText('1,2 Mo · ajouté le 30 déc. 2025').first()).toBeVisible();
-		await expect
-			.element(page.getByRole('link', { name: m.receipts_show_more() }))
-			.not.toBeInTheDocument();
+		expect(page.getByRole('search').elements()).toEqual([]);
+		expect(page.getByRole('navigation').elements()).toEqual([]);
 	});
 
-	it('offers the next page while some are not shown', async () => {
-		await show(data(60, 50));
+	// What the eye sees: the icons and the button's border, not the 44 px areas around the icons.
+	it.each([1280, 390])(
+		'puts the same space between the three actions of a row, at %i',
+		async (w) => {
+			await page.viewport(w, 800);
+			await show(data(1));
+			await expect.element(page.getByRole('button', { name: m.receipts_match_aria({ name: 'w0.pdf' }) })).toBeVisible(); // prettier-ignore
+			const row = document.querySelector('[data-testid=receipts-waiting] li')!;
+			const box = (element: Element) => element.getBoundingClientRect();
+			const [open, link, bin] = row.querySelectorAll('a, button');
+			const icon = box([...open.querySelectorAll('svg')].at(-1)!);
+			const before = box(link).left - icon.right;
+			const after = box(bin.querySelector('svg')!).left - box(link).right;
+			expect(before).toBeCloseTo(after, 0);
+			expect(before).toBeGreaterThanOrEqual(12);
+			// The areas to press do not cross.
+			expect(box(open).right).toBeLessThanOrEqual(box(link).left);
+			expect(box(link).right).toBeLessThanOrEqual(box(bin).left);
+		}
+	);
+
+	it('turns the page past fifty, and keeps a search that found nothing on screen', async () => {
+		address.url = new URL('http://localhost/receipts?q=ab&page=2');
+		const { rerender } = await show(data(120, 50));
 		await expect
-			.element(page.getByRole('link', { name: m.receipts_show_more() }))
-			.toHaveAttribute('href', '?show=100');
+			.element(page.getByRole('link', { name: m.transactions_next() }).first())
+			.toHaveAttribute('href', '/receipts?q=ab&page=3');
+		await rerender({ data: data(0) } as never);
+		await expect.element(page.getByRole('search')).toBeVisible();
+		await expect.element(page.getByText(m.common_combobox_no_results())).toBeVisible();
+		await expect.element(page.getByText(m.receipts_empty_title())).not.toBeInTheDocument();
+	});
+
+	it.each([
+		['?q=ab&page=2', 1],
+		['', 0]
+	])('goes back to the newest once a file is added, from « %s »', async (search, times) => {
+		address.url = new URL(`http://localhost/receipts${search}`);
+		const sent = vi.fn(async () => answer({ type: 'success', status: 200, data: '[{}]' }));
+		vi.stubGlobal('fetch', sent);
+		await show(data(60, 50));
+		drop();
+		await expect.element(page.getByRole('status').first()).toHaveTextContent(m.receipts_added_one()); // prettier-ignore
+		expect(goto).toHaveBeenCalledTimes(times);
+		if (times) expect(goto.mock.calls[0][0]).toBe('/receipts');
 	});
 
 	it('takes a file dropped anywhere, by an address that holds once the page is left', async () => {

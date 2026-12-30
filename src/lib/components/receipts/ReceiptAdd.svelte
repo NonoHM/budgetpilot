@@ -27,6 +27,7 @@
 		maxBytes,
 		dropArea,
 		roomy = false,
+		onAdded,
 		onLateRefusal
 	}: {
 		action: string;
@@ -40,6 +41,8 @@
 		dropArea: HTMLElement | null;
 		/** The main thing on its page, rather than a line in a panel. */
 		roomy?: boolean;
+		/** All of a choice is sent and some of it got in, with this still on screen. */
+		onAdded?: () => void;
 		/** A file refused once this left the screen, for the page to say. */
 		onLateRefusal: (line: string) => void;
 	} = $props();
@@ -100,6 +103,7 @@
 			}
 			sending -= 1;
 		}
+		if (sending === 0 && added > 0 && !gone) onAdded?.();
 	}
 
 	function choose(event: Event) {
