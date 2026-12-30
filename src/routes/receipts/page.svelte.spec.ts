@@ -63,6 +63,27 @@ describe('/receipts (#1759)', () => {
 		expect(page.getByRole('navigation').elements()).toEqual([]);
 	});
 
+	// What the eye sees: the icons and the button's border, not the 44 px areas around the icons.
+	it.each([1280, 390])(
+		'puts the same space between the three actions of a row, at %i',
+		async (w) => {
+			await page.viewport(w, 800);
+			await show(data(1));
+			await expect.element(page.getByRole('button', { name: m.receipts_match_aria({ name: 'w0.pdf' }) })).toBeVisible(); // prettier-ignore
+			const row = document.querySelector('[data-testid=receipts-waiting] li')!;
+			const box = (element: Element) => element.getBoundingClientRect();
+			const [open, link, bin] = row.querySelectorAll('a, button');
+			const icon = box([...open.querySelectorAll('svg')].at(-1)!);
+			const before = box(link).left - icon.right;
+			const after = box(bin.querySelector('svg')!).left - box(link).right;
+			expect(before).toBeCloseTo(after, 0);
+			expect(before).toBeGreaterThanOrEqual(12);
+			// The areas to press do not cross.
+			expect(box(open).right).toBeLessThanOrEqual(box(link).left);
+			expect(box(link).right).toBeLessThanOrEqual(box(bin).left);
+		}
+	);
+
 	it('turns the page past fifty, and keeps a search that found nothing on screen', async () => {
 		address.url = new URL('http://localhost/receipts?q=ab&page=2');
 		const { rerender } = await show(data(120, 50));
