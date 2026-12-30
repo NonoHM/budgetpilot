@@ -871,6 +871,7 @@
 	"transfer_pairs_title_many": "{count} transfers between your accounts",
 	"transfer_pairs_subtitle": "Out of one account and into another.",
 	"transfer_pairs_info": "A link marks the two transactions as one movement between your accounts, left out of income and expenses. Unlink it from either one.",
+	"transfer_pairs_shown": "The first {shown} of {count} are shown.",
 	"transfer_pairs_ambiguous_one": "1 more transaction was not proposed, because its match is not certain.",
 	"transfer_pairs_ambiguous_many": "{count} more transactions were not proposed, because their match is not certain.",
 	"transfer_pairs_route": "{from} to {to}",

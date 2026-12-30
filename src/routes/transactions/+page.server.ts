@@ -136,6 +136,32 @@ const MAX_MANUAL_NATURE_LENGTH = 32;
 // unbounded findMany on a pathological "everything uncategorized" history is still avoided.
 const FOCUS_STACK_CAP = 5000;
 
+/**
+ * How many rows wait for a category, and their ids, newest first. A pile under the cap is read whole
+ * and sorted here: asked for an order, SQLite goes through every row by date to find the few that
+ * match, 2.2 s for 1,000,000 rows (#1900).
+ */
+async function readClassifyStack(where: Prisma.TransactionWhereInput) {
+	const uncategorizedCount = await prisma.transaction.count({ where });
+	if (uncategorizedCount === 0) return { uncategorizedCount, classifyStackIds: [] };
+	if (uncategorizedCount > FOCUS_STACK_CAP) {
+		const newest = await prisma.transaction.findMany({
+			where,
+			select: { id: true },
+			orderBy: [{ date: 'desc' }, { id: 'desc' }],
+			take: FOCUS_STACK_CAP
+		});
+		return { uncategorizedCount, classifyStackIds: newest.map(({ id }) => id) };
+	}
+	const pile = await prisma.transaction.findMany({
+		where,
+		select: { id: true, date: true },
+		take: FOCUS_STACK_CAP
+	});
+	pile.sort((a, b) => b.date.getTime() - a.date.getTime() || (a.id < b.id ? 1 : -1));
+	return { uncategorizedCount, classifyStackIds: pile.map(({ id }) => id) };
+}
+
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
 	const page = parsePositiveInteger(url.searchParams.get('page')) ?? 1;
@@ -261,20 +287,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		uncategorizedCategoryId
 	});
 
+	// Started here and awaited at the end: on a server engine it runs beside the reads below instead
+	// of after them (#1900). Marked as handled, so that another read failing first stays the one error.
+	const transferProposalsRead = loadTransferProposalView(user.id);
+	transferProposalsRead.catch(() => {});
+
 	// The rules and the history every proposal on this page reads, loaded as the accept loads them
 	// (`loadProposalRules`), so a proposal shown is the one the accept recomputes.
-	const [uncategorizedCount, classifyStackRows, history, rules] = await Promise.all([
-		prisma.transaction.count({ where: uncategorizedPileWhere }),
-		prisma.transaction.findMany({
-			where: uncategorizedPileWhere,
-			select: { id: true, label: true, manualCategory: true },
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			take: FOCUS_STACK_CAP
-		}),
+	const [{ uncategorizedCount, classifyStackIds }, history, rules] = await Promise.all([
+		readClassifyStack(uncategorizedPileWhere),
 		loadMemberHistory(user.id, categories, uncategorizedCategoryId),
 		loadProposalRules(user.id, categories)
 	]);
-	const classifyStackIds = classifyStackRows.map((t) => t.id);
 	let selectedSuggestion: Proposal | null = null;
 	if (selectedTransaction && filters.type === 'classify') {
 		const selNat = getEffectiveTransactionNature(
@@ -557,7 +581,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 	const [accounts, transferProposals, transferPartner] = await Promise.all([
 		transactionAccounts(user.id),
-		loadTransferProposalView(user.id),
+		transferProposalsRead,
 		loadTransferPartner(user.id, selectedTransaction?.transferPairId ?? null)
 	]);
 
