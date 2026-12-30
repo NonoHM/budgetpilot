@@ -554,18 +554,19 @@
 		<!-- Succès changement de mot de passe (inline, modale fermée) -->
 		{#if form?.passwordSuccess}
 			{#if form.alertAddressErased}
-				<!-- Stays until closed: the alerts have to be turned on again by hand. -->
+				<!-- Stays until closed: the alerts have to be turned on again by hand. The link is in the
+				     text and not in the banner's own action slot, which keeps it on the first line: at
+				     320 that left the sentence a third of the width. -->
 				<AlertBanner variant="success" autoDismissMs={Infinity}>
-					{form.passwordSuccess}
-					{m.settings_password_alert_address_erased()}
-					{#snippet action()}
+					<span class="flex flex-col items-start sm:flex-row sm:justify-between sm:gap-4">
+						<span>{form.passwordSuccess} {m.settings_password_alert_address_erased()}</span>
 						<a
 							href={resolve('/settings/alerts')}
-							class="shrink-0 font-semibold underline underline-offset-2"
+							class="-mx-1.5 -mb-2.5 inline-flex min-h-11 shrink-0 items-center rounded px-1.5 font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none focus-visible:ring-inset sm:-my-3"
 						>
 							{m.settings_password_alert_address_again()}
 						</a>
-					{/snippet}
+					</span>
 				</AlertBanner>
 			{:else}
 				<AlertBanner variant="success">{form.passwordSuccess}</AlertBanner>

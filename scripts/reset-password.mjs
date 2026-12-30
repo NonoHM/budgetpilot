@@ -53,7 +53,7 @@ await runOnAccount(
 		say(`Temporary password for ${user.email}:`);
 		process.stdout.write(`${password}\n`);
 		say('Sign in with it, then choose a new one. Every device and access token was signed out.');
-		say('Alerts that went to another address or app were stopped.');
+		say('Alerts to another app or email address were stopped.');
 		say('If sign-in answers that there were too many attempts, wait 15 minutes.');
 		if (user.totpEnabled) say('The account still asks for its two-factor code.');
 	},
