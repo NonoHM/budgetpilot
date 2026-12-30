@@ -111,6 +111,8 @@ it('keeps the last savings when the account is deleted while a debt', async () =
 	const { userId, accountId, id, become } = await followingGoal();
 	await become('debt', '12000');
 	await deleteNetWorthAccount(userId, accountId);
+	// Before a page reads it, which would repair it.
+	expect(await stored(id)).toMatchObject({ currentAmountCents: 90_000 });
 	expect((await readSavingsGoals(userId))[0]).toMatchObject({
 		currentAmountCents: 90_000,
 		linkStale: true,
