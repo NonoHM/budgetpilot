@@ -16,6 +16,7 @@
 		ariaLabel,
 		disabled = false,
 		onValueChange,
+		quiet = false,
 		class: triggerClass = ''
 	}: {
 		/** The trigger's, for a `<label for>`. */
@@ -27,14 +28,26 @@
 		ariaLabel?: string;
 		disabled?: boolean;
 		onValueChange?: (value: string) => void;
+		/** At the end of a row of a list: no border, as wide as its words, in the caller's ink. */
+		quiet?: boolean;
 		class?: string;
 	} = $props();
+
+	let open = $state(false);
+	/** One Escape closes the list alone, not the dialog or the panel around it (as `TagPicker`). */
+	function handleKeydown(event: KeyboardEvent): void {
+		if (event.key !== 'Escape' || !open) return;
+		event.preventDefault();
+		event.stopPropagation();
+		open = false;
+	}
 
 	const selectedLabel = $derived(options.find((o) => o.value === value)?.label ?? placeholder);
 </script>
 
 <Select.Root
 	type="single"
+	bind:open
 	{name}
 	{disabled}
 	{value}
@@ -45,10 +58,17 @@
 >
 	<Select.Trigger
 		{id}
-		class="group inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-900 {transitionHover} focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 focus:outline-none enabled:hover:bg-zinc-50 enabled:active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 {triggerClass}"
+		onkeydown={handleKeydown}
+		class="group inline-flex h-11 items-center justify-between gap-2 rounded-xl text-sm {quiet
+			? 'px-2 focus:ring-inset'
+			: 'w-full border border-zinc-200 bg-white px-3 text-zinc-900'} {transitionHover} focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 focus:outline-none enabled:hover:bg-zinc-50 enabled:active:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 {triggerClass}"
 		aria-label={ariaLabel ?? placeholder}
 	>
-		<span class="min-w-0 truncate text-left {value ? 'text-zinc-900' : 'text-zinc-400'}">
+		<span
+			class="min-w-0 {quiet
+				? 'text-right leading-tight'
+				: `truncate text-left ${value ? 'text-zinc-900' : 'text-zinc-400'}`}"
+		>
 			{selectedLabel}
 		</span>
 		<Icon
@@ -59,12 +79,12 @@
 
 	<Select.Portal>
 		<Select.Content
-			class="z-50 origin-[var(--bits-select-content-transform-origin)] {popoverMotion} {options.some(
-				(o) => o.hint
-			)
+			class="z-50 origin-[var(--bits-select-content-transform-origin)] {popoverMotion} {quiet ||
+			options.some((o) => o.hint)
 				? 'min-w-[var(--bits-select-anchor-width)] whitespace-nowrap'
 				: 'w-[var(--bits-select-anchor-width)]'} rounded-xl border border-zinc-200 bg-white shadow-sm"
 			sideOffset={4}
+			collisionPadding={8}
 		>
 			<Select.Viewport class="p-1">
 				{#each options as option (option.value)}

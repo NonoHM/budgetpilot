@@ -134,6 +134,8 @@ export type AdjustmentResult =
 type Tx = Parameters<Parameters<(typeof prisma)['$transaction']>[0]>[0];
 /** What reads the rows: the client, or the transaction that is about to add one. */
 type Reader = Pick<Tx, 'transaction'>;
+/** What reads and records a statement: the client, or a transaction of the caller's (#1802). */
+type Store = Pick<Tx, 'transaction' | 'account'>;
 
 interface Statement {
 	openingDate: Date;
@@ -150,8 +152,8 @@ export function parseStatementDate(value: string): Date | null {
 	return isStorableIsoDate(value) ? startOfDay(value) : null;
 }
 
-async function findAccount(userId: string, accountId: string) {
-	const account = await prisma.account.findFirst({
+async function findAccount(userId: string, accountId: string, db: Store = prisma) {
+	const account = await db.account.findFirst({
 		where: { id: accountId, userId },
 		select: SELECT
 	});
@@ -273,10 +275,12 @@ interface Stated {
 	accountId: string;
 	date: string;
 	balance: string;
+	/** Off for the API (#1802): `85.001` is a decimal number there, never 85,001. */
+	allowThousandsSeparator?: boolean;
 }
 
-async function readStated({ userId, accountId, ...input }: Stated) {
-	const account = await findAccount(userId, accountId);
+async function readStated({ userId, accountId, ...input }: Stated, db: Store = prisma) {
+	const account = await findAccount(userId, accountId, db);
 	if (!account) {
 		logReferenceRefused(userId, 'account');
 		return refused('not-found');
@@ -284,7 +288,11 @@ async function readStated({ userId, accountId, ...input }: Stated) {
 	const date = parseStatementDate(input.date);
 	if (!date) return refused('date');
 	if (date > new Date()) return refused('date-future');
-	const statementCents = parseNetWorthBalanceCents(input.balance, account);
+	const statementCents = parseNetWorthBalanceCents(
+		input.balance,
+		account,
+		input.allowThousandsSeparator
+	);
 	if (statementCents === null) return refused('balance');
 	const last = statementOf(account);
 	if (last && date < last.statementDate) return refused('date-before-last');
@@ -292,22 +300,31 @@ async function readStated({ userId, accountId, ...input }: Stated) {
 }
 
 export async function stateBalance(input: Stated): Promise<StatementResult> {
+	const result = await stateBalanceWithin(prisma, input);
+	if (result.status === 'started' || result.status === 'matched') {
+		logSensitiveUpdate(input.userId, 'reconcile_account');
+	}
+	return result;
+}
+
+/** The same on the caller's client, who logs what it recorded once that is committed. */
+export async function stateBalanceWithin(db: Store, input: Stated): Promise<StatementResult> {
 	const { userId, accountId } = input;
-	const stated = await readStated(input);
+	const stated = await readStated(input, db);
 	if (stated.status === 'refused') return stated;
 	const { account, last, date, statementCents } = stated;
 
 	if (!last) {
-		const sum = await sumRows(prisma, userId, accountId, account, date);
+		const sum = await sumRows(db, userId, accountId, account, date);
 		if (sum === null) return refused('other-currency');
 		const openingBalanceCents = exactMinorUnits(statementCents - sum);
 		if (openingBalanceCents === null) return refused('balance');
-		const earliest = await prisma.transaction.findFirst({
+		const earliest = await db.transaction.findFirst({
 			where: { userId, accountId, date: { lt: dayAfter(date) } },
 			orderBy: { date: 'asc' },
 			select: { date: true }
 		});
-		return write(userId, account, 'started', {
+		return write(db, userId, account, 'started', {
 			openingDate: earliest ? utcDay(earliest.date) : dayAfter(date),
 			openingBalanceCents,
 			statementDate: date,
@@ -315,16 +332,16 @@ export async function stateBalance(input: Stated): Promise<StatementResult> {
 		});
 	}
 
-	const computedCents = await computedBalance(prisma, userId, account, last, date);
+	const computedCents = await computedBalance(db, userId, account, last, date);
 	if (computedCents === null) return refused('other-currency');
 	if (computedCents === statementCents) {
-		return write(userId, account, 'matched', {
+		return write(db, userId, account, 'matched', {
 			...last,
 			statementDate: date,
 			statementBalanceCents: statementCents
 		});
 	}
-	return readGap(userId, account, last, date, statementCents, computedCents);
+	return readGap(db, userId, account, last, date, statementCents, computedCents);
 }
 
 function refused(reason: StatementRefusal): Refused {
@@ -348,18 +365,17 @@ const asRead = (userId: string, read: FoundAccount) => ({
  * start over is refused rather than half overwritten.
  */
 async function write(
+	db: Store,
 	userId: string,
 	read: FoundAccount,
 	status: 'started' | 'matched',
 	data: Statement
 ): Promise<StatementResult> {
-	const { count } = await prisma.account.updateMany({
+	const { count } = await db.account.updateMany({
 		where: asRead(userId, read),
 		data
 	});
-	if (count === 0) return refused('conflict');
-	logSensitiveUpdate(userId, 'reconcile_account');
-	return { status };
+	return count === 0 ? refused('conflict') : { status };
 }
 
 /**
@@ -546,6 +562,7 @@ async function tryAdjustGap(
 }
 
 async function readGap(
+	db: Store,
 	userId: string,
 	account: FoundAccount,
 	last: Statement,
@@ -560,9 +577,9 @@ async function readGap(
 		date: { gte: dayAfter(last.statementDate), lt: dayAfter(date) }
 	};
 	const [earlier, rowCount, rows] = await Promise.all([
-		standingAdjustments(prisma, userId, account, last, differenceCents),
-		prisma.transaction.count({ where }),
-		prisma.transaction.findMany({
+		standingAdjustments(db, userId, account, last, differenceCents),
+		db.transaction.count({ where }),
+		db.transaction.findMany({
 			where,
 			orderBy: [{ date: 'desc' }, { id: 'desc' }],
 			take: MAX_GAP_ROWS,

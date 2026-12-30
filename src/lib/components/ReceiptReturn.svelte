@@ -125,14 +125,19 @@
 					: m.receipts_restore_waiting_many({ count: missing.sizes.length })}
 				<InfoTip text={m.receipts_restore_info()} />
 			</p>
-			<TapLink
-				class="mr-auto"
-				href={resolve(
-					`/transactions?ids=${encodeURIComponent(missing.transactionIds.join(','))}` as `/transactions?${string}`
-				)}
-			>
-				{m.receipts_restore_view()}
-			</TapLink>
+			<!-- None of them on a transaction: they are all waiting for one. -->
+			{#if missing.transactionIds.length > 0}
+				<TapLink
+					class="mr-auto"
+					href={resolve(
+						`/transactions?ids=${encodeURIComponent(missing.transactionIds.join(','))}` as `/transactions?${string}`
+					)}
+				>
+					{m.receipts_restore_view()}
+				</TapLink>
+			{:else}
+				<TapLink class="mr-auto" href={resolve('/receipts')}>{m.receipts_view()}</TapLink>
+			{/if}
 			<label
 				class="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-zinc-300 bg-white px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-zinc-900 lg:min-h-9"
 			>

@@ -419,6 +419,29 @@ async function assertDepictsFilteredRow(page) {
 	}
 }
 
+/** Sixteen months up to today: a salary, two bills, a shop every week and a surprise now and then. */
+function steadyRows() {
+	const now = new Date();
+	const today = now.toISOString().slice(0, 10);
+	const surprises = ['GARAGE LEROY', 'DENTIST', 'FURNITURE STORE', 'VET CLINIC'];
+	const rows = [];
+	for (let back = 16; back >= 0; back--) {
+		const add = (d, label, amount) => {
+			const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, d));
+			const day = at.toISOString().slice(0, 10);
+			if (day <= today) rows.push([day, label, amount.toFixed(2)]);
+		};
+		add(2, 'SALARY ATELIER NOVA', 2350);
+		add(6, 'RENT MARTIN AGENCY', -780);
+		add(18, 'ELECTRICITY COOP', -(62 + ((back * 7) % 19)));
+		for (const [week, d] of [4, 11, 19, 26].entries()) {
+			add(d, 'GREENGROCER MARTIN', -(58 + ((back * 13 + week * 17) % 47)));
+		}
+		if (back % 3 === 1) add(23, surprises[(back / 3) | 0] ?? 'BOOKSHOP', -(90 + back * 14));
+	}
+	return rows;
+}
+
 /** Rows dated in the current month, up to today, none recurring. */
 function oneOffRows() {
 	const now = new Date();
@@ -540,15 +563,21 @@ async function typeTag(page, name) {
 }
 
 /** An invented till receipt as a PNG, drawn by the browser: no photo of anything real. */
-async function receiptImage(page) {
+async function receiptImage(
+	page,
+	{ shop, line, price } = {
+		shop: 'BIKE REPAIR LEROY',
+		line: 'Brake pads and cable',
+		price: '45.00'
+	}
+) {
 	const sheet = await page.context().newPage();
 	try {
 		await sheet.setViewportSize({ width: 420, height: 560 });
 		await sheet.setContent(`<body style="margin:0;padding:36px;background:#fff;
-			font:18px/1.7 monospace;color:#222"><center><b>BIKE REPAIR LEROY</b><br>12 Example Street
-			</center><hr><p>Brake pads<span style="float:right">18.00</span><br>Cable
-			<span style="float:right">7.00</span><br>Labour<span style="float:right">20.00</span></p><hr>
-			<b>TOTAL EUR<span style="float:right">45.00</span></b><p><center>Two-year warranty<br>
+			font:18px/1.7 monospace;color:#222"><center><b>${shop}</b><br>12 Example Street
+			</center><hr><p>${line}<span style="float:right">${price}</span></p><hr>
+			<b>TOTAL EUR<span style="float:right">${price}</span></b><p><center>Two-year warranty<br>
 			Keep this receipt</center></p></body>`);
 		return await sheet.screenshot({ type: 'png' });
 	} finally {
@@ -982,6 +1011,21 @@ const GROUPS = {
 			element: '[role="dialog"]'
 		}
 	],
+	// Its own group: two years of yearly payments would move the figures of the others.
+	'yearly-expenses': [
+		{
+			file: 'upcoming-bills/yearly-expenses-desktop.png',
+			url: '/upcoming-bills',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Review', exact: true }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(300);
+			},
+			assert: (page) =>
+				assertVisible(page, 'yearly-expenses', ['Homecover', 'Sailing Club', 'Add (3)']),
+			element: '[role="dialog"]'
+		}
+	],
 	// Expects at least one import in the history — see docs/screenshots/imports/README.md.
 	imports: [
 		{
@@ -1250,12 +1294,6 @@ const GROUPS = {
 	// instance seeded with stale flows — see docs/screenshots/forecast/README.md.
 	forecast: [
 		{
-			file: 'forecast/card-desktop.png',
-			url: '/',
-			clipAround: 'Cash-flow forecast',
-			clipMinHeight: 200
-		},
-		{
 			file: 'forecast/reports-projection-desktop.png',
 			url: '/reports?view=forecast',
 			clipAround: 'Projected balance (3 months)',
@@ -1280,6 +1318,20 @@ const GROUPS = {
 			file: 'forecast/empty-dormant-desktop.png',
 			url: '/',
 			assert: (page) => assertForecastCardReads(page, 'Dormant recurring flows'),
+			clipAround: 'Cash-flow forecast',
+			clipMinHeight: 200
+		}
+	],
+	// The card with its range (#1194), on the second member too: the demo member has four months of
+	// history and a range takes more. Last of the three, since its flows end both empty states.
+	'forecast-range': [
+		{
+			file: 'forecast/card-desktop.png',
+			url: '/',
+			assert: async (page) => {
+				const band = page.locator('[data-forecast-range]').locator('visible=true');
+				if ((await band.count()) === 0) throw new Error('[docs] the forecast card has no range');
+			},
 			clipAround: 'Cash-flow forecast',
 			clipMinHeight: 200
 		}
@@ -1343,6 +1395,58 @@ const GROUPS = {
 			clipMinHeight: 120
 		}
 	],
+	// The three below follow one another on one instance: the administrator requires two-factor, a
+	// member without it is held, and the demo member, who has it, can no longer turn it off.
+	'two-factor-require': [
+		{
+			file: 'admin/require-two-factor-desktop.png',
+			url: '/admin?view=settings',
+			before: async (page) => {
+				await page.getByRole('combobox', { name: /^Two-factor authentication,/ }).click();
+				await page.getByRole('option', { name: 'Everyone' }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'require', ['Accounts to set up']),
+			element: '[role="dialog"]',
+			after: async (page) => {
+				const dialog = page.getByRole('dialog');
+				await dialog.locator('input[type="password"]').fill(ADMIN_PASSWORD);
+				await dialog.locator('input[name="code"]').fill(await nextTotpCode(adminTotpSecret));
+				await dialog.getByRole('button', { name: 'Apply' }).click();
+				await dialog.waitFor({ state: 'hidden' });
+			}
+		}
+	],
+	'two-factor-required': [
+		{
+			file: 'two-factor/required-desktop.png',
+			url: '/',
+			// The logo folds itself in for a moment after the page opens.
+			before: (page) => page.waitForTimeout(2500),
+			assert: (page) => assertVisible(page, 'required', ['Two-factor authentication required']),
+			contentClip: true
+		}
+	],
+	'two-factor-required-on': [
+		{
+			file: 'two-factor/settings-required-desktop.png',
+			url: '/settings?view=account',
+			assert: (page) => assertVisible(page, 'required-on', ['Set up again']),
+			clipAround: 'Authenticator app (TOTP)',
+			clipMinHeight: 120
+		},
+		{
+			file: 'two-factor/replace-desktop.png',
+			url: '/settings?view=account',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Set up again' }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]'
+		}
+	],
 	backup: [
 		{
 			file: 'backup/section-desktop.png',
@@ -1401,6 +1505,22 @@ const GROUPS = {
 			},
 			keepPointer: true,
 			clip: { x: 0, y: 0, width: 640, height: 560 }
+		},
+		{
+			file: 'account/amounts-hidden-desktop.png',
+			url: '/',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Hide amounts' }).click();
+			},
+			assert: async (page) => {
+				if (/[€$£]\s?\d/.test(await page.locator('main').innerText())) {
+					throw new Error('[docs] amounts-hidden-desktop: an amount is still on the page');
+				}
+			},
+			// The choice is a cookie: left on, every later shot would show dots.
+			after: async (page) => {
+				await page.getByRole('button', { name: 'Show amounts' }).click();
+			}
 		},
 		{
 			file: 'account/overview-desktop.png',
@@ -1694,7 +1814,7 @@ const GROUPS = {
 				await dialog.getByRole('button', { name: 'Other formats' }).click();
 				await dialog.locator('label', { hasText: 'OFX' }).click();
 			},
-			assert: (page) => assertVisible(page, 'export-formats', ['One file per account']),
+			assert: (page) => assertVisible(page, 'export-formats', ['One file per account', 'JSON']),
 			element: '[role="dialog"]:visible'
 		},
 		{
@@ -1784,6 +1904,24 @@ const GROUPS = {
 			elementPad: MARGIN
 		},
 		{
+			file: 'receipts/waiting-desktop.png',
+			url: '/receipts',
+			assert: (page) => assertVisible(page, 'waiting', ['Not linked yet (2)', 'hardware-store.png'])
+		},
+		{
+			file: 'receipts/link-desktop.png',
+			url: '/transactions?q=DECATHLON',
+			before: async (page) => {
+				await openTransaction(page, 'Decathlon');
+				await page.getByRole('button', { name: 'Choose a kept receipt (2)' }).click();
+				await page.getByRole('dialog').getByText('sports-shop.png').click();
+				await page.mouse.move(5, 5);
+				await page.waitForTimeout(600);
+			},
+			assert: (page) => assertVisible(page, 'link', ['Link receipts', 'Link (1)']),
+			element: '[role="dialog"]:visible'
+		},
+		{
 			file: 'receipts/attached-desktop.png',
 			url: '/transactions?q=BIKE',
 			before: async (page) => {
@@ -1799,7 +1937,8 @@ const GROUPS = {
 				await page.getByRole('link', { name: 'Export', exact: true }).click();
 				await page.locator('[role="dialog"]:visible').getByRole('checkbox').check();
 			},
-			assert: (page) => assertVisible(page, 'export-receipts', ['With receipts', 'ZIP, about']),
+			assert: (page) =>
+				assertVisible(page, 'export-receipts', ['With receipts', 'ZIP, about', 'Photo format']),
 			element: '[role="dialog"]:visible'
 		},
 		{
@@ -1906,11 +2045,14 @@ const GROUPS = {
 				await openTokenForm(page);
 				await page
 					.getByRole('dialog')
-					.getByRole('button', { name: /^Can read/ })
+					.getByRole('button', { name: /^Transactions and rules/ })
 					.click();
+				await page.getByRole('combobox', { name: 'Receipts' }).click();
+				await page.getByRole('option', { name: 'Read and change' }).click();
 				await page.waitForTimeout(500);
 			},
-			assert: (page) => assertVisible(page, 'create-token', ['Net worth history', 'Expires']),
+			assert: (page) =>
+				assertVisible(page, 'create-token', ['Splits, natures and transfers', 'Expires']),
 			element: '[role="dialog"]'
 		},
 		{
@@ -1960,6 +2102,12 @@ const GROUPS = {
 			file: 'admin/settings-desktop.png',
 			url: '/admin?view=settings',
 			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Session length'])
+		},
+		{
+			file: 'admin/mail-desktop.png',
+			url: '/admin?view=settings',
+			assert: (page) => assertVisible(page, 'mail', ['smtp.example.com:587', 'Send a test']),
+			clipAround: 'Email'
 		},
 		{
 			file: 'admin/users-desktop.png',
@@ -2051,10 +2199,21 @@ const OPT_IN_GROUPS = new Set(['logging']);
  * demo account and no later group can sign in without the secret it enrolled, so everything else
  * runs first (#1392). `two-factor-verify` and `two-factor-on` need it on, so they follow it.
  */
-const LAST_GROUPS = ['net-worth-loan', 'two-factor', 'two-factor-verify', 'two-factor-on'];
+const LAST_GROUPS = [
+	'net-worth-loan',
+	'yearly-expenses',
+	'two-factor',
+	'two-factor-verify',
+	'two-factor-on',
+	'two-factor-require',
+	'two-factor-required',
+	'two-factor-required-on'
+];
 
 /** Groups captured as the instance's administrator rather than as the demo user. */
-const ADMIN_GROUPS = new Set(['admin']);
+const ADMIN_GROUPS = new Set(['admin', 'two-factor-require']);
+/** The administrator's own key, which requiring two-factor asks for first. */
+let adminTotpSecret = null;
 
 /**
  * Groups captured as a SECOND member with a history of their own (#1392 follow-up): the forecast
@@ -2062,7 +2221,12 @@ const ADMIN_GROUPS = new Set(['admin']);
  * seeded with three healthy flows, can never show. The account is created from an invitation the
  * administrator issues, the way any member joins an admin-only instance.
  */
-const FRESH_GROUPS = new Set(['forecast-not-enough', 'forecast-dormant']);
+const FRESH_GROUPS = new Set([
+	'forecast-not-enough',
+	'forecast-dormant',
+	'forecast-range',
+	'two-factor-required'
+]);
 const FRESH_EMAIL = 'lea.petit@example.invalid';
 const FRESH_PASSWORD = 'DemoForecastEmpty123!';
 
@@ -2206,6 +2370,19 @@ const ARRANGE = {
 		await importOnce(page, 'this-month.csv', oneOffRows());
 		await importOnce(page, 'last-spring.csv', staleFlowRows());
 	},
+	// Then a balance of today and sixteen months of steady movements, which a range is measured on.
+	'forecast-range': async (page) => {
+		await importOnce(page, 'current-account.csv', steadyRows());
+		await page.goto(`${BASE_URL}/net-worth`);
+		await page.waitForLoadState('networkidle');
+		if ((await page.getByText('Current account', { exact: true }).count()) > 0) return;
+		const res = await page.request.post(`${BASE_URL}/net-worth?/create`, {
+			headers: { Origin: BASE_URL, 'x-sveltekit-action': 'true' },
+			form: { name: 'Current account', type: 'checking', balance: '1480.00', currency: 'EUR' }
+		});
+		const body = await res.json();
+		if (body.type !== 'success') throw new Error('[docs] forecast-range: no checking account');
+	},
 	split: async (page) => {
 		await page.goto(`${BASE_URL}/transactions?q=SUPERMARKET`);
 		await page.waitForLoadState('networkidle');
@@ -2296,6 +2473,15 @@ const ARRANGE = {
 			await page.goto(`${BASE_URL}/settings/exchange-rates`);
 			await page.waitForLoadState('networkidle');
 		}
+	},
+	// The member the next group is captured as, invited while the administrator still signs in with a
+	// password alone; then the administrator's own two-factor.
+	'two-factor-require': async (page) => {
+		await ensureFreshMember();
+		await page.goto(`${BASE_URL}/settings?view=account`);
+		await page.waitForLoadState('networkidle');
+		await openTotpSetup(page);
+		adminTotpSecret = await completeTotpSetup(page, ADMIN_PASSWORD);
 	},
 	// docs/screenshots/admin/README.md: one account created from an invitation and one invitation
 	// left pending, so neither list is photographed empty. Run as the administrator.
@@ -2440,9 +2626,33 @@ async function postForm(page, action, form) {
 
 ARRANGE.transactions = arrangeStatements;
 
-/** One receipt on the bike repair, attached through the details panel. */
+ARRANGE['yearly-expenses'] = (page) =>
+	importOnce(page, 'yearly.csv', [
+		[daysAgo(760), 'NEWSSTAND', '-4.20'],
+		[daysAgo(700), 'HOMECOVER INSURANCE', '-452.00'],
+		[daysAgo(335), 'HOMECOVER INSURANCE', '-468.00'],
+		[daysAgo(660), 'SAILING CLUB', '-189.00'],
+		[daysAgo(295), 'SAILING CLUB', '-189.00'],
+		[daysAgo(560), 'PHOTO STORAGE', '-69.90'],
+		[daysAgo(195), 'PHOTO STORAGE', '-69.90']
+	]);
+
+/** Two receipts that wait, then one on the bike repair, attached through the details panel. */
 ARRANGE.receipts = async (page) => {
 	await arrangeStatements(page);
+	await page.goto(`${BASE_URL}/receipts`);
+	await page.waitForLoadState('networkidle');
+	for (const [shop, line, price] of [
+		['HARDWARE STORE', 'Wood drill bits x5', '12.90'],
+		['SPORTS SHOP', 'Running shoes', '55.00']
+	]) {
+		const name = `${shop.toLowerCase().replaceAll(' ', '-')}.png`;
+		if ((await page.getByText(name).count()) > 0) continue;
+		const buffer = await receiptImage(page, { shop, line, price });
+		const file = { name, mimeType: 'image/png', buffer };
+		await page.locator('input[type="file"]').first().setInputFiles(file);
+		await page.getByText(name).first().waitFor();
+	}
 	await page.goto(`${BASE_URL}/transactions?q=BIKE`);
 	await page.waitForLoadState('networkidle');
 	await openTransaction(page, 'Bike');
@@ -2559,10 +2769,10 @@ async function openTotpSetup(page) {
  * entry and generating a code from it. `otpauth` is the library the app itself verifies with, so
  * this is not a re-implementation of the algorithm — it is the same one, driven from outside.
  */
-async function completeTotpSetup(page) {
+async function completeTotpSetup(page, password = PASSWORD) {
 	const secret = await page.locator('input[name="secretBase32"]').inputValue();
 	const code = await nextTotpCode(secret);
-	await page.getByLabel('Current password').fill(PASSWORD);
+	await page.getByLabel('Current password').fill(password);
 	await page.locator('input[name="code"]').fill(code);
 	// Until the enrolment's own response has landed, not for a fixed time: it carries the new session
 	// cookie (#249), which the next shot is captured with, and it costs a dozen bcrypt rounds.
@@ -2571,6 +2781,7 @@ async function completeTotpSetup(page) {
 		page.getByRole('button', { name: 'Enable', exact: true }).click()
 	]);
 	await page.waitForTimeout(600);
+	return secret;
 }
 
 async function main() {
@@ -2898,6 +3109,8 @@ async function capture(browser, storageState, shot, credentials) {
 			await page.screenshot({ path: file, fullPage: shot.fullPage === true, style: SHOT_STYLE });
 			console.log(`[docs] ${shot.file}  ${shot.fullPage ? 'full page' : 'viewport'}`);
 		}
+		if (shot.after) await shot.after(page);
+
 		// The session as this shot left it, for the next one (see main).
 		return shot.anonymous || foreign ? storageState : await context.storageState();
 	} finally {

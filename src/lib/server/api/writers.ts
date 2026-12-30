@@ -88,6 +88,13 @@ const KEY_KEPT_MS = 30 * DAY_MS;
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
+/**
+ * Counts a change before it is tried, so that a refused one costs one too: what a refusal says of an
+ * amount could otherwise be asked for ever (#1802). Every step after it must leave the count alone.
+ */
+export const countBefore = (caller: ApiCaller, event: RequestEvent): Promise<void> =>
+	writeAsMember(caller, event, (_, countWrite) => countWrite());
+
 /** Counts the change, or refuses it. Called once the request is known to change something. */
 type CountWrite = () => Promise<void>;
 
@@ -160,7 +167,7 @@ const idOfKey = (userId: string, keyHash: string) =>
 	`api${sha256(`${userId}\n${keyHash}`).slice(0, 32)}`;
 
 /** Which of these ids still name something of this member that has its id from a key. */
-async function stillThere(tx: TransactionClient, userId: string, ids: string[]) {
+export async function stillThere(tx: TransactionClient, userId: string, ids: string[]) {
 	const query = { where: { userId, id: { in: ids } }, select: { id: true } } as const;
 	const rows = [
 		...(await tx.category.findMany(query)),
@@ -173,7 +180,8 @@ async function stillThere(tx: TransactionClient, userId: string, ids: string[]) 
 		})),
 		...(await tx.categoryRule.findMany(query)),
 		...(await tx.scheduledTransaction.findMany(query)),
-		...(await tx.memberRate.findMany(query))
+		...(await tx.memberRate.findMany(query)),
+		...(await tx.receipt.findMany(query))
 	];
 	return new Set(rows.map(({ id }) => id));
 }
@@ -200,7 +208,7 @@ async function forgetOldKeys(tx: TransactionClient, userId: string, now: Date) {
 	await tx.apiCreation.deleteMany({ where: { userId, id: { in: gone.map(({ id }) => id) } } });
 }
 
-const keyHashOf = (event: RequestEvent) => sha256(idempotencyKey(event));
+export const keyHashOf = (event: RequestEvent) => sha256(idempotencyKey(event));
 
 const BEFORE = {
 	requestHash: true,

@@ -143,6 +143,7 @@ describe('R3 on #841, as data', () => {
 			deleteAccount: 'password+totp-when-enabled',
 			disableTotp: 'password+totp',
 			confirmTotpSetup: 'password+new-secret-code',
+			replaceTotp: 'password+totp',
 			restoreData: 'password+totp-when-enabled',
 			deleteUser: 'password+totp-when-enabled',
 			resetPassword: 'password+totp-when-enabled',
@@ -1065,11 +1066,12 @@ describe('#904: a stored secret that does not decrypt', () => {
 		};
 	}
 
-	it('the table names eight actions that ask the stored factor for a code', () => {
+	it('the table names eleven actions that ask the stored factor for a code', () => {
 		expect(asksStoredCode).toEqual([
 			'changePassword',
 			'deleteAccount',
 			'disableTotp',
+			'replaceTotp',
 			'restoreData',
 			'deleteUser',
 			'resetPassword',
@@ -1217,7 +1219,7 @@ describe('#904: a stored secret that does not decrypt', () => {
 		});
 	});
 
-	// The ruling's other half: no other action takes one. Separates « disableTotp only » from a door
+	// The ruling's other half: no other action takes one. `replaceTotp` shares its row (#1740). Separates « these two only » from a door
 	// opened for every action that asks for a code, refused at the shape step with nothing read.
 	it('a readable secret, any action but disableTotp: a recovery code is missing-totp, and no code is read', async () => {
 		db.prisma.user.findUnique.mockResolvedValue(account({ totp: true }));

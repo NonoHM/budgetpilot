@@ -248,14 +248,16 @@ unless whoever runs the server changed it.
 | CSV    | Open them in another app, or import them again           |
 | OFX    | Move them to another budgeting or accounting app         |
 | QIF    | Move them to older software that doesn't read OFX        |
+| JSON   | Read them with a script or a program                     |
 
-OFX and QIF are under **Other formats**. The window remembers the last format
+OFX, QIF and JSON are under **Other formats**. The window remembers the last format
 you used.
 
 Excel, PDF and CSV have one line per category the money went to. For an ordinary
 transaction that is one line. For a split transaction it is one line per
 part, so the per-category totals in your spreadsheet match the ones in
-the app. [OFX and QIF](#the-ofx-and-qif-files) keep every transaction whole.
+the app. [OFX and QIF](#the-ofx-and-qif-files), and [JSON](#the-json-file), keep
+every transaction whole.
 
 ![The Export window with Other formats unfolded: OFX is chosen, and a line under the formats says what the file leaves out](../screenshots/transactions/export-formats-desktop.png)
 
@@ -269,7 +271,20 @@ If the transactions you export have [receipts](./receipts.md), the window shows
   transaction, such as `2026-10-03 Pharmacy.pdf`
 - **Receipts.xlsx**, a list that says which file belongs to which transaction
 
-![The Export window with With receipts ticked: the number of receipts and the size of the ZIP are on the same line](../screenshots/transactions/export-receipts-desktop.png)
+![The Export window with With receipts ticked: the number of receipts and the size of the ZIP on one line, and Photo format set to Original under it](../screenshots/transactions/export-receipts-desktop.png)
+
+**Photo format** says how the photos leave:
+
+| Choice       | What you get                                          |
+| ------------ | ----------------------------------------------------- |
+| **Original** | Each photo in the format it is stored in              |
+| **JPEG**     | Every photo as a JPEG, which any program opens        |
+| **WebP**     | Every photo as a WebP, which is lighter than the JPEG |
+
+Your browser converts the photos after the download, so an export with many of
+them takes longer, and a photo over 16 megapixels comes out smaller. PDF files and
+HEIC photos stay as they are. The app remembers your choice in this browser, and
+the receipts it stores don't change.
 
 To gather the papers for a tax return or an accountant:
 
@@ -430,6 +445,42 @@ To import into BudgetPilot again, use the CSV file. OFX and QIF are made for oth
 apps: BudgetPilot doesn't recognise every transaction in them, such as one you
 added by hand, one your bank sent through a connection or, in a QIF file, one with
 a note, and would add it a second time.
+
+### The JSON file
+
+This file is made for scripts. It gives each transaction the same fields as the
+[API](./api-access.md), so the part of a script that reads a transaction works for
+both. You don't need an access token to export it.
+
+| Field          | Holds                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| `schema`       | `budgetpilot-transactions/v1`, the name of this layout                                           |
+| `exportedAt`   | When you exported it, in UTC                                                                     |
+| `accounts`     | The accounts of these transactions, as in [`/api/v1/accounts`](../reference/api.md)              |
+| `transactions` | The transactions, newest first, as in [`/api/v1/transactions`](../reference/api.md)              |
+| `notes`        | The notes of these transactions and of their parts, as in [`/api/v1/notes`](../reference/api.md) |
+
+The `id` of an account is the `accountId` of its transactions, and the `id` of a
+transaction is the `transactionId` of its note.
+
+- **Amounts are text**, such as `"-12.50"`, so that no digit is lost. Expenses are
+  negative.
+- **Transactions stay whole.** When you filter on a category, a split transaction
+  that has one part in it leaves with all its parts, under `splits`. The total can
+  then differ from the list, and the window says so.
+- **Card numbers and long references in an imported note are shortened**, as in the
+  API. The labels are whole.
+- **New fields can be added.** Have your script ignore a field it doesn't know.
+
+For example, this command lists the date, the label and the amount of each
+transaction. It needs [jq](https://jqlang.org/):
+
+```bash
+jq -r '.transactions[] | [.date, .label, .amount] | @tsv' budgetpilot-transactions-2026-10-31.json
+```
+
+This file isn't a backup: BudgetPilot can't restore it or import it. To keep a copy
+of your data, make a [backup](./backup-restore.md).
 
 ### The CSV file
 

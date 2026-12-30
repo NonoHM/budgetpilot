@@ -4,10 +4,9 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents, formatAmountRangeBounds } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
-	import { formatAmountRangeBounds } from '$lib/domain/upcomingBills';
 	import { cardBase, sectionTitle } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';

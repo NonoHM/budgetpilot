@@ -6,7 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { navigating } from '$app/state';
 	import { tick } from 'svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { textPx } from '$lib/domain/textFit';
 	import { ADD_TRANSACTION_LINK } from '$lib/domain/addTransactionLink';
 	import { categoryColor, hexToBgClass } from '$lib/domain/colors';
@@ -1839,9 +1839,12 @@
 		{#key data.selectedTransaction.id}
 			<TransactionReceipts
 				transactionId={data.selectedTransaction.id}
+				transactionText={`${data.selectedTransaction.label} · ${formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}`}
 				receipts={data.selectedReceipts}
+				waiting={data.waitingReceipts}
 				maxBytes={data.receiptMaxBytes}
 				attachAction={panelFormAction('attachReceipt')}
+				linkAction={panelFormAction('linkReceipts')}
 				deleteAction={panelFormAction('deleteReceipt')}
 				onLateRefusal={(line) => lateReceiptRefusals.push(line)}
 			/>
@@ -4544,7 +4547,13 @@
 	{/if}
 </main>
 
-<ExportDialog open={exportOpen} onClose={() => (exportOpen = false)} source={exportSource} />
+<!-- It gives way to the question about unsaved changes, which would open behind it. -->
+<ExportDialog
+	open={exportOpen && !pendingNavigation}
+	onClose={() => (exportOpen = false)}
+	onReopen={() => (exportOpen = true)}
+	source={exportSource}
+/>
 
 <!-- ============ BOTTOM SHEET DÉTAIL — MOBILE ============ -->
 <BottomSheet

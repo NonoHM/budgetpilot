@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import type { Denomination } from '$lib/domain/money';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { getLocale } from '$lib/paraglide/runtime';

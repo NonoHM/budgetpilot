@@ -114,6 +114,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'logged: budgetpilot.ai.inference_resumed'
 		]
 	},
+	// #1802: the rest is written by the pages' own functions, and logged here all the same.
+	'src/lib/server/api/detailWriters.ts': {
+		sites: 2,
+		decisions: ['logged: sensitive_update']
+	},
 	'src/lib/server/api/planWriters.ts': {
 		sites: 6,
 		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
@@ -155,10 +160,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/endAccess.ts': {
-		sites: 2,
+		sites: 3,
 		decisions: [
 			'logged: authn_token_revoked',
-			'exempt: pending second-factor challenges, ended with the change its door logs'
+			'exempt: pending second-factor challenges, ended with the change its door logs',
+			"exempt: the sessions a reset ends, logged by the reset: authz_admin or the server's own event"
 		]
 	},
 	'src/lib/server/auth/invitations.ts': {
@@ -197,10 +203,13 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	},
 	'src/lib/server/auth/serverResets.ts': {
 		sites: 1,
-		decisions: ['logged: budgetpilot.authn.password_reset_on_server']
+		decisions: [
+			'logged: budgetpilot.authn.password_reset_on_server',
+			'logged: budgetpilot.authn.two_factor_reset_on_server'
+		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
-		sites: 3,
+		sites: 2,
 		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
@@ -209,8 +218,22 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: the last accepted code step, a replay guard; the sign-in or re-authentication it completes is logged'
 		]
 	},
+	'src/lib/server/auth/totpEnrolment.ts': {
+		sites: 3,
+		decisions: [
+			'logged: budgetpilot.authn.reauth_success',
+			'covered: #1082, two-factor turned on or replaced, and the recovery codes it replaces'
+		]
+	},
+	'src/lib/server/auth/twoFactorReset.ts': {
+		sites: 3,
+		decisions: [
+			'logged: budgetpilot.authn.two_factor_reset_on_server',
+			'covered: #1082, two-factor turned off by its member'
+		]
+	},
 	'src/lib/server/backup/import.ts': {
-		sites: 49,
+		sites: 50,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)'
@@ -387,10 +410,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['exempt: the queue of files to remove: bookkeeping of a deletion its door logs']
 	},
 	'src/lib/server/receipts/service.ts': {
-		sites: 7,
+		sites: 9,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
+			'logged: sensitive_update',
 			"exempt: a restored receipt takes its file back, part of the restore's own line",
 			'exempt: the removal an upload writes first, so that a file cut short is cleaned up'
 		]
@@ -490,7 +514,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/upcoming-bills/service.ts': {
-		sites: 3,
+		sites: 4,
 		decisions: ['logged: sensitive_create', 'logged: sensitive_delete']
 	},
 	'src/routes/admin/+page.server.ts': {
@@ -523,12 +547,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/routes/settings/+page.server.ts': {
-		sites: 10,
+		sites: 5,
 		decisions: [
 			'logged: sensitive_delete',
 			'logged: budgetpilot.authn.reauth_success',
-			'covered: #938, a password change',
-			'covered: #1082, two-factor turned on or off and the recovery codes it replaces'
+			'covered: #938, a password change'
 		]
 	},
 	'src/routes/transactions/+page.server.ts': {
@@ -586,7 +609,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(347);
+		).toBe(354);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -616,6 +639,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([73, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([76, []]);
 	});
 });

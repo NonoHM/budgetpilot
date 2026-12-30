@@ -57,7 +57,7 @@ export function normalizeScheduleLabel(raw: string): string | null {
 /** Actual Budget's "is approximately": within 7.5 % of the declared amount. */
 const AMOUNT_TOLERANCE = 0.075;
 /** Actual links within 2 days, Lunch Money within 2; card and weekend posting reaches 5. */
-const MAX_LINK_DAYS = 5;
+export const MAX_LINK_DAYS = 5;
 /** Backstop on one walk; `firstStepFrom` already starts it within a year or so of today. */
 const MAX_STEPS = 2000;
 
@@ -139,7 +139,27 @@ function labelMatches(schedule: Pick<DeclaredSchedule, 'label'>, label: string):
 	return wordsInclude(normalizeRecurringLabel(schedule.label), normalizeRecurringLabel(label));
 }
 
-function wordsInclude(wanted: string, normalized: string): boolean {
+/** Whether declaring `label` would take the payments the bank writes as `bankLabel`. */
+export function scheduleLabelNames(label: string, bankLabel: string): boolean {
+	return labelMatches({ label }, bankLabel);
+}
+
+/** Whether a yearly payment, by its bank label or by its amount and date, is already declared. */
+export function declaresYearlyPayment(
+	schedule: DeclaredSchedule,
+	payment: { label: string; amountCents: number; date: string }
+): boolean {
+	return (
+		schedule.direction === 'expense' &&
+		(labelMatches(schedule, payment.label) ||
+			(schedule.cadence === 'yearly' &&
+				amountMatches(schedule.amountCents, payment.amountCents) &&
+				distanceToNearestDate(schedule, payment.date) <= MAX_LINK_DAYS))
+	);
+}
+
+/** Whole words of `normalized`, both already through `normalizeRecurringLabel`. */
+export function wordsInclude(wanted: string, normalized: string): boolean {
 	return wanted.length >= 3 && ` ${normalized} `.includes(` ${wanted} `);
 }
 
@@ -215,8 +235,8 @@ function toDeclaredFlow(
 		if (candidate.kind !== schedule.direction) return [];
 		const byLabel = labelOwner.get(candidate.transaction.id) === schedule.id;
 		const byAmount =
-			!isForeign(candidate.transaction.id) &&
-			amountMatches(schedule.amountCents, candidate.transaction.amountCents);
+			amountMatches(schedule.amountCents, candidate.transaction.amountCents) &&
+			!isForeign(candidate.transaction.id);
 		return byLabel || byAmount ? [{ ...candidate, byLabel }] : [];
 	});
 	// Only dates a transaction can link to, or that `lastDate` below can pick, are walked: a date
@@ -303,6 +323,7 @@ export function withDeclaredFlows(
 	transactions: readonly ForecastInputTransaction[],
 	todayIso: string
 ): RecurringFlow[] {
+	if (schedules.length === 0) return [...detected];
 	const used = new Set<string>();
 	// Normalised once per call, not once per schedule per date.
 	const candidates = transactions
@@ -319,16 +340,23 @@ export function withDeclaredFlows(
 	// more precisely this payment than « EDF ».
 	const wanted = schedules.map((schedule) => normalizeRecurringLabel(schedule.label));
 	const labelOwner = new Map<string, string>();
+	// Asked once per label, not once per payment: a year holds few labels and many payments.
+	const ownerOf = new Map<string, number>();
 	for (const candidate of candidates) {
-		let best = -1;
-		wanted.forEach((label, index) => {
-			if (
-				wordsInclude(label, candidate.normalizedLabel) &&
-				(best < 0 || label.length > wanted[best].length)
-			) {
-				best = index;
-			}
-		});
+		let best = ownerOf.get(candidate.normalizedLabel);
+		if (best === undefined) {
+			let longest = -1;
+			wanted.forEach((label, index) => {
+				if (
+					wordsInclude(label, candidate.normalizedLabel) &&
+					(longest < 0 || label.length > wanted[longest].length)
+				) {
+					longest = index;
+				}
+			});
+			best = longest;
+			ownerOf.set(candidate.normalizedLabel, best);
+		}
 		if (best >= 0) labelOwner.set(candidate.transaction.id, schedules[best].id);
 	}
 	const named = new Set(labelOwner.keys());

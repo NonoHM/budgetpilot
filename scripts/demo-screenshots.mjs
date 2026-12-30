@@ -57,6 +57,10 @@ const ENV = {
 	PUBLIC_INSTANCE: 'false',
 	LLM_ENABLED: 'false',
 	BANK_SYNC_ENABLED: 'false',
+	// Shown on the admin page and never written to: only the test button would send.
+	BP_SMTP_HOST: 'smtp.example.com',
+	BP_SMTP_USER: 'budget@example.com',
+	BP_SMTP_PASSWORD: 'demo-fake-mail-password',
 	SESSION_TTL_DAYS: '1'
 };
 

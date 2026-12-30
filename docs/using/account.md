@@ -57,6 +57,33 @@ On the **Preferences** tab, under **Appearance**:
 Each choice applies as soon as you pick it, and only to **this browser**, so
 another device keeps its own.
 
+## Hide the amounts
+
+![The dashboard with every amount replaced by four dots, and Show amounts at the foot of the left column](../screenshots/account/amounts-hidden-desktop.png)
+
+Before sharing your screen, or opening the app on a train:
+
+1. Click **Hide amounts**: the eye at the bottom of the left column on a
+   computer, or beside the bell on a phone.
+2. Every amount turns into four dots, on every page. Dates, percentages and the
+   shape of the charts stay.
+3. Click **Show amounts** to bring them back.
+
+Pages open already hidden until you show the amounts again. The choice applies
+only to **this browser**.
+
+**It hides from someone looking at your screen, and from nobody else.** Exports,
+backups, [API access](./api-access.md) and the alerts sent to your phone or your
+mail keep the real amounts, and anyone using your open session can show them.
+
+Three things stay readable:
+
+- the amount field you are typing in;
+- an amount written in a label, such as a transaction's name;
+- the cells of your file, on the screen that asks which column is which, on the
+  one that shows how a past import was read, and in the question about a file
+  without a minus sign.
+
 ## Make room on a computer
 
 To collapse the left column to its icons, select the logo at the top of the column: it turns
@@ -120,7 +147,7 @@ here until it expires or goes unused for 7 days. **Log out** ends it now.
 
 Below the sessions, **Recent security activity** lists the last 20 things that
 changed how you sign in: each sign-in, each wrong password or wrong code, a
-recovery code used, two-factor authentication turned on or off, a password
+recovery code used, two-factor authentication turned on or off, or removed on the server, a password
 change or reset, an access token created or revoked, sessions you ended from this page,
 and alerts sent to a phone turned on. The changes your scripts made through the
 [API](./api-access.md) are there too. Repeated wrong passwords, and the changes of

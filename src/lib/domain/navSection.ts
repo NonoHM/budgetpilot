@@ -14,6 +14,7 @@ export type NavSection =
 	| 'categories'
 	| 'rules'
 	| 'imports'
+	| 'receipts'
 	| 'alerts';
 
 const BY_FIRST_SEGMENT = new Map<string, NavSection>([
@@ -27,6 +28,7 @@ const BY_FIRST_SEGMENT = new Map<string, NavSection>([
 	['rules', 'rules'],
 	['imports', 'imports'],
 	['import', 'imports'],
+	['receipts', 'receipts'],
 	['alerts', 'alerts']
 ]);
 

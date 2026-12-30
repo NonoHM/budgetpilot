@@ -76,6 +76,7 @@ async function member(name: string): Promise<Member> {
 				await writeReceiptFile(id, fileId, bytes);
 				await prisma.receipt.create({
 					data: {
+						userId: id,
 						transactionId: transaction.id,
 						fileId,
 						fileName: `${file}.pdf`,
@@ -102,7 +103,7 @@ const ask = async (query: string, by = mine) => (await GET(event('', query, by))
 const available = async (query: string, by = mine) =>
 	(await ((await count(event('/count', query, by))) as Response).json()) as {
 		count: number | null;
-		receipts: { count: number; bytes: number };
+		receipts: { count: number; photos: number; heic: number; bytes: number };
 	};
 
 async function zipOf(answer: Response): Promise<Record<string, string>> {
@@ -177,6 +178,33 @@ describe('an export with its receipts', () => {
 		expect(vi.mocked(logSensitiveRead).mock.lastCall?.slice(2)).toEqual([1, 1]);
 	});
 
+	it('lists each photo under the name it takes once turned into a format, and leaves the files', async () => {
+		const seventh = await member('seventh');
+		const id = await seventh.add('Shop v1.2', '2026-07-03', 4);
+		const rows = await prisma.receipt.findMany({
+			where: { transactionId: id },
+			orderBy: { createdAt: 'asc' }
+		});
+		for (const [index, format] of (['webp', 'jpeg', 'heic', 'pdf'] as const).entries())
+			await prisma.receipt.update({ where: { id: rows[index].id }, data: { format } });
+		expect((await available('', seventh)).receipts).toMatchObject({ count: 4, photos: 2, heic: 1 });
+
+		const listOf = (files: Record<string, string>) =>
+			files['Receipts.xlsx'].split('\n').slice(1).map((row) => row.split('|').at(-1)); // prettier-ignore
+		const stored = ['.webp', ' (2).jpg', ' (3).heic', ' (4).pdf'].map((end) => `2026-07-03 Shop v1.2${end}`); // prettier-ignore
+		for (const [query, list] of [
+			['', stored],
+			['&photos=png', stored],
+			['&photos=jpeg', stored.with(0, '2026-07-03 Shop v1.2.jpg')],
+			['&photos=webp', stored.with(1, '2026-07-03 Shop v1.2 (2).webp')]
+		] as const) {
+			const files = await zipOf(await ask(`format=csv&receipts=1${query}`, seventh));
+			expect(listOf(files)).toEqual(list);
+			// Under the name its content earns, whatever was asked.
+			expect(Object.keys(files).slice(1, -1)).toEqual(stored.map((name) => `Receipts/${name}`));
+		}
+	});
+
 	it('holds the files of a format that makes several, side by side', async () => {
 		expect(Object.keys(await zipOf(await ask('format=qif&receipts=1')))).toEqual([
 			'mine one.qif',
@@ -186,6 +214,18 @@ describe('an export with its receipts', () => {
 			'Receipts/2026-07-01 Café two.pdf',
 			'Receipts.xlsx'
 		]);
+	});
+
+	it('holds a file that is itself written as it leaves', async () => {
+		const { [`budgetpilot-transactions-${day}.json`]: file, ...others } = await zipOf(
+			await ask('format=json&receipts=1')
+		);
+		expect(JSON.parse(file).transactions.map(({ label }: { label: string }) => label)).toEqual([
+			'Shop',
+			'=Plain',
+			'Café two'
+		]);
+		expect(Object.keys(others)).toHaveLength(4);
 	});
 
 	it('keeps the language of the request to the end', async () => {
@@ -225,7 +265,7 @@ describe('an export with its receipts', () => {
 		expect((await available(`ids=${shop},${theirShop}`)).receipts.count).toBe(2);
 		expect(await available(`ids=${theirShop}`)).toEqual({
 			count: 0,
-			receipts: { count: 0, bytes: 0 }
+			receipts: { count: 0, photos: 0, heic: 0, bytes: 0 }
 		});
 		expect((await available(`account=${theirs.account}`)).receipts.count).toBe(0);
 		const files = await zipOf(await ask(`format=csv&receipts=1&ids=${shop},${theirShop}`));
@@ -243,7 +283,7 @@ describe('an export with its receipts', () => {
 			orderBy: { createdAt: 'asc' }
 		});
 		await prisma.receipt.create({
-			data: { transactionId: id, fileName: 'x.pdf', format: 'pdf', sizeBytes: 9, sha256: 'x' }
+			data: { userId: third.id, transactionId: id, fileName: 'x.pdf', format: 'pdf', sizeBytes: 9, sha256: 'x' } // prettier-ignore
 		});
 		expect((await available('', third)).receipts.count).toBe(2);
 		const answer = await ask('format=csv&receipts=1', third);
@@ -295,10 +335,15 @@ describe('an export with its receipts', () => {
 			}))
 		});
 		await prisma.receipt.createMany({
-			data: ids.map((transactionId) => ({ transactionId, fileId: transactionId, fileName: 'x.pdf', format: 'pdf' as const, sizeBytes: 1, sha256: 'x' })) // prettier-ignore
+			data: ids.map((transactionId) => ({ userId: fifth.id, transactionId, fileId: transactionId, fileName: 'x.pdf', format: 'pdf' as const, sizeBytes: 1, sha256: 'x' })) // prettier-ignore
 		});
 		await Promise.all(ids.map((id) => writeReceiptFile(fifth.id, id, Buffer.from('x'))));
-		expect((await available('', fifth)).receipts).toEqual({ count: 1200, bytes: 1200 });
+		expect((await available('', fifth)).receipts).toEqual({
+			count: 1200,
+			photos: 0,
+			heic: 0,
+			bytes: 1200
+		});
 		expect(Object.keys(await zipOf(await ask('format=csv&receipts=1', fifth)))).toHaveLength(1202);
 	});
 });

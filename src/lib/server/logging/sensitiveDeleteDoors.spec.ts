@@ -67,15 +67,16 @@ const writerSites = Object.fromEntries(
 const WRITER_SITES: Record<string, number> = {
 	// adjustGap removing an adjustment that is no longer needed.
 	'src/lib/server/accounts/reconciliation.ts': 1,
-	// The purge: seventeen models, one restore.
-	'src/lib/server/backup/import.ts': 17,
+	// The purge: eighteen models, one restore.
+	'src/lib/server/backup/import.ts': 18,
 	'src/lib/server/ai/inferenceHalt.ts': 1,
-	// The pending challenges a sign-in ends with the account's sessions.
-	'src/lib/server/auth/endAccess.ts': 1,
+	// The pending challenges a sign-in ends with the account's sessions, and the sessions a reset ends.
+	'src/lib/server/auth/endAccess.ts': 2,
 	'src/lib/server/auth/mfaChallenge.ts': 3,
 	'src/lib/server/auth/rateLimit.ts': 3,
-	// A reset ends the account's sessions.
-	'src/lib/server/auth/temporaryPassword.ts': 1,
+	// The recovery codes a new set replaces, and the ones two-factor turned off drops.
+	'src/lib/server/auth/totpEnrolment.ts': 1,
+	'src/lib/server/auth/twoFactorReset.ts': 1,
 	// deleteBankConnection, and the expired authorization requests.
 	'src/lib/server/banking/sync/service.ts': 2,
 	'src/lib/server/budget/dashboard.ts': 1,
@@ -107,8 +108,8 @@ const WRITER_SITES: Record<string, number> = {
 	// deleteCategory: nature mapping, budget, category.
 	'src/routes/categories/+page.server.ts': 3,
 	'src/routes/rules/+page.server.ts': 1,
-	// deleteAccount: sessions, transactions, user; the two recovery-code replacements.
-	'src/routes/settings/+page.server.ts': 5,
+	// deleteAccount: sessions, transactions, user.
+	'src/routes/settings/+page.server.ts': 3,
 	'src/routes/transactions/+page.server.ts': 1
 };
 
@@ -217,7 +218,10 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 	{
 		module: 'src/lib/server/receipts/service.ts',
 		name: 'deleteReceipt',
-		doors: [['src/routes/transactions/+page.server.ts', 'delete_receipt']]
+		doors: [
+			['src/routes/transactions/+page.server.ts', 'delete_receipt'],
+			['src/routes/receipts/+page.server.ts', 'delete_receipt']
+		]
 	},
 	// Rev 3b: the helpers that log themselves, each the only place that knows it deleted.
 	{
@@ -256,8 +260,12 @@ const NOT_A_DOOR: [path: string, reason: string][] = [
 		'the boot merge of duplicate names: no actor, logs its rowsMerged; it repoints every relation onto a loser before deleting it (mergeRepointsEveryRelation.spec.ts, #1086)'
 	],
 	[
-		'src/lib/server/auth/temporaryPassword.ts',
-		"a reset ends the target's sessions: not member data, recorded by authz_admin reset_password or budgetpilot.authn.password_reset_on_server"
+		'src/lib/server/auth/totpEnrolment.ts',
+		'recovery codes replaced by a new set: sign-in material, the re-authentication events'
+	],
+	[
+		'src/lib/server/auth/twoFactorReset.ts',
+		'recovery codes dropped with two-factor: sign-in material, the re-authentication events or budgetpilot.authn.two_factor_reset_on_server'
 	],
 	[
 		'src/lib/server/ai/inferenceHalt.ts',
@@ -265,7 +273,7 @@ const NOT_A_DOOR: [path: string, reason: string][] = [
 	],
 	[
 		'src/lib/server/auth/endAccess.ts',
-		'pending second-factor challenges: sign-in material, the L3 sign-in events'
+		"pending second-factor challenges: sign-in material, the L3 sign-in events; and the sessions a reset ends, recorded by authz_admin reset_password or the server's reset event"
 	],
 	[
 		'src/lib/server/auth/mfaChallenge.ts',
@@ -337,7 +345,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 70, WRITER_SITES]);
+		]).toEqual([true, 71, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.
@@ -362,7 +370,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([27, 22, []]);
+		]).toEqual([28, 22, []]);
 	});
 
 	// #187: a member's deletion of some transactions asks before it takes rows a checked statement
@@ -387,6 +395,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 				// `adjustGap` removes the adjustment only when that closes the difference it names.
 				'delete_transaction',
 				// These delete no transaction.
+				'delete_receipt',
 				'delete_bank_connection',
 				'delete_budget',
 				'delete_category',

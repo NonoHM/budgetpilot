@@ -7,6 +7,7 @@ import {
 	assertImportRateLimitConfigured,
 	assertRateLimitSecretConfigured
 } from '$lib/server/auth/rateLimit';
+import { assertRequireTwoFactorConfigured } from '$lib/server/auth/twoFactorPolicy';
 import { assertBackupBoundConfigured } from '$lib/server/backup/parseBounds';
 import { assertEncryptionKeyConfigured } from '$lib/server/crypto';
 import { assertDatabaseConfigured } from '$lib/server/database/bootCheck';
@@ -21,6 +22,7 @@ import {
 	assertAdminSettingsConfigured,
 	assertBankSyncLookbackConfigured,
 	assertInvitationLifetimeConfigured,
+	assertSmtpPortConfigured,
 	assertLlmConnectTimeoutConfigured,
 	assertLlmQueueDepthConfigured,
 	assertLlmTimeoutConfigured,
@@ -51,6 +53,7 @@ import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
 import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
 import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
+import { assertMailServerConfigured } from '$lib/server/mail/server';
 import { assertAlertPushOriginsConfigured } from '$lib/server/alerts/pushTarget';
 import {
 	assertAlertBrowserConfigured,
@@ -155,6 +158,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['SESSION_TTL_DAYS', assertSessionLifetimeConfigured],
 	['BP_SESSION_IDLE_TIMEOUT_HOURS', assertSessionIdleTimeoutConfigured],
 	['BP_ACCESS_CONFIRMATION_MINUTES', assertAccessConfirmationConfigured],
+	['BP_REQUIRE_TWO_FACTOR', assertRequireTwoFactorConfigured],
 	['BP_API', assertApiConfigured],
 	['BP_API_TOKEN_MIN_DAYS', assertApiTokenMinDaysConfigured],
 	['BP_API_TOKEN_MAX_DAYS', assertApiTokenMaxDaysConfigured],
@@ -181,6 +185,8 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_ALERT_BROWSER', assertAlertBrowserConfigured],
 	['BP_ALERT_BROWSER_ORIGINS', assertAlertBrowserOriginsConfigured],
 	['BP_ALERT_NTFY', assertAlertChannelsConfigured],
+	['BP_SMTP_PORT', assertSmtpPortConfigured],
+	['BP_SMTP_HOST', assertMailServerConfigured],
 	['BP_STRICT_SECRET_FILES', assertSecretFilesSafe],
 	['<NAME>_FILE', assertSecretSourcesConfigured]
 ];

@@ -129,6 +129,7 @@ export const ATTRIBUTE = {
 	tokenRevokedBy: 'budgetpilot.token.revoked_by',
 	// When the operator reset a password on the server (#1792): the line can come much later.
 	authnResetAt: 'budgetpilot.authn.password_reset_at',
+	authnFactorResetAt: 'budgetpilot.authn.two_factor_reset_at',
 	rateLimitKind: 'budgetpilot.ratelimit.kind',
 	rateLimitCounter: 'budgetpilot.ratelimit.counter',
 	sessionReason: 'budgetpilot.session.reason',
@@ -156,6 +157,11 @@ export const ATTRIBUTE = {
 	// address or host, which the member chose, nor what it said.
 	alertPushService: 'budgetpilot.alerts.push_service',
 	alertPushOutcome: 'budgetpilot.alerts.push_outcome',
+	// One mail handed to the operator's server (#1735): what it was for and how it ended. Never to
+	// whom, what it said, or what the server answered beyond its three figures.
+	mailPurpose: 'budgetpilot.mail.purpose',
+	mailOutcome: 'budgetpilot.mail.outcome',
+	mailReply: 'budgetpilot.mail.reply',
 
 	// A receipt file the server could not write or remove (#1459): which of the two, never a path.
 	receiptOperation: 'budgetpilot.receipt.operation',
@@ -236,6 +242,7 @@ export const EVENT = {
 	// #1792: `scripts/reset-password.mjs`, run by whoever holds the server. These keys leave the word
 	// « password » out: CodeQL takes a property named so for a password, hashed too weakly by the seal.
 	authnResetOnServer: 'budgetpilot.authn.password_reset_on_server',
+	authnFactorResetOnServer: 'budgetpilot.authn.two_factor_reset_on_server',
 	authnResetLogFailed: 'budgetpilot.authn.password_reset_log_failed',
 	sessionInvalid: 'budgetpilot.session.invalid',
 	sessionSettingsApplied: 'budgetpilot.session.settings_applied',
@@ -250,6 +257,7 @@ export const EVENT = {
 	// A run of the ECB reference-rate fetch that made a request (#1452).
 	ratesFetch: 'budgetpilot.rates.fetch',
 	alertPush: 'budgetpilot.alerts.push',
+	mailSend: 'budgetpilot.mail.send',
 
 	// A receipt file the disk refused to take or to give up (#1459).
 	receiptStorageFailed: 'budgetpilot.receipt.storage_failed',

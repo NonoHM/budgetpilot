@@ -176,7 +176,9 @@ export interface BudgetDelta {
 export function formatBudgetDelta(
 	spentCents: number,
 	limitCents: number,
-	denomination: Denomination = DEFAULT_DENOMINATION
+	denomination: Denomination = DEFAULT_DENOMINATION,
+	/** A screen passes its own (`$lib/money/display`), which can hide the amount (#1826). */
+	format: typeof formatCents = formatCents
 ): BudgetDelta {
 	const remainingCents = limitCents - spentCents;
 	const status: CategoryBudgetSummary['status'] =
@@ -185,8 +187,8 @@ export function formatBudgetDelta(
 		status === 'over_budget' ? 'danger' : status === 'near_limit' ? 'warning' : 'positive';
 	const text =
 		remainingCents < 0
-			? m.budget_delta_over({ amount: formatCents(-remainingCents, undefined, denomination) })
-			: m.budget_delta_remaining({ amount: formatCents(remainingCents, undefined, denomination) });
+			? m.budget_delta_over({ amount: format(-remainingCents, undefined, denomination) })
+			: m.budget_delta_remaining({ amount: format(remainingCents, undefined, denomination) });
 
 	return { status, tone, text };
 }

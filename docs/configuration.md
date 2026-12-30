@@ -63,6 +63,7 @@ and give the app the file's path in a variable named after the secret with
 | `RATE_LIMIT_HASH_SECRET_FILE` | `RATE_LIMIT_HASH_SECRET`                                              |
 | `BOOTSTRAP_TOKEN_FILE`        | `BOOTSTRAP_TOKEN`                                                     |
 | `DATABASE_PASSWORD_FILE`      | the database password, which the app puts into `DATABASE_URL` for you |
+| `BP_SMTP_PASSWORD_FILE`       | `BP_SMTP_PASSWORD`                                                    |
 
 This is the convention of the official Docker database images, so a Docker
 Compose `secrets:` entry, a Kubernetes secret, a systemd credential or a vault
@@ -278,6 +279,7 @@ An administrator can change these settings in **Administration** >
 | On the page                                                                               | Variable                                                                                                                                     |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Account creation, Invitation validity, Minimum password length                            | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                                                        |
+| Two-factor authentication                                                                 | `BP_REQUIRE_TWO_FACTOR`                                                                                                                      |
 | Session length, Sign out when inactive                                                    | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                          |
 | Access confirmed for, Security history kept                                               | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                        |
 | Exchange rates (ECB)                                                                      | `BP_EXCHANGE_RATES`                                                                                                                          |
@@ -292,7 +294,8 @@ site, the proxy, the logs, and the hosts the app may contact.
 
 **When a setting is in both places**, `.env` wins and the page shows it as
 **Set in .env**. A line that holds the default value does not count, because
-`.env.example` shipped such lines until version 1.5. To hand a setting back to
+`.env.example` shipped such lines until version 1.5. The exception is
+`BP_REQUIRE_TWO_FACTOR`, whose line counts at any value, `off` included. To hand a setting back to
 the page, remove its line and restart.
 
 **To allow no change from the web**, set `BP_ADMIN_SETTINGS=off`. The values
@@ -308,9 +311,10 @@ account creation was open to everyone. Writing
 
 Servers that share one database apply a change within a minute.
 
-The settings of the first three rows, except **Invitation validity**, ask for
-the password every time, and for the code when two-factor authentication is on.
-The other settings accept a
+The settings that decide who gets in, and for how long, ask for the password
+every time, and for the code when two-factor authentication is on: the first four
+rows except **Invitation validity**, **Access by token** and **Longest life of a
+token**. The other settings accept a
 [recent confirmation](#passwords-and-sessions). Each change is written to the
 [log](logging.md#budgetpilotconfigsetting_changed) with the previous value.
 
@@ -448,9 +452,50 @@ holding the link can create an account with it, so it stays short. The ceiling,
 720 hours (30 days), is the longest validity NIST SP 800-63B-4 gives a recovery
 code, for one sent by post abroad.
 
-Two-factor authentication (TOTP) is per user and opt-in, enabled from
-Settings. No admin action exists to disable someone else's second factor,
+Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
+you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,
 deliberately, so keep your recovery codes.
+
+## Require two-factor authentication
+
+```dotenv
+BP_REQUIRE_TWO_FACTOR=off   # who must use it: off, admins or everyone
+```
+
+- `off`: each member chooses. This is the default.
+- `admins`: every administrator must use it.
+- `everyone`: every account must use it.
+
+To change it without a restart, use **Administration** > **Settings** >
+**Two-factor authentication**. The page asks you to turn two-factor on for your
+own account first, then says how many accounts and access tokens the change
+holds back.
+
+An account that must use two-factor and does not have it yet:
+
+- can still sign in, and is taken to a page that sets it up. It reaches nothing
+  else until that is done. Someone already signed in is taken there at their next
+  page.
+- has its access tokens refused until then. Turning two-factor on revokes them,
+  so the member creates new ones afterwards.
+- still receives its alerts.
+
+A member who has two-factor can no longer turn it off, only replace it with
+another app or phone. With several servers on one database, a change made on the page
+reaches the others within a minute.
+
+**Before you require it**, tell your members to keep their
+[recovery codes](./using/two-factor.md#save-your-recovery-codes). For someone
+who loses both the phone and the codes, there is a
+[command to run on the server](./troubleshooting.md#i-lost-my-two-factor-device).
+
+**If nobody can get in**, for example because the server's clock is wrong and
+every code is refused, set `BP_REQUIRE_TWO_FACTOR=off` in `.env` and restart.
+This lifts the requirement. It does not turn two-factor off for the accounts that
+have it: fix the clock, or run the command above.
+
+With `BP_ADMIN_SETTINGS=off`, a requirement set on the page stops applying. Write
+it in `.env` to keep it.
 
 ## Recent security activity
 
@@ -939,6 +984,72 @@ proposed next, not an address in use.
 Each message writes one `budgetpilot.alerts.push` line to the
 [log](./logging.md). A value that is not a list of origins stops the server at
 start.
+
+## Mail
+
+BudgetPilot can send mail through a mail server you already have. It is
+optional: no feature needs it. For now, the only message it sends is a test.
+
+1. Add the server to `.env`:
+
+   ```dotenv
+   BP_SMTP_HOST=smtp.example.com
+   BP_SMTP_USER=budget@example.com
+   BP_SMTP_PASSWORD=the-password-of-that-account
+   ```
+
+   Many providers refuse the usual password here and give one made for apps,
+   often called an app password.
+
+2. Restart the app.
+3. Open **Administration** > **Settings** > **Email** and select **Send a test**.
+   The message goes to the address of your own account.
+
+| Variable                           | Values                               | Default        | If you change it                                                          |
+| ---------------------------------- | ------------------------------------ | -------------- | ------------------------------------------------------------------------- |
+| `BP_SMTP_HOST`                     | a name or an address, without a port | none           | Empty, the app sends no mail                                              |
+| `BP_SMTP_PORT`                     | 1 to 65535                           | `587`          | Use 465 if your provider asks for it                                      |
+| `BP_SMTP_SECURITY`                 | `auto`, `tls`, `starttls`, `off`     | `auto`         | Needed only when the port does not follow the usual rule, described below |
+| `BP_SMTP_USER`, `BP_SMTP_PASSWORD` | the account on the mail server       | none           | Set both, or neither for a server that asks for no password               |
+| `BP_SMTP_FROM`                     | one email address                    | `BP_SMTP_USER` | Needed when the user name is not an address, or to send from another one  |
+
+The password can also come [from a file](#secrets-in-files). These settings are
+in `.env` only: the admin page shows the server and the sender, and never the
+password.
+
+### Encryption
+
+Unless you turn it off, the connection is encrypted and the server's
+certificate is checked. `auto` uses TLS from the start on port 465, and requires
+STARTTLS on any other port. If the server offers no encryption, nothing is sent.
+
+- **A server with a certificate from your own authority**: give Node.js that
+  authority with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`. With Docker, mount the
+  file into the container. No setting makes mail accept any certificate.
+- **A relay on the same machine, without encryption**: set
+  `BP_SMTP_SECURITY=off`. The messages then travel in the clear, and the app
+  refuses to start if a password is set.
+
+### If the test fails
+
+The page says what went wrong, with the number the mail server answered when it
+gave one. Your provider's help explains that number.
+
+| The page says                        | Look at                                                                                                     |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| The server cannot be reached         | The host and the port. Many home and cloud networks block port 25: use 587 or 465                           |
+| No encrypted connection was possible | The port and `BP_SMTP_SECURITY`: 465 goes with `tls`, 587 with `starttls`                                   |
+| The server's certificate was refused | `BP_SMTP_HOST` must be the name on the certificate, not an IP address                                       |
+| Sign-in refused                      | The user name, and whether the provider wants an app password                                               |
+| Sender address refused               | `BP_SMTP_FROM`: most providers accept only an address of the account                                        |
+| The server stopped answering         | The mailbox first, since the message may still arrive, then the port                                        |
+| The server refused the message       | The number. One that starts with 4 is temporary: try again later                                            |
+| Accepted, but nothing arrives        | The spam folder, then the SPF and DKIM records of the sender's domain, which your provider's help describes |
+
+The app accepts 5 tests every 15 minutes from one administrator or one network.
+Each message writes one `budgetpilot.mail.send` line to the [log](./logging.md),
+without the address or the text. A setting written wrong stops the server at
+start and names the variable.
 
 ## Optional features
 

@@ -1,6 +1,6 @@
 # Upcoming bills: badges, totals and windows
 
-For anyone checking what a row, a badge or the header total means. For what
+For anyone checking what a row, a badge or the headline means. For what
 to do with the page, see [upcoming bills](../using/upcoming-bills.md).
 
 ## Where the rows come from
@@ -12,41 +12,43 @@ Two sources:
 
 ## Confidence
 
-A badge is shown only for the exception. A confirmed detected flow wears none,
-unless it is overdue.
+A badge is shown only for the exception. A confirmed detected flow wears none.
 
 | Badge            | Meaning                                       | In the total |
 | ---------------- | --------------------------------------------- | ------------ |
 | _(none)_         | Confirmed rhythm, high confidence             | yes          |
-| **Confirmed**    | Shown only on an overdue row                  | yes          |
 | **Likely**       | Confirmed rhythm, medium confidence           | yes          |
 | **Uncertain**    | Detected, but the rhythm or the amount varies | **no**       |
 | **Added by you** | A recurring payment you declared              | yes          |
 
 An uncertain row states `excluded from total` under its amount, so the
-omission is visible on the row rather than only in the header.
+omission is visible on the row rather than only in the headline.
 
 ## Status
 
-| Badge        | Meaning                           |
-| ------------ | --------------------------------- |
-| **Upcoming** | Expected, not yet settled         |
-| **Overdue**  | Past its date and not settled     |
-| **Paid**     | An outgoing flow that has settled |
-| **Received** | An incoming flow that has settled |
-| **Ignored**  | This occurrence was set aside     |
+A status is told by the group a row sits in. An overdue row also says how many
+days late it is, and an occurrence that was set aside wears **Ignored**.
 
-| Month shown     | Groups                                                                          |
-| --------------- | ------------------------------------------------------------------------------- |
-| Current or past | **Overdue**, **Upcoming**, **Settled this month** (or **Settled in** the month) |
-| Future          | **Within 7 days**, **Later in** the month                                       |
+| Group                                                   | Rows                                                    |
+| ------------------------------------------------------- | ------------------------------------------------------- |
+| **Overdue**                                             | Past their day with no payment found                    |
+| **Within 7 days**                                       | From today to 7 days ahead                              |
+| **Later in** the month                                  | Further ahead                                           |
+| **Estimated date passed**                               | **Uncertain** rows past their day, never called overdue |
+| **Settled this month**, or **Settled in** another month | Paid, received, marked as paid, or ignored              |
 
-Each group shows its own count. Only groups that hold a row are shown.
+On a month still to come, an ignored row stays with the open ones, struck through.
 
-## The header total
+Each group shows its own count and what it takes out of the account: open rows at
+their usual amount, settled ones at what they cost, or at their usual amount when marked as paid by hand, income and **Uncertain** open
+rows left out. The open groups add up to the headline. Only groups that hold a
+row are shown.
+
+## The headline
 
 **What is still to pay in the displayed calendar month**, counting every
-expense row except **Uncertain** ones.
+expense row except **Uncertain** ones. A past month leads with what was paid
+instead, payments marked as paid by hand included.
 
 ### Three windows, three pages
 
@@ -55,7 +57,7 @@ all three are stated together:
 
 | Where                               | Window                       |
 | ----------------------------------- | ---------------------------- |
-| This page's header                  | The displayed calendar month |
+| This page's headline                | The displayed calendar month |
 | The dashboard's Upcoming bills card | A rolling 30 days from today |
 | The cash-flow forecast              | To the end of the month      |
 
@@ -90,6 +92,20 @@ A declared payment with no linked transaction offers only **Delete**.
 | Link rule     | Same direction, then the label contains your label's words (3 characters or more), or failing that the amount is within 7.5% of yours. An amount match skips a payment that belongs to another detected flow or names another declared payment. When two declared labels match one payment, the longer label wins |
 | Overdue       | Only the latest missed date, and never a date before the day you declared it                                                                                                                                                                                                                                      |
 | Detected twin | A detected flow that is the same money is replaced by the declared one                                                                                                                                                                                                                                            |
+
+## Yearly expenses
+
+Shown on the current month only.
+
+| Item           | Rule                                                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| History needed | 13 months                                                                                                                                          |
+| Suggested when | Every payment under the same name is an expense, one year from the one before (5 days either side), and its amount moved by 15% at most            |
+| Read           | The last 37 months, at most the 20,000 newest transactions. Transfers are left out                                                                 |
+| Not suggested  | A payment already declared, a flow whose detection is turned off, a name that also covers other payments, a payment whose expected date has passed |
+| Kept           | Becomes a declared yearly payment with the latest amount and date. Confirmed twice, it is stored once                                              |
+| Unticked       | Detection is turned off for it, until **Restore**                                                                                                  |
+| Monthly amount | The total of your declared yearly expenses divided by 12, rounded up to the cent                                                                   |
 
 ## Month navigation
 

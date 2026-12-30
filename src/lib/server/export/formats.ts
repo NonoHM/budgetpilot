@@ -1,8 +1,9 @@
 import type { ExportFormat } from '$lib/domain/exportFormats';
 import type { DataExport } from '$lib/server/logging/events';
 import type { TransactionScope } from '$lib/server/transactions/scope';
-import type { ArchiveFile } from '$lib/server/zip/stream';
+import type { ArchiveFile } from '$lib/zip/stream';
 import { writeCsv } from './csv';
+import { writeJson } from './json';
 import { writeOfx } from './ofx';
 import { writePdf } from './pdf';
 import { writeQif } from './qif';
@@ -60,5 +61,11 @@ export const EXPORT_WRITERS: Record<ExportFormat, ExportWriter> = {
 		extension: 'qif',
 		logged: 'transactions_qif',
 		write: writeQif
+	},
+	json: {
+		contentType: 'application/json',
+		extension: 'json',
+		logged: 'transactions_json',
+		write: writeJson
 	}
 };

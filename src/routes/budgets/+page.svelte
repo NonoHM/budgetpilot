@@ -4,7 +4,7 @@
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
-	import { formatCents, formatBudgetDelta } from '$lib/domain/budget';
+	import { formatCents, formatBudgetDelta } from '$lib/money/display';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import Modal from '$lib/components/Modal.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';

@@ -137,6 +137,13 @@ and one step above a card in the dark one. Its content sits under `data-theme="d
 inside takes its dark value and keeps 4.5:1; never pick a light grey by hand for it. The lead figure
 is plain ink and takes rose only below zero, so the Money Rule still reads.
 
+**The Month Strip** (`MonthStrip`, owner 2026-12-30). On Upcoming bills the ink card also draws its
+month: one bar per day with a payment, on a line from the 1st to the last day, today marked. It uses
+the colours of the list under it (amber late, grey settled, emerald to come in, ink to pay) and says
+nothing the list does not, so it has no legend and is not read aloud. The list itself is one card per
+group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
+repeats the heading (« Paid », « fixed ») is left out.
+
 A debt's card (#191) leads with what is left to repay, then a date in plain ink and the interest to
 come in rose: a figure that is not an amount takes no colour. The notes on how it was worked out
 stay outside the card, behind an « i ».
@@ -170,7 +177,8 @@ Two faces (owner 2026-12-27), so the app does not read as a stock template:
 
 Both files ship with the app and are preloaded, so no page calls a font host. Each has a stand-in of
 the same width and line height for the moment before it arrives. `npm run fonts:build` writes them;
-`webFonts.spec.ts` fails when one lacks a character of the catalogues, the amounts or the dates, U+202F included. A code,
+`webFonts.spec.ts` fails when one lacks a character of the catalogues, the amounts or the dates, U+202F included. The dot of a
+hidden amount (U+25CF) is in neither source: the build draws it. A code,
 an address or a rule pattern takes `font-mono`, the system's own.
 
 `text-sm` is the working size; `text-xs` labels and metadata. Weight carries hierarchy
@@ -238,6 +246,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
   dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
   Courier's in-app centre.
+- **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`, on
+  every page, first paint included. Always four dots, never one per digit, which would give the size
+  away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its scale goes
+  blank. No reveal on hover: a pointer crossing a shared screen would show them. A field shows its
+  dots until it has the focus. The button sits beside the bell, a row in the open column and the eye
+  alone elsewhere, named by what it does next. A screen formats an amount through `$lib/money/display`
+  and never through `$lib/domain`, or ESLint refuses it. Patterns read on 2026-12-30: YNAB (six dots
+  whatever the amount, kept per browser), Actual Budget (an eye in the header).
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
@@ -253,9 +269,24 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   without the content sliding. What the reader is on stays visible under a folded heading. In the
   navigation column each group with a heading folds, remembered per browser like the column, and
   shows whole while the column is icons only. The first group has no heading and never folds.
-  In a form (owner 2026-12-27, the permissions of an access token), a list of choices folds the same
-  way: `Collapsible` with a `value` is a row whose right side says what is chosen (« Everything », « Accounts
-  and transactions », « Nothing »), one open at a time. What is ticked is sent folded or not.
+  In a form (owner 2026-12-27), a list of choices folds the same way: `Collapsible` with a `value` is a
+  row whose right side says what is chosen, one open at a time. A `value` of several lines goes under
+  the label. What is chosen is sent folded or not.
+- **Many permissions** (`PermissionPicker`, #1856, owner 2026-12-30): one line per subject and one menu
+  per line (Nothing, Read, Change, Read and change), in a few folded families that say what is chosen
+  in them. Never one list per verb: the same subject came back in each. Columns of checks were drawn and
+  set aside: three of them leave no room for the names at 390. GitHub's fine-grained tokens and
+  Stripe's restricted keys, read on 2026-12-30, give one level per resource too. The menu is a `quiet`
+  `Select`: no border, at the end of its row.
+- **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
+  another screen, it is the way back to that screen, named by it and left as it was (filters,
+  scroll, the export window with its choices); the browser's Back does the same. Opened from its
+  parent or directly, it says where the page sits: « Settings › Data › PDF style » from `lg`,
+  « ‹ Settings » on a phone or one level deep. The page's own name ends the trail, as text (owner's
+  question, 2026-12-30: 7 of the 11 guides read include it, Carbon and GOV.UK leave it out). A new
+  sub-page adds its trail to `src/lib/navigation/places.ts`. Read on 2026-12-29: NN/g (a breadcrumb
+  shows the hierarchy, never the session's history), GOV.UK (a back link and a breadcrumb never
+  together; back to the page « in the state they last saw it »), Android (Up never leaves the app).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. A label never takes two

@@ -46,6 +46,7 @@ export const SETTING_GROUPS = [
 	'Accounts and sessions',
 	'Database',
 	'Reverse proxy',
+	'Mail',
 	'Uploads and imports',
 	'Bank sync',
 	'AI connection',
@@ -501,6 +502,18 @@ export const SETTINGS = {
 			'The shortest password a member can choose. Passwords already in use keep working; NIST asks for 15 where two-factor authentication is not used.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_REQUIRE_TWO_FACTOR: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['off', 'admins', 'everyone'],
+		default: 'off',
+		otherwise: 'refused',
+		summary:
+			'Who must use two-factor authentication: nobody, the administrators or everyone. A member without it sets it up before anything else.',
+		page: 'configuration.md#require-two-factor-authentication'
+	},
 	BP_SECURITY_EVENTS_RETENTION_DAYS: {
 		kind: 'integer',
 		tier: 'advanced',
@@ -646,6 +659,82 @@ export const SETTINGS = {
 		summary:
 			'Read by the Node adapter together with ADDRESS_HEADER. The app refuses to start when it is set; use TRUSTED_PROXIES.',
 		page: 'reverse-proxy.md'
+	},
+
+	// ── Mail ───────────────────────────────────────────────────────────────────────────────────────────
+	BP_SMTP_HOST: {
+		kind: 'text',
+		tier: 'common',
+		group: 'Mail',
+		readBy: 'app',
+		format: 'the name or address of the server, without a port',
+		summary: 'The mail server the app sends through. Leave it out and the app sends no mail.',
+		page: 'configuration.md#mail'
+	},
+	BP_SMTP_PORT: {
+		kind: 'integer',
+		tier: 'common',
+		group: 'Mail',
+		readBy: 'app',
+		default: 587,
+		min: 1,
+		max: 65_535,
+		unit: '(a TCP port)',
+		ceiling: 'No TCP port is higher.',
+		summary: 'The port of the mail server, usually 587 or 465.',
+		page: 'configuration.md#mail'
+	},
+	BP_SMTP_SECURITY: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Mail',
+		readBy: 'app',
+		values: ['auto', 'tls', 'starttls', 'off'],
+		default: 'auto',
+		otherwise: 'refused',
+		summary:
+			'How the connection is encrypted. auto starts with TLS on port 465 and requires STARTTLS on any other; off sends in the clear, and is refused with a password.',
+		page: 'configuration.md#mail'
+	},
+	BP_SMTP_USER: {
+		kind: 'text',
+		tier: 'common',
+		group: 'Mail',
+		readBy: 'app',
+		format: 'the user name the mail provider gives, often the email address',
+		summary:
+			'The account the app signs in to the mail server with. Leave it out if the server asks for none.',
+		page: 'configuration.md#mail'
+	},
+	BP_SMTP_PASSWORD: {
+		kind: 'text',
+		tier: 'common',
+		group: 'Mail',
+		readBy: 'app',
+		secret: true,
+		format: 'the password the mail provider gives, often one made for an app',
+		summary: 'The password of BP_SMTP_USER.',
+		page: 'configuration.md#mail'
+	},
+	BP_SMTP_PASSWORD_FILE: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Mail',
+		readBy: 'app',
+		secret: true,
+		format: 'the path of a file holding the value; set this or BP_SMTP_PASSWORD, never both',
+		summary: 'BP_SMTP_PASSWORD read from a file, such as a Compose or systemd secret.',
+		page: 'configuration.md#secrets-in-files'
+	},
+	BP_SMTP_FROM: {
+		kind: 'text',
+		tier: 'common',
+		group: 'Mail',
+		readBy: 'app',
+		format: 'one email address',
+		default: 'BP_SMTP_USER, when it is an email address',
+		summary: 'The address mail is sent from.',
+		page: 'configuration.md#mail'
 	},
 
 	// ── Uploads and imports ─────────────────────────────────────────────────────────────────────

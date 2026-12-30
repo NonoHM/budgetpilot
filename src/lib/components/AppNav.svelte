@@ -12,6 +12,7 @@
 	import BrandSymbol from './ui/BrandSymbol.svelte';
 	import AccountMenu from './AccountMenu.svelte';
 	import AlertsLink from './AlertsLink.svelte';
+	import AmountsToggle from './AmountsToggle.svelte';
 	import { isNavToggleShortcut, type NavGroup } from '$lib/domain/navColumn';
 	import type { NavSection } from '$lib/domain/navSection';
 	import * as m from '$lib/paraglide/messages';
@@ -53,7 +54,8 @@
 	const organizeItems = [
 		{ key: 'categories', label: m.nav_categories(), href: '/categories' },
 		{ key: 'rules', label: m.nav_rules(), href: '/rules' },
-		{ key: 'imports', label: m.nav_imports(), href: '/imports' }
+		{ key: 'imports', label: m.nav_imports(), href: '/imports' },
+		{ key: 'receipts', label: m.nav_receipts(), href: '/receipts' }
 	] as const;
 
 	// Bottom bar stays at 5 items (4 tabs + "More"); the rest lives under "More" on mobile.
@@ -199,7 +201,8 @@
 			</div>
 		{/if}
 	</nav>
-	<div class="px-3 pt-2">
+	<div class="space-y-0.5 px-3 pt-2">
+		<AmountsToggle compact={collapsed} />
 		<AlertsLink count={alertCount} current={active === 'alerts'} compact={collapsed} />
 	</div>
 	<div class="flex items-center gap-3 px-3.5 py-4">

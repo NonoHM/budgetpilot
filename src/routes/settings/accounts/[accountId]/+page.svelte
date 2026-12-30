@@ -9,13 +9,13 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { money, toInputValue } from '$lib/domain/money';
 	import { enhance } from '$lib/forms/enhance';
@@ -26,8 +26,6 @@
 
 	let { data, form }: PageProps = $props();
 
-	/** Every form carries it: a post made without JavaScript replaces the query. */
-	const parent = $derived(data.fromNetWorth ? '&from=net-worth' : '');
 	const account = $derived(data.account);
 	const last = $derived(account.last);
 	const gap = $derived(form?.gap ?? null);
@@ -93,7 +91,7 @@
 {#snippet adjustForm(label: string, info: string, remove = '')}
 	<form
 		method="POST"
-		action={`?/adjust${parent}`}
+		action="?/adjust"
 		class="mt-3 flex items-center"
 		use:enhance={() => {
 			adjusting = remove;
@@ -125,11 +123,7 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-2xl space-y-4">
-		{#if data.fromNetWorth}
-			<BackLink href={resolve('/net-worth')} label={m.nav_net_worth()} />
-		{:else}
-			<BackLink href={`${resolve('/settings')}?view=data#comptes`} label={m.statement_back()} />
-		{/if}
+		<PageTrail of="/settings/accounts/[accountId]" />
 		<div>
 			<h1 class={pageTitle}>{m.statement_check()}</h1>
 			<p class="mt-1 text-sm text-zinc-600">{account.displayName}</p>
@@ -147,7 +141,7 @@
 
 		<form
 			method="POST"
-			action={`?/compare${parent}`}
+			action="?/compare"
 			class={card}
 			use:enhance={() => {
 				comparing = true;
@@ -327,7 +321,7 @@
 
 <form
 	method="POST"
-	action={`?/clear${parent}`}
+	action="?/clear"
 	use:enhance={() => {
 		clearing = true;
 		return async ({ update }) => {

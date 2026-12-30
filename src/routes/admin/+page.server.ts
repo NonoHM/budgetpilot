@@ -14,6 +14,7 @@ import {
 	listPendingInvitations,
 	revokeInvitation
 } from '$lib/server/auth/invitations';
+import { claimMailTest } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import type { AccessMethod } from '$lib/domain/reauthFields';
@@ -39,9 +40,11 @@ import {
 	generateTemporaryPassword,
 	setTemporaryPassword
 } from '$lib/server/auth/temporaryPassword';
-import { logAccessTokensRevoked } from '$lib/server/logging/authn';
+import { logAccessTokensRevoked, logWorkRateLimited } from '$lib/server/logging/authn';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
+import { sendMail, type MailResult } from '$lib/server/mail/send';
+import { readMailServer } from '$lib/server/mail/server';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 import { removeUpdateCopyWithAccount } from '$lib/server/database/updateCopyRetention';
 
@@ -88,6 +91,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 					rows: readPanelSettings(),
 					losses: await readSettingLosses(admin, now),
 					panelOff: panelIsOff(),
+					mail: describeMail(admin),
 					access: {
 						confirmed: (await readAccessConfirmedUntil(admin, now)) !== null,
 						methods: (adminAccount?.totpEnabled
@@ -285,8 +289,55 @@ export const actions: Actions = {
 		logAdminAction(admin.id, 'revoke_invitation');
 
 		return { revokeInviteSuccess: m.admin_invitation_revoked() };
+	},
+	// #1735: one fixed message, to the address of the administrator who asks and to no other, so a
+	// session held by somebody else cannot write to anyone with it. No password: nothing is changed.
+	sendTestMail: async ({ getClientAddress, locals, request }) => {
+		const admin = requireAdmin(locals.user);
+		const server = readMailServer();
+		if (!server) return fail(409, { mailError: m.admin_mail_off() });
+
+		const trip = await claimMailTest(admin.id, resolveClientAddress({ getClientAddress, request }));
+		if (trip) {
+			logWorkRateLimited('MAIL_TEST', trip, admin.id);
+			return fail(429, { mailError: m.alert_push_error_rate() });
+		}
+		const result = await sendMail(
+			server,
+			{ to: admin.email, subject: m.admin_mail_subject(), text: m.admin_mail_text() },
+			'test'
+		);
+		if (result.outcome === 'sent') return { mailSent: true };
+		return fail(502, { mailError: mailError(result, admin.email) });
 	}
 };
+
+/** What /admin says of the mail server (#1735): never the password, nor the user it goes with. */
+function describeMail(admin: AuthUser) {
+	const server = readMailServer();
+	if (!server) return null;
+	const { host, port, encryption, from } = server;
+	return {
+		server: `${host.includes(':') ? `[${host}]` : host}:${port}`,
+		encrypted: encryption !== 'off',
+		from,
+		to: admin.email
+	};
+}
+
+function mailError({ outcome, reply }: MailResult, to: string): string {
+	const text = {
+		unreachable: m.admin_mail_error_unreachable,
+		no_answer: m.admin_mail_error_no_answer,
+		encryption: m.admin_mail_error_encryption,
+		certificate: m.admin_mail_error_certificate,
+		login: m.admin_mail_error_login,
+		sender: m.admin_mail_error_sender,
+		recipient: () => m.admin_mail_error_recipient({ to }),
+		refused: m.admin_mail_error_refused
+	}[outcome as Exclude<MailResult['outcome'], 'sent'>]();
+	return reply === undefined ? text : `${text} ${m.admin_mail_reply({ reply })}`;
+}
 
 /**
  * #1737: one instance setting, named and valued from the closed list. Two actions because they ask
@@ -309,6 +360,11 @@ async function saveSetting(
 		return fail(400, { settingError: m.admin_settings_error_value() });
 	}
 	if (isFixedInEnv(name)) return fail(409, { settingError: m.admin_settings_error_fixed() });
+
+	// #1740: whoever requires it uses it, so the first account it holds back is never their own.
+	if (name === 'BP_REQUIRE_TWO_FACTOR' && value !== 'off' && !admin.totpEnabled) {
+		return fail(409, { settingError: m.admin_settings_two_factor_own_first() });
+	}
 
 	const proof = { user: admin, ip, form };
 	let accessConfirmedUntil: Date | undefined;

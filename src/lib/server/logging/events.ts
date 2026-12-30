@@ -101,7 +101,14 @@ export type AuthAttemptKind =
  * counted in memory.
  */
 export type WorkAttemptKind =
-	'IMPORT' | 'BANK_SYNC_START' | 'BANK_SYNC' | 'ALERT_PUSH' | 'API' | 'RECEIPT' | 'EXPORT';
+	| 'IMPORT'
+	| 'BANK_SYNC_START'
+	| 'BANK_SYNC'
+	| 'ALERT_PUSH'
+	| 'MAIL_TEST'
+	| 'API'
+	| 'RECEIPT'
+	| 'EXPORT';
 
 /** Why the redirect guard refused (L4b): closed, so the host the remote chose is never written. */
 export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | 'too_many_redirects';
@@ -111,6 +118,21 @@ export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates
 
 /** How sending one message to a member's push service ended (#1458). */
 export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
+
+/** What a mail was for (#1735). */
+export type MailPurpose = 'test';
+
+/** How handing one mail to the operator's server ended (#1735). */
+export type MailOutcome =
+	| 'sent'
+	| 'unreachable'
+	| 'no_answer'
+	| 'encryption'
+	| 'certificate'
+	| 'login'
+	| 'sender'
+	| 'recipient'
+	| 'refused';
 
 /** How one ECB reference-rate request ended (#1452). */
 export type RatesFetchOutcome =
@@ -148,7 +170,8 @@ export type ReauthFailure =
 	'wrong_password' | 'wrong_code' | 'reused_code' | 'wrong_recovery_code' | 'unreadable_secret';
 export type DeadSessionReason = 'unknown' | 'revoked' | 'expired' | 'idle';
 /** Why a presented access token was refused (#1523). A revoked one is `authn_token_reuse` instead. */
-export type TokenRefusal = 'malformed' | 'unknown' | 'expired' | 'password_change_required';
+export type TokenRefusal =
+	'malformed' | 'unknown' | 'expired' | 'password_change_required' | 'two_factor_required';
 /** What ended access tokens: the member on their page, or a change that ends the other sessions. */
 export type TokenRevocation = 'member' | 'other_sessions_ended' | 'password_reset_by_admin';
 
@@ -275,7 +298,8 @@ export type DataExport =
 	| 'transactions_xlsx'
 	| 'transactions_pdf'
 	| 'transactions_ofx'
-	| 'transactions_qif';
+	| 'transactions_qif'
+	| 'transactions_json';
 
 /**
  * The creations and updates logged so far (#1087): a bank connection stored or renewed, what a sync
@@ -300,7 +324,8 @@ export type UncountedCreateOperation =
 	| 'create_statement_account'
 	| 'create_tag'
 	| 'create_member_rate'
-	| 'attach_receipt';
+	| 'attach_receipt'
+	| 'keep_receipt';
 export type CountedCreateOperation = 'sync_bank_connection' | 'import_file';
 export type SensitiveCreateOperation = UncountedCreateOperation | CountedCreateOperation;
 export type SensitiveUpdateOperation =
@@ -320,7 +345,8 @@ export type SensitiveUpdateOperation =
 	| 'apply_rules'
 	| 'update_scheduled_transaction'
 	| 'update_alert_settings'
-	| 'update_member_rate';
+	| 'update_member_rate'
+	| 'link_receipt';
 
 /**
  * Why a restore file was refused by its integrity check: the suffix of the message key each
@@ -676,6 +702,10 @@ export type LogEvent =
 			event: typeof E.authnResetOnServer;
 			attributes: UserFields & NoClientFields & { [A.authnResetAt]: string };
 	  }
+	| {
+			event: typeof E.authnFactorResetOnServer;
+			attributes: UserFields & NoClientFields & { [A.authnFactorResetAt]: string };
+	  }
 	| { event: typeof E.authnTokenReuse; attributes: AttackClientFields & UserFields }
 	| { event: typeof E.authnTokenUsed; attributes: ClientFields & UserFields }
 	| {
@@ -711,6 +741,14 @@ export type LogEvent =
 			attributes: NoClientFields & {
 				[A.alertPushService]: 'ntfy' | 'gotify' | 'apprise' | 'browser';
 				[A.alertPushOutcome]: AlertPushOutcome;
+			};
+	  }
+	| {
+			event: typeof E.mailSend;
+			attributes: NoClientFields & {
+				[A.mailPurpose]: MailPurpose;
+				[A.mailOutcome]: MailOutcome;
+				[A.mailReply]?: number;
 			};
 	  }
 	| {
@@ -998,7 +1036,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone, a test mail or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],
@@ -1089,9 +1127,17 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		security: false,
 		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnResetAt]: 'Operational' }
 	},
+	[E.authnFactorResetOnServer]: {
+		severity: 'WARN',
+		body: 'Two-factor authentication was turned off for an account by the command run on the server, which also ended its sessions and access tokens.',
+		flood: false,
+		// As the reset above.
+		security: false,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnFactorResetAt]: 'Operational' }
+	},
 	[E.authnResetLogFailed]: {
 		severity: 'WARN',
-		body: 'The server could not read the password resets made with the command run on it, so one may be missing here. It tries again every minute.',
+		body: 'The server could not read the resets made with a command run on it, so one may be missing here. It tries again every minute.',
 		flood: false,
 		security: false,
 		attributes: { [A.errorType]: 'Operational', [A.errorCode]: 'Operational' }
@@ -1218,6 +1264,17 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		flood: false,
 		security: false,
 		attributes: { [A.alertPushService]: 'Operational', [A.alertPushOutcome]: 'Operational' }
+	},
+	[E.mailSend]: {
+		severity: 'INFO',
+		body: "The app handed a mail to the operator's mail server, or could not. The outcome says how it ended; the line never says to whom, or what.",
+		flood: false,
+		security: false,
+		attributes: {
+			[A.mailPurpose]: 'Operational',
+			[A.mailOutcome]: 'Operational',
+			[A.mailReply]: 'Operational'
+		}
 	},
 	// An audit record, like authz_admin: not a security event, so BP_SECURITY_LOG=off keeps it.
 	// Summarised because one-row deletes repeat at will (rev 3), keyed by every field that tells two

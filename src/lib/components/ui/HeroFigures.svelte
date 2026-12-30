@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { formatCents } from '$lib/domain/budget';
+	import type { Snippet } from 'svelte';
+	import { formatCents } from '$lib/money/display';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { fitRowFontSize, textEms, widestEms } from '$lib/domain/textFit';
@@ -14,7 +15,8 @@
 		lead,
 		figures,
 		denomination,
-		busy = false
+		busy = false,
+		children
 	}: {
 		lead: { label: string; cents: number };
 		/** `text` in place of an amount: a date, in plain ink. */
@@ -23,6 +25,8 @@
 		denomination?: Denomination;
 		/** The next figures are loading: these stay readable, dimmed. */
 		busy?: boolean;
+		/** A drawing of the same figures, under them. */
+		children?: Snippet;
 	} = $props();
 
 	const format = (cents: number) =>
@@ -52,7 +56,7 @@
 		style:--figure-size={figureSize}
 		style:--row-lead={((long ? 3 : 4) / rowRem).toFixed(5)}
 		style:--row-figure={(1.375 / rowRem).toFixed(5)}
-		class="flex flex-wrap gap-x-7 gap-y-5 px-5 pt-5 pb-5.5 tabular-nums transition-opacity duration-150 @[52rem]:grid @[52rem]:grid-cols-[1fr_auto_auto] @[52rem]:items-baseline-last @[52rem]:gap-x-12 @[52rem]:p-8 {busy
+		class="flex flex-wrap gap-x-7 gap-y-5 px-5 pt-5 pb-5.5 tabular-nums transition-opacity duration-150 @[52rem]:grid @[52rem]:grid-flow-col @[52rem]:grid-cols-[1fr] @[52rem]:items-baseline-last @[52rem]:gap-x-12 @[52rem]:p-8 {busy
 			? 'opacity-90'
 			: ''}"
 	>
@@ -71,7 +75,7 @@
 		</div>
 		{#each figures as figure (figure.label)}
 			<div>
-				<dt class="text-[13px] text-zinc-500">{figure.label}</dt>
+				<dt class="max-w-56 truncate text-[13px] text-zinc-500">{figure.label}</dt>
 				<dd
 					class="mt-0.5 text-(length:--figure-size) leading-[1.5556] font-semibold @[52rem]:text-[min(1.375rem,calc((100cqi-10rem)*var(--row-figure)))] {'text' in
 					figure
@@ -88,4 +92,9 @@
 			</div>
 		{/each}
 	</dl>
+	{#if children}
+		<div class="transition-opacity duration-150 {busy ? 'opacity-90' : ''}">
+			{@render children()}
+		</div>
+	{/if}
 </div>

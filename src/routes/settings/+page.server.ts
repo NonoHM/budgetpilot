@@ -22,14 +22,9 @@ import {
 	passwordRefusalMessage,
 	refuseNewPassword
 } from '$lib/server/auth/passwordPolicy';
-import {
-	buildTotpUri,
-	encryptTotpSecret,
-	generateRecoveryCodes,
-	generateTotpQrCodeDataUrl,
-	generateTotpSecretBase32,
-	hashRecoveryCode
-} from '$lib/server/auth/totp';
+import { enrolTotp, offerTotp, replaceTotp } from '$lib/server/auth/totpEnrolment';
+import { isTwoFactorRequired } from '$lib/server/auth/twoFactorPolicy';
+import { clearTwoFactor } from '$lib/server/auth/twoFactorReset';
 import { isApiOn } from '$lib/server/auth/accessTokenPolicy';
 import { countLiveAccessTokens } from '$lib/server/auth/accessTokens';
 import { claimPasswordChange } from '$lib/server/auth/rateLimit';
@@ -82,6 +77,7 @@ import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/auth
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
+import { makesPhotosLighter, PHOTO_WEIGHT_COOKIE } from '$lib/domain/receipts/photoFormats';
 import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
@@ -185,7 +181,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		// Recomputed per view, never stored (#904): `storedFactorState` says why. Shown, not judged, so
 		// an unreadable secret writes no log line here.
 		mfa: {
-			status: factorState
+			status: factorState,
+			required: isTwoFactorRequired(user.role)
 		},
 		// What ending a session asks for. An unreadable factor can pass no code, so none is offered.
 		access: {
@@ -227,6 +224,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		linkableNetWorthAccounts,
 		primaryLook: readPrimaryLook(cookies),
 		theme: readTheme(cookies),
+		lighterPhotos: makesPhotosLighter(cookies.get(PHOTO_WEIGHT_COOKIE)),
 		// #1451: every total is in it. The code only; the picker offers `CURRENCY_CODES`.
 		baseCurrency: (await totalsCurrency(user.id)).currency
 	};
@@ -570,84 +568,41 @@ export const actions: Actions = {
 		});
 		return answer ?? fail(429, { returnReason: 'busy' });
 	},
-	// Persists nothing: the secret is only written to DB after confirmation via a
-	// valid code (confirmTotpSetup), to never activate a secret that was mis-scanned.
 	startTotpSetup: async ({ locals }) => {
 		const user = requireUser(locals.user);
-
-		const secretBase32 = generateTotpSecretBase32();
-		const uri = buildTotpUri(user.email, secretBase32);
-		const qrDataUrl = await generateTotpQrCodeDataUrl(uri);
-
-		return { totpSetupPending: { secretBase32, qrDataUrl } };
+		return { totpSetupPending: await offerTotp(user.email) };
 	},
-	// Requires the current password, symmetric to disableTotp: enabling a second factor
-	// is at least as sensitive as disabling it (otherwise an already-open session would
-	// be enough to enroll an attacker's device and obtain the recovery codes).
 	confirmTotpSetup: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
-		const ip = resolveClientAddress({ getClientAddress, request });
-		const origin = requestOrigin({ getClientAddress, request });
-		const formData = await request.formData();
-		const secretBase32 = getFormValue(formData, 'secretBase32');
-
-		// On failure, we return the same secret + a fresh QR code: the user can
-		// retry without re-scanning a new QR code in their authenticator app.
-		const invalid = async (message = m.settings_mfa_error_invalid_code()) =>
-			fail(400, {
-				totpSetupError: message,
-				totpSetupPending: secretBase32
-					? {
-							secretBase32,
-							qrDataUrl: await generateTotpQrCodeDataUrl(buildTotpUri(user.email, secretBase32))
-						}
-					: undefined
-			});
-		if (!secretBase32) return invalid();
-
-		// R3 on #841: the password, plus a code from the secret being enrolled (7.5.1). A wrong
-		// password and a wrong code now read alike (#854 class 2), where they used to differ.
-		const reauth = await reauthenticate('confirmTotpSetup', {
-			user,
-			ip,
-			form: formData,
-			newTotpSecret: secretBase32
+		const result = await enrolTotp(user, await request.formData(), {
+			cookies,
+			ip: resolveClientAddress({ getClientAddress, request }),
+			origin: requestOrigin({ getClientAddress, request })
 		});
-		if (!reauth.ok) return invalid(reauthRefusalMessage(reauth));
-
-		const recoveryCodes = generateRecoveryCodes();
-		const recoveryCodeHashes = await Promise.all(recoveryCodes.map((c) => hashRecoveryCode(c)));
-
-		const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
-			await tx.user.update({
-				where: { id: user.id },
-				data: {
-					totpSecretEncrypted: encryptTotpSecret(secretBase32),
-					totpEnabled: true,
-					totpEnabledAt: new Date(),
-					// The confirming code is the first one spent (#818), written with the secret it is a
-					// step of, so the code typed here, which someone may have watched, cannot then sign
-					// in. Not at re-authentication: see `judgeEnrolmentCode`.
-					totpLastUsedStep: reauth.totpStep
-				}
-			});
-			await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
-			await tx.recoveryCode.createMany({
-				data: recoveryCodeHashes.map((codeHash) => ({ userId: user.id, codeHash }))
-			});
-			// #949, the owner's ruling: any change to how the account signs in ends every other
-			// session, as a password change does (R3 on #841). A sign-in opened before enrolment was
-			// proven by the password alone, and may be the very one the owner is enrolling against.
-			const ended = await revokeSessionsOtherThan(tx, user);
-			await recordSecurityEvent(tx, user.id, 'two_factor_enabled', origin);
-			return ended;
+		if (!result.ok) {
+			return fail(400, { totpSetupError: result.message, totpSetupPending: result.retry });
+		}
+		return { totpEnableSuccess: true, recoveryCodes: result.recoveryCodes };
+	},
+	replaceTotp: async ({ cookies, getClientAddress, locals, request }) => {
+		const user = requireUser(locals.user);
+		const result = await replaceTotp(user, await request.formData(), {
+			cookies,
+			ip: resolveClientAddress({ getClientAddress, request }),
+			origin: requestOrigin({ getClientAddress, request })
 		});
-		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
-
-		return { totpEnableSuccess: true, recoveryCodes };
+		if (!result.ok) {
+			return fail(400, { totpSetupError: result.message, totpSetupPending: result.retry });
+		}
+		return { totpEnableSuccess: true, recoveryCodes: result.recoveryCodes };
 	},
 	disableTotp: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
+		// #1740, before any secret is judged: the page offers `replaceTotp` instead, so this is a page
+		// read before the instance required it.
+		if (isTwoFactorRequired(user.role)) {
+			return fail(409, { totpDisableError: m.settings_mfa_error_required() });
+		}
 		const ip = resolveClientAddress({ getClientAddress, request });
 		const origin = requestOrigin({ getClientAddress, request });
 		const formData = await request.formData();
@@ -659,18 +614,7 @@ export const actions: Actions = {
 		if (!reauth.ok) return fail(400, { totpDisableError: reauthRefusalMessage(reauth) });
 
 		const { tokens } = await commitWithRotatedToken(user, cookies, async (tx) => {
-			await tx.user.update({
-				where: { id: user.id },
-				// The last accepted step goes with the secret it was a step of (#818): NULL reads « no
-				// code accepted since two-factor was last turned off ».
-				data: {
-					totpEnabled: false,
-					totpSecretEncrypted: null,
-					totpEnabledAt: null,
-					totpLastUsedStep: null
-				}
-			});
-			await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
+			await clearTwoFactor(tx, user.id);
 			// #949: turning it off is a change to how the account signs in too, so it ends every other
 			// session and every sign-in waiting at its code step, one rule for every factor change.
 			const ended = await revokeSessionsOtherThan(tx, user);
@@ -961,6 +905,8 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 			return m.settings_restore_kind_imports();
 		case 'transactions':
 			return m.settings_restore_kind_transactions();
+		case 'receipts':
+			return m.settings_restore_kind_receipts();
 		case 'categoryRules':
 			return m.settings_restore_kind_category_rules();
 		// Two kinds, one word for the reader: a net worth line and its snapshots are both patrimoine.
@@ -986,8 +932,6 @@ function restoreCountKindLabel(kind: keyof typeof MAX_RESTORED): string {
 			return m.settings_restore_kind_tags();
 		case 'netWorthAccounts':
 			return m.settings_restore_kind_net_worth_accounts();
-		case 'receipts':
-			return m.settings_restore_kind_receipts();
 		default:
 			return restoreDateKindLabel(kind);
 	}

@@ -2,12 +2,11 @@ import { buildCashFlowSankey } from '$lib/domain/cashFlowSankey';
 import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
 import { leftOutOf } from '$lib/domain/leftOut';
 import { computeNetWorthTotal } from '$lib/domain/netWorth';
-import { money, toDecimalString, type Denomination } from '$lib/domain/money';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { isRuleDirection, isStoredRuleDirection } from '$lib/domain/ruleConditions';
 import { isFlowDirection, isScheduleCadence } from '$lib/domain/forecast';
 import { isTagColorToken } from '$lib/domain/tags';
-import { applyKindSign, getTransactionKind, STORABLE_YEARS } from '$lib/domain/transaction';
+import { STORABLE_YEARS } from '$lib/domain/transaction';
 import { readInbox } from '$lib/server/alerts/inbox';
 import { readAlertSettings } from '$lib/server/alerts/settings';
 import { consentState } from '$lib/domain/alerts';
@@ -18,7 +17,6 @@ import { receiptDownload } from '$lib/server/receipts/download';
 import { readReceipt } from '$lib/server/receipts/service';
 import { presentReceiptFiles } from '$lib/server/receipts/storage';
 import { isStatementAccount } from '$lib/domain/account';
-import { displayAccountName } from '$lib/server/accounts/projection';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
 import { readBudgetMonth } from '$lib/server/budget/month';
 import { isRuleTargetLive, readCategoryNameKeys } from '$lib/server/categories/references';
@@ -37,11 +35,7 @@ import { convertBalances } from '$lib/server/money/conversion';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { readNetWorthAccounts, readNetWorthSeries } from '$lib/server/net-worth/service';
 import { viewSavingsGoals } from '$lib/server/savings-goals/service';
-import {
-	anonymizeDetailText,
-	maskFileName,
-	maskGroupedNumbers
-} from '$lib/server/transactions/anonymize';
+import { maskFileName } from '$lib/server/transactions/anonymize';
 import {
 	getCurrentBillsMonth,
 	getOldestNavigableBillsMonth,
@@ -49,15 +43,23 @@ import {
 } from '$lib/server/upcoming-bills/service';
 import {
 	buildCategoryNatureMap,
-	EFFECTIVE_CATEGORY_SELECT,
-	mapTransactionAllocations,
-	mapTransactionWithNature,
 	readCategoryNatureMappings
 } from '$lib/server/transactions/nature';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { ApiAnswer, ApiQuery } from './contract';
 import { paymentIds } from './paymentId';
 import { ApiRefusal } from './problem';
+import {
+	ACCOUNT_ROW_ORDER,
+	ACCOUNT_ROW_SELECT,
+	accountRow,
+	decimal,
+	named,
+	NOTE_ROW_SELECT,
+	noteRow,
+	TRANSACTION_ROW_SELECT,
+	transactionRow
+} from './rows';
 
 /**
  * What each API route reads (#1523). Every query is scoped by `caller.userId`, which the gate took
@@ -65,31 +67,13 @@ import { ApiRefusal } from './problem';
  * function its page calls, so the two cannot disagree.
  */
 
-export const decimal = (cents: number, { currency, exponent }: Denomination) =>
-	toDecimalString(money(cents, currency, exponent));
-
 export async function readAccounts({ userId }: ApiCaller): Promise<ApiAnswer<'/api/v1/accounts'>> {
 	const accounts = await prisma.account.findMany({
 		where: { userId },
-		select: {
-			id: true,
-			name: true,
-			nameKey: true,
-			source: true,
-			institution: true,
-			currency: true,
-			archivedAt: true
-		},
-		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
+		select: ACCOUNT_ROW_SELECT,
+		orderBy: ACCOUNT_ROW_ORDER
 	});
-	return {
-		data: accounts.map((account) => ({
-			id: account.id,
-			name: displayAccountName(account),
-			currency: account.currency,
-			archived: account.archivedAt !== null
-		}))
-	};
+	return { data: accounts.map(accountRow) };
 }
 
 export async function readCategories({
@@ -150,21 +134,7 @@ export async function readTransactions(
 				accountId: account,
 				AND: dated
 			},
-			select: {
-				id: true,
-				accountId: true,
-				date: true,
-				label: true,
-				amountCents: true,
-				currency: true,
-				exponent: true,
-				type: true,
-				source: true,
-				natureManual: true,
-				transferPairId: true,
-				tags: { select: { tag: { select: { name: true } } }, orderBy: { tag: { name: 'asc' } } },
-				...EFFECTIVE_CATEGORY_SELECT
-			},
+			select: TRANSACTION_ROW_SELECT,
 			orderBy: [{ date: 'desc' }, { id: 'desc' }],
 			take: limit + 1
 		}),
@@ -174,35 +144,7 @@ export async function readTransactions(
 	const natures = buildCategoryNatureMap(mappings);
 	const { page, nextCursor } = pageOf(rows, limit, (row) => row);
 	return {
-		data: page.map((row) => {
-			const mapped = mapTransactionWithNature(row, natures);
-			const { id, date, label, amountCents, category, nature } = mapped;
-			const type = getTransactionKind(mapped);
-			// An imported expense is stored as a positive number: only its type says money went out.
-			const signed = (cents: number) => decimal(applyKindSign(cents, type), row);
-			return {
-				id,
-				accountId: row.accountId,
-				date,
-				label,
-				amount: signed(amountCents),
-				currency: row.currency,
-				type,
-				category: named(category),
-				tags: row.tags.map(({ tag }) => tag.name),
-				nature,
-				transfer: row.transferPairId !== null,
-				transferPairId: row.transferPairId,
-				splits:
-					row.splits.length === 0
-						? []
-						: mapTransactionAllocations(row, natures).map((part) => ({
-								category: part.category,
-								amount: signed(part.amountCents),
-								nature: part.nature
-							}))
-			};
-		}),
+		data: page.map((row) => transactionRow(row, natures)),
 		nextCursor
 	};
 }
@@ -230,35 +172,16 @@ export async function readNotes(
 			OR: [{ notes: { not: null } }, { splits: { some: { note: { not: null } } } }],
 			AND: datedWithin({ from, to, cursor })
 		},
-		select: {
-			id: true,
-			date: true,
-			notes: true,
-			source: true,
-			// In the order `/api/v1/transactions` gives the parts.
-			splits: { select: { note: true }, orderBy: EFFECTIVE_CATEGORY_SELECT.splits.orderBy }
-		},
+		select: NOTE_ROW_SELECT,
 		orderBy: [{ date: 'desc' }, { id: 'desc' }],
 		take: limit + 1
 	});
 	const { page, nextCursor } = pageOf(rows, limit, (row) => row);
 	return {
-		data: page.map(({ id, date, notes, source, splits }) => ({
-			transactionId: id,
-			date: date.toISOString().slice(0, 10),
-			// The member's own words as they wrote them. The bank's can hold an account number, which the
-			// page shortens too.
-			note:
-				notes === null || source === 'manual'
-					? notes
-					: anonymizeDetailText(maskGroupedNumbers(notes), Infinity),
-			splits: splits.map(({ note }) => note)
-		})),
+		data: page.map(noteRow),
 		nextCursor
 	};
 }
-
-const named = (category: string) => (category === UNCLASSIFIED_CATEGORY ? null : category);
 
 /** The account named is a claim: another member's answers exactly like one that does not exist. */
 async function ownAccount(userId: string, accountId: string): Promise<string> {
@@ -923,12 +846,13 @@ export async function readStatementBalances(
 	return { data, nextCursor };
 }
 
+/** The attached ones: every row names its transaction, and one that waits (#1759) has none. */
 export async function readReceipts(
 	{ userId }: ApiCaller,
 	{ limit, cursor }: ApiQuery<'/api/v1/receipts'>
 ): Promise<ApiAnswer<'/api/v1/receipts'>> {
 	const rows = await prisma.receipt.findMany({
-		where: { transaction: { userId }, ...createdBefore(cursor) },
+		where: { userId, transactionId: { not: null }, ...createdBefore(cursor) },
 		select: {
 			id: true,
 			transactionId: true,
@@ -946,7 +870,7 @@ export async function readReceipts(
 	return {
 		data: page.map((receipt) => ({
 			id: receipt.id,
-			transactionId: receipt.transactionId,
+			transactionId: receipt.transactionId!,
 			fileName: receipt.fileName,
 			mediaType: RECEIPT_FORMATS[receipt.format].mediaType,
 			size: receipt.sizeBytes,

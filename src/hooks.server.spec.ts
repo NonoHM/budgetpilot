@@ -189,6 +189,59 @@ describe('hooks auth', () => {
 	});
 });
 
+/** #1740: a member the instance asks two-factor of reaches its setup and the way out, nothing else. */
+describe('hooks auth: two-factor required', () => {
+	afterEach(() => void vi.unstubAllEnvs());
+
+	async function visit(
+		pathname: string,
+		required: string,
+		member: { role?: 'ADMIN' | 'USER'; totpEnabled?: boolean; forcePasswordChange?: boolean } = {}
+	) {
+		vi.stubEnv('BP_REQUIRE_TWO_FACTOR', required);
+		auth.readSessionUser.mockResolvedValue({
+			id: 'user-a',
+			email: 'user-a@example.test',
+			role: 'USER',
+			totpEnabled: false,
+			forcePasswordChange: false,
+			...member
+		});
+		try {
+			await handle({
+				event: buildEvent(pathname, 'token') as never,
+				resolve: async () => new Response('ok')
+			});
+			return 'served';
+		} catch (thrown) {
+			return (thrown as { location: string }).location;
+		}
+	}
+
+	it('holds the ones it applies to at the setup, wherever they go', async () => {
+		const setup = '/two-factor-setup';
+		for (const path of ['/', '/settings', '/export', '/login'])
+			expect(await visit(path, 'everyone')).toBe(setup);
+		expect(await visit('/', 'admins', { role: 'ADMIN' })).toBe(setup);
+		expect(await visit(setup, 'everyone')).toBe('served');
+		expect(await visit('/logout', 'everyone')).toBe('served');
+	});
+
+	it('leaves the others alone', async () => {
+		expect(await visit('/', 'off', { role: 'ADMIN' })).toBe('served');
+		expect(await visit('/', 'admins')).toBe('served');
+		expect(await visit('/', 'everyone', { totpEnabled: true })).toBe('served');
+	});
+
+	// Both pages at once would send the browser from one to the other for ever.
+	it('asks for the new password first', async () => {
+		const both = { forcePasswordChange: true };
+		expect(await visit('/', 'everyone', both)).toBe('/force-password-change');
+		expect(await visit('/two-factor-setup', 'everyone', both)).toBe('/force-password-change');
+		expect(await visit('/force-password-change', 'everyone', both)).toBe('served');
+	});
+});
+
 /**
  * L3 (#250, contract of 2026-10-08): a cookie that resolves to no session writes one
  * `session.invalid`, with why (`deadSessionReason`, whose engine behaviour is
@@ -1223,6 +1276,47 @@ describe('hooks handleAuth: anonymous body cap', () => {
 
 		expect(resolve).toHaveBeenCalledOnce();
 		expect(await response.text()).toBe('resolved');
+	});
+
+	// #1802: a receipt sent to the API, whose token is only checked further on.
+	describe('a file sent to the API', () => {
+		const route = '/api/v1/transactions/[id]/receipts';
+		const upload = async (size: number, answer = 201, method = 'POST', routeId = route) => {
+			const resolve = vi.fn(async () => new Response('resolved', { status: answer }));
+			const headers = { 'content-length': String(size) };
+			const event = {
+				...buildEvent(routeId, undefined),
+				request: new Request('http://localhost/', { method, headers, body: 'a' })
+			};
+			return { response: await handle({ event: event as never, resolve }), resolve };
+		};
+
+		it('may be as large as a receipt can be, and no larger', async () => {
+			expect((await upload(10_000_000)).response.status).toBe(201);
+			const { response, resolve } = await upload(10_000_001);
+			expect(resolve).not.toHaveBeenCalled();
+			expect([response.status, response.headers.get('connection')]).toEqual([413, 'close']);
+		});
+
+		it('is the only body of the API past 16 KiB', async () => {
+			for (const [method, routeId] of [
+				['PATCH', route],
+				['POST', '/api/v1/transactions'],
+				['PATCH', '/api/v1/transactions/[id]/details'],
+				['POST', '/api/v1/nothing']
+			]) {
+				const { response } = await upload(16_385, 201, method, routeId);
+				expect(response.status, `${method} ${routeId}`).toBe(413);
+			}
+		});
+
+		it('closes the connection when refused, so the rest of the file is not read', async () => {
+			for (const status of [401, 403, 429]) {
+				const { response } = await upload(10_000_000, status);
+				expect([response.status, response.headers.get('connection')]).toEqual([status, 'close']);
+			}
+			expect((await upload(10_000_000)).response.headers.get('connection')).toBeNull();
+		});
 	});
 
 	it('hands an anonymous request with no body to the app', async () => {

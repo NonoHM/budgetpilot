@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents, formatRowPreview } from '$lib/money/display';
 	import type { ActionData, PageData } from './$types';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -26,7 +26,7 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import { cardBase, tableHead } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
@@ -1923,7 +1923,7 @@
 	>
 		<div class="rounded-lg border border-zinc-200 bg-white p-6">
 			<div class="flex flex-col items-start">
-				<BackLink href={resolve('/')} label={m.nav_dashboard()} />
+				<PageTrail of="/import" />
 				<h1 class="mt-2 text-2xl font-bold">{m.import_heading()}</h1>
 				<p class="mt-2 max-w-3xl text-sm text-zinc-600">
 					{m.import_description()}
@@ -2314,7 +2314,7 @@
 											</td>
 											<td class="px-3 py-2 text-zinc-600">
 												{#if group.count === 1}
-													{group.head.preview}
+													{formatRowPreview(group.head.preview)}
 												{:else}
 													<!--
 													A native <details>. The referential has no disclosure brique and
@@ -2334,7 +2334,7 @@
 																	<span class="shrink-0 font-medium text-zinc-500">
 																		{scopeLabel(row.scope)}
 																	</span>
-																	<span>{row.preview}</span>
+																	<span>{formatRowPreview(row.preview)}</span>
 																</li>
 															{/each}
 														</ul>
@@ -2382,7 +2382,7 @@
 		style:display={showAccountStep || showReadingStep ? 'none' : undefined}
 	>
 		<div class="flex flex-col items-start">
-			<BackLink href={resolve('/')} label={m.nav_dashboard()} />
+			<PageTrail of="/import" />
 			<h1 class="mt-2 text-2xl font-bold">{m.import_heading()}</h1>
 			<p class="mt-1 text-sm text-zinc-500">{m.import_description()}</p>
 		</div>
@@ -2673,7 +2673,7 @@
 										<p
 											class="mt-2 rounded-lg bg-zinc-100 px-2.5 py-2 font-mono text-xs break-words whitespace-pre-wrap text-zinc-600"
 										>
-											{group.head.preview}
+											{formatRowPreview(group.head.preview)}
 										</p>
 									{/if}
 								{:else}
@@ -2689,7 +2689,7 @@
 													class="rounded-lg bg-zinc-100 px-2.5 py-2 font-mono text-xs break-words whitespace-pre-wrap text-zinc-600"
 												>
 													<span class="text-zinc-400">{scopeLabel(row.scope)}</span>
-													{row.preview}
+													{formatRowPreview(row.preview)}
 												</p>
 											{/each}
 										</div>

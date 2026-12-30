@@ -25,6 +25,40 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2026-12-30, receipts kept without a transaction
+
+Refs #1759. A receipt can be stored before its transaction exists. The letters do not move.
+
+| Row            | Letter | Ground                                                                                                                                                                                  |
+| -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-8.2.2` | `C`    | A receipt carries its member's id, and every lookup names it. Linking resolves the receipt and the transaction under that id; `receipts.db-smoke.ts` asks for another member's of each. |
+| `v5.0.0-2.4.1` | `C`    | The same gate and quotas as a receipt sent to a transaction, and the ones that wait count in them.                                                                                      |
+
+## 2026-12-29, two-factor that the instance can require
+
+Closes #1740 and #155. The letters are this change's own reading, not a move from a recorded one.
+
+### `v5.0.0-6.3.3`: `C` where the operator requires it, `X` at the default
+
+> Verify that either a multi-factor authentication mechanism or a combination of single-factor
+> authentication mechanisms, must be used in order to access the application.
+
+With `BP_REQUIRE_TWO_FACTOR=everyone`, a member without two-factor reaches the page that sets it up
+and nothing else, and their access tokens are refused. The default is `off`: an update must not lock
+out a household that never asked for it, on an app often reached from the home network alone. The
+setting is on the admin page and in [configuration](../configuration.md#require-two-factor-authentication).
+
+### `v5.0.0-6.4.4`: `X`, an argued exception
+
+> Verify that if a multi-factor authentication factor is lost, evidence of identity proofing is
+> performed at the same level as during enrollment.
+
+A member who lost the device and the recovery codes is let back in by a command on the server, not by
+a page: an administrator's stolen session cannot use it. Whoever runs it knows the member, and the app
+cannot check how. The page that gives the command
+[asks for that check first](../troubleshooting.md#i-lost-my-two-factor-device). Until two-factor is
+set up again, the password alone opens the account.
+
 ## 2026-12-28, exports counted per member
 
 Refs #822, #1720. The CSV of the transactions and the backup each read a member's whole history.

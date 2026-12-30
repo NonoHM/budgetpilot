@@ -4,7 +4,7 @@
 	/**
 	 * An amount whose changed digits slide in when its value changes: up for a rise, down for a fall.
 	 * The new amount is in the page at once. It never counts through values in between, which would
-	 * show sums that are false. At rest it is one plain text node, so it reads and copies as text.
+	 * show sums that are false. The same amount hidden or shown again (#1826) just changes. At rest it is one plain text node, so it reads and copies as text.
 	 */
 	let { cents, text }: { cents: number; text: string } = $props();
 
@@ -15,7 +15,7 @@
 	$effect.pre(() => {
 		const before = shown;
 		shown = { cents, text };
-		if (!before || before.text === text || prefersReducedMotion()) {
+		if (!before || before.cents === cents || prefersReducedMotion()) {
 			rolling = null;
 			return;
 		}

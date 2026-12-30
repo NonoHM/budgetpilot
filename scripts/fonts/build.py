@@ -14,8 +14,10 @@ Usage: npm run fonts:build   (needs uv and network access; run only to change a 
   a PDF (#1722). A browser loads them on the page of that choice alone.
 
 The first two lack U+202F, the space French puts inside « 2 850,00 € ». The browser would draw it from a
-fallback font of another width, so it is mapped to the no-break space glyph. The licence allows such
-changes: neither font reserves its name.
+fallback font of another width, so it is mapped to the no-break space glyph. Both also lack U+25CF, the
+dot that stands for a hidden amount (#1826), and Stack Sans Text's bullet is too small for it: at 12 px a
+row of them reads as a dashed line. It is drawn here, the same in both. The licence allows such changes:
+neither font reserves its name.
 
 A PDF takes one file per weight, as plain TrueType: from a woff2, pdfkit copies packed outlines as
 they are, and every letter comes out blank. It takes no composite glyph (« é » made of « e » and an
@@ -151,7 +153,34 @@ def source(name: str) -> bytes:
     return data
 
 
-def build(data: bytes, limits: dict | None, widen_space: int) -> TTFont:
+def draw_hidden_dot(font: TTFont) -> None:
+    """A disc of 0.34 em in a cell of 0.44, at mid-height of the figures it replaces."""
+    centre, middle, radius, off = 220, 350, 170, 70  # off: tan(22.5°) of the radius
+    pen = TTGlyphPen(None)
+    pen.moveTo((centre + radius, middle))
+    for on, a, b in (
+        ((0, -radius), (radius, -off), (off, -radius)),
+        ((-radius, 0), (-off, -radius), (-radius, -off)),
+        ((0, radius), (-radius, off), (-off, radius)),
+        ((radius, 0), (off, radius), (radius, off)),
+    ):
+        pen.qCurveTo(*((centre + x, middle + y) for x, y in (a, b, on)))
+    pen.closePath()
+    name = "hiddendot"
+    font.ensureDecompiled()  # tables count the glyphs as they are read
+    font.setGlyphOrder([*font.getGlyphOrder(), name])
+    font["glyf"][name] = pen.glyph()
+    font["hmtx"][name] = (440, centre - radius)
+    if "gvar" in font:
+        font["gvar"].variations[name] = []
+        # The map gives each glyph its width deltas: this one takes those of a glyph that has none.
+        font["HVAR"].table.AdvWidthMap.mapping[name] = 0xFFFFFFFF
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap[0x25CF] = name
+
+
+def build(data: bytes, limits: dict | None, widen_space: int, hidden_dot: bool = False) -> TTFont:
     font = TTFont(io.BytesIO(data), recalcTimestamp=False)
     if limits is not None:
         font = instantiateVariableFont(font, limits)
@@ -163,6 +192,8 @@ def build(data: bytes, limits: dict | None, widen_space: int) -> TTFont:
     for table in font["cmap"].tables:
         if table.isUnicode():
             table.cmap.setdefault(0x202F, table.cmap[0x00A0])
+    if hidden_dot:
+        draw_hidden_dot(font)
     cmap = font.getBestCmap()
     for glyph in {cmap[0x20], cmap[0xA0]}:
         advance, bearing = font["hmtx"][glyph]
@@ -172,7 +203,7 @@ def build(data: bytes, limits: dict | None, widen_space: int) -> TTFont:
     options.name_IDs = ["*"]  # keeps the copyright and licence records inside each file
     options.flavor = "woff2"
     s = subset.Subsetter(options)
-    s.populate(unicodes=subset.parse_unicodes(UNICODES))
+    s.populate(unicodes=[*subset.parse_unicodes(UNICODES), *([0x25CF] if hidden_dot else [])])
     s.subset(font)
     font.flavor = "woff2"
     return font
@@ -229,7 +260,7 @@ def main() -> None:
 
     sources = {name: source(name) for name in FONTS | PRINT_FONTS}
     for name, spec in FONTS.items():
-        font = build(sources[name], spec["limits"], spec["widen_space"])
+        font = build(sources[name], spec["limits"], spec["widen_space"], hidden_dot=True)
         save(font, root / "src/lib/assets/fonts" / f"{name}.woff2")
         save_licence(name, spec)
     for name in ("geist", "nunito", "archivo-narrow", "source-serif", "plex-mono-400"):

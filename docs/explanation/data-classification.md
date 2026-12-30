@@ -116,6 +116,8 @@ Each is an operator choice or a protocol fact, recorded here so that none passes
 - The Apprise API takes its key in the request path, so a member's key is in the log of the server
   they chose. An origin the operator lists in `BP_ALERT_PUSH_ORIGINS` as `http` receives the topic, key
   or token in clear (`src/lib/server/alerts/pushSend.ts`).
+- `BP_SMTP_SECURITY=off` sends mail in clear to the operator's own relay, the recipient's address
+  included. It is refused when a password is set (`src/lib/server/mail/server.ts`).
 
 ## What the code does today
 
@@ -168,7 +170,7 @@ Each statement was read in the file named.
 
 - `LoginAttempt.emailHash` and `ipHash` are HMAC-SHA256 under `RATE_LIMIT_HASH_SECRET`
   (`hashRateLimitKey`, `src/lib/server/auth/rateLimit.ts`). `emailHash` is not always an email:
-  for the `IMPORT` and `BANK_SYNC_START` kinds it holds an HMAC of the user id, for `REAUTH`
+  for the `IMPORT`, `BANK_SYNC_START`, `ALERT_PUSH`, `MAIL_TEST` and `EXPORT` kinds it holds an HMAC of the user id, for `REAUTH`
   and `PASSWORD_CHANGE` an HMAC of the session id (#879), for `MFA` (a code from the
   authenticator app) an HMAC of the user id, and for `MFA_RECOVERY` (a recovery code) an HMAC of the challenge id (#833 tabulates
   this).
@@ -194,7 +196,7 @@ key, and the secrets a run mints, which are the session tokens, the TOTP secret 
 an invitation token, an admin-issued temporary password, and the bank `state`, `code` and signed
 token. Its exercised paths include one forced 500 (#835).
 
-**Exports.** The JSON backup, the transaction CSV, the Excel workbook, the PDF, the OFX and the QIF go only to the signed-in owner, each scoped
+**Exports.** The JSON backup, the transaction CSV, the Excel workbook, the PDF, the OFX, the QIF and the transaction JSON go only to the signed-in owner, each scoped
 by `userId` (`src/routes/settings/export/+server.ts`, `src/routes/transactions/export/+server.ts`).
 The backup selects named columns, so a secret column cannot be added by accident
 (`src/lib/server/backup/export.ts`), and its schema rejects `credentialsEncrypted` and
@@ -204,7 +206,9 @@ workbook masks references and card numbers in the notes of transactions, as the 
 the note of a part is the member's own words. The PDF holds no note and no tag, but the name of the
 tag it was filtered by; the server builds it in memory and keeps no copy. The OFX and the QIF hold whole
 transactions, never the part a filter kept. An OFX asks for a bank and an account number: it gets a
-reference made from the account's internal key, never the stored `discriminant`. With its receipts, a transaction export is a ZIP (`src/lib/server/export/receipts.ts`): only files of the
+reference made from the account's internal key, never the stored `discriminant`. The transaction JSON (`src/lib/server/export/json.ts`) holds the
+rows of the read API, made by the same functions (`src/lib/server/api/rows.ts`), so a field reaches one
+only with the other, and imported notes are masked in both. With its receipts, a transaction export is a ZIP (`src/lib/server/export/receipts.ts`): only files of the
 member's own transactions, and never the random name a file has on the disk. The labels in its file names and its list are masked as in the PDF. The backup is plaintext JSON (#834), in a zip with the receipts when there are any.
 
 **The model.** Release 1.3 sends nothing to a model: the dashboard advice was removed
@@ -298,7 +302,7 @@ is a column type, so a column typed by an enum is a column.
 | `TransactionTag` (3)            |                                       |                                                                                                                                                                                                                          |                                     |                       | `transactionId`, `tagId`, `createdAt`                                                                                                                                                                            |
 | `TransactionSplit` (8)          |                                       | `amountCents`, `note`                                                                                                                                                                                                    |                                     |                       | `id`, `transactionId`, `categoryId`, `position`, `createdAt`, `updatedAt`                                                                                                                                        |
 | `Transaction` (22)              |                                       | `date`, `label`, `amountCents`, `currency`, `exponent`, `type`, `source`, `notes`, `bankOperationType`, `manualCategory`, `manualCategoryKey`, `natureManual`, `dedupeKey`, `dedupeKeyHash`, `metadataJson`              |                                     |                       | `id`, `userId`, `accountId`, `categoryId`, `importBatchId`, `createdAt`, `updatedAt`                                                                                                                             |
-| `Receipt` (8)                   |                                       | `fileName`, `format`, `sizeBytes`, `sha256`                                                                                                                                                                              |                                     |                       | `id`, `transactionId`, `fileId`, `createdAt`                                                                                                                                                                     |
+| `Receipt` (9)                   |                                       | `fileName`, `format`, `sizeBytes`, `sha256`                                                                                                                                                                              |                                     |                       | `id`, `userId`, `transactionId`, `fileId`, `createdAt`                                                                                                                                                           |
 | `ReceiptFileRemoval` (4)        |                                       |                                                                                                                                                                                                                          |                                     |                       | `fileId`, `userId`, `dueAt`, `createdAt`                                                                                                                                                                         |
 | `ImportBatch` (16)              |                                       | `source`, `fileName`, `profile`, `rowCount`, `importedRows`, `duplicateRows`, `invalidRows`, `periodStart`, `periodEnd`                                                                                                  |                                     |                       | `id`, `userId`, `accountId`, `columnMappingId`, `dateOrder`, `createdAt`, `updatedAt`                                                                                                                            |
 | `ColumnMapping` (17)            |                                       | `fingerprint`, `dateColumn`, `labelColumn`, `amountColumn`, `categoryColumn`                                                                                                                                             |                                     |                       | `id`, `userId`, `matchBy`, `dateIndex`, `labelIndex`, `amountIndex`, `categoryIndex`, `columnCount`, `useCount`, `lastUsedAt`, `createdAt`, `updatedAt`                                                          |
@@ -347,15 +351,16 @@ model again classifies its own payload here, in the same pull request.
 
 ### What reaches an export
 
-| Export                                                                                         | Fields                                                                                                                                                                         | Levels                           |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| Transaction CSV, `/transactions/export` (13)                                                   | `date`, `libelle`, `categorie`, `montant`, `type`, `nature`, `source_bancaire`, `montant_total`, `part`, `categorie_parent`, `compte`, `devise`, `nature_ligne`                | Financial                        |
-| Transaction workbook, `/transactions/export?format=xlsx` (10)                                  | Day, label, category, amount, currency, nature, account name, tag names, `Transaction.notes` (masked) and `TransactionSplit.note`, part                                        | Financial                        |
-| Transaction PDF, `/transactions/export?format=pdf` (5)                                         | Day, label, category, amount, account name; above them the totals, the totals by category and the filters in words (search text, category, account, tag)                       | Financial                        |
-| Transaction OFX, `/transactions/export?format=ofx` (8)                                         | Day, label, amount, currency, the internal keys of the transaction and of the account (its last 14 characters), the last stated balance and its day                            | Financial                        |
-| Transaction QIF, `/transactions/export?format=qif` (6)                                         | Day, label, amount, category, `Transaction.notes` (masked) and `TransactionSplit.note`; in both, the account name in the ZIP's file names                                      | Financial                        |
-| Receipts of a transaction export, `&receipts=1` (6 and the files)                              | The receipt files as stored; day and label in their names; a workbook with day, label, amount, currency, account name and file name                                            | Financial                        |
-| Backup JSON, `/settings/export` (126 columns, plus `userEmail`, `formatVersion`, `exportedAt`) | The named `select` of each model in `src/lib/server/backup/export.ts`, including `Transaction.metadataJson` and `dedupeKey`, `Account.providerAccountId` and the owner's email | Financial, Personal, Operational |
+| Export                                                                                         | Fields                                                                                                                                                                                                                     | Levels                           |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Transaction CSV, `/transactions/export` (13)                                                   | `date`, `libelle`, `categorie`, `montant`, `type`, `nature`, `source_bancaire`, `montant_total`, `part`, `categorie_parent`, `compte`, `devise`, `nature_ligne`                                                            | Financial                        |
+| Transaction workbook, `/transactions/export?format=xlsx` (10)                                  | Day, label, category, amount, currency, nature, account name, tag names, `Transaction.notes` (masked) and `TransactionSplit.note`, part                                                                                    | Financial                        |
+| Transaction PDF, `/transactions/export?format=pdf` (5)                                         | Day, label, category, amount, account name; above them the totals, the totals by category and the filters in words (search text, category, account, tag)                                                                   | Financial                        |
+| Transaction OFX, `/transactions/export?format=ofx` (8)                                         | Day, label, amount, currency, the internal keys of the transaction and of the account (its last 14 characters), the last stated balance and its day                                                                        | Financial                        |
+| Transaction QIF, `/transactions/export?format=qif` (6)                                         | Day, label, amount, category, `Transaction.notes` (masked) and `TransactionSplit.note`; in both, the account name in the ZIP's file names                                                                                  | Financial                        |
+| Transaction JSON, `/transactions/export?format=json` (as the read API)                         | For each transaction the fields of `/api/v1/transactions`, for its account those of `/api/v1/accounts`, for its notes those of `/api/v1/notes` (imported ones masked)                                                      | Financial                        |
+| Receipts of a transaction export, `&receipts=1` (6 and the files)                              | The receipt files as stored (`&photos=` changes only the extensions the workbook gives: the browser converts them); day and label in their names; a workbook with day, label, amount, currency, account name and file name | Financial                        |
+| Backup JSON, `/settings/export` (126 columns, plus `userEmail`, `formatVersion`, `exportedAt`) | The named `select` of each model in `src/lib/server/backup/export.ts`, including `Transaction.metadataJson` and `dedupeKey`, `Account.providerAccountId` and the owner's email                                             | Financial, Personal, Operational |
 
 The backup selects no Secret and no Pseudonymous column, and no partial account identifier. It
 omits `LoginAttempt`, `RememberedAccount`, `ApiCreation` and `SecurityEvent` entirely.
@@ -422,6 +427,7 @@ application's own origin.
 | Enable Banking         | every request                     | `Authorization: Bearer`, an RS256 JWT signed by the application with `kid`, `iss`, `aud`, `iat`, `exp`                                                                              | Secret                                       |
 | Push service           | `POST`, one per message           | the topic, key or token the member gave; how many alerts are new; with the member's « Alert details », each alert's kind, the account, category or bank name, and the app's address | Secret, Operational; with details, Financial |
 | Browser's push service | `POST`, one per message           | the browser's address, in the path; the message encrypted for that browser (RFC 8291); an ES256 token with `aud`, `exp` and the project's public page as `sub`                      | Secret, Operational                          |
+| Mail server            | SMTP, one per message             | the account's name and password; the sender's and the recipient's address; a fixed text                                                                                             | Secret, Personal, Operational                |
 | Ollama                 | `GET /api/version`                | nothing: no body and no query string                                                                                                                                                | none                                         |
 | Ollama                 | `POST /api/chat`                  | a caller's prompt, the model name, the caller's JSON schema, `temperature` and `num_predict`; no caller in 1.3                                                                      | none in 1.3                                  |
 
@@ -436,6 +442,11 @@ The push service (`src/lib/server/alerts/pushSend.ts`, #1458) is one a member ch
 in `BP_ALERT_PUSH_ORIGINS`, and refuses every redirect. A bank label is never sent, because it can
 quote an amount. The browser's push service (#1734) is the one its browser named, among the origins in
 `BP_ALERT_BROWSER_ORIGINS`; it cannot read the message.
+
+The mail server (`src/lib/server/mail/send.ts`, #1735) is the one the operator sets in `BP_SMTP_HOST`.
+It receives its account's name and password, the sender, the recipient and the message. It also sees
+the app's address and the name of its machine, which SMTP says in its greeting. The only
+message today is an administrator's test, sent to their own address with a fixed text.
 
 ## The law, and what this page does about it
 

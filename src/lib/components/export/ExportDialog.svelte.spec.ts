@@ -1,11 +1,19 @@
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { zipSync } from 'fflate';
 import '../../../routes/layout.css';
 import { overwriteGetLocale } from '$lib/paraglide/runtime';
 import type { ExportFormat } from '$lib/domain/exportFormats';
 import { EXPORT_FORMAT_TEXT } from './formatText';
 import ExportDialog, { type ExportSource } from './ExportDialog.svelte';
+
+type Leaving = { type: string; to: { url: URL } | null };
+const navigation = vi.hoisted(() => ({ leave: (() => {}) as (leaving: Leaving) => void }));
+vi.mock('$app/navigation', async () => ({
+	...(await import('$lib/testing/navigationStub')),
+	beforeNavigate: (callback: typeof navigation.leave) => (navigation.leave = callback)
+}));
 
 // A second format, as #1721 will register it: the list is only shown from two on.
 const XLSX = 'xlsx' as ExportFormat;
@@ -77,7 +85,13 @@ afterEach(async () => {
 
 async function show(source: ExportSource, formats: readonly ExportFormat[] = TWO) {
 	const onClose = vi.fn();
-	const screen = await render(ExportDialog, { open: true, onClose, source, formats });
+	const screen = await render(ExportDialog, {
+		open: true,
+		onClose,
+		onReopen: vi.fn(),
+		source,
+		formats
+	});
 	return { onClose, screen };
 }
 const submit = () => page.getByRole('button', { name: /^Exporter/ });
@@ -138,7 +152,7 @@ describe('opened from the list', () => {
 	});
 
 	describe('with the formats of other apps', () => {
-		const ALL = [...TWO, 'ofx', 'qif'] as const;
+		const ALL = [...TWO, 'ofx', 'qif', 'json'] as const;
 		const more = () => page.getByRole('button', { name: /^Autres formats/ });
 		const shown = () =>
 			page
@@ -149,7 +163,7 @@ describe('opened from the list', () => {
 		it('folds them under a row that names them, then the one chosen', async () => {
 			await show(list(), ALL);
 			expect(shown()).toEqual(['xlsx', 'csv']);
-			await expect.element(more()).toHaveAccessibleName('Autres formats OFX, QIF');
+			await expect.element(more()).toHaveAccessibleName('Autres formats OFX, QIF, JSON');
 
 			await more().click();
 			expect(shown()).toEqual(ALL);
@@ -195,6 +209,17 @@ describe('opened from the list', () => {
 				.poll(note)
 				.toBe(
 					"Sans étiquettes. Un fichier par compte, dans un ZIP s'il y en a plusieurs. " +
+						'Transactions réparties exportées en entier : le total peut différer de la liste.'
+				);
+		});
+
+		it('says that JSON is no backup and keeps splits whole, in one file for all accounts', async () => {
+			document.cookie = 'bp-export=json; path=/';
+			await show(list({ severalAccounts: true, cutsSplits: true }), ALL);
+			await expect
+				.poll(note)
+				.toBe(
+					'Pas une sauvegarde : restauration impossible. ' +
 						'Transactions réparties exportées en entier : le total peut différer de la liste.'
 				);
 		});
@@ -347,6 +372,112 @@ describe('with receipts', () => {
 		await screen.rerender({ open: false, onClose, source: choose });
 		await screen.rerender({ open: true, onClose, source: list() });
 		await expect.element(box()).not.toBeChecked();
+	});
+
+	describe('and their photos', () => {
+		const holding =
+			(photos: number, heic = 0) =>
+			() =>
+				Response.json({ count: 38, receipts: { count: 9, photos, heic, bytes: 5000 } });
+		const photoFormat = () => page.getByRole('combobox', { name: 'Format des photos' });
+		const pickPhotos = async (label: string) => {
+			await photoFormat().click();
+			await page.getByRole('option', { name: label }).click();
+		};
+		const forget = () => (document.cookie = 'bp-export-photos=; path=/; max-age=0');
+		beforeEach(forget);
+		afterEach(forget);
+
+		it('offers their format once the box is ticked, as stored unless chosen', async () => {
+			answerCount = holding(3);
+			const { onClose } = await show(list());
+			await expect.element(box()).toBeVisible();
+			expect(photoFormat().elements()).toEqual([]);
+			await box().click();
+			await expect.element(photoFormat()).toHaveTextContent('Original');
+			await submit().click();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			expect(exports()[0].searchParams.has('photos')).toBe(false);
+		});
+
+		it('offers nothing when no receipt is a photo it can turn', async () => {
+			answerCount = holding(0, 2);
+			await show(list());
+			await box().click();
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			expect(photoFormat().elements()).toEqual([]);
+		});
+
+		it('turns them, says which stay, and opens again on that format', async () => {
+			answerCount = holding(1, 1);
+			const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 40 });
+			canvas.getContext('2d')!.fillRect(0, 0, 40, 40);
+			const webp = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), 'image/webp'));
+			const zip = zipSync({ 'J/a.webp': new Uint8Array(await webp.arrayBuffer()) });
+			answerFile = () => new Response(zip, { headers: { 'content-disposition': 'attachment; filename="a.zip"' } }); // prettier-ignore
+			const { onClose, screen } = await show(list());
+			await box().click();
+			expect(page.getByText('Les photos HEIC restent').elements()).toEqual([]);
+			await pickPhotos('JPEG');
+			await expect.element(page.getByText('Les photos HEIC restent en HEIC.')).toBeVisible();
+			await submit().click();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			expect(exports()[0].search).toMatch(/&receipts=1&photos=jpeg$/);
+			expect(await saved[0].text).toContain('J/a.jpg');
+			await screen.unmount();
+
+			await show(list());
+			await box().click();
+			await expect.element(photoFormat()).toHaveTextContent('JPEG');
+		});
+
+		it('sends the format it remembers, even pressed before the browser has said what it encodes', async () => {
+			document.cookie = 'bp-export-photos=jpeg; path=/';
+			answerCount = holding(1);
+			answerFile = () => new Response(zipSync({ 'J/a.pdf': new Uint8Array(9) }));
+			let release = () => {};
+			const held = new Promise<void>((done) => (release = done));
+			const real = window.createImageBitmap;
+			vi.spyOn(window, 'createImageBitmap').mockImplementation(async (...asked: unknown[]) => {
+				await held;
+				return real(...(asked as [Blob]));
+			});
+			const { onClose } = await show(list());
+			await box().click();
+			await submit().click();
+			expect(exports()).toEqual([]);
+			release();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			expect(exports()[0].searchParams.get('photos')).toBe('jpeg');
+		});
+
+		it('stays open and says what to choose when one cannot be turned', async () => {
+			answerCount = holding(1);
+			answerFile = () => new Response(zipSync({ 'J/a.webp': new Uint8Array(9) }));
+			const { onClose } = await show(list());
+			await box().click();
+			await pickPhotos('JPEG');
+			await submit().click();
+			await expect
+				.element(page.getByRole('alert'))
+				.toHaveTextContent('Une photo ne peut pas être convertie. Choisir le format « Original ».');
+			expect([onClose.mock.calls.length, saved.length]).toEqual([0, 0]);
+			await pickPhotos('Original');
+			await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+		});
+
+		it('still sends the format while another choice is being counted', async () => {
+			answerCount = (url) =>
+				url.searchParams.has('account') ? new Promise<Response>(() => {}) : holding(2)();
+			await show(choose);
+			await box().click();
+			await pickPhotos('WebP');
+			await page.getByRole('combobox', { name: 'Compte' }).click();
+			await page.getByRole('option', { name: 'Livret A' }).click();
+			await expect.element(photoFormat()).toHaveTextContent('WebP');
+			await submit().click();
+			await expect.poll(() => exports().at(-1)?.searchParams.get('photos')).toBe('webp');
+		});
 	});
 
 	it('says that the receipts are too heavy before the export is asked for', async () => {
@@ -547,5 +678,83 @@ describe('opened from Settings', () => {
 			.map((el) => el.getBoundingClientRect());
 		expect(Math.min(...boxes.map(({ left }) => left))).toBeGreaterThanOrEqual(0);
 		expect(Math.max(...boxes.map(({ right }) => right))).toBeLessThanOrEqual(320);
+	});
+});
+
+describe('left open for another page', () => {
+	const to = (path: string, type = 'link') =>
+		navigation.leave({ type, to: { url: new URL(path, location.href) } });
+	const left = () => window.navigation.currentEntry?.getState();
+	const back = async (source: ExportSource) => {
+		const onReopen = vi.fn();
+		const props = { onClose: vi.fn(), onReopen, source, formats: TWO };
+		const screen = await render(ExportDialog, { ...props, open: false });
+		if (onReopen.mock.calls.length > 0) await screen.rerender({ ...props, open: true });
+		return onReopen;
+	};
+	afterEach(() => window.navigation.updateCurrentEntry({ state: null }));
+
+	it('opens again on return with its choices, once', async () => {
+		answerCount = () =>
+			Response.json({ count: 38, receipts: { count: 2, photos: 1, heic: 0, bytes: 1000 } });
+		const photoFormat = page.getByRole('combobox', { name: 'Format des photos' });
+		const { screen } = await show(choose);
+		await page.getByRole('checkbox').click();
+		await photoFormat.click();
+		await page.getByRole('option', { name: 'JPEG' }).click();
+		await page.getByText('CSV', { exact: true }).click();
+		await page.getByRole('combobox', { name: 'Compte' }).click();
+		await page.getByRole('option', { name: 'Livret A' }).click();
+		to('/settings/pdf');
+		await screen.unmount();
+
+		expect(await back(choose)).toHaveBeenCalledTimes(1);
+		await expect.element(page.getByRole('radio', { name: /CSV/ })).toBeChecked();
+		await expect.poll(() => requests.at(-1)?.search).toContain('account=account-2');
+		await expect.element(page.getByRole('checkbox')).toBeChecked();
+		await expect.element(photoFormat).toHaveTextContent('JPEG');
+		expect(left()).toBeNull();
+	});
+
+	it('forgets an account deleted in the meantime', async () => {
+		window.navigation.updateCurrentEntry({
+			state: {
+				left: {
+					name: 'export',
+					choices: {
+						format: 'csv',
+						period: 'allTime',
+						account: 'gone',
+						dates: { start: null, end: null }
+					}
+				}
+			}
+		});
+		await back(choose);
+		await expect.poll(() => requests.at(-1)?.pathname).toContain('/count');
+		expect(requests.at(-1)?.search).not.toContain('gone');
+	});
+
+	it.each([
+		['Back, whose entry is already another page', '/reports', 'popstate'],
+		['a change of filters', location.pathname + '?q=x', 'goto']
+	])('writes nothing on %s', async (_, path, type) => {
+		await show(list());
+		to(path, type);
+		expect(left() ?? null).toBeNull();
+	});
+
+	it('is forgotten when the departure was cancelled and the window closed', async () => {
+		const { screen } = await show(list());
+		to('/settings/pdf');
+		expect(left()).not.toBeNull();
+		await screen.rerender({ open: false });
+		expect(left()).toBeNull();
+	});
+
+	it('writes nothing once closed', async () => {
+		await back(list());
+		to('/reports');
+		expect(left() ?? null).toBeNull();
 	});
 });

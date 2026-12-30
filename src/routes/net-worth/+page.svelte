@@ -3,7 +3,7 @@
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { enhance } from '$lib/forms/enhance';
 	import { fitFontSize } from '$lib/domain/textFit';
-	import { formatCents } from '$lib/domain/budget';
+	import { formatCents } from '$lib/money/display';
 	import {
 		computeNetWorthTotal,
 		computeNegativeBalanceTotal,
@@ -324,7 +324,7 @@
 							<div class="flex flex-col items-start">
 								{#each account.statementAccounts as { id, displayName } (id)}
 									<Button
-										href={`${resolve('/settings/accounts/[accountId]', { accountId: id })}?from=net-worth`}
+										href={resolve('/settings/accounts/[accountId]', { accountId: id })}
 										variant="ghost"
 										size="sm"
 										class="-ml-3 min-h-11 max-w-full"

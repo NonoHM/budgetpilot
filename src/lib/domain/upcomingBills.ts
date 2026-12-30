@@ -4,6 +4,7 @@ import type {
 	ForecastInputTransaction,
 	RecurringFlow
 } from './forecast';
+import { roundRangeOutward } from './forecastRange';
 import {
 	getFlowDisplayTier,
 	groupTransactionsForRecurrence,
@@ -384,6 +385,29 @@ export function computeTotals(occurrences: readonly BillOccurrence[]): {
 }
 
 /**
+ * What the rows of one group take out of the account: what is still to pay counts as in
+ * `computeTotals`, what was paid counts for what it cost. The groups still open therefore add up to
+ * `remainingExpenseCents`. An ignored row counts nowhere.
+ */
+export function outflowCents(
+	rows: readonly {
+		direction: FlowDirection;
+		status: BillOccurrence['status'];
+		amountCents: number;
+		averageAmountCents: number;
+		countsInRemainingTotal: boolean;
+	}[]
+): number {
+	return rows.reduce((sum, row) => {
+		if (row.countsInRemainingTotal) return sum + row.averageAmountCents;
+		if (row.status === 'settled' && row.direction === 'expense') {
+			return sum + Math.abs(row.amountCents);
+		}
+		return sum;
+	}, 0);
+}
+
+/**
  * The two bounds of a variable amount, ready for `bills_amount_range` ("{min} à {max}").
  *
  * The currency symbol appears ONCE, as the design's plate does ("−74 à −96 €"): both bounds
@@ -418,6 +442,17 @@ export function formatAmountRangeBounds(
 	return symbolLast
 		? { min: withoutSymbol(minMagnitudeCents), max: withSymbol(maxMagnitudeCents) }
 		: { min: withSymbol(minMagnitudeCents), max: withoutSymbol(maxMagnitudeCents) };
+}
+
+/** A projected balance as two round bounds, for the same message (#1194). Either can be negative. */
+export function formatBalanceRange(
+	lowCents: number,
+	highCents: number,
+	locale: string,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): { min: string; max: string } {
+	const [low, high] = roundRangeOutward(lowCents, highCents, denomination.exponent);
+	return formatAmountRangeBounds(low, high, '', locale, denomination);
 }
 
 export interface ObservationCandidate {

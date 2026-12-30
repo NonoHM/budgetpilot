@@ -19,17 +19,18 @@ it off.
 1. In **Settings**, open the **Account and security** tab, then select
    **API access**.
 2. Select **Create a token**. Name it after what will use it.
-3. Under **Can read**, keep only what the script needs. The net worth sensor
-   below only needs **Net worth**. **Accounts**, **Transactions**,
-   **Budgets** and **Net worth** are on, the others are off until you turn them on.
-4. Under **Can change**, everything is off. Turn on only what the script adds or
-   changes.
+3. Under **Permissions**, keep only what the script needs. Open a group, then
+   choose **Nothing**, **Read**, **Change** or **Read and change** on each line. Some lines
+   offer fewer choices. The net worth sensor below only needs **Net worth** set to **Read**.
+4. Check the four groups. **Accounts**, **Transactions**, **Budgets** and **Net
+   worth** start on **Read**, and everything else on **Nothing**. Closed, a group
+   says what is chosen in it.
 5. Choose when it expires: 30 days, 90 days, a year, or **Another date** to pick
    the day on a calendar. The person who runs your instance can set a shorter or a
    longer limit than a year.
 6. Confirm with your password, and a code if you use two-factor authentication.
 
-   ![The Create a token window: its name, the list of what it can read and what it can change](../screenshots/api/create-token-desktop.png)
+   ![The Create a token window: its name, and one group of permissions open, with a choice on each line](../screenshots/api/create-token-desktop.png)
 
 7. Select **Create**.
 8. **Copy the token now.** It is shown only once.
@@ -47,7 +48,7 @@ paste it in a terminal:
 curl -H "Authorization: Bearer <your-token>" https://budget.example.com/api/v1/accounts
 ```
 
-The command reads the first thing you left checked, so there is none for a token
+The command reads the first thing the token can read, so there is none for a token
 that reads nothing. With **Accounts**, it
 answers:
 
@@ -131,7 +132,7 @@ Python 3, and a token that can read **Transactions**.
 
 ## Read the rest
 
-Each command needs one permission under **Can read**. They run on Linux or macOS,
+Each command needs one permission set to **Read**. They run on Linux or macOS,
 with the token in `BUDGETPILOT_TOKEN` as above.
 
 Your categories, with **Transactions**:
@@ -261,7 +262,8 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/statement-balances
 ```
 
-Your receipts, with **Receipts**:
+The receipts of your transactions, with **Receipts**. One that is not linked yet is not in the
+list:
 
 ```sh
 curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
@@ -284,7 +286,7 @@ To see both sides of a transfer between two of your accounts, look at
 
 ## Add an expense
 
-This needs a token with **Transactions** under **Can change**. On Linux or macOS,
+This needs a token with **Transactions** set to **Change**. On Linux or macOS,
 with the token in `BUDGETPILOT_TOKEN` as above:
 
 ```sh
@@ -327,9 +329,64 @@ curl -X PATCH https://budget.example.com/api/v1/transactions/<id> \
 
 The category must exist. The tags replace the ones it has.
 
+## Split a transaction
+
+This needs a token with **Splits, natures and transfers** set to **Change**. Give every part, with
+the sign the transaction has: they have to add up to its amount.
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/transactions/<id>/details \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"splits": [{"category": "Groceries", "amount": "-60.00"}, {"category": "Pets", "amount": "-20.00"}]}'
+```
+
+Send `{"splits": []}` to undo it. `{"nature": "refund"}` says what the money was for, and `null` goes back to
+the nature of its category.
+
+## Link the two sides of a transfer
+
+This needs the same permission. Give the `id` of one side in the address and the other in the body:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/transactions/<id>/details \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"transferPairId": "<other-id>"}'
+```
+
+Send `null` to unlink them.
+
+## Attach a receipt
+
+This needs a token with **Receipts** set to **Change**. Replace `ticket.pdf` with a photo or a PDF:
+
+```sh
+curl -X POST https://budget.example.com/api/v1/transactions/<id>/receipts \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/octet-stream" \
+  -H "File-Name: ticket.pdf" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  --data-binary @ticket.pdf
+```
+
+On Windows, in PowerShell:
+
+```powershell
+$headers = @{
+  Authorization = "Bearer $env:BUDGETPILOT_TOKEN"
+  "Idempotency-Key" = [guid]::NewGuid()
+  "File-Name" = "ticket.pdf"
+}
+Invoke-RestMethod https://budget.example.com/api/v1/transactions/<id>/receipts -Method Post `
+  -Headers $headers -ContentType "application/octet-stream" -InFile ticket.pdf
+```
+
+In `File-Name`, write a space or an accented letter percent-encoded: `caf%C3%A9.pdf`.
+
 ## Add or rename a category
 
-This needs a token with **Categories** under **Can change**. The name follows the rules
+This needs a token with **Categories** set to **Change**. The name follows the rules
 of the app: 80 characters at most, and no other category has it.
 
 ```sh
@@ -363,7 +420,7 @@ rename. A script has nobody to ask, so the answer says how many there are:
 
 ## Add or rename a tag
 
-This needs a token with **Tags** under **Can change**:
+This needs a token with **Tags** set to **Change**:
 
 ```sh
 curl -X POST https://budget.example.com/api/v1/tags \
@@ -384,7 +441,7 @@ curl -X PATCH https://budget.example.com/api/v1/tags/<id> \
 
 ## Add or archive an account
 
-This needs a token with **Accounts** under **Can change**. Without a `currency`, the
+This needs a token with **Accounts** set to **Change**. Without a `currency`, the
 account is in your base currency:
 
 ```sh
@@ -409,10 +466,26 @@ The same command renames it with `name`, or links it to your net worth with
 `netWorthAccountId`, the `id` of a net worth account. For an account that your bank updates,
 each update then sets that net worth account's balance.
 
+## Record a statement balance
+
+This needs a token with **Statement balances** set to **Change**. Give the `id` of the account,
+the last day of the statement and what it says:
+
+```sh
+curl -X PATCH https://budget.example.com/api/v1/statement-balances/<account-id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"date": "2026-01-31", "balance": "1500.00"}'
+```
+
+The first one sets the starting balance. After that, `409` says why in its `detail`. When the
+transactions do not add up to the balance, one is missing or there twice: the page of the account
+shows the difference.
+
 ## Update what an asset is worth
 
 For a savings account, a home or a car that no bank updates. This needs a token with
-**Net worth** under **Can change**, and the `id` that `GET /api/v1/net-worth` gives:
+**Net worth** set to **Change**, and the `id` that `GET /api/v1/net-worth` gives:
 
 ```sh
 curl -X PATCH https://budget.example.com/api/v1/net-worth/accounts/<id> \
@@ -436,7 +509,7 @@ curl -X POST https://budget.example.com/api/v1/net-worth/accounts \
 
 ## Set a budget
 
-This needs a token with **Budgets** under **Can change**. Add one to a category:
+This needs a token with **Budgets** set to **Change**. Add one to a category:
 
 ```sh
 curl -X POST https://budget.example.com/api/v1/budgets \
@@ -457,7 +530,7 @@ curl -X PATCH https://budget.example.com/api/v1/budgets/<id> \
 
 ## Add or update a savings goal
 
-This needs a token with **Savings goals** under **Can change**:
+This needs a token with **Savings goals** set to **Change**:
 
 ```sh
 curl -X POST https://budget.example.com/api/v1/goals \
@@ -481,7 +554,7 @@ To let the goal follow a savings account instead, send `netWorthAccountId`, the 
 
 ## Add a rule and apply it
 
-This needs a token with **Rules** under **Can change**. The rule files the transactions to come:
+This needs a token with **Rules** set to **Change**. The rule files the transactions to come:
 
 ```sh
 curl -X POST https://budget.example.com/api/v1/rules \
@@ -501,7 +574,7 @@ curl -X PATCH https://budget.example.com/api/v1/rules/<id> \
 ```
 
 To file the past transactions too, apply the rules. This changes transactions, so the token
-also needs **Transactions** under **Can change**:
+also needs **Transactions** set to **Change**:
 
 ```sh
 curl -X POST https://budget.example.com/api/v1/rules/apply \
@@ -517,7 +590,7 @@ first how many transactions a rule you edit would file.
 
 ## Mark a recurring payment as paid
 
-This needs a token with **Recurring payments** under **Can change**, and the `id` that
+This needs a token with **Recurring payments** set to **Change**, and the `id` that
 `GET /api/v1/recurring` gives today:
 
 ```sh
@@ -554,7 +627,7 @@ curl -X PATCH https://budget.example.com/api/v1/recurring/schedules/<id> \
 
 ## Choose your alerts
 
-This needs a token with **Alerts** under **Can change**. An amount comes with its currency, and
+This needs a token with **Alerts** set to **Change**. An amount comes with its currency, and
 `null` turns that alert off:
 
 ```sh
@@ -568,7 +641,7 @@ Where alerts are sent is chosen in the app only.
 
 ## Enter an exchange rate
 
-This needs a token with **Exchange rates** under **Can change**. The rate is how much of the currency
+This needs a token with **Exchange rates** set to **Change**. The rate is how much of the currency
 one euro buys:
 
 ```sh
@@ -654,6 +727,8 @@ The answer says what is wrong, in `detail`. The most common ones:
 | `403`  | The token was created without this. `detail` names what is missing. Create another one         |
 | `404`  | Check the address. The API may also be turned off on this server: `detail` says so             |
 | `409`  | This cannot be added or changed as it is, or was deleted. `detail` says why                    |
+| `413`  | The file is larger than your instance takes, 10 MB unless it was changed                       |
+| `415`  | The body is not of a type this address takes. `detail` lists them                              |
 | `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                         |
 
 ---

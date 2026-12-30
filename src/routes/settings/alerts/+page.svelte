@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import AlertDetails from '$lib/components/AlertDetails.svelte';
 	import AlertDevices from '$lib/components/AlertDevices.svelte';
 	import AlertPushCard from '$lib/components/AlertPushCard.svelte';
-	import BackLink from '$lib/components/ui/BackLink.svelte';
+	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import SwitchSetting from '$lib/components/ui/SwitchSetting.svelte';
 	import { enhance } from '$lib/forms/enhance';
@@ -86,7 +85,7 @@
 
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
-		<BackLink href={resolve('/settings')} label={m.account_menu_settings()} />
+		<PageTrail of="/settings/alerts" />
 		<div class="flex items-baseline justify-between gap-4">
 			<h1 class={pageTitle}>{m.nav_alerts()}</h1>
 			<p role="status" class="text-sm text-zinc-500">

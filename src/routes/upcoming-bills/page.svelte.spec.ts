@@ -112,6 +112,13 @@ function buildData(overrides: Partial<PageData['bills']> = {}): PageData {
 	} as unknown as PageData;
 }
 
+/** The label and the amount that lead the screen. */
+function headline(container: Element) {
+	return ['dt', 'dd'].map((tag) =>
+		container.querySelector(`[data-hero] ${tag}`)?.textContent?.trim()
+	);
+}
+
 function outcomes(container: Element) {
 	return [...container.querySelectorAll('[role="dialog"] dl > div')].map((row) => [
 		row.querySelector('dt')?.textContent,
@@ -195,7 +202,7 @@ describe('/upcoming-bills page', () => {
 	// uncertain tier can never carry "En retard", however long its estimated date has been past.
 	// The domain guarantees `status: 'upcoming'` / `daysLate: null` for it; this proves the page
 	// does not re-derive lateness from the date on its own.
-	it('renders an uncertain-tier row whose estimated date is long past as "À venir", never "En retard"', async () => {
+	it('renders an uncertain-tier row whose estimated date is long past among the open rows, never "En retard"', async () => {
 		const { container } = await render(Page, {
 			data: buildData({
 				rows: [
@@ -215,10 +222,12 @@ describe('/upcoming-bills page', () => {
 			})
 		});
 
-		expect(container.textContent).toContain('À venir');
+		// Under a heading that is true of it, not « Dans les 7 jours ».
+		expect(container.querySelector('#bills-group-passed')?.textContent).toContain(
+			'Date estimée dépassée'
+		);
+		expect(container.querySelector('#bills-group-soon')).toBeNull();
 		expect(container.textContent).not.toContain('En retard');
-		// The date-passed copy IS shown; it is a display flag, not a lateness claim.
-		expect(container.textContent).toContain('date estimée dépassée');
 		// And it is excluded from the period total, in words.
 		expect(container.textContent).toContain('hors total');
 	});
@@ -533,10 +542,9 @@ describe('/upcoming-bills page', () => {
 		const text = container.textContent ?? '';
 		expect(text).not.toContain('prévu en');
 		expect(text).not.toContain(formatCents(0));
-		// The mobile line's own present-tense claim, gone whatever figure follows it.
-		expect(text).not.toContain('Reste à sortir');
-		expect(text).toContain('échéances en juin');
-		expect(text).toContain('Échéances en juin');
+		expect(text).not.toContain('Reste à payer');
+		// The month is over: the headline is what it cost.
+		expect(headline(container)).toEqual(['Payé en juin', formatCents(1349)]);
 		// "Réglées ce mois" is false on a month that is over.
 		expect(text).not.toContain('Réglées ce mois');
 		expect(text).toContain('Réglées en juin');
@@ -567,10 +575,10 @@ describe('/upcoming-bills page', () => {
 		});
 
 		const text = container.textContent ?? '';
-		expect(text).not.toContain('Reste à sortir');
-		expect(text).not.toContain('reste à sortir');
-		expect(text).not.toContain('prévu en');
-		expect(text).toContain('Échéances en juin');
+		expect(text).not.toContain('Reste à payer');
+		expect(text).not.toContain('Prévu en');
+		// Nothing was paid: the unpaid row must not be counted as « Payé en juin » either.
+		expect(container.querySelector('[data-hero]')).toBeNull();
 	});
 
 	// The page half of `formatAmountRangeBounds`: only the widget's use of the shared helper is
@@ -643,7 +651,153 @@ describe('/upcoming-bills page', () => {
 			})
 		});
 
-		expect(container.textContent).toContain('prévu en août');
+		expect(headline(container)).toEqual(['Prévu en août', formatCents(41_230)]);
+	});
+
+	it('leads with what is left to pay, the next payment and what is to come in', async () => {
+		const { container } = await render(Page, {
+			data: buildData({
+				remainingExpenseCents: 7_849,
+				expectedIncomeCents: 15_000,
+				rows: [
+					buildRow({
+						rowKey: 'income:refund:2026-07-31:0',
+						label: 'Refund',
+						direction: 'income',
+						amountCents: 15_000
+					}),
+					buildRow({
+						rowKey: 'expense:gym:2026-07-28:0',
+						label: 'Gym',
+						dateIso: '2026-07-28',
+						status: 'overdue',
+						daysLate: 3
+					}),
+					buildRow({ rowKey: 'expense:guess:x:0', label: 'Guess', tier: 'uncertain' }),
+					buildRow({ rowKey: 'expense:netflix:x:0', label: 'Netflix' })
+				]
+			})
+		});
+
+		expect(headline(container)).toEqual(['Reste à payer ce mois', formatCents(7_849)]);
+		const figures = [...container.querySelectorAll('[data-hero] dt')].map(
+			(node) => node.textContent
+		);
+		// Neither the late one, which has its own group, nor one that may not come.
+		expect(figures).toEqual(['Reste à payer ce mois', 'Prochaine : Netflix', 'À recevoir']);
+		const values = [...container.querySelectorAll('[data-hero] dd')].map((node) =>
+			node.textContent?.trim()
+		);
+		expect(values).toEqual([formatCents(7_849), "Aujourd'hui", formatCents(15_000)]);
+		expect(container.querySelector('[data-hero] [data-month-strip]')).not.toBeNull();
+	});
+
+	it('takes a payment marked paid ahead of time out of the open groups of a future month', async () => {
+		const { container } = await render(Page, {
+			data: buildData({
+				month: '2026-08',
+				isCurrentMonth: false,
+				isFutureMonth: true,
+				remainingExpenseCents: 1_349,
+				rows: [
+					buildRow({
+						rowKey: 'expense:loyer:2026-08-05:0',
+						label: 'Loyer',
+						dateIso: '2026-08-05',
+						status: 'settled',
+						settledKind: 'manual',
+						amountCents: -98_000,
+						averageAmountCents: 98_000,
+						countsInRemainingTotal: false
+					}),
+					buildRow({ dateIso: '2026-08-31' })
+				]
+			})
+		});
+
+		const group = (id: string) => container.querySelector(`#bills-group-${id}`);
+		expect(group('later')?.textContent).toContain('Plus tard en août · 1');
+		expect(group('later')?.nextElementSibling?.textContent).toBe(`−${formatCents(1_349)}`);
+		expect(group('settled')?.textContent).toContain('Réglées en août · 1');
+	});
+
+	it('leads a past month with what came in when nothing was paid out', async () => {
+		const { container } = await render(Page, {
+			data: buildData({
+				month: '2026-06',
+				isCurrentMonth: false,
+				remainingExpenseCents: 0,
+				rows: [
+					buildRow({
+						direction: 'income',
+						status: 'settled',
+						settledKind: 'auto',
+						dateIso: '2026-06-01',
+						amountCents: 285_000,
+						averageAmountCents: 285_000,
+						countsInRemainingTotal: false
+					})
+				]
+			})
+		});
+
+		expect(container.querySelector('[data-hero]')?.textContent).toContain(formatCents(285_000));
+		expect(container.querySelector('[data-month-strip]')).not.toBeNull();
+	});
+
+	it('tells the average of a variable amount on a phone too, since the total counts it', async () => {
+		const { container } = await render(Page, {
+			data: buildData({
+				rows: [
+					buildRow({
+						variability: 'variable',
+						minAmountCents: 7_400,
+						maxAmountCents: 9_600,
+						averageAmountCents: 8_500
+					})
+				]
+			})
+		});
+
+		const phoneRow = [...container.querySelectorAll('button')].find((button) =>
+			button.textContent?.includes('Netflix')
+		);
+		expect(phoneRow?.textContent).toContain(`moy. ${formatCents(8_500)}`);
+	});
+
+	it('gives each group what it takes out, the open groups adding up to the headline', async () => {
+		const { container } = await render(Page, {
+			data: buildData({
+				remainingExpenseCents: 6_349,
+				rows: [
+					buildRow({
+						rowKey: 'expense:gym:x:0',
+						dateIso: '2026-07-28',
+						status: 'overdue',
+						daysLate: 3,
+						amountCents: -5_000,
+						averageAmountCents: 5_000
+					}),
+					buildRow({ rowKey: 'expense:netflix:x:0' }),
+					buildRow({
+						rowKey: 'expense:rent:x:0',
+						dateIso: '2026-07-05',
+						status: 'settled',
+						settledKind: 'auto',
+						countsInRemainingTotal: false,
+						amountCents: -98_000,
+						averageAmountCents: 97_000
+					})
+				]
+			})
+		});
+
+		const subtotal = (id: string) =>
+			container.querySelector(`#bills-group-${id} + span`)?.textContent?.trim();
+		expect(subtotal('overdue')).toBe(`−${formatCents(5_000)}`);
+		expect(subtotal('soon')).toBe(`−${formatCents(1_349)}`);
+		// What was really paid, not the usual amount.
+		expect(subtotal('settled')).toBe(`−${formatCents(98_000)}`);
 	});
 
 	// ─── Row actions ──────────────────────────────────────────────────────────
@@ -1309,12 +1463,12 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 	});
 
 	// Critique 2026-12-03: « Prélèvement » claims a payment method the member never declared.
-	it('names a declaration by the direction the member chose, not a payment method', async () => {
+	it('claims no payment method for a declaration', async () => {
 		const { container } = await render(Page, {
 			data: buildData({ rows: [buildRow({ scheduledId: 'sched-0001', label: 'Loyer' })] })
 		});
 		const row = container.querySelector('[role="listitem"]');
-		expect(row?.textContent).toContain('Dépense');
+		expect(row?.textContent).toContain('Ajouté par vous');
 		expect(row?.textContent).not.toContain('Prélèvement');
 	});
 
@@ -1360,11 +1514,10 @@ describe('/upcoming-bills — badges mark the exception (#1295)', () => {
 		});
 
 		await expect.poll(() => seen('Netflix')).toBeGreaterThan(0);
-		expect(seen(m.bills_status_upcoming())).toBe(0);
-		expect(seen(m.bills_tier_confirmed())).toBe(0);
+		expect(seen('Confirmé')).toBe(0);
 	});
 
-	it('still badges an uncertain row and a late one', async () => {
+	it('badges an uncertain row, and says a late one in words', async () => {
 		await render(Page, {
 			data: buildData({
 				rows: [
@@ -1382,9 +1535,9 @@ describe('/upcoming-bills — badges mark the exception (#1295)', () => {
 		});
 
 		await expect.poll(() => seen(m.bills_tier_uncertain())).toBeGreaterThan(0);
-		expect(seen(m.bills_status_overdue_days({ count: 3 }))).toBeGreaterThan(0);
-		// On a late row the tier says how sure the lateness is, so « Confirmed » stays there.
-		expect(seen(m.bills_tier_confirmed())).toBe(1);
+		// A late row says it in words, under its heading; « Confirmed » is the expected case there too.
+		expect(seen('28 juil. · 3 j de retard · Abonnements')).toBe(1);
+		expect(seen('Confirmé')).toBe(0);
 	});
 
 	it('reads the row line as one sentence, a space on each side of every dot', async () => {
@@ -1393,7 +1546,7 @@ describe('/upcoming-bills — badges mark the exception (#1295)', () => {
 			form: null
 		});
 
-		await expect.poll(() => seen('5 août · fixe · Abonnements')).toBe(1);
+		await expect.poll(() => seen('5 août · dans 5 jours · Abonnements')).toBe(1);
 	});
 
 	it('keeps every amount on the same right edge, badged or not', async () => {
@@ -1441,5 +1594,104 @@ describe('header actions at 390 (#1295)', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: buildData() });
 		expectHeaderActionsAt390();
+	});
+});
+
+describe('/upcoming-bills yearly payments (#1807)', () => {
+	const proposals = [
+		{ key: 'assurauto', label: 'Assurauto', amountCents: 46_000, nextDate: '2027-01-12' },
+		{ key: 'club voile', label: 'Club Voile', amountCents: 9_000, nextDate: '2027-03-01' }
+	];
+	const planned = [{ id: 'y1', label: 'Assurauto', amountCents: 46_000, nextDate: '2027-01-12' }];
+	const withYearly = (yearly: Partial<NonNullable<PageData['yearly']>> = {}): PageData => ({
+		...buildData(),
+		yearly: { proposals, planned: [], setAsideCents: 0, ...yearly }
+	});
+	const review = () => page.getByRole('button', { name: m.bills_yearly_review() });
+	const eur = (cents: number) => formatCents(cents, 'fr', { currency: 'EUR', exponent: 2 });
+	const checkbox = (name: RegExp) => page.getByRole('checkbox', { name });
+
+	beforeEach(async () => {
+		submitted.length = 0;
+		await page.viewport(390, 844);
+	});
+
+	it('shows nothing without a proposal or a declared yearly expense', async () => {
+		const { container } = await render(Page, { data: withYearly({ proposals: [] }) });
+		expect(container.querySelector('[data-testid^="yearly-"]')).toBeNull();
+	});
+
+	it('opens with every proposal kept, and the button follows what is left', async () => {
+		await render(Page, { data: withYearly() });
+		await expect.element(page.getByText(m.bills_yearly_found_many({ count: 2 }))).toBeVisible();
+		await review().click();
+		await expect.element(checkbox(/Assurauto/)).toBeChecked();
+		await expect
+			.element(page.getByRole('button', { name: m.bills_yearly_submit({ count: 2 }) }))
+			.toBeVisible();
+
+		await page.getByText('Assurauto').click();
+		await page.getByText('Club Voile').click();
+		await expect
+			.element(page.getByRole('button', { name: m.bills_yearly_submit_none() }))
+			.toBeVisible();
+	});
+
+	it('posts what was shown and what was kept, by name only', async () => {
+		await render(Page, { data: withYearly() });
+		await review().click();
+		await page.getByText('Club Voile').click();
+		const form = document.querySelector<HTMLFormElement>('form[action="?/answerYearly"]')!;
+		expect([...new FormData(form)]).toEqual([
+			['shown', 'assurauto'],
+			['kept', 'assurauto'],
+			['shown', 'club voile']
+		]);
+	});
+
+	it('closes on a stored answer and moves the focus to the list', async () => {
+		const { rerender } = await render(Page, { data: withYearly() });
+		await review().click();
+		await runSubmit('?/answerYearly', async () => {
+			await rerender({
+				data: withYearly({ proposals: [], planned, setAsideCents: 3_834 }),
+				form: { yearlyAnswer: { added: 1, refused: 1 } } as never
+			});
+		});
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		expect(document.activeElement?.id).toBe('bills-list');
+		await expect
+			.element(page.getByText(m.bills_yearly_added({ amount: eur(3_834) })))
+			.toBeVisible();
+	});
+
+	it('keeps the dialog open on a refusal, with the reason in it, and forgets it next time', async () => {
+		const { rerender } = await render(Page, { data: withYearly() });
+		await review().click();
+		const callback = submitFunctionFor('?/answerYearly')({} as Parameters<SubmitFunction>[0]);
+		await (callback as (input: unknown) => Promise<void>)({
+			result: { type: 'failure', status: 400 },
+			update: () =>
+				rerender({ data: withYearly(), form: { yearlyError: 'Limit reached' } as never })
+		});
+		await expect.element(page.getByRole('dialog').getByText('Limit reached')).toBeVisible();
+
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+		await review().click();
+		await expect.element(page.getByRole('dialog')).toBeVisible();
+		await expect.element(page.getByText('Limit reached')).not.toBeInTheDocument();
+	});
+
+	it('says what the declared ones cost a month, and lists them when opened', async () => {
+		await render(Page, { data: withYearly({ proposals: [], planned, setAsideCents: 3_834 }) });
+		const section = page.getByTestId('yearly-planned');
+		await expect
+			.element(section.getByText(m.bills_yearly_per_month({ amount: eur(3_834) })))
+			.toBeVisible();
+		await expect.element(section.getByText('Assurauto')).not.toBeInTheDocument();
+		await section.getByRole('button', { expanded: false }).click();
+		await expect.element(section.getByText('Assurauto')).toBeVisible();
+		await expect.element(section.getByText(eur(46_000))).toBeVisible();
 	});
 });

@@ -112,7 +112,7 @@ test.describe('AccountMenu logout (fresh throwaway session per test)', () => {
 test.describe('AppNav "More" menu (mobile)', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 
-	test('keyboard: opens with Enter, arrow keys navigate the 5 links, Escape closes without navigating', async ({
+	test('keyboard: opens with Enter, arrow keys navigate the 6 links, Escape closes without navigating', async ({
 		page
 	}) => {
 		await page.goto('/');
@@ -129,7 +129,8 @@ test.describe('AppNav "More" menu (mobile)', () => {
 			m.nav_net_worth(),
 			m.nav_categories(),
 			m.nav_rules(),
-			m.nav_imports()
+			m.nav_imports(),
+			m.nav_receipts()
 		];
 		await expect(page.getByRole('menuitem', { name: order[0] })).toBeFocused();
 		for (const name of order.slice(1)) {

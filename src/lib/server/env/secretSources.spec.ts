@@ -90,7 +90,7 @@ describe('applySecretSources: the file form', () => {
 		expect(env).toEqual({ TOTP_ENCRYPTION_KEY: KEY, BOOTSTRAP_TOKEN: '' });
 	});
 
-	it('reads only the four secrets the record names, never an arbitrary <NAME>_FILE', () => {
+	it('reads only the secrets the record names, never an arbitrary <NAME>_FILE', () => {
 		const env: NodeJS.ProcessEnv = { ORIGIN_FILE: secretFile('origin', 'https://example.test') };
 		applySecretSources(env);
 		expect(env).toEqual({ ORIGIN_FILE: join(directory, 'origin') });

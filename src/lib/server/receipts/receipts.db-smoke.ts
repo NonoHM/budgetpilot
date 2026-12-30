@@ -24,6 +24,9 @@ import { deleteImportBatch } from '$lib/server/import/deleteBatch';
 import { flushReceiptRemovals, queueReceiptFiles } from './removals';
 import {
 	attachReceipt,
+	keepReceipt,
+	linkReceipt,
+	listWaitingReceipts,
 	missingReceipts,
 	deleteReceipt,
 	listReceipts,
@@ -127,6 +130,12 @@ const fileIdOf = async (id: string) =>
 const pending = (userId: string) => prisma.receiptFileRemoval.count({ where: { userId } });
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+async function kept(userId: string, bytes = jpeg(), name = 'ticket.jpg'): Promise<string> {
+	const result = await keepReceipt(userId, { name, bytes });
+	if (!result.ok) throw new Error(`not kept: ${result.reason}`);
+	return result.id;
+}
+
 async function attached(userId: string, transactionId: string, bytes = jpeg()): Promise<string> {
 	const result = await attachReceipt(userId, transactionId, { name: 'ticket.jpg', bytes });
 	if (!result.ok) throw new Error(`not attached: ${result.reason}`);
@@ -145,6 +154,7 @@ beforeEach(async () => {
 	vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '');
 	mkdirSync(root, { recursive: true });
 	await prisma.receiptFileRemoval.deleteMany({ where: { userId: { in: users } } });
+	await prisma.receipt.deleteMany({ where: { userId: { in: users } } });
 	await prisma.transaction.deleteMany({ where: { userId: { in: users } } });
 	for (const userId of users) rmSync(join(root, userId), { recursive: true, force: true });
 });
@@ -209,7 +219,7 @@ describe('attaching a receipt', () => {
 			onDisk(alice),
 			onDisk(bob),
 			await pending(alice),
-			await prisma.receipt.count({ where: { transaction: { userId: { in: users } } } })
+			await prisma.receipt.count({ where: { userId: { in: users } } })
 		]).toEqual([[], [], 0, 0]);
 	});
 
@@ -234,7 +244,8 @@ describe('attaching a receipt', () => {
 
 	it("counts the member's own bytes and files, not another's", async () => {
 		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');
-		const row = (transactionId: string, sizeBytes: number, n = 0) => ({
+		const row = (userId: string, transactionId: string, sizeBytes: number, n = 0) => ({
+			userId,
 			transactionId,
 			fileName: 'old.pdf',
 			format: 'pdf' as const,
@@ -246,16 +257,16 @@ describe('attaching a receipt', () => {
 			return result.ok ? 'stored' : result.reason;
 		};
 		const mine = await transaction(alice);
-		await prisma.receipt.create({ data: row(await transaction(bob), 1_000_000) });
+		await prisma.receipt.create({ data: row(bob, await transaction(bob), 1_000_000) });
 		const besideBob = await outcome(alice, mine);
-		await prisma.receipt.create({ data: row(await transaction(alice), 1_000_000) });
+		await prisma.receipt.create({ data: row(alice, await transaction(alice), 1_000_000) });
 		const overBytes = await outcome(alice, mine);
 
 		await prisma.receipt.deleteMany({ where: { transaction: { userId: alice } } });
 		const crowded = await transaction(alice);
 		for (let at = 0; at < MAX_RECEIPTS_PER_MEMBER; at += 1000) {
 			await prisma.receipt.createMany({
-				data: Array.from({ length: 1000 }, (_, n) => row(crowded, 1, n))
+				data: Array.from({ length: 1000 }, (_, n) => row(alice, crowded, 1, n))
 			});
 		}
 		expect([besideBob, overBytes, await outcome(alice, mine)]).toEqual(['stored', 'full', 'full']);
@@ -266,6 +277,7 @@ describe('attaching a receipt', () => {
 		const target = await transaction(alice);
 		await prisma.receipt.createMany({
 			data: Array.from({ length: 160 }, () => ({
+				userId: alice,
 				transactionId: target,
 				fileName: 'old.pdf',
 				format: 'pdf' as const,
@@ -468,11 +480,238 @@ describe('a file leaves with its row', () => {
 	});
 });
 
+describe('a receipt with no transaction yet', () => {
+	const waitingIds = async (userId: string) =>
+		(await listWaitingReceipts(userId, 50)).receipts.map(({ id }) => id);
+	const outcome = async (result: ReturnType<typeof linkReceipt>) => {
+		const answer = await result;
+		return answer.ok ? 'linked' : answer.reason;
+	};
+
+	it('is stored like any other, and listed newest first with the day it was added', async () => {
+		const first = await kept(alice);
+		await prisma.receipt.update({
+			where: { id: first },
+			data: { createdAt: new Date('2026-12-01T10:00:00.000Z') }
+		});
+		const second = await kept(alice, pdf(), 'invoice.pdf');
+		const { total, receipts } = await listWaitingReceipts(alice, 50);
+		const stored = (await readReceipt(alice, first))?.bytes;
+		expect({
+			total,
+			ids: receipts.map(({ id }) => id),
+			old: receipts[1],
+			gps: stored?.includes(PLANTED),
+			files: onDisk(alice).length,
+			pending: await pending(alice)
+		}).toEqual({
+			total: 2,
+			ids: [second, first],
+			old: {
+				id: first,
+				fileName: 'ticket.jpg',
+				format: 'jpeg',
+				sizeBytes: stored?.length,
+				available: true,
+				addedAt: new Date('2026-12-01T10:00:00.000Z')
+			},
+			gps: false,
+			files: 2,
+			pending: 0
+		});
+		const short = await listWaitingReceipts(alice, 1);
+		expect([short.total, short.receipts.map(({ id }) => id)]).toEqual([2, [second]]);
+	});
+
+	it('is refused for the same reasons, and leaves nothing behind', async () => {
+		vi.stubEnv('BP_RECEIPT_MAX_MB', '1');
+		const attempt = async (bytes: Uint8Array) => {
+			const result = await keepReceipt(alice, { name: 'x.jpg', bytes });
+			return result.ok ? 'stored' : result.reason;
+		};
+		const large = new Uint8Array(1_000_001);
+		large.set(pdf());
+		expect([
+			await attempt(new Uint8Array()),
+			await attempt(new TextEncoder().encode('<script>alert(1)</script>')),
+			await attempt(jpeg().slice(0, 30)),
+			await attempt(large)
+		]).toEqual(['empty', 'format', 'damaged', 'too-large']);
+		expect([onDisk(alice), await pending(alice), await waitingIds(alice)]).toEqual([[], 0, []]);
+	});
+
+	it('takes the same room as an attached one, each way', async () => {
+		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');
+		const id = await kept(alice);
+		await prisma.receipt.update({ where: { id }, data: { sizeBytes: 1_000_000 } });
+		const target = await transaction(alice);
+		const attach = () => attachReceipt(alice, target, { name: 'a.pdf', bytes: pdf() });
+		const besideWaiting = await attach();
+		await linkReceipt(alice, id, target);
+		expect([besideWaiting, await keepReceipt(alice, { name: 'a.pdf', bytes: pdf() })]).toEqual([
+			{ ok: false, reason: 'full' },
+			{ ok: false, reason: 'full' }
+		]);
+	});
+
+	it('sent again after a cut is kept once, unless its file is gone', async () => {
+		const id = await kept(alice);
+		const again = await kept(alice);
+		expect([again, onDisk(alice).length, await pending(alice)]).toEqual([id, 1, 0]);
+		rmSync(join(root, alice), { recursive: true });
+		const anew = await kept(alice);
+		expect([anew === id, onDisk(alice).length]).toEqual([false, 1]);
+		// Another member's, or one already on a transaction, is another receipt.
+		await linkReceipt(alice, anew, await transaction(alice));
+		expect([(await kept(bob)) === id, (await kept(alice)) === anew]).toEqual([false, false]);
+	});
+
+	it('goes to a transaction with its file, once', async () => {
+		const [id, target, other] = [await kept(alice), await transaction(alice), await transaction(alice)]; // prettier-ignore
+		const file = await fileIdOf(id);
+		expect([
+			await outcome(linkReceipt(alice, id, target)),
+			// Sent twice: the first answer again.
+			await outcome(linkReceipt(alice, id, target)),
+			await outcome(linkReceipt(alice, id, other)),
+			(await listReceipts(alice, target)).map((receipt) => receipt.id),
+			await listReceipts(alice, other),
+			await waitingIds(alice),
+			await fileIdOf(id),
+			onDisk(alice)
+		]).toEqual(['linked', 'linked', 'gone', [id], [], [], file, [file]]);
+	});
+
+	it('keeps the id of its transaction as stored, whatever the case it was sent in', async () => {
+		const [id, target] = [await kept(alice), await transaction(alice)];
+		// Found on MariaDB alone, whose text comparison ignores case.
+		await linkReceipt(alice, id, target.toUpperCase());
+		await attachReceipt(alice, target.toUpperCase(), { name: 'b.jpg', bytes: jpeg() });
+		const rows = await prisma.receipt.findMany({ where: { userId: alice } });
+		expect(rows.filter((row) => ![null, target].includes(row.transactionId))).toEqual([]);
+	});
+
+	it('is neither seen, read, linked nor deleted by another member', async () => {
+		const [id, theirs, mine] = [await kept(alice), await transaction(bob), await transaction(alice)]; // prettier-ignore
+		expect([
+			await waitingIds(bob),
+			await readReceipt(bob, id),
+			await outcome(linkReceipt(bob, id, theirs)),
+			await outcome(linkReceipt(alice, id, theirs)),
+			await outcome(linkReceipt(alice, id, 'no-such-transaction')),
+			await deleteReceipt(bob, id),
+			await waitingIds(alice),
+			// The calibration: the same calls answer the owner.
+			(await readReceipt(alice, id))?.fileName,
+			await outcome(linkReceipt(alice, id, mine)),
+			await deleteReceipt(alice, id),
+			onDisk(alice)
+		]).toEqual([[], null, 'gone', 'transaction', 'transaction', false, [id], 'ticket.jpg', 'linked', true, []]); // prettier-ignore
+	});
+
+	it('does not go past the limit of a transaction when links race for the last place', async () => {
+		const target = await transaction(alice);
+		for (let n = 1; n < MAX_RECEIPTS_PER_TRANSACTION; n++) await attached(alice, target);
+		const ids = [await kept(alice), await kept(alice, pdf()), await kept(alice, png())];
+		const raced = await Promise.all(ids.map((id) => outcome(linkReceipt(alice, id, target))));
+		expect([
+			raced.sort(),
+			await prisma.receipt.count({ where: { transactionId: target } }),
+			(await waitingIds(alice)).length
+		]).toEqual([['linked', 'too-many', 'too-many'], MAX_RECEIPTS_PER_TRANSACTION, 2]);
+	});
+
+	it('stays when transactions are deleted, and goes with its member', async () => {
+		const id = await kept(alice);
+		const target = await transaction(alice);
+		await attached(alice, target);
+		await prisma.$transaction(async (tx) => {
+			await queueReceiptFiles(tx, alice, { id: target });
+			await tx.transaction.deleteMany({ where: { id: target, userId: alice } });
+		});
+		await flushReceiptRemovals();
+		expect([await waitingIds(alice), onDisk(alice)]).toEqual([[id], [await fileIdOf(id)]]);
+
+		const carol = await member();
+		await kept(carol);
+		await prisma.$transaction(async (tx) => {
+			await queueReceiptFiles(tx, carol);
+			await tx.user.delete({ where: { id: carol } });
+		});
+		await flushReceiptRemovals();
+		expect([await prisma.receipt.count({ where: { userId: carol } }), existsSync(join(root, carol))]).toEqual([0, false]); // prettier-ignore
+	});
+
+	it('comes back whole from a backup, on another member and where it was made', async () => {
+		const id = await kept(alice, jpeg(), 'café.jpg');
+		const addedAt = new Date('2026-12-05T09:30:00.000Z');
+		await prisma.receipt.update({ where: { id }, data: { createdAt: addedAt } });
+		await attached(alice, await transaction(alice), pdf());
+		const parsed = parseBackupExport(JSON.parse(JSON.stringify(await buildBackupExport(alice))));
+		if (!parsed.success) throw parsed.error;
+		const files: { name: string; bytes: Uint8Array }[] = [];
+		for await (const file of archivedReceiptFiles(alice, parsed.data.receipts)) files.push(file);
+		expect(files.map(({ name }) => name)).toContain(`receipts/2026-12-05_café_${id}.jpg`);
+
+		await restoreBackup(bob, parsed.data);
+		const missing = await missingReceipts(bob);
+		for (const { bytes } of files) await returnReceiptFile(bob, bytes);
+		const [back] = (await listWaitingReceipts(bob, 50)).receipts;
+		expect({
+			missing: [missing.sizes.length, missing.transactionIds.length],
+			total: (await listWaitingReceipts(bob, 50)).total,
+			back: [back.fileName, back.available, back.addedAt],
+			files: onDisk(bob).length
+		}).toEqual({
+			missing: [2, 1],
+			total: 1,
+			back: ['café.jpg', true, addedAt],
+			files: 2
+		});
+
+		const before = onDisk(alice);
+		// Added since the backup: replaced with the rest.
+		await kept(alice, png());
+		await restoreBackup(alice, parsed.data);
+		await flushReceiptRemovals();
+		expect([(await listWaitingReceipts(alice, 50)).total, onDisk(alice), await pending(alice)]).toEqual([1, before, 0]); // prettier-ignore
+	});
+
+	it('comes back however many wait, past the limit of a transaction', async () => {
+		const count = MAX_RECEIPTS_PER_TRANSACTION + 1;
+		await prisma.receipt.createMany({
+			data: Array.from({ length: count }, (_, n) => ({
+				userId: alice,
+				fileName: `${n}.pdf`,
+				format: 'pdf' as const,
+				sizeBytes: 9,
+				sha256: hash(new Uint8Array([n]))
+			}))
+		});
+		await restoreBackup(alice, await buildBackupExport(alice));
+		expect((await listWaitingReceipts(alice, 50)).total).toBe(count);
+	});
+
+	it('leaves the file of a member without one as the version before reads it', async () => {
+		await attached(alice, await transaction(alice));
+		const { receipts } = await buildBackupExport(alice);
+		expect(Object.keys(receipts[0]).sort()).toEqual([
+			'fileName',
+			'format',
+			'id',
+			'sha256',
+			'sizeBytes',
+			'transactionId'
+		]);
+	});
+});
+
 describe('a restored backup gets its files back', () => {
 	const waiting = async (userId: string, bytes: Uint8Array) =>
 		(
 			await prisma.receipt.create({
 				data: {
+					userId,
 					transactionId: await transaction(userId),
 					fileName: 'warranty.png',
 					format: 'png',
@@ -606,7 +845,7 @@ describe('a backup and its receipts', () => {
 			}
 		});
 	const plain = (rows: Awaited<ReturnType<typeof shown>>) =>
-		rows.map((r) => [r.fileName, r.sizeBytes, r.sha256, r.transaction.label]);
+		rows.map((r) => [r.fileName, r.sizeBytes, r.sha256, r.transaction?.label]);
 
 	it('moves to another member whole, and only that member can fill it', async () => {
 		const target = await transaction(alice);

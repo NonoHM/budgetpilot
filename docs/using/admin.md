@@ -33,13 +33,13 @@ On a computer, the two actions are buttons at the end of the row, reading
 right of each card. Each one asks for confirmation first.
 
 **Reset password** shows the temporary password once, on screen, for you to
-pass to the person yourself. Nothing is emailed; the instance sends no mail
-at all. They are asked to choose a new one when they next sign in.
+pass to the person yourself. It is never emailed. They are asked to choose a new one when they next sign in.
 
 It does **not** get somebody past two-factor authentication. If that is what
 they are stuck on, read
 [what happens when you lose access](./two-factor.md#if-you-lose-access):
-there is no button for it.
+there is no button for it, only a
+[command on the server](../troubleshooting.md#i-lost-my-two-factor-device).
 
 **Delete** is irreversible and takes the account's transactions, categories,
 budgets, rules, net worth history, goals and tags with it.
@@ -98,6 +98,35 @@ that decide who gets in, and for how long, ask every time.
 
 **Set in .env** beside a value means the server's configuration fixes it. See
 [settings on the admin page](../configuration.md#settings-on-the-admin-page).
+
+### Requiring two-factor authentication
+
+1. Turn [two-factor authentication](./two-factor.md#turn-it-on) on for your own
+   account. The page asks for it first, so that you cannot lock yourself out.
+2. In the **Settings** tab, under **Sign-in**, set **Two-factor
+   authentication** to **Administrators** or **Everyone**.
+3. Read how many accounts have to set it up, then confirm with your password and
+   a code.
+
+![The confirmation before requiring two-factor authentication: the number of accounts to set up, then the password and code fields](../screenshots/admin/require-two-factor-desktop.png)
+
+Those accounts are taken to the setup page the next time they open the app. What
+each value does, and the way out if something goes wrong, is in
+[configuration](../configuration.md#require-two-factor-authentication).
+
+### Sending a test email
+
+The mail server is set in `.env`, by whoever runs the instance:
+[configuration](../configuration.md#mail) has the lines to paste. Until then,
+**Mail server** says **Not set up**.
+
+1. In the **Settings** tab, go to **Email**.
+2. Press **Send a test**. The message goes to the address of your own account.
+3. Look for it in your mailbox, then in the spam folder.
+
+![The Email section: the mail server, the sender address, and the button that sends a test](../screenshots/admin/mail-desktop.png)
+
+When the test fails, the page names the setting to check.
 
 ## Choosing the PDF style everyone starts from
 
