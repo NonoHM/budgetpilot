@@ -101,6 +101,8 @@ page you are on stays in the column.
 
 This browser remembers both choices.
 
+To reach a page without the column, see [Find anything](./search.md).
+
 ## Change your password
 
 1. In **Settings**, open the **Account and security** tab.

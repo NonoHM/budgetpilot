@@ -125,6 +125,7 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	update_alert_settings: 'alert_settings',
 	update_member_rate: 'member_rate',
 	link_receipt: 'receipt',
+	unlink_receipt: 'receipt',
 	// #1804: what a token asked to delete, and what the member kept of it.
 	ask_deletion: 'api_deletion',
 	keep_deletion: 'api_deletion'

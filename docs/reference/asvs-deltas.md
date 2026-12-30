@@ -25,6 +25,17 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2026-12-30, a receipt finds its transaction
+
+Closes #1759. Transactions are proposed for a receipt that waits, and a linked one can be let go. The
+letters do not move.
+
+| Row             | Letter | Ground                                                                                                                                                                                                        |
+| --------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-8.2.2`  | `C`    | Proposing resolves the receipt under the member's id and reads that member's transactions alone; letting go names the member, the receipt and the transaction. `receipts.db-smoke.ts` asks for another's.     |
+| `v5.0.0-2.4.1`  | `C`    | Proposing has no limit of its own: it reads only the member's transactions, 10 on each side of the day at most. The dearest question, an amount found nowhere, takes 70 to 76 ms in SQLite over 100,000 rows. |
+| `v5.0.0-14.2.1` | `C`    | The amount a member types to find a transaction is sent in the body of a POST that writes nothing, so that no address, history or proxy log keeps it.                                                         |
+
 ## 2026-12-30, receipts kept without a transaction
 
 Refs #1759. A receipt can be stored before its transaction exists. The letters do not move.

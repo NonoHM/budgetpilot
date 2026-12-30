@@ -22,12 +22,12 @@ const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
  * adding a second is a decision somebody writes down here rather than a number that quietly goes
  * up.
  *
- * `formatPercentOrNa` renders the savings rate, which is ONE figure and not a member of a set. It
+ * The Reports headline renders the savings rate, which is ONE figure and not a member of a set. It
  * has no siblings to fail to add up with, and its `Math.round` is load bearing rather than
  * redundant: the rate can be negative, and `Math.round(-50.5)` is -50 while `Intl`'s halfExpand
  * gives -51, so removing it would move a figure on screen.
  */
-const ALLOWED = ['formatPercent(Math.round(value * 100))'];
+const ALLOWED = ['formatPercent(Math.round(report.savingsRate * 100))'];
 
 function trackedSvelte(): string[] {
 	return execFileSync('git', ['ls-files', '*.svelte'], { cwd: REPO_ROOT, encoding: 'utf8' })

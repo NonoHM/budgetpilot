@@ -9,7 +9,7 @@ export function receiptRefusalLabel(reason: ReceiptRefusal, maxMegabytes: number
 		case 'transaction':
 			return m.transactions_error_transaction_not_found();
 		case 'gone':
-			return m.receipts_error_gone();
+			return m.receipts_error_moved();
 		case 'too-large':
 			return m.receipts_error_too_large({ max: maxMegabytes });
 		case 'format':
@@ -29,10 +29,20 @@ export function receiptRefusalLabel(reason: ReceiptRefusal, maxMegabytes: number
 
 /** The day a receipt was added, where the reader is: rendered again in the browser, in its time zone. */
 export function receiptDay(added: Date): string {
-	const thisYear = added.getFullYear() === new Date().getFullYear();
-	return added.toLocaleDateString(getLocale(), {
+	return shortDay(added, added.getFullYear());
+}
+
+/** The day of a transaction, `YYYY-MM-DD`, which is the same wherever it is read. */
+export function transactionDay(date: string): string {
+	return shortDay(new Date(date), Number(date.slice(0, 4)), 'UTC');
+}
+
+function shortDay(day: Date, itsYear: number, timeZone?: string): string {
+	const thisYear = itsYear === new Date().getFullYear();
+	return day.toLocaleDateString(getLocale(), {
 		day: 'numeric',
 		month: 'short',
-		year: thisYear ? undefined : 'numeric'
+		year: thisYear ? undefined : 'numeric',
+		timeZone
 	});
 }
