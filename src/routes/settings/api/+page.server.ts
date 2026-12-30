@@ -1,14 +1,16 @@
 import { error, fail } from '@sveltejs/kit';
 import {
 	ACCESS_TOKEN_NAME_MAX,
+	isWriteScope,
 	parseAccessTokenDays,
 	parseAccessTokenName,
 	parseAccessTokenScopes
 } from '$lib/domain/accessTokens';
 import * as m from '$lib/paraglide/messages';
+import { waitingByToken } from '$lib/server/api/deletions';
 import { firstRouteOf } from '$lib/server/api/contract';
 import { commitWithRotatedToken, requireUser } from '$lib/server/auth';
-import { isApiOn, tokenLife } from '$lib/server/auth/accessTokenPolicy';
+import { apiTakesChanges, isApiOn, tokenLife } from '$lib/server/auth/accessTokenPolicy';
 import {
 	AccessTokenLimitReached,
 	createAccessToken,
@@ -32,8 +34,18 @@ function requireApiOn(): void {
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
 	requireApiOn();
-	const [tokens, factor] = await Promise.all([listAccessTokens(user.id), readFactorState(user.id)]);
-	return { tokens, asksCode: factor !== 'disabled', life: tokenLife() };
+	const [tokens, factor, deletions] = await Promise.all([
+		listAccessTokens(user.id),
+		readFactorState(user.id),
+		waitingByToken(user.id)
+	]);
+	return {
+		tokens,
+		deletions,
+		asksCode: factor !== 'disabled',
+		life: tokenLife(),
+		readOnly: !apiTakesChanges()
+	};
 };
 
 export const actions: Actions = {
@@ -56,6 +68,9 @@ export const actions: Actions = {
 		if (!days) return fail(400, { tokenError: m.api_error_expiry() });
 		const scopes = parseAccessTokenScopes(form.getAll('scope').map(String));
 		if (!scopes) return fail(400, { tokenError: m.api_error_scope(), field: 'scope' });
+		if (!apiTakesChanges() && scopes.some((scope) => isWriteScope(scope))) {
+			return fail(400, { tokenError: m.api_error_read_only(), field: 'scope' });
+		}
 
 		const reauth = await reauthenticate('createAccessToken', { user, ip, form });
 		if (!reauth.ok) return fail(400, { tokenError: reauthRefusalMessage(reauth) });

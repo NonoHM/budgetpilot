@@ -5,13 +5,13 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## The file
 
-|                |                                                                                   |
-| -------------- | --------------------------------------------------------------------------------- |
-| Format         | JSON, `formatVersion: 1`                                                          |
-| With receipts  | a zip holding that JSON as `budgetpilot-backup.json` and the files in `receipts/` |
-| Name           | `budgetpilot-backup-YYYY-MM-DD.json`, or `.zip`                                   |
-| Scope          | one account, the one that exported it                                             |
-| Upload ceiling | **20 MB** for the JSON; each receipt is sent on its own                           |
+|                |                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------- |
+| Format         | JSON, `formatVersion: 1`                                                               |
+| With receipts  | a zip holding that JSON as `budgetpilot-backup.json` and the files in `receipts/`      |
+| Name           | `budgetpilot-backup-YYYY-MM-DD.json`, or `.zip`                                        |
+| Scope          | one account, the one that exported it                                                  |
+| Upload ceiling | **20 MB** for the JSON by default, `BP_BACKUP_MAX_MB`; each receipt is sent on its own |
 
 ## What it contains
 
@@ -102,7 +102,10 @@ performing the restore. It is a label recording where the file came from,
 never a check on where it may go.
 
 `baseCurrency` is the currency your totals are shown in. A restore sets it on
-the account. A file written before this key existed leaves it unchanged.
+the account. A file written before this key existed leaves it unchanged. The
+exception is a member still on the currency the instance gives new members, when
+that is not euros: they go back to euros, the only currency totals could be in
+at the time. Each bank account keeps its own.
 
 ## What restoring does
 
@@ -205,7 +208,7 @@ with it and not necessarily by the worst.
 | Cause                                      | Message                             |
 | ------------------------------------------ | ----------------------------------- |
 | No file chosen                             | _No file selected._                 |
-| Over 20 MB                                 | _...file is too large..._           |
+| Over the upload ceiling                    | _...file is too large..._           |
 | Unreadable upload                          | _...could not be read..._           |
 | More separate entries than the node limit  | _...too many separate entries..._   |
 | Not JSON                                   | _The file is not valid JSON._       |
@@ -236,7 +239,7 @@ its limit:
 | Categories, tags, rules, receipts                            | 5,000 of each    |
 | Statement accounts, net worth accounts, and bank connections | 1,000 of each    |
 
-Transactions have no limit of their own: the 20 MB of the JSON is the limit.
+Transactions have no limit of their own: the size of the JSON is the limit.
 Nothing is erased when a file is refused.
 
 ## Related

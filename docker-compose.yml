@@ -24,7 +24,7 @@ services:
       # the operator just typed it, and it cannot know the host.
       ORIGIN: ${ORIGIN:-http://localhost:${APP_PORT:-3000}}
       BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN}
-      BODY_SIZE_LIMIT: 21000000
+      BODY_SIZE_LIMIT: 41000000
     ports:
       - '${APP_PORT:-3000}:3000'
     volumes:

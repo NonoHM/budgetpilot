@@ -6,7 +6,10 @@ import type { TokenLife } from '$lib/domain/accessTokens';
  * What the person who runs the instance decides about the API (#1523). Read at each use, so a value
  * changed while the server runs is the one in force.
  */
-export const isApiOn = (): boolean => readChoiceSetting('BP_API') === 'on';
+export const isApiOn = (): boolean => readChoiceSetting('BP_API') !== 'off';
+
+/** Off, or `read_only` (#1738), a token changes nothing whatever it was created for. */
+export const apiTakesChanges = (): boolean => readChoiceSetting('BP_API') === 'on';
 
 /**
  * The shortest and the longest life a member can give a token, in days. One may come from `.env` and

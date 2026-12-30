@@ -1,10 +1,13 @@
 import {
+	accessLevelsOf,
 	API_SCOPES,
+	FORCE_DELETION,
 	type AccessLevel,
 	type ApiFamily,
 	type ApiScope,
 	type ApiSubject
 } from '$lib/domain/accessTokens';
+import type { DeletableKind } from '$lib/domain/apiDeletions';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 
@@ -53,16 +56,37 @@ export const FAMILY_LABEL: Record<ApiFamily, () => string> = {
 	'net-worth': m.api_family_net_worth
 };
 
-export const LEVEL_LABEL: Record<AccessLevel, () => string> = {
+const LEVEL_LABEL: Record<AccessLevel, () => string> = {
 	none: m.api_scope_none,
 	read: m.api_level_read,
 	write: m.api_level_write,
-	both: m.api_level_both
+	both: m.api_level_both,
+	delete: m.api_level_delete
+};
+
+/** « Delete » gives everything the subject has, so it says so, and names no reading where there is none. */
+export const levelLabel = (subject: ApiSubject, level: AccessLevel): string =>
+	level === 'delete' && !accessLevelsOf(subject).includes('read')
+		? m.api_level_write_delete()
+		: LEVEL_LABEL[level]();
+
+/** What one waiting deletion is, beside its name. */
+export const KIND_LABEL: Record<DeletableKind, () => string> = {
+	transactions: m.api_kind_transactions,
+	receipts: m.api_kind_receipts,
+	categories: m.api_kind_categories,
+	tags: m.api_kind_tags,
+	budgets: m.api_kind_budgets,
+	'net-worth': m.api_kind_net_worth,
+	goals: m.api_kind_goals,
+	rules: m.api_kind_rules,
+	recurring: m.api_kind_recurring,
+	'exchange-rates': m.api_kind_exchange_rates
 };
 
 const subjectOf = (scope: ApiScope) => scope.slice(0, scope.indexOf(':')) as ApiSubject;
 
-/** One line for what is read, one for what is changed: « everything » of `offered`, or the names. */
+/** One line for what is read, one for what is changed, one for what is deleted: « everything » of `offered`, or the names. */
 export function permissionLines(
 	granted: readonly ApiScope[],
 	offered: readonly ApiScope[] = API_SCOPES
@@ -70,13 +94,17 @@ export function permissionLines(
 	const list = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
 	const lines = [
 		{ verb: ':read', line: m.api_reads },
-		{ verb: ':write', line: m.api_writes }
+		{ verb: ':write', line: m.api_writes },
+		{ verb: ':delete', line: m.api_deletes }
 	];
-	return lines.flatMap(({ verb, line }) => {
+	const said = lines.flatMap(({ verb, line }) => {
 		const all = offered.filter((scope) => scope.endsWith(verb));
 		const held = all.filter((scope) => granted.includes(scope));
 		if (held.length === 0) return [];
 		const names = held.map((scope) => SUBJECT_LABEL[subjectOf(scope)]().toLocaleLowerCase());
 		return [line({ what: held.length === all.length ? m.api_everything() : list.format(names) })];
 	});
+	return granted.includes(FORCE_DELETION) && offered.includes(FORCE_DELETION)
+		? [...said, m.api_deletes_at_once()]
+		: said;
 }

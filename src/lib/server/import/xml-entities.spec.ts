@@ -3,7 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
-import { IMPORT_FILE_MAX_BYTES, readImportFile } from './file';
+import { readImportFile } from './file';
+import { importFileMaxBytes } from './resourceBounds';
 
 /**
  * XML entity handling in the `.xlsx` import path: check 9 of the Phase 5 automation inventory,
@@ -35,7 +36,7 @@ import { IMPORT_FILE_MAX_BYTES, readImportFile } from './file';
  *      is the control the #184 pass carried and it is the load-bearing one: it proves this builder
  *      produces a workbook `read-excel-file` genuinely reads, so a refusal is about the entity.
  *   2. THE PAYLOAD REACHES THE PARSER. Both hostile fixtures are asserted to carry the ZIP local
- *      header and to sit under `IMPORT_FILE_MAX_BYTES`, so neither is bounced by
+ *      header and to sit under `importFileMaxBytes()`, so neither is bounced by
  *      `hasXlsxSignature` or by the size cap before `read-excel-file` ever sees it.
  *   3. THE CANARY IS READABLE. The secret is read back off disk by this process, so "it did not
  *      appear in the output" is a statement about the parser rather than about an empty file.
@@ -205,7 +206,7 @@ describe('control: the fixtures are workbooks this parser genuinely reads', () =
 			// fixture failing here would be refused with `bad_extension` and never parsed, which
 			// looks exactly like a parser refusing an entity.
 			expect(Array.from(workbook.slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
-			expect(workbook.byteLength).toBeLessThan(IMPORT_FILE_MAX_BYTES);
+			expect(workbook.byteLength).toBeLessThan(importFileMaxBytes());
 		}
 	});
 
@@ -269,7 +270,7 @@ describe('v5.0.0-5.2.2: an internal entity bomb expands to nothing', () => {
 		// The input figure is part of the claim: this is a small file, comfortably inside the upload
 		// cap, whose declared expansion is four orders of magnitude larger. The danger of this family
 		// is precisely that the cap cannot see it.
-		expect(bombWorkbook.byteLength).toBeLessThan(IMPORT_FILE_MAX_BYTES);
+		expect(bombWorkbook.byteLength).toBeLessThan(importFileMaxBytes());
 		expect(EXPANDED_BOMB_LENGTH).toBe(19683);
 
 		const result = await readImportFile(asUpload(bombWorkbook));

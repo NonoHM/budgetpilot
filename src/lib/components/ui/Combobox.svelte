@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { Combobox } from 'bits-ui';
 	import * as m from '$lib/paraglide/messages';
 	import Icon from './Icon.svelte';
@@ -7,6 +8,7 @@
 
 	let {
 		options,
+		id,
 		value = $bindable(),
 		name,
 		placeholder = m.common_select_placeholder(),
@@ -21,6 +23,8 @@
 		onValueChange
 	}: {
 		options: Option[];
+		/** The text field's, for a `<label>`. */
+		id?: string;
 		value?: string;
 		name?: string;
 		placeholder?: string;
@@ -91,10 +95,11 @@
 	// live one. 1j puts the selector in situ precisely so nothing moves at the moment of removal; a
 	// second hand-copied class list is how that promise would be lost later, silently.
 	const fieldClass = $derived(
-		`${size === 'lg' ? 'h-12' : 'h-11'} w-full rounded-xl border border-zinc-200 bg-white pr-8 pl-3 text-sm text-zinc-900 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${triggerClass}`
+		`${size === 'lg' ? 'h-12' : 'h-11'} w-full rounded-xl border border-zinc-200 bg-white pr-8 pl-3 text-sm text-ellipsis text-zinc-900 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${triggerClass}`
 	);
 
 	let open = $state(false);
+	let input = $state<HTMLElement | null>(null);
 	// Controls the input's displayed text programmatically.
 	// Updated by oninput (user typing) and by $effect on open/close.
 	let inputValue = $state('');
@@ -118,6 +123,12 @@
 		} else {
 			inputValue = selectedLabel;
 			searchTerm = '';
+			// A label longer than the field is read from its start: written into a focused field, it
+			// is left at its end (« F · franc suisse », #1738).
+			void tick().then(() => {
+				if (input instanceof HTMLInputElement && document.activeElement === input)
+					input.setSelectionRange(0, 0);
+			});
 		}
 	});
 </script>
@@ -171,6 +182,8 @@
 	>
 		<div class="relative {className}">
 			<Combobox.Input
+				bind:ref={input}
+				{id}
 				class={fieldClass}
 				aria-describedby={ariaDescribedby}
 				aria-label={ariaLabel ?? placeholder}
@@ -182,7 +195,7 @@
 				}}
 			/>
 			<Combobox.Trigger
-				class="absolute inset-y-0 right-0 flex items-center rounded-r-xl px-2 text-zinc-400 hover:text-zinc-600 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none disabled:pointer-events-none"
+				class="absolute inset-y-0 right-0 flex items-center rounded-r-xl pr-3 pl-1 text-zinc-400 hover:text-zinc-600 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none disabled:pointer-events-none"
 				aria-label={m.common_combobox_open_list_aria()}
 			>
 				<Icon name="chevron-down" class="h-4 w-4 shrink-0" />

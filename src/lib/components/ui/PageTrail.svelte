@@ -19,6 +19,9 @@
 	const trail: readonly Place[] = $derived(TRAILS[of]);
 	const parent = $derived(trail[trail.length - 1]);
 
+	/** A tab goes by the name of its screen. */
+	const above = $derived(parent.href.startsWith(`${trail[0].href}?`) ? trail[0] : parent);
+
 	// Read once in the page: the server cannot know it, and draws the parent.
 	let origin = $state.raw<Origin | null>(null);
 	onMount(() => {
@@ -54,7 +57,7 @@
 <div class={['flex', deep && 'lg:hidden']}>
 	<BackLink
 		href={origin?.href ?? parent.href}
-		label={elsewhere ?? trail[0].label()}
+		label={elsewhere ?? above.label()}
 		onclick={goBack}
 	/>
 </div>

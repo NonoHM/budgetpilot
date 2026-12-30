@@ -5,10 +5,11 @@ from your phone. You create an **access token**, and a script sends it to read
 your accounts, transactions, budgets, net worth, savings goals, recurring payments
 and more, or to add to some of them.
 
-A token reads, and changes something only if you allow it when creating it. It
-cannot sign in, see another member's data, or delete anything except a tag that nothing uses
-any more. What it replaces,
-such as a name, a note or a budget's limit, is not kept. A net worth balance
+A token reads, and changes or deletes something only if you allow it when creating it. It
+cannot sign in or see another member's data. What it replaces,
+such as a name, a note or a budget's limit, is not kept. What you let it delete
+[waits first, a week by default](#delete-something), and you can keep it. A tag that nothing
+uses any more goes at once, as in the app. A net worth balance
 is: the earlier one stays on the curve.
 
 ## Create a token
@@ -20,8 +21,8 @@ it off.
    **API access**.
 2. Select **Create a token**. Name it after what will use it.
 3. Under **Permissions**, keep only what the script needs. Open a group, then
-   choose **Nothing**, **Read**, **Change** or **Read and change** on each line. Some lines
-   offer fewer choices. The net worth sensor below only needs **Net worth** set to **Read**.
+   choose **Nothing**, **Read**, **Change**, **Read and change** or **Read, change and
+   delete** on each line. Some lines offer fewer choices. The net worth sensor below only needs **Net worth** set to **Read**.
 4. Check the four groups. **Accounts**, **Transactions**, **Budgets** and **Net
    worth** start on **Read**, and everything else on **Nothing**. Closed, a group
    says what is chosen in it.
@@ -661,6 +662,78 @@ curl -X PATCH https://budget.example.com/api/v1/exchange-rates/<id> \
   -d '{"rate": "1.0835"}'
 ```
 
+## Delete something
+
+This needs a token whose line is set to **Read, change and delete**, or **Change and delete** where there
+is nothing to read. Give the `id`:
+
+```sh
+curl -X DELETE https://budget.example.com/api/v1/tags/<id> \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Invoke-RestMethod https://budget.example.com/api/v1/tags/<id> -Method Delete `
+  -Headers @{ Authorization = "Bearer $env:BUDGETPILOT_TOKEN" } -ContentType "application/json"
+```
+
+Nothing is deleted yet. The answer gives the first day it can be, and what else it changes:
+
+```json
+{
+	"data": {
+		"id": "cmb1x0v3k0002",
+		"deleted": false,
+		"deletesOn": "2027-01-06",
+		"affected": { "transactions": 12, "rules": 0 }
+	}
+}
+```
+
+The same works for `transactions`, `receipts`, `categories`, `budgets`, `net-worth/accounts`, `goals`,
+`rules`, `recurring/schedules` and `exchange-rates`. A transaction that your bank or a file brought cannot be
+deleted this way, because the next sync or import could add it again.
+
+### Keep what a script asked to delete
+
+An [alert](./alerts.md) tells you when a token asks for a deletion.
+
+1. Select the alert, or open **Settings** > **Account and security** > **API access**.
+2. Under **Deletions asked for**, select the token.
+3. Select **Keep** beside what should stay, or the button above the list to keep all it shows.
+
+   ![What a token asked to delete, the day each can go, and a Keep button](../screenshots/api/deletions-desktop.png)
+
+With more than 10 deletions, search them by name. With several types or several tokens, filter by
+type or by token. The button above the list then keeps only what was found, on every page.
+
+Keeping one thing cancels its own deletion, until a script asks again. Another one that waits can still take
+it along, as in the app: a category goes with its budget, a transaction with its receipts, and the last rule
+that uses a tag with that tag. Keep both.
+
+After an absence, you still have a day at least
+from the moment you open BudgetPilot, even past the day shown.
+
+If you do not recognise the token, [revoke it](#stop-a-token): what it asked to delete is kept,
+except what another token asked for too. What it deleted without waiting is gone.
+
+### Delete without waiting
+
+Under the permissions, tick **Delete without waiting** when you create the token. The script then adds
+`?force=true` to the address each time it wants that:
+
+```sh
+curl -X DELETE "https://budget.example.com/api/v1/tags/<id>?force=true" \
+  -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
+  -H "Content-Type: application/json"
+```
+
+**It is gone at once, and only a backup can bring it back.** Leave the box clear unless the script deletes things
+it added itself.
+
 ## Show your net worth in Home Assistant
 
 1. In `secrets.yaml`, add the token, with the word `Bearer` before it:
@@ -693,16 +766,17 @@ curl -X PATCH https://budget.example.com/api/v1/exchange-rates/<id> \
   Over `http://`, anyone on the network can read the token. See
   [HTTPS with a reverse proxy](../reverse-proxy.md).
 - **Give each token only what its script needs**, and the shortest life that
-  suits it. One that changes something deserves a shorter one.
+  suits it. One that changes or deletes something deserves a shorter one.
 - **Keep it out of the script itself**, above all if you share the script or save
   it in Git.
 
 ## Stop a token
 
-On the **API access** page, select **Revoke** beside its name. It stops at once.
+On the **API access** page, select **Revoke** beside its name. It stops at once,
+and what it asked to delete is kept.
 Revoke a token as soon as you lose a device that holds it, or if you pasted it
 somewhere by mistake. If it could change something, look at **Recent security
-activity** in Settings: it counts the changes made through the API.
+activity** in Settings: it counts the changes made and the deletions asked for through the API.
 
 A token also ends:
 
@@ -720,16 +794,16 @@ Logging out **one** session leaves your tokens alone.
 
 The answer says what is wrong, in `detail`. The most common ones:
 
-| Status | What to do                                                                                     |
-| ------ | ---------------------------------------------------------------------------------------------- |
-| `401`  | Check that the whole token was copied, after `Bearer` and a space. If it ended, create another |
-| `400`  | A parameter or a field is misspelled, missing or has a wrong value. `detail` names it          |
-| `403`  | The token was created without this. `detail` names what is missing. Create another one         |
-| `404`  | Check the address. The API may also be turned off on this server: `detail` says so             |
-| `409`  | This cannot be added or changed as it is, or was deleted. `detail` says why                    |
-| `413`  | The file is larger than your instance takes, 10 MB unless it was changed                       |
-| `415`  | The body is not of a type this address takes. `detail` lists them                              |
-| `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                         |
+| Status | What to do                                                                                                                                                                                               |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401`  | Check that the whole token was copied, after `Bearer` and a space. If it ended, create another                                                                                                           |
+| `400`  | A parameter or a field is misspelled, missing or has a wrong value. `detail` names it                                                                                                                    |
+| `403`  | The token was created without this, or your instance only lets the API read. `detail` says which. For a missing permission, create another token. With no `detail`, add `Content-Type: application/json` |
+| `404`  | Check the address. The API may also be turned off on this server: `detail` says so                                                                                                                       |
+| `409`  | This cannot be added, changed or deleted as it is, or was deleted. `detail` says why                                                                                                                     |
+| `413`  | The file is larger than your instance takes, 10 MB unless it was changed                                                                                                                                 |
+| `415`  | The body is not of a type this address takes. `detail` lists them                                                                                                                                        |
+| `429`  | Wait the seconds given in the `Retry-After` header, and ask less often                                                                                                                                   |
 
 ---
 

@@ -49,7 +49,17 @@ export interface DigestAlert extends AlertBase {
 	to: string;
 }
 
-export type Alert = ConsentAlert | BalanceAlert | BudgetLimitAlert | ChargeAlert | DigestAlert;
+/** What an access token asked to delete and that still waits (#1804). No setting turns it off. */
+export interface DeletionsAlert extends AlertBase {
+	kind: 'deletions';
+	token: string;
+	count: number;
+	/** The first day one of them can go, ISO `yyyy-mm-dd`. */
+	from: string;
+}
+
+export type Alert =
+	DeletionsAlert | ConsentAlert | BalanceAlert | BudgetLimitAlert | ChargeAlert | DigestAlert;
 
 const DAY_MS = 86_400_000;
 export const CONSENT_SOON_DAYS = 7;
