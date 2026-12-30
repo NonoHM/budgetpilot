@@ -89,15 +89,15 @@ test.describe('admin mobile ListCard', () => {
 			.filter({ hasText: inviteEmail })
 			.first();
 		await expect(inviteCard).toBeVisible();
+		const revoke = {
+			name: m.common_action_named({ action: m.admin_invitation_revoke(), name: inviteEmail }),
+			exact: true
+		};
 
-		await expect(
-			inviteCard.getByRole('button', { name: m.admin_invitation_revoke(), exact: true })
-		).toBeVisible();
+		await expect(inviteCard.getByRole('button', revoke)).toBeVisible();
 		await expect(inviteCard.locator('button[aria-expanded]')).toHaveCount(0);
 
-		await inviteCard
-			.getByRole('button', { name: m.admin_invitation_revoke(), exact: true })
-			.click();
+		await inviteCard.getByRole('button', revoke).click();
 		await expect(
 			page.getByRole('dialog', { name: m.admin_invitation_revoke_confirm_title() })
 		).toBeVisible();
@@ -114,7 +114,7 @@ test.describe('admin mobile ListCard', () => {
 		}
 
 		await page.goto('/admin/invitations?q=e2e-kept');
-		const cards = page.getByRole('main').getByRole('listitem');
+		const cards = page.getByRole('main').getByRole('listitem').filter({ hasText: 'e2e-kept' });
 		await expect(cards).toHaveCount(2);
 		await cards.first().getByRole('button', { name: m.admin_invitation_revoke() }).click();
 		await page
