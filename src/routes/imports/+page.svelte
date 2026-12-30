@@ -9,7 +9,7 @@
 	} from '$lib/styles';
 	import { enhance } from '$lib/forms/enhance';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { navigating } from '$app/state';
+	import { isOpening } from '$lib/navigation/isOpening';
 	import ImportCardSkeleton from '$lib/components/import/ImportCardSkeleton.svelte';
 	import { createDelayedFlag } from '$lib/delayedFlag.svelte';
 	import { resolve } from '$app/paths';
@@ -139,7 +139,7 @@
 	 */
 	const listLoading = createDelayedFlag();
 	$effect(() => {
-		listLoading.set(navigating.to?.url.pathname === '/imports');
+		listLoading.set(isOpening('/imports'));
 	});
 	$effect(() => () => listLoading.destroy());
 	// The no-answer timer follows the same discipline as the skeleton's, and it was the one timer in

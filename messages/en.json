@@ -2696,6 +2696,8 @@
 	"admin_mail_error_sender": "Sender address refused. Check BP_SMTP_FROM.",
 	"admin_mail_error_recipient": "The server refused the address {to}.",
 	"admin_mail_error_refused": "The server refused the message.",
+	"connection_lost_retrying": "Connection lost. Retrying…",
+	"connection_lost": "Connection lost.",
 	"alert_mail_title": "By email",
 	"alert_mail_sent": "Code sent to {address}. Nothing received? Check the spam folder.",
 	"alert_mail_code": "Code received",

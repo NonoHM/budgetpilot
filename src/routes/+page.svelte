@@ -5,7 +5,7 @@
 	import type { TransactionNature } from '$lib/domain/transaction';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { navigating } from '$app/state';
+	import { isOpening } from '$lib/navigation/isOpening';
 	import { enhance } from '$lib/forms/enhance';
 	import Modal from '$lib/components/Modal.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -164,7 +164,7 @@
 	const period = $derived(data.period);
 	// Perceptible-delay site: the dashboard's own `load()` re-runs on every period-selector
 	// change (client-side `goto('?period=...')`), same technique as /transactions' Skeleton.
-	const isNavigatingDashboard = $derived(navigating.to?.url.pathname === '/');
+	const isNavigatingDashboard = $derived(isOpening('/'));
 	const natureAnalysis = $derived(data.natureAnalysis);
 	const budgetSummaries = $derived(data.summary.categorySummaries.slice(0, 6));
 

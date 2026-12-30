@@ -263,6 +263,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
   dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
   Courier's in-app centre.
+- **Connection lost** (`ConnectionNotice`, #1881): the page stays as it is, never dimmed, never replaced
+  by a skeleton (`isOpening` says when to draw one), and one pill says that the app retries. Anything done on the page meanwhile keeps it:
+  nothing opens under the member's hands. It names the connection, never « offline », and shows only
+  once a page or its refresh could not be read: no alarm for a member who is reading. Patterns read on 2026-12-30:
+  Next.js's `useOffline` (the page change waits and is retried), web.dev's offline guidelines (words,
+  not color alone).
 - **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`,
   on every page, first paint included. Always four dots, never one per digit, which would give the
   size away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its

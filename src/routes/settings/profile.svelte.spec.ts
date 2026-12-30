@@ -156,7 +156,7 @@ describe('the form', () => {
 	const answer = (body: object) => {
 		const posted: Record<string, FormDataEntryValue>[] = [];
 		vi.stubGlobal('fetch', async (_: unknown, init: { body: URLSearchParams | FormData }) => {
-			posted.push(Object.fromEntries(new FormData(formOf(init.body)) ?? []));
+			posted.push(Object.fromEntries(new FormData(formOf(init.body))));
 			return new Response(JSON.stringify(body));
 		});
 		return posted;
