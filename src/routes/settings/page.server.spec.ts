@@ -224,6 +224,9 @@ const { actions, load } = await import('./+page.server');
 const { ATTRIBUTE: A, EVENT: E } = await import('$lib/server/logging/names');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
 
+// Room for the largest backup allowed: unset, a request is cut at 512K.
+process.env.BODY_SIZE_LIMIT = '41000000';
+
 describe('/settings', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

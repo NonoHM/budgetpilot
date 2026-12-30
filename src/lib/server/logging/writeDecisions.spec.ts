@@ -543,7 +543,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['covered: #938, the forced password change']
 	},
 	'src/routes/register/+page.server.ts': {
-		sites: 4,
+		sites: 5,
 		decisions: ['logged: user_created', 'logged: authz_admin']
 	},
 	'src/routes/rules/+page.server.ts': {
@@ -617,7 +617,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(365);
+		).toBe(366);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

@@ -1,4 +1,6 @@
 import { SETTINGS } from '$lib/server/env/settings';
+import { largestUploadBytes } from '$lib/server/env/bodySizeLimit';
+import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { readOperatorBound, reportBoundDeparture } from '$lib/server/env/operatorBound';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
 
@@ -50,12 +52,25 @@ import { OperatorFacingError } from '$lib/server/operatorFacingError';
  *
  * WHAT THIS DOES NOT COVER, stated because a bound on structure is silent about content. A payload
  * of ONE enormous string has one value and passes untouched: 20 MB of string costs 20 MB and 8 ms,
- * 20 MB of escaped surrogate pairs costs 7 MB and 24 ms. Those are bounded by `BACKUP_MAX_BYTES`
+ * 20 MB of escaped surrogate pairs costs 7 MB and 24 ms. Those are bounded by `backupMaxBytes`
  * alone and are cheap enough that this is a statement rather than a gap. The two bounds are
  * complementary: bytes bound string-shaped payloads, values bound structure-shaped ones.
  *
  * It is also per REQUEST. Nothing serialises restores (#283).
  */
+
+/** What `BODY_SIZE_LIMIT` lets through. A development server has no adapter, so no limit unless set. */
+export const largestUpload = (): number =>
+	process.env.NODE_ENV === 'development' && !process.env.BODY_SIZE_LIMIT
+		? Infinity
+		: largestUploadBytes();
+
+/**
+ * The size of the file (#1738), checked before anything of it is read. Never more than a request may
+ * bring, so a member is told the size that is really taken, not one the server cuts off.
+ */
+export const backupMaxBytes = (): number =>
+	Math.min(readIntegerSetting('BP_BACKUP_MAX_MB') * 1_000_000, largestUpload());
 
 /** How many separate JSON values a backup may contain. Measured, see above. */
 export const BACKUP_DEFAULT_MAX_JSON_NODES = SETTINGS.BACKUP_MAX_JSON_NODES.default;
@@ -71,18 +86,18 @@ export const BACKUP_DEFAULT_MAX_JSON_NODES = SETTINGS.BACKUP_MAX_JSON_NODES.defa
  * not apply.
  *
  * 4,000,000 is where the worst case reaches 214 MB, the same memory line the CSV limit is proposed
- * against in #284. There IS a backstop behind this one, unlike the CSV case: `BACKUP_MAX_BYTES`
+ * against in #284. There IS a backstop behind this one, unlike the CSV case: `backupMaxBytes`
  * caps the input at 20 MB, so even with this bound removed entirely the ceiling is 702 MB rather
  * than unbounded. That is why the ceiling can be twice the default rather than equal to it.
  */
 export const BACKUP_MAX_JSON_NODES_CEILING = SETTINGS.BACKUP_MAX_JSON_NODES.max;
 
 /**
- * The most any export this application can produce at the 20 MB byte cap. Not a limit: the figure a
+ * The most any export this application can produce at the byte cap in force. Not a limit: the figure a
  * configured value is compared against, so that setting the bound below what the exporter can emit
  * is reported at boot rather than discovered as a restore that refuses a file the app itself wrote.
  */
-export const LARGEST_EXPORTABLE_JSON_NODES = 888_888;
+export const largestExportableJsonNodes = (): number => Math.floor(backupMaxBytes() / 22.5);
 
 export const BACKUP_MAX_JSON_NODES_ENV = 'BACKUP_MAX_JSON_NODES';
 
@@ -133,7 +148,7 @@ export function resolveBackupMaxJsonNodes(): number {
  * value, and reports any departure from the default, in both directions.
  *
  * The lowered direction matters more here than it does for the xlsx bound, because below
- * `LARGEST_EXPORTABLE_JSON_NODES` the application refuses to restore files it produced itself, and
+ * `largestExportableJsonNodes` the application refuses to restore files it produced itself, and
  * the user meets that as "my backup is corrupted" rather than as a configuration problem.
  */
 export function assertBackupBoundConfigured(): void {
@@ -144,6 +159,6 @@ export function assertBackupBoundConfigured(): void {
 		BACKUP_MAX_JSON_NODES_ENV,
 		nodes,
 		BACKUP_DEFAULT_MAX_JSON_NODES,
-		nodes < LARGEST_EXPORTABLE_JSON_NODES
+		nodes < largestExportableJsonNodes()
 	);
 }

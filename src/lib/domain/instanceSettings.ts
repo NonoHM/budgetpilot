@@ -1,11 +1,14 @@
+import { CURRENCY_CODES } from './currencies';
+
 /**
  * The operator settings an administrator may change from /admin (#1737), and the only values the
  * screen offers for each. A closed list on purpose: a value typed freely would need its bounds
  * explained on screen, and `.env` stays there for anything else the registry accepts.
  *
  * What is absent stays in `.env` only: secrets, what decides who is trusted (proxy, cookies), every
- * list of outside hosts, logging, and what the server's memory and time depend on. A stolen
- * administrator session must not be able to point the app at another host or hide what it did.
+ * list of outside hosts, and logging. What the server's memory and time depend on is offered up to a
+ * value the server was measured with (#1738), and past it stays in `.env`. A stolen administrator
+ * session must not be able to point the app at another host or hide what it did.
  *
  * `BP_SECURITY_EVENTS_RETENTION_DAYS` starts at its default, so the history is never cut short from
  * the web to erase what it shows.
@@ -13,6 +16,7 @@
 export const INSTANCE_SETTINGS = {
 	REGISTRATION_MODE: ['admin_only', 'open'],
 	INVITATION_TTL_HOURS: ['24', '72', '168', '720'],
+	BP_DEFAULT_CURRENCY: CURRENCY_CODES,
 	BP_PASSWORD_MIN_LENGTH: ['12', '15', '20'],
 	BP_REQUIRE_TWO_FACTOR: ['off', 'admins', 'everyone'],
 	SESSION_TTL_DAYS: ['1', '7', '30', '90'],
@@ -25,7 +29,7 @@ export const INSTANCE_SETTINGS = {
 	BP_ALERT_NTFY: ['on', 'off'],
 	BP_ALERT_GOTIFY: ['on', 'off'],
 	BP_ALERT_APPRISE: ['on', 'off'],
-	BP_API: ['on', 'off'],
+	BP_API: ['on', 'read_only', 'off'],
 	BP_API_TOKEN_MAX_DAYS: ['30', '90', '365', '1095', '3650'],
 	BP_API_TOKEN_MIN_DAYS: ['1', '7', '30'],
 	BP_API_TOKENS_PER_MEMBER: ['5', '20', '50', '100'],
@@ -33,7 +37,9 @@ export const INSTANCE_SETTINGS = {
 	BP_RECEIPTS_MEMBER_QUOTA_MB: ['250', '500', '1024', '2000', '3000'],
 	IMPORT_RATE_LIMIT_MAX_ATTEMPTS: ['30', '60', '120', '240'],
 	BP_EXPORTS_PER_15_MINUTES: ['15', '30', '60', '120'],
+	BP_IMPORT_MAX_ROWS: ['1000', '2000', '5000'],
 	CSV_MAX_COLUMNS: ['256', '512', '1024', '4096'],
+	BP_BACKUP_MAX_MB: ['20', '30', '40'],
 	COLUMN_MAPPINGS_PER_USER: ['50', '100', '200', '500'],
 	BP_TRANSFER_PAIR_WINDOW_DAYS: ['3', '5', '10', '31'],
 	BP_API_RATE_LIMIT_PER_MINUTE: ['30', '60', '120', '600'],

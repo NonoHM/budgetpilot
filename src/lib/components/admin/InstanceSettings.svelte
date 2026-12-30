@@ -21,6 +21,7 @@
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Switch from '$lib/components/Switch.svelte';
+	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
@@ -72,6 +73,8 @@
 		toggle?: [on: string, off: string];
 		/** What a way out for alerts lacks when it has no server, unless it is a push service. */
 		noServer?: { says: string; info: string };
+		/** Searched for in the list of currencies, too long for a plain list. */
+		currency?: true;
 	};
 	type Group = { id: string; title: string; rows: Row[] };
 
@@ -93,6 +96,13 @@
 					name: 'INVITATION_TTL_HOURS',
 					label: m.admin_settings_invitation(),
 					show: hours
+				},
+				{
+					name: 'BP_DEFAULT_CURRENCY',
+					label: m.admin_settings_currency(),
+					info: m.admin_settings_currency_info(),
+					show: (value) => value,
+					currency: true
 				},
 				{
 					name: 'BP_PASSWORD_MIN_LENGTH',
@@ -199,8 +209,7 @@
 					name: 'BP_API',
 					label: m.admin_settings_api(),
 					info: m.api_info(),
-					show: onOff,
-					toggle: ['on', 'off']
+					show: (value) => (value === 'read_only' ? m.admin_settings_api_read_only() : onOff(value))
 				},
 				{ name: 'BP_API_TOKEN_MAX_DAYS', label: m.admin_settings_token_max(), show: days },
 				{ name: 'BP_API_TOKEN_MIN_DAYS', label: m.admin_settings_token_min(), show: days },
@@ -233,8 +242,20 @@
 		rows: [
 			{ name: 'IMPORT_RATE_LIMIT_MAX_ATTEMPTS', label: m.admin_settings_uploads(), show: count },
 			{ name: 'BP_EXPORTS_PER_15_MINUTES', label: m.admin_settings_exports(), show: count },
+			{
+				name: 'BP_IMPORT_MAX_ROWS',
+				label: m.admin_settings_rows(),
+				info: m.admin_settings_rows_info(),
+				show: count
+			},
 			{ name: 'CSV_MAX_COLUMNS', label: m.admin_settings_columns(), show: count },
 			{ name: 'COLUMN_MAPPINGS_PER_USER', label: m.admin_settings_mappings(), show: count },
+			{
+				name: 'BP_BACKUP_MAX_MB',
+				label: m.admin_settings_backup(),
+				info: m.admin_settings_backup_info(),
+				show: size
+			},
 			{
 				name: 'BP_TRANSFER_PAIR_WINDOW_DAYS',
 				label: m.admin_settings_transfer(),
@@ -273,9 +294,12 @@
 		advanced.rows.some(({ name }) => rows[name].value !== rows[name].fallback)
 	);
 
-	/** With the API closed, what its tokens may do has nothing to say. */
-	const openRows = (group: Group) =>
-		group.id === 'api' && shown('BP_API') === 'off' ? group.rows.slice(0, 1) : group.rows;
+	/** With the API closed, what its tokens may do has nothing to say; read-only, nor how much they change. */
+	const openRows = (group: Group) => {
+		if (group.id !== 'api' || shown('BP_API') === 'on') return group.rows;
+		if (shown('BP_API') === 'off') return group.rows.slice(0, 1);
+		return group.rows.filter(({ name }) => name !== 'BP_API_WRITES_PER_DAY');
+	};
 
 	/** What the change ends or opens to others, which the administrator reads before making it. */
 	function outcomes(row: Row, value: string): { what: string; becomes: string }[] {
@@ -311,13 +335,17 @@
 					: [])
 			];
 		}
-		if (row.name === 'BP_API' || row.name === 'BP_API_TOKEN_MAX_DAYS') {
-			const ended =
-				row.name === 'BP_API'
-					? value === 'off'
-						? losses.BP_API
-						: 0
-					: (losses.BP_API_TOKEN_MAX_DAYS[value] ?? 0);
+		if (row.name === 'BP_API') {
+			// Reopened to reading, a closed API takes nothing away.
+			if (value === 'on' || rows.BP_API.value === 'off') return [];
+			const [what, tokens] =
+				value === 'off'
+					? [m.admin_settings_outcome_tokens(), losses.BP_API.off]
+					: [m.admin_settings_outcome_tokens_read(), losses.BP_API.read_only];
+			return tokens > 0 ? [{ what, becomes: count(String(tokens)) }] : [];
+		}
+		if (row.name === 'BP_API_TOKEN_MAX_DAYS') {
+			const ended = losses.BP_API_TOKEN_MAX_DAYS[value] ?? 0;
 			return ended > 0
 				? [{ what: m.admin_settings_outcome_tokens(), becomes: count(String(ended)) }]
 				: [];
@@ -340,7 +368,9 @@
 	function options(row: Row) {
 		const { fallback } = rows[row.name];
 		const offered = INSTANCE_SETTINGS[row.name] as readonly string[];
+		const { most = Infinity } = rows[row.name];
 		const fits = (value: string) => {
+			if (Number(value) > most) return false;
 			// A session cannot sit unused for longer than it lasts.
 			if (row.name === 'BP_SESSION_IDLE_TIMEOUT_HOURS')
 				return Number(value) <= Number(shown('SESSION_TTL_DAYS')) * 24;
@@ -466,7 +496,7 @@
 {/snippet}
 
 {#snippet setting(row: Row, group: string)}
-	{@const { fixed, noServer } = rows[row.name]}
+	{@const { fixed, capped, noServer } = rows[row.name]}
 	<SettingRow
 		id={fixed || noServer ? undefined : `setting-${row.name}`}
 		label={row.label}
@@ -490,7 +520,11 @@
 						<Icon name="lock" class="h-3.5 w-3.5" />{m.admin_settings_locked()}
 					</span>
 					<span class="-mr-3">
-						<InfoTip text={m.admin_settings_locked_info({ name: row.name })} />
+						<InfoTip
+							text={capped
+								? m.admin_settings_capped_info()
+								: m.admin_settings_locked_info({ name: row.name })}
+						/>
 					</span>
 				{/if}
 			</span>
@@ -504,6 +538,14 @@
 						checked={shown(row.name) === on}
 						ariaLabel={row.label}
 						onchange={(next) => change(row, group, next ? on : off)}
+					/>
+				{:else if row.currency}
+					<CurrencyPicker
+						id="setting-{row.name}"
+						class="w-36 sm:w-48"
+						value={shown(row.name)}
+						ariaLabel={row.label}
+						onValueChange={(value) => change(row, group, value)}
 					/>
 				{:else}
 					<Select

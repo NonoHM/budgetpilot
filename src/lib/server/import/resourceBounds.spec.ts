@@ -1,12 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	CSV_RESOURCE_CEILING_MULTIPLE,
 	resolveCsvColumnResourceCeiling,
 	resolveCsvCellResourceCeiling,
-	exceedsCsvResourceCeiling
+	exceedsCsvProductLimit,
+	exceedsCsvResourceCeiling,
+	importFileMaxBytes,
+	resolveImportMaxRows
 } from './resourceBounds';
 import { CSV_DEFAULT_MAX_COLUMNS, CSV_MAX_COLUMNS_CEILING } from './columnBounds';
-import { CSV_MAX_ROWS } from './csv';
+import { SETTINGS } from '../env/settings';
+
+const CSV_MAX_ROWS = SETTINGS.BP_IMPORT_MAX_ROWS.default;
+afterEach(() => vi.unstubAllEnvs());
 
 /**
  * THE ORDERING INVARIANT.
@@ -84,5 +90,35 @@ describe('exceedsCsvResourceCeiling', () => {
 		// The quadratic term is driven by columns, so columns are bounded on their own and not
 		// only through the product.
 		expect(exceedsCsvResourceCeiling({ columns: 60_000, rows: 4 })).toBe(true);
+	});
+});
+
+/** #1738: one setting for the rows, and the file size follows it. */
+describe('the rows of a statement, set by the operator', () => {
+	const largest = SETTINGS.BP_IMPORT_MAX_ROWS.max;
+
+	it('keeps 1,000 rows and 256,000 bytes when nothing is set', () => {
+		vi.stubEnv('BP_IMPORT_MAX_ROWS', undefined);
+		expect([resolveImportMaxRows(), importFileMaxBytes()]).toEqual([1_000, 256_000]);
+	});
+
+	it('moves the file size with the rows, so one never refuses what the other takes', () => {
+		vi.stubEnv('BP_IMPORT_MAX_ROWS', '100');
+		expect(importFileMaxBytes()).toBe(256_000);
+		vi.stubEnv('BP_IMPORT_MAX_ROWS', '5000');
+		expect(importFileMaxBytes()).toBe(1_280_000);
+		expect(exceedsCsvProductLimit({ columns: 4, rows: 5_000 })).toBe(false);
+		expect(exceedsCsvProductLimit({ columns: 4, rows: 5_001 })).toBe(true);
+	});
+
+	it('never lets the largest file cost more cells than 1,000 rows could, nor refuses a legal one', () => {
+		for (const columns of [CSV_DEFAULT_MAX_COLUMNS, CSV_MAX_COLUMNS_CEILING]) {
+			vi.stubEnv('CSV_MAX_COLUMNS', String(columns));
+			vi.stubEnv('BP_IMPORT_MAX_ROWS', undefined);
+			const today = resolveCsvCellResourceCeiling();
+			vi.stubEnv('BP_IMPORT_MAX_ROWS', String(largest));
+			expect(resolveCsvCellResourceCeiling()).toBe(today);
+			expect(exceedsCsvResourceCeiling({ columns, rows: largest })).toBe(false);
+		}
 	});
 });

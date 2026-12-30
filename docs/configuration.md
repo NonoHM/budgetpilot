@@ -279,6 +279,7 @@ An administrator can change these settings in **Administration** >
 | On the page                                                                               | Variable                                                                                                                                     |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Account creation, Invitation validity, Minimum password length                            | `REGISTRATION_MODE`, `INVITATION_TTL_HOURS`, `BP_PASSWORD_MIN_LENGTH`                                                                        |
+| Currency of a new member                                                                  | `BP_DEFAULT_CURRENCY`                                                                                                                        |
 | Two-factor authentication                                                                 | `BP_REQUIRE_TWO_FACTOR`                                                                                                                      |
 | Session length, Sign out when inactive                                                    | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                          |
 | Access confirmed for, Security history kept                                               | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                        |
@@ -286,6 +287,7 @@ An administrator can change these settings in **Administration** >
 | Browser, Email, ntfy, Gotify, Apprise                                                     | `BP_ALERT_BROWSER`, `BP_ALERT_MAIL`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                  |
 | Access by token, Longest and Shortest life of a token, Tokens per member, Changes per day | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`, `BP_API_WRITES_PER_DAY`                              |
 | API requests per minute, API requests at once                                             | `BP_API_RATE_LIMIT_PER_MINUTE`, `BP_API_CONCURRENT_REQUESTS`                                                                                 |
+| Transactions in a statement, Size of a backup to restore                                  | `BP_IMPORT_MAX_ROWS`, `BP_BACKUP_MAX_MB`                                                                                                     |
 | Size of a receipt, Room per member                                                        | `BP_RECEIPT_MAX_MB`, `BP_RECEIPTS_MEMBER_QUOTA_MB`                                                                                           |
 | Statement uploads, exports, columns, column mappings, days between transfer sides         | `IMPORT_RATE_LIMIT_MAX_ATTEMPTS`, `BP_EXPORTS_PER_15_MINUTES`, `CSV_MAX_COLUMNS`, `COLUMN_MAPPINGS_PER_USER`, `BP_TRANSFER_PAIR_WINDOW_DAYS` |
 
@@ -343,6 +345,36 @@ When an administrator opens account creation on the admin page and every
 account is later deleted, the first new account still needs the
 `BOOTSTRAP_TOKEN`: it becomes the administrator. Only `REGISTRATION_MODE=open`
 in `.env` lifts that.
+
+## Currency of a new member
+
+A new member counts in euros. To start them in another currency, choose it in
+**Administration** > **Settings**, or write its ISO 4217 code in `.env`, in
+capitals:
+
+```dotenv
+BP_DEFAULT_CURRENCY=CHF
+```
+
+It applies to the first account of the app too, so set it before you create that
+account.
+
+A bank account created from a statement that states no currency opens in the
+currency its member counts in. If the member already has an account for that
+format, the statement goes there, in the currency of that account.
+
+Two formats are read in euros although they state no currency. A Banque Populaire
+statement is always in euros. A CSV exported by BudgetPilot before version 1.5 is
+in euros too, unless it names one of the member's accounts or the member chooses
+one: it then takes the currency of that account.
+
+Members who already have an account keep their currency. Each member can change
+theirs in **Settings** > **Preferences**: see
+[currencies and exchange rates](./using/currencies.md). Restoring a backup made
+before version 1.5, which does not say the member's currency, puts a member still on the
+instance's currency back in euros.
+
+A code the app does not know stops it at startup.
 
 ## Passwords and sessions
 
@@ -765,15 +797,15 @@ token they create in **Settings**. See
 **There is nothing to set up.** Until a member creates a token, the API answers
 `401` to everything. Each setting below is optional:
 
-| Variable                       | Values      | Default | What it does                                                                                    |
-| ------------------------------ | ----------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `BP_API`                       | `on`, `off` | `on`    | `off` closes the API and removes **API access** from Settings. Tokens already made stop working |
-| `BP_API_TOKEN_MAX_DAYS`        | 1 to 3650   | `365`   | The longest a token works, counted from its creation                                            |
-| `BP_API_TOKEN_MIN_DAYS`        | 1 to 365    | `1`     | The shortest life a member can choose                                                           |
-| `BP_API_TOKENS_PER_MEMBER`     | 1 to 100    | `20`    | How many tokens a member can have at once                                                       |
-| `BP_API_RATE_LIMIT_PER_MINUTE` | 1 to 600    | `60`    | How many requests a member can make in a minute, all their tokens together                      |
-| `BP_API_CONCURRENT_REQUESTS`   | 1 to 20     | `3`     | How many of them can run at the same time                                                       |
-| `BP_API_WRITES_PER_DAY`        | 1 to 10000  | `200`   | How many changes a member's tokens can make in 24 hours, counted from the first, all together   |
+| Variable                       | Values                   | Default | What it does                                                                                                                    |
+| ------------------------------ | ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `BP_API`                       | `on`, `read_only`, `off` | `on`    | `read_only` refuses every change. `off` closes the API, removes **API access** from Settings, and stops the tokens already made |
+| `BP_API_TOKEN_MAX_DAYS`        | 1 to 3650                | `365`   | The longest a token works, counted from its creation                                                                            |
+| `BP_API_TOKEN_MIN_DAYS`        | 1 to 365                 | `1`     | The shortest life a member can choose                                                                                           |
+| `BP_API_TOKENS_PER_MEMBER`     | 1 to 100                 | `20`    | How many tokens a member can have at once                                                                                       |
+| `BP_API_RATE_LIMIT_PER_MINUTE` | 1 to 600                 | `60`    | How many requests a member can make in a minute, all their tokens together                                                      |
+| `BP_API_CONCURRENT_REQUESTS`   | 1 to 20                  | `3`     | How many of them can run at the same time                                                                                       |
+| `BP_API_WRITES_PER_DAY`        | 1 to 10000               | `200`   | How many changes a member's tokens can make in 24 hours, counted from the first, all together                                   |
 
 An administrator can change them [on the admin page](#settings-on-the-admin-page).
 To fix one, add it to `.env`, then run `docker compose up -d`. For example, for
@@ -785,6 +817,12 @@ BP_API_TOKEN_MAX_DAYS=90
 
 ### Shortening or closing
 
+- **`BP_API=read_only` keeps the API for reading.** Every request that would
+  change an account answers `403`, whatever its token allows, and a new token
+  offers reading alone. The tokens are kept: with the API back to `on`, they can
+  make changes again. Versions before 1.7 do not know this value: `.env` stops
+  them at startup, and one saved on the admin page is ignored, so the API is
+  back to `on`.
 - **A shorter longest life applies at once, to every token.** One already older
   than the new value stops working, and its member sees it as expired. A token
   created a week ago for a year ends 90 days after its creation.
@@ -812,6 +850,22 @@ does a shortest life above the longest.
 
 ## Backup size
 
+`BP_BACKUP_MAX_MB` is the largest backup a member can restore, receipts aside.
+It is **optional**: leave it out and you get 20, which holds about 40,000
+transactions. If a member's own backup is refused as too large, raise it here or
+in **Administration** > **Settings**.
+
+**40 is a hard ceiling and a higher value stops the app at startup.** A backup
+of 40 MB, about 80,000 transactions, takes about 30 seconds and up to 2 GB of
+memory to restore. Two restores at the same time take twice that memory, so
+check what the server has free before you raise the limit. On SQLite, nobody else
+is answered while a restore runs.
+
+The app also needs `BODY_SIZE_LIMIT` to let the file through. The image and the
+Compose files leave room for 40 MB. If yours is lower, it decides, and the admin
+page offers no size above it. A reverse proxy can have a limit of its own, such
+as `client_max_body_size` in nginx, which is 1 MB unless you change it.
+
 `BACKUP_MAX_JSON_NODES` is **optional**: leave it out and you get 2,000,000,
 which is the measured default. It bounds how many separate entries a backup
 file may contain, checked before the file is opened.
@@ -824,7 +878,8 @@ reject it as not-a-backup only runs after that memory has been spent. So the
 app counts the entries first, which takes 28 ms, and refuses before opening.
 
 2,000,000 is a little over twice the most this app can itself put in a
-backup, which is 888,888 entries at the 20 MB limit. That headroom is the
+backup, which is 888,888 entries at the 20 MB limit. It also covers a backup of
+40 MB, which holds at most 1,777,777. That headroom is the
 point: **the app must always be able to restore a file it produced.** Set it
 lower and you risk your own backups being refused, with a message saying the
 file is too complex rather than that a limit was lowered. The startup log
@@ -840,7 +895,7 @@ your own configuration says should not apply.
 One thing it does not cover, said plainly rather than left to be discovered:
 a backup that is one enormous piece of text rather than many entries has one
 entry, so this limit is silent about it. That case is cheap (20 MB of text
-costs 20 MB) and `BODY_SIZE_LIMIT` is what bounds it. The two work together:
+costs 20 MB) and `BP_BACKUP_MAX_MB` is what bounds it. The two work together:
 one bounds size, the other bounds structure.
 
 ## Logging
@@ -1106,8 +1161,7 @@ BP_RECEIPTS_DIR=/data/receipts
 ```
 
 `BP_RECEIPT_MAX_MB` is the largest file a member can attach. 20 is a hard
-ceiling, because `BODY_SIZE_LIMIT` refuses a larger request before the app sees
-it. Lowering the limit never loses a receipt already stored: a restored backup
+ceiling, because a backup brings back no larger one. Lowering the limit never loses a receipt already stored: a restored backup
 brings back files up to 20 MB.
 
 `BP_RECEIPTS_MEMBER_QUOTA_MB` is the room all the receipts of one member may
@@ -1151,27 +1205,42 @@ date range does not change. See
 The rest of this section is why that works, and what to change if it is a
 backup rather than a statement that was refused.
 
+To accept longer statements instead, raise `BP_IMPORT_MAX_ROWS`, here or in
+**Administration** > **Settings**.
+
 ```dotenv
-BODY_SIZE_LIMIT=21000000
+BODY_SIZE_LIMIT=41000000
+BP_IMPORT_MAX_ROWS=1000             # optional, 5000 maximum
+BP_BACKUP_MAX_MB=20                 # optional, 40 maximum
 IMPORT_XLSX_MAX_UNCOMPRESSED_MB=8   # optional, 32 maximum
 BACKUP_MAX_JSON_NODES=2000000       # optional, 4000000 maximum
 CSV_MAX_COLUMNS=512                 # optional, 4096 maximum
 COLUMN_MAPPINGS_PER_USER=50         # optional, 500 maximum
 ```
 
-| What you are uploading    | What limits it                                              | Can you change it |
-| ------------------------- | ----------------------------------------------------------- | ----------------- |
-| A bank statement, `.csv`  | 256 KB, and a limit on how many columns it declares         | the second one    |
-| A bank statement, `.xlsx` | 256 KB as sent, and a second limit on the sheet once opened | the second one    |
-| A backup, to restore      | 20 MB, and a second limit on how many entries it holds      | the second one    |
-| A receipt                 | 10 MB, and [a limit per member](#receipts)                  | both              |
+| What you are uploading    | What limits it                                                             | Can you change it                 |
+| ------------------------- | -------------------------------------------------------------------------- | --------------------------------- |
+| A bank statement, `.csv`  | 1,000 transactions and 256 KB, and a limit on how many columns it declares | all three, the first two together |
+| A bank statement, `.xlsx` | the same as sent, and one more limit on the sheet once opened              | yes                               |
+| A backup, to restore      | 20 MB, and a second limit on how many entries it holds                     | both                              |
+| A receipt                 | 10 MB, and [a limit per member](#receipts)                                 | both                              |
 
-The `.xlsx` row has two limits because a spreadsheet file is a compressed
+The `.xlsx` row has one more limit because a spreadsheet file is a compressed
 archive: a small file can hold a very large sheet, so the app also checks how
-big the sheet is once opened. That second one is
+big the sheet is once opened. That one is
 `IMPORT_XLSX_MAX_UNCOMPRESSED_MB` below.
 
-The 256 KB statement limit is not configurable today.
+`BP_IMPORT_MAX_ROWS` sets how many transactions a statement can hold, and its
+size follows: 256 bytes for each, and never less than 256 KB. At 5,000, a
+statement can weigh 1.28 MB.
+
+**5,000 is a hard ceiling and a higher value stops the app at startup.**
+Importing 5,000 transactions takes 12 to 21 seconds, depending on the database,
+against about 2 for 1,000 on SQLite. The other pages keep answering meanwhile, but the
+member waits, and many reverse proxies give up after 60 seconds. Each upload
+also costs more, so if you open the instance to people you don't know, lower
+[the number of uploads](#how-many-uploads-one-account-may-make) when you raise
+this.
 
 The backup row has two limits for a related reason: a 20 MB file can hold a
 few thousand entries or several million, and it is the number of entries
@@ -1180,20 +1249,24 @@ second one is `BACKUP_MAX_JSON_NODES` below.
 
 `BODY_SIZE_LIMIT` is not in the table because it is not about any one of
 these: it caps every HTTP request, and it exists so the largest of the above
-fits through. **Lowering it below 20 MB breaks restoring a large backup**,
-which is the one refusal that costs you your data recovery rather than an
-import you can retry. Set below `BP_RECEIPT_MAX_MB`, it also refuses the largest
+fits through, a backup of 40 MB with 1 MB for the rest of the form. **Lowering
+it also lowers the largest backup a member can restore**, whatever
+`BP_BACKUP_MAX_MB` says. Up to version 1.6 the Compose files wrote `21000000`.
+The app reads that value as `41000000`, so there is nothing to change when you
+update. Set below `BP_RECEIPT_MAX_MB`, it also refuses the largest
 receipts, without saying why. Raising it does not raise any of the limits in the
 table.
 
-It applies only to signed-in requests. Before sign-in, the app refuses any
+It applies only to signed-in requests. The app also refuses, before reading it,
+any signed-in request larger than a backup may be, or than 20 MB if that is
+more, with 1 MB of room for the form. Before sign-in, the app refuses any
 request body over 16,384 bytes, whatever this is set to, so a visitor without
 an account can't make the server read a large upload ([#1434](https://github.com/NonoHM/budgetpilot/issues/1434)).
 
 `IMPORT_XLSX_MAX_UNCOMPRESSED_MB` is **optional**: leave it out entirely and
 you get 8, which is the measured default. It is not one of
 [the three secrets](#the-three-secrets), and unlike those, its absence never
-stops the app. It is the second of the two limits on an `.xlsx`: the one on
+stops the app. It is the last of the limits on an `.xlsx`: the one on
 the sheet once opened, rather than on the file as sent.
 
 8 MB is roughly two and a half times the largest workbook a spreadsheet

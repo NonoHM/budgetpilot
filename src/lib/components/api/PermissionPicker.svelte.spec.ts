@@ -51,6 +51,22 @@ describe('PermissionPicker.svelte', () => {
 		]);
 	});
 
+	it('offers only what can be read while the instance takes no change (#1738)', async () => {
+		await render(PermissionPicker, { scopes: [], readOnly: true });
+		await userEvent.click(family('transactions'));
+		const choice = (name: string) => page.getByRole('combobox', { name, exact: true });
+		await choice(m.api_scope_transactions()).click();
+		await expect.element(page.getByRole('listbox')).toBeVisible();
+		const labels = page
+			.getByRole('option')
+			.elements()
+			.map((option) => option.textContent?.trim());
+		expect(labels).toEqual([m.api_scope_none(), m.api_level_read()]);
+		// A subject that can only be changed has nothing left to offer.
+		expect(accessLevelsOf('categories')).not.toContain('read');
+		expect(choice(m.api_scope_categories()).elements()).toEqual([]);
+	});
+
 	it('offers every permission there is, and no level that stands for none', async () => {
 		await render(PermissionPicker, { scopes: [] });
 		for (const name of Object.keys(API_SUBJECT_FAMILIES) as ApiFamily[]) {

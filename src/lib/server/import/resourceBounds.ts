@@ -1,3 +1,5 @@
+import { readIntegerSetting } from '$lib/server/env/readSetting';
+import { SETTINGS } from '$lib/server/env/settings';
 import { resolveCsvMaxColumns } from './columnBounds';
 
 /**
@@ -5,7 +7,7 @@ import { resolveCsvMaxColumns } from './columnBounds';
  *
  * ## Two rules, not one rule with two sentences
  *
- * `resolveCsvMaxColumns()` and `CSV_MAX_ROWS` are a PRODUCT limit: user-facing, actionable, and
+ * `resolveCsvMaxColumns()` and `resolveImportMaxRows()` are a PRODUCT limit: user-facing, actionable, and
  * rendered through the message catalogue as « CSV limited to {max} rows ». A user meets it, and
  * can do something about it.
  *
@@ -38,7 +40,18 @@ import { resolveCsvMaxColumns } from './columnBounds';
  * the ceiling is derived from it and the two are only correct in relation to each other. One module
  * owns both numbers and the order between them.
  */
-export const CSV_MAX_ROWS = 1_000;
+export const resolveImportMaxRows = (): number => readIntegerSetting('BP_IMPORT_MAX_ROWS');
+
+const BYTES_PER_ROW = 256;
+
+/**
+ * The size of a statement, and the only declaration of it: every door reads it here. It follows the
+ * rows rather than being a setting of its own (#1738), so a file is never let in by one of the two
+ * and refused by the other. 256,000 bytes for 1,000 rows, as it always was, and never less: a short
+ * statement may carry long lines.
+ */
+export const importFileMaxBytes = (): number =>
+	Math.max(resolveImportMaxRows(), SETTINGS.BP_IMPORT_MAX_ROWS.default) * BYTES_PER_ROW;
 
 export const CSV_RESOURCE_CEILING_MULTIPLE = 10;
 
@@ -47,9 +60,15 @@ export function resolveCsvColumnResourceCeiling(): number {
 	return resolveCsvMaxColumns() * CSV_RESOURCE_CEILING_MULTIPLE;
 }
 
-/** An order of magnitude above the largest cell count the product limits allow. */
+/**
+ * An order of magnitude above a full file at the default number of rows, whatever number is set: it
+ * is what the server is made to hold, so more rows (#1738) must not raise it. Still twice the
+ * largest legal file, at 5,000 rows.
+ */
 export function resolveCsvCellResourceCeiling(): number {
-	return resolveCsvMaxColumns() * CSV_MAX_ROWS * CSV_RESOURCE_CEILING_MULTIPLE;
+	return (
+		resolveCsvMaxColumns() * SETTINGS.BP_IMPORT_MAX_ROWS.default * CSV_RESOURCE_CEILING_MULTIPLE
+	);
 }
 
 /**
@@ -88,5 +107,5 @@ export function exceedsSheetArea({ columns, rows }: { columns: number; rows: num
  * it had no product limit at all.
  */
 export function exceedsCsvProductLimit(dimensions: { columns: number; rows: number }): boolean {
-	return dimensions.columns > resolveCsvMaxColumns() || dimensions.rows > CSV_MAX_ROWS;
+	return dimensions.columns > resolveCsvMaxColumns() || dimensions.rows > resolveImportMaxRows();
 }

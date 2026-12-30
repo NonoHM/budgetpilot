@@ -33,6 +33,9 @@ import type { RegistrationFailure } from '$lib/server/logging/events';
 import { ensureDefaultCategoriesSeeded } from '$lib/server/categories/defaults';
 import { ensureDefaultRulesSeeded } from '$lib/server/categorization/defaultRules';
 import { prisma } from '$lib/server/db';
+import { ANCHOR_CURRENCY } from '$lib/domain/exchangeRate';
+import { newMemberCurrency } from '$lib/server/money/newMemberCurrency';
+import { requestReferenceRefresh } from '$lib/server/money/referenceRates';
 import type { PageServerLoad } from './$types';
 import { logAdminAction, logRoleRefused } from '$lib/server/logging/authz';
 
@@ -228,6 +231,8 @@ export const actions: Actions = {
 
 		await ensureDefaultCategoriesSeeded(user.id);
 		await ensureDefaultRulesSeeded(user.id);
+		// So the first screens have their rates, rather than after the next six hours.
+		if (newMemberCurrency() !== ANCHOR_CURRENCY) void requestReferenceRefresh();
 
 		if (!byAdmin) {
 			logAccountCreated(
@@ -276,7 +281,8 @@ async function createUser(input: {
 					data: {
 						email: input.email,
 						passwordHash: input.passwordHash,
-						role: currentCount === 0 ? 'ADMIN' : 'USER'
+						role: currentCount === 0 ? 'ADMIN' : 'USER',
+						baseCurrency: newMemberCurrency()
 					},
 					select: {
 						id: true
@@ -296,7 +302,7 @@ async function createUserFromInvitation(
 ): Promise<{ id: string }> {
 	return prisma.$transaction(async (tx) => {
 		const user = await tx.user.create({
-			data: { email, passwordHash, role: 'USER' },
+			data: { email, passwordHash, role: 'USER', baseCurrency: newMemberCurrency() },
 			select: { id: true }
 		});
 		const consumed = await tx.invitation.updateMany({
@@ -313,20 +319,41 @@ async function createUserFromInvitation(
 	});
 }
 
+/**
+ * SQLite creates this account on every new database, so it is the first one of most installs, and
+ * takes the currency of a new member (#1738). One holding data from before accounts keeps its euros.
+ */
 async function claimBackfillUser(email: string, passwordHash: string): Promise<{ id: string }> {
-	const result = await prisma.user.updateMany({
-		where: {
-			id: BACKFILL_USER_ID,
-			email: BACKFILL_USER_EMAIL,
-			passwordHash: 'BACKFILL_LOGIN_DISABLED'
-		},
-		data: {
-			email,
-			passwordHash,
-			role: 'ADMIN'
+	const nothing = { none: {} };
+	const count = await prisma.$transaction(async (tx) => {
+		const claimed = await tx.user.updateMany({
+			where: {
+				id: BACKFILL_USER_ID,
+				email: BACKFILL_USER_EMAIL,
+				passwordHash: 'BACKFILL_LOGIN_DISABLED'
+			},
+			data: {
+				email,
+				passwordHash,
+				role: 'ADMIN'
+			}
+		});
+		if (claimed.count === 1) {
+			await tx.user.updateMany({
+				where: {
+					id: BACKFILL_USER_ID,
+					accounts: nothing,
+					transactions: nothing,
+					monthlyBudgets: nothing,
+					netWorthAccounts: nothing,
+					savingsGoals: nothing
+				},
+				data: { baseCurrency: newMemberCurrency() }
+			});
 		}
+		return claimed.count;
 	});
-	if (result.count !== 1) throw new Error('BACKFILL_CLAIM_FAILED');
+	if (count !== 1) throw new Error('BACKFILL_CLAIM_FAILED');
 	return { id: BACKFILL_USER_ID };
 }
 
