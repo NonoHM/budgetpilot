@@ -69,6 +69,23 @@ export async function currentAlerts(
 	return groups.flat();
 }
 
+/**
+ * The alerts the dashboard's to-do list shows too (#1880). A bank access is listed whatever the
+ * member chose to be alerted of: until it is renewed no new transaction arrives. A low balance needs
+ * the amount chosen in the alert settings, since nothing else says what low is.
+ */
+export async function readTodoAlerts(
+	userId: string,
+	now: Date
+): Promise<(ConsentAlert | BalanceAlert)[]> {
+	const { lowBalanceCents, denomination } = await readAlertSettings(userId);
+	const groups = await Promise.all([
+		consentAlerts(userId, now),
+		lowBalanceCents === null ? [] : balanceAlerts(userId, lowBalanceCents, denomination, now)
+	]);
+	return groups.flat();
+}
+
 async function consentAlerts(userId: string, now: Date): Promise<ConsentAlert[]> {
 	// With bank sync off the renewal the alert asks for cannot be done here.
 	if (!isBankSyncEnabled(env)) return [];

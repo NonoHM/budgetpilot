@@ -10,7 +10,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import DashboardInsights from '$lib/components/DashboardInsights.svelte';
+	import TodoList from '$lib/components/TodoList.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
@@ -383,7 +383,10 @@
 			<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-2" />
 		{/if}
 
-		<DashboardInsights insights={data.insights} />
+		<!-- « Nothing to do » is only said of an account that holds something. -->
+		{#if data.todos.length > 0 || showDashboardBody || hasAccountHistory}
+			<TodoList todos={data.todos} todayIso={data.todayIso} />
+		{/if}
 
 		{#if !showDashboardBody}
 			{#snippet emptyIcon()}

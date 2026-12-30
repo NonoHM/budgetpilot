@@ -710,9 +710,9 @@ const GROUPS = {
 		{
 			file: 'dashboard/insights-desktop.png',
 			url: '/',
-			// No longer a collapsible panel: the dashboard draws its alerts as a « To review » band
-			// under the figures, always open, and the heading walk frames the band with its cards.
-			clipAround: 'To review',
+			// No longer a collapsible panel: the dashboard draws a « To do » list
+			// under the figures, and the heading walk frames it with its lines.
+			clipAround: 'To do',
 			clipMinHeight: 200
 		},
 		{

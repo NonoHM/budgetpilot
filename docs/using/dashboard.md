@@ -4,10 +4,10 @@ The first screen after you sign in. It answers three questions about one
 period of time: what came in, what went out, and what is still coming. It
 also lists what needs your attention this month.
 
-![The dashboard, showing income, expenses and period balance across the top, the To review list under them, recent transactions on the left, and budget tracking, savings goals, upcoming bills and a cash-flow forecast down the right](../screenshots/dashboard/overview-desktop.png)
+![The dashboard, showing income, expenses and period balance across the top, the To do list under them, recent transactions on the left, and budget tracking, savings goals, upcoming bills and a cash-flow forecast down the right](../screenshots/dashboard/overview-desktop.png)
 
 The period selector at the top right sets what most of the screen covers.
-**To review** always covers the current month, and the two cards about the
+**To do** always covers the current month, and the two cards about the
 future do not follow the period at all. Both exceptions are explained below.
 
 On a computer, the column on the left leads to every other page. It
@@ -65,33 +65,33 @@ supermarket trip split between Groceries and Shopping adds 80.00 € to
 Expenses and contributes to two different categories. See
 [splitting a transaction](./split-transactions.md).
 
-## Act on what needs review
+## Do what is waiting
 
-**To review** sits under the three figures and is open when you arrive. It
-covers the current month, whatever period you chose, and it appears only
-when it has something to show.
+**To do** sits under the three figures. Each line says what it is about,
+its state, and the action that settles it. Select a line to go where you can
+act. The most urgent lines come first, and **See all** shows the rest.
 
-![The To review list: a red Dining out alert reading "Over by €35.50" and an amber Transport alert reading "€11.90 remaining", each listing its largest expenses, and below them a line reading "Dining out up 189% vs your last 3 months (€115.50 vs a typical €40.00)"](../screenshots/dashboard/insights-desktop.png)
+![The To do list: a bank whose access ended with the action Renew, an account with a low balance with the action View account, and a Dining out budget over by €35.50 with the action View expenses](../screenshots/dashboard/insights-desktop.png)
 
-It can hold four kinds of line:
+It can hold these lines:
 
-- **A budget alert**, when a category is over its limit or heading that way.
-  It states how much is left and how many days remain in the month. A
-  category that is close but not over also gets the daily pace that keeps it
-  under.
+- **A bank access** that ended, or that ends within seven days. Until you
+  renew it, no new transaction arrives from that bank.
+- **A low balance**, when a checking account is under the amount you chose in
+  [the alert settings](./alerts.md). Without an amount, this line never
+  shows.
+- **A budget**, when a category is over its limit or close to it. The line
+  opens this month's expenses in that category.
 - **A changed recurring charge**, when a bill or subscription charged a new
   amount this month.
 - **Unusual spending**, when one category is much higher than in a typical
-  month of the last three. This month's figure and the typical one are
-  beside it, so you can judge whether it is a real change or one large
-  purchase.
+  month of the last three. A category already listed for its budget is not
+  listed twice.
 - **Transactions to classify**, the number of transactions that still have
   no category.
 
-**View category** on a budget alert, or any of the other lines, opens the
-transactions list already filtered to what the line is about. That is where
-you can act on it. When more categories are over budget than the list
-shows, **See all** opens **Budgets**.
+The list covers the current month, whatever period you chose. When nothing
+is waiting, it says **Nothing to do**.
 
 ## See where the money really went
 
@@ -133,7 +133,7 @@ holds a month of bills. If the two totals disagree, that is why.
 
 The same cards, stacked, with the navigation at the bottom of the screen.
 
-![The dashboard on a phone: title, period selector, Add and Import buttons, the three figures in one card, and the start of the To review list](../screenshots/dashboard/overview-mobile.png)
+![The dashboard on a phone: title, period selector, Add and Import buttons, the three figures in one card, and the start of the To do list](../screenshots/dashboard/overview-mobile.png)
 
 **Recent transactions** is shorter here: five rows rather than the ten a
 computer shows. **View all** opens the full list.
