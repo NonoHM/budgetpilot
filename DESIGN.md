@@ -352,8 +352,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
   `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary
-  that opens its own page. An action on everything found goes beside the count. An action on one row comes
-  back to the same search and the same page (`actionHere`). First use beside a table: `/admin` (#1878).
+  that opens its own page: three rows (owner 2026-12-30), the last ones, then « See all (2,000) » across the foot of the card,
+  there only when rows are left out (typed exchange rates, #1910). An action on everything found goes beside the count. An
+  action on one row comes back to the same search and the same page (`actionHere`). First use beside a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the

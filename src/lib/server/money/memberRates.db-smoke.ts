@@ -1,8 +1,14 @@
 import { env } from '$env/dynamic/private';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { MAX_MEMBER_RATES } from '$lib/domain/exchangeRate';
-import { exchangeRatesScreen, removeMemberRate, setMemberRate } from './memberRates';
+import {
+	exchangeRatesScreen,
+	removeMemberRate,
+	setMemberRate,
+	TYPED_RATES_SHOWN,
+	typedRatesPage
+} from './memberRates';
 
 /** #1452: the rates a member types, scoped to that member on every read and write. */
 
@@ -127,7 +133,7 @@ describe('#1452: removeMemberRate', () => {
 			where: { userId: alice },
 			select: { id: true }
 		});
-		expect(await removeMemberRate(bob, own.id)).toBe('not-found');
+		expect(await removeMemberRate(bob, own.id)).toBeNull();
 		expect(await prisma.memberRate.count({ where: { id: own.id } })).toBe(1);
 	});
 
@@ -136,7 +142,8 @@ describe('#1452: removeMemberRate', () => {
 			where: { userId: alice },
 			select: { id: true }
 		});
-		expect(await removeMemberRate(alice, own.id)).toBe('removed');
+		expect(await removeMemberRate(alice, own.id)).toMatchObject({ id: own.id });
+		expect(await removeMemberRate(alice, own.id)).toBeNull();
 		expect(await prisma.memberRate.count({ where: { id: own.id } })).toBe(0);
 	});
 });
@@ -159,15 +166,23 @@ describe('#1452: exchangeRatesScreen', () => {
 
 		const screen = await exchangeRatesScreen(bob, day('2026-11-27'));
 		expect(screen.currencies).toEqual([
-			{ currency: 'CHF', found: null, missing: expect.any(String), waitingSince: null },
+			{
+				currency: 'CHF',
+				found: null,
+				typedId: null,
+				missing: expect.any(String),
+				waitingSince: null
+			},
 			{
 				currency: 'GBP',
 				found: { rate: '0.85', date: day('2026-11-20'), source: 'member' },
+				typedId: expect.any(String),
 				missing: null,
 				waitingSince: null
 			}
 		]);
-		expect(screen.typed.map((r) => [r.currency, r.rate])).toEqual([['GBP', '0.85']]);
+		// Shown once: with the rates in force, not among the others too.
+		expect([screen.typed, screen.total]).toEqual([[], 1]);
 	});
 
 	// Contradiction pass on the code, finding 1: a budget kept in GBP after the base went back to
@@ -209,7 +224,13 @@ describe('#1452: exchangeRatesScreen', () => {
 		});
 		await prisma.user.delete({ where: { id: dave } });
 		expect(screen.currencies).toEqual([
-			{ currency: 'ISK', found: null, missing: 'not_published', waitingSince: null }
+			{
+				currency: 'ISK',
+				found: null,
+				typedId: null,
+				missing: 'not_published',
+				waitingSince: null
+			}
 		]);
 	});
 
@@ -265,7 +286,13 @@ describe('#1452: exchangeRatesScreen', () => {
 		const covered = await waitingSince(erin, '2001-03-20');
 		await prisma.user.delete({ where: { id: erin } });
 		expect(waiting.currencies).toEqual([
-			{ currency: 'GBP', found: null, missing: expect.any(String), waitingSince: day('2001-03-05') }
+			{
+				currency: 'GBP',
+				found: null,
+				typedId: null,
+				missing: expect.any(String),
+				waitingSince: day('2001-03-05')
+			}
 		]);
 		expect(covered).toBeNull();
 	});
@@ -314,5 +341,124 @@ describe('#1452: exchangeRatesScreen', () => {
 		await prisma.referenceRate.delete({
 			where: { date_currency: { date: day('2001-02-01'), currency: 'GBP' } }
 		});
+	});
+});
+
+// #1910: 2,000 typed rates made a page 109 screens high, and every one of them was read for it.
+describe('#1910: many typed rates', () => {
+	const STORED = 300;
+	const first = Date.UTC(2020, 0, 1);
+	const nth = (n: number) => new Date(first + n * 86_400_000);
+	const AFTER_ALL = nth(400);
+	let frank: string;
+
+	/** Rows of `MemberRate` handed to the application while `read` runs. */
+	async function rowsRead<T>(read: () => Promise<T>): Promise<{ answer: T; rows: number }> {
+		const many = vi.spyOn(prisma.memberRate, 'findMany');
+		const one = vi.spyOn(prisma.memberRate, 'findFirst');
+		try {
+			const answer = await read();
+			const lists = await Promise.all(many.mock.results.map((call) => call.value));
+			const singles = await Promise.all(one.mock.results.map((call) => call.value));
+			return { answer, rows: lists.flat().length + singles.filter(Boolean).length };
+		} finally {
+			many.mockRestore();
+			one.mockRestore();
+		}
+	}
+
+	beforeAll(async () => {
+		frank = await newMember('rates-frank');
+		const account = await prisma.account.create({
+			data: { userId: frank, name: 'Krona', nameKey: 'krona', currency: 'ISK', exponent: 0 },
+			select: { id: true }
+		});
+		const category = await prisma.category.create({
+			data: { userId: frank, name: 'Food', nameKey: 'food' },
+			select: { id: true }
+		});
+		await prisma.transaction.createMany({
+			data: [10, 200, 399].map((n) => ({
+				userId: frank,
+				accountId: account.id,
+				categoryId: category.id,
+				currency: 'ISK',
+				exponent: 0,
+				date: nth(n),
+				label: `WALK ${n}`,
+				amountCents: -100n,
+				type: 'expense' as const,
+				source: 'csv' as const
+			}))
+		});
+		// The later a rate's day, the earlier it was typed, but for the one in force.
+		await prisma.memberRate.createMany({
+			data: Array.from({ length: STORED }, (_, n) => ({
+				userId: frank,
+				currency: n % 3 === 0 ? 'XOF' : 'ISK',
+				date: nth(n),
+				rate: '150',
+				updatedAt: new Date(Date.UTC(2026, 0, 1) - n * 60_000)
+			}))
+		});
+	});
+	afterAll(async () => {
+		await prisma.user.delete({ where: { id: frank } });
+	});
+
+	it('counts the rows a read hands over', async () => {
+		const { rows } = await rowsRead(() =>
+			prisma.memberRate.findMany({ where: { userId: frank }, select: { id: true } })
+		);
+		expect(rows).toBe(STORED);
+	});
+
+	it('shows the last typed ones and the one in force, and reads no other', async () => {
+		const { answer, rows } = await rowsRead(() => exchangeRatesScreen(frank, AFTER_ALL));
+		const inForce = await prisma.memberRate.findFirstOrThrow({
+			where: { userId: frank, currency: 'ISK', date: nth(299) }
+		});
+		expect(answer.currencies).toEqual([
+			{
+				currency: 'ISK',
+				found: { rate: '150', date: nth(299), source: 'member' },
+				typedId: inForce.id,
+				missing: null,
+				waitingSince: null
+			}
+		]);
+		expect(answer.typed.map(({ date }) => date)).toEqual([0, 1, 2].map(nth));
+		expect(answer.total).toBe(STORED);
+		// The summary, the one in force, and at most one for each time the ECB's rates run out.
+		expect(rows).toBeLessThanOrEqual(TYPED_RATES_SHOWN + 2);
+	});
+
+	it('leaves the rate in force out of the last typed ones', async () => {
+		await setMemberRate(frank, { currency: 'ISK', date: '2020-10-26', rate: '151' }, AFTER_ALL);
+		expect(nth(299).toISOString().slice(0, 10)).toBe('2020-10-26');
+		const { typed } = await exchangeRatesScreen(frank, AFTER_ALL);
+		expect(typed.map(({ date }) => date)).toEqual([0, 1, 2].map(nth));
+	});
+
+	it('reads one page of them, the latest day first', async () => {
+		const { answer, rows } = await rowsRead(() => typedRatesPage(frank, null, '2'));
+		expect(rows).toBe(50);
+		expect(answer.paging).toMatchObject({ page: 2, totalPages: 6, total: STORED });
+		expect(answer.rates[0].date).toEqual(nth(249));
+		expect(answer.currencies).toEqual(['ISK', 'XOF']);
+	});
+
+	it('narrows them to one currency', async () => {
+		const { rates, paging, currencies } = await typedRatesPage(frank, 'XOF', null);
+		expect(paging.total).toBe(100);
+		expect(new Set(rates.map(({ currency }) => currency))).toEqual(new Set(['XOF']));
+		expect(currencies).toEqual(['ISK', 'XOF']);
+	});
+
+	it('shows another member nothing of them', async () => {
+		const other = await newMember('rates-gina');
+		const seen = await typedRatesPage(other, 'ISK', null);
+		await prisma.user.delete({ where: { id: other } });
+		expect(seen).toMatchObject({ rates: [], currencies: [], paging: { total: 0 } });
 	});
 });
