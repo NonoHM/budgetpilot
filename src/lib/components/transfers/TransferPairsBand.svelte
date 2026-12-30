@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import { focusNeighbour } from '$lib/focus';
 	import { rowLeave } from '$lib/motion';
 	import { enhance } from '$lib/forms/enhance';
@@ -68,6 +68,14 @@
 
 	let pending = $state<string | null>(null);
 
+	// A linked pair stays drawn until the fresher proposals are in: its button keeps working until
+	// then, and only after is there a neighbour to give the focus to.
+	let fresh: (() => void) | null = null;
+	$effect(() => {
+		if (!waiting) fresh?.();
+	});
+	onDestroy(() => fresh?.());
+
 	// Earliest to latest: the window is symmetric, so money can be dated in before it is dated out
 	// (passes 1189-code-1A N21, 1B N17). ISO days compare as strings.
 	function dates(pair: ProposedPair): string {
@@ -82,6 +90,8 @@
 			return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
 				const held = document.activeElement;
 				await update({ reset: false });
+				await tick();
+				if (waiting) await new Promise<void>((done) => (fresh = done));
 				pending = null;
 				await tick();
 				refocus(held);

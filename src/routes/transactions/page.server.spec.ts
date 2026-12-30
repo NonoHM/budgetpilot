@@ -2139,6 +2139,28 @@ describe('/transactions load — tags', () => {
 		expect(count).toHaveBeenCalledTimes(3);
 	});
 
+	// `lastResortErrors` stops the server on a rejection nobody handles, for every member.
+	it('answers a failed currency read as one error, under a search too', async () => {
+		const unhandled = vi.fn();
+		process.on('unhandledRejection', unhandled);
+		const { user, categoryRule } = db.prisma;
+		const down = new Error('database unreachable');
+		const currency = vi.mocked(user.findUnique).mockRejectedValue(down);
+		const slower = vi.mocked(categoryRule.findMany).mockImplementation(async () => {
+			await new Promise((done) => setTimeout(done, 20));
+			return [];
+		});
+		try {
+			await expect(runLoad('/transactions?q=carrefour')).rejects.toThrow(down);
+			await new Promise((done) => setTimeout(done, 20));
+			expect(unhandled).not.toHaveBeenCalled();
+		} finally {
+			process.off('unhandledRejection', unhandled);
+			currency.mockReset();
+			slower.mockReset();
+		}
+	});
+
 	it('offers the kind that fits under the cap, with its count, without a search', async () => {
 		const own = db.transactions.filter((row) => row.userId === 'user-a');
 		const sample = own.find((row) => row.type === 'expense')!;

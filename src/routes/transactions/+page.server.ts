@@ -306,6 +306,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 
 	// Same reason, and the longest read of the page on MariaDB (#1917).
 	const currencyRead = totalsCurrency(user.id);
+	currencyRead.catch(() => {});
 	const tallyRead =
 		scope.kind === 'sql'
 			? currencyRead.then((currency) => tallyTransactions(scope.where, currency))

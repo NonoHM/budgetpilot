@@ -4,6 +4,22 @@ import { render } from 'vitest-browser-svelte';
 import TransferProposals from './TransferProposals.svelte';
 import * as m from '$lib/paraglide/messages';
 
+/** What the page does once an action has answered; each test says how. */
+const applied = vi.hoisted(() => ({ update: async () => {} }));
+vi.mock('$lib/forms/enhance', () => ({
+	enhance: (
+		form: HTMLFormElement,
+		submitting: (input: {
+			formElement: HTMLFormElement;
+		}) => (result: { update: () => Promise<void> }) => Promise<void>
+	) => {
+		form.addEventListener('submit', (event) => {
+			event.preventDefault();
+			void submitting({ formElement: form })({ update: () => applied.update() });
+		});
+	}
+}));
+
 // #1917. Synthetic accounts and amounts.
 const pair = (toAccount: string) => ({
 	outId: `out-${toAccount}`,
@@ -116,5 +132,35 @@ describe('TransferProposals.svelte', () => {
 		await vi.waitFor(() => expect(asked).toHaveLength(1));
 		await new Promise((done) => setTimeout(done, 400));
 		expect(asked).toHaveLength(1);
+	});
+
+	it('gives the focus to the next pair once the linked one has left', async () => {
+		const asked = heldRequests();
+		const { rerender } = await render(TransferProposals, { ...props, proposals: null, visit: {} });
+		await vi.waitFor(() => expect(asked).toHaveLength(1));
+		asked[0].answer(answer('Livret', 'PEL'));
+		const link = page.getByRole('button', { name: /Livret/ });
+		await expect.element(link).toBeEnabled();
+		applied.update = async () => {
+			await rerender({ visit: {} });
+			// SvelteKit blurs what has the focus once it applies an action's result.
+			(document.activeElement as HTMLElement).blur();
+		};
+		await link.click();
+		await vi.waitFor(() => expect(asked).toHaveLength(2));
+		asked[1].answer(answer('PEL'));
+		await expect.element(page.getByRole('button', { name: /PEL/ })).toHaveFocus();
+	});
+
+	it('forgets a late answer once proposals come with the page', async () => {
+		const asked = heldRequests();
+		const { rerender } = await render(TransferProposals, { ...props, proposals: null, visit: {} });
+		await vi.waitFor(() => expect(asked).toHaveLength(1));
+		asked[0].answer(answer('Livret'));
+		await expect.element(route('Livret')).toBeVisible();
+		await rerender({ proposals: answer('PEL'), visit: {} });
+		await expect.element(route('PEL')).toBeVisible();
+		await rerender({ proposals: null, visit: {} });
+		await expect.element(route('Livret')).not.toBeInTheDocument();
 	});
 });

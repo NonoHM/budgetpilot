@@ -32,7 +32,10 @@
 
 	$effect(() => {
 		void visit;
-		if (proposals) return;
+		if (proposals) {
+			late = null;
+			return;
+		}
 		waiting = true;
 		const asking = new AbortController();
 		const timer = setTimeout(async () => {
