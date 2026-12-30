@@ -476,8 +476,23 @@ describe('/net-worth dismissSavingsGoalReachedBanner action', () => {
 			buildEvent({ id: 'goal-1' }) as never
 		)) as { success: boolean };
 
-		expect(savingsGoalsService.dismissReachedBanner).toHaveBeenCalledWith(testUser.id, 'goal-1');
+		expect(savingsGoalsService.dismissReachedBanner).toHaveBeenCalledWith(testUser.id, ['goal-1']);
 		expect(result.success).toBe(true);
+	});
+
+	it('passes every goal the banner counted', async () => {
+		savingsGoalsService.dismissReachedBanner.mockResolvedValue(undefined);
+		const event = buildEvent({ id: 'goal-1' });
+		const body = await event.request.formData();
+		body.append('id', 'goal-2');
+		event.request.formData = async () => body;
+
+		await actions.dismissSavingsGoalReachedBanner(event as never);
+
+		expect(savingsGoalsService.dismissReachedBanner).toHaveBeenCalledWith(testUser.id, [
+			'goal-1',
+			'goal-2'
+		]);
 	});
 
 	it('traduit une erreur du service en réponse fail() (ex: banner non dismissible avant reachedAt)', async () => {

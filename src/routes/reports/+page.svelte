@@ -24,6 +24,8 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import CashFlowForecastChart from '$lib/components/ui/CashFlowForecastChart.svelte';
 	import IncomeExpenseByMonthChart from '$lib/components/ui/IncomeExpenseByMonthChart.svelte';
@@ -33,7 +35,9 @@
 	import { formatPercent, labelledValue } from '$lib/domain/typography';
 	import { apportionPercentages } from '$lib/domain/apportion';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { FORECAST_DAYS, forecastDaysCookie, parseForecastDays } from '$lib/domain/lookAhead';
+	import ChartPeriods from '$lib/components/ui/ChartPeriods.svelte';
 	import { resolve } from '$app/paths';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -76,13 +80,24 @@
 	const report = $derived(data.report);
 	const period = $derived(data.period);
 	const cashFlowForecast = $derived(data.cashFlowForecast);
-	const forecastHorizonMonths = $derived(data.forecastHorizonMonths);
+
+	/** Kept by this browser, which the server reads before it projects. */
+	function chooseForecastDays(raw: string): void {
+		document.cookie = forecastDaysCookie(parseForecastDays(raw), location.protocol === 'https:');
+		void invalidateAll();
+	}
 	// "Included in the calculation" table: only the flows that actually feed the projection ledger
 	// right now (`feedsProjection`, computed server-side from `feedsCashFlowProjection`) — a
 	// low-confidence, merely-tentative, or gone-stale flow only ever appears in the Annexes'
 	// exhaustive table.
 	const includedForecastFlows = $derived(
-		cashFlowForecast.flows.filter((flow) => flow.feedsProjection)
+		cashFlowForecast.flows
+			.filter((flow) => flow.feedsProjection)
+			.sort((a, b) => Math.abs(b.averageAmountCents) - Math.abs(a.averageAmountCents))
+	);
+	let allFlows = $state(false);
+	const shownForecastFlows = $derived(
+		allFlows ? includedForecastFlows : includedForecastFlows.slice(0, SUMMARY_ROWS)
 	);
 
 	const hasData = $derived(report.transactionCount > 0);
@@ -874,10 +889,26 @@
 			<section aria-label={m.reports_forecast_heading()}>
 				<LeftOutNotice leftOut={data.leftOut} converted={data.converted} />
 				{#if cashFlowForecast.emptyState === null}
-					<div class="mt-3 {cardBase} p-5">
-						<h3 class="text-sm font-medium text-zinc-600">
-							{m.reports_forecast_chart_title({ months: forecastHorizonMonths })}
-						</h3>
+					<!-- On a phone the curve sits on the page, with no card to take width from it. -->
+					<div class="mt-3 lg:rounded-lg lg:border lg:border-zinc-200 lg:bg-white lg:p-5">
+						<div class="flex flex-wrap items-center justify-between gap-x-3 lg:-my-2">
+							<h3 class="text-sm font-medium text-zinc-600">{m.reports_forecast_chart_title()}</h3>
+							<!-- The last word ends on the curve's edge, its target past it. -->
+							<div class="-mx-2">
+								<ChartPeriods
+									label={m.reports_forecast_months_aria()}
+									options={FORECAST_DAYS.map((days) => ({
+										value: String(days),
+										label:
+											days === 30
+												? m.reports_forecast_months_one()
+												: m.reports_forecast_months_many({ count: days / 30 })
+									}))}
+									value={String(data.forecastDays)}
+									onchoose={chooseForecastDays}
+								/>
+							</div>
+						</div>
 						<div class="mt-3">
 							<CashFlowForecastChart
 								days={cashFlowForecast.days}
@@ -900,7 +931,7 @@
 							</div>
 						</div>
 						<div class="overflow-x-auto">
-							<table class="w-full min-w-[680px] text-sm">
+							<table id="forecast-flows" class="w-full min-w-[680px] text-sm">
 								<thead class={tableHead}>
 									<tr>
 										<th class="px-5 py-2 text-left">
@@ -921,7 +952,7 @@
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-zinc-100">
-									{#each includedForecastFlows as flow (flow.id)}
+									{#each shownForecastFlows as flow (flow.id)}
 										<tr>
 											<td class="px-5 py-3 font-medium text-zinc-700">{flow.label}</td>
 											<td class="px-5 py-3 text-zinc-500">{categoryDisplayName(flow.category)}</td>
@@ -946,6 +977,14 @@
 								</tbody>
 							</table>
 						</div>
+						{#if includedForecastFlows.length > SUMMARY_ROWS}
+							<SeeAll
+								foot
+								count={includedForecastFlows.length}
+								bind:all={allFlows}
+								controls="forecast-flows"
+							/>
+						{/if}
 					</div>
 
 					<!-- mobile -->
@@ -956,8 +995,8 @@
 							</h3>
 							<InfoTip text={m.reports_forecast_flows_intro()} />
 						</div>
-						<div class="mt-1 space-y-2.5">
-							{#each includedForecastFlows as flow (flow.id)}
+						<div id="forecast-flows-cards" class="mt-1 space-y-2.5">
+							{#each shownForecastFlows as flow (flow.id)}
 								<div class="{cardBase} p-4">
 									<div class="flex items-start justify-between gap-3">
 										<div class="min-w-0">
@@ -987,6 +1026,14 @@
 								</div>
 							{/each}
 						</div>
+						{#if includedForecastFlows.length > SUMMARY_ROWS}
+							<SeeAll
+								class="mt-1"
+								count={includedForecastFlows.length}
+								bind:all={allFlows}
+								controls="forecast-flows-cards"
+							/>
+						{/if}
 					</div>
 				{:else}
 					<!-- NO ACTION on either empty state, and that is the fix rather than an omission (#202).

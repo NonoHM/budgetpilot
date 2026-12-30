@@ -883,6 +883,14 @@ export async function restoreBackup(
 			});
 		}
 
+		if (payload.profile) {
+			const { firstName, lastName, birthDate } = payload.profile;
+			await tx.user.update({
+				where: { id: userId },
+				data: { firstName, lastName, birthDate: birthDate ? new Date(birthDate) : null }
+			});
+		}
+
 		// Absent from a file written before #1882: the layout stays as it was.
 		if (payload.dashboardLayout !== undefined) {
 			const layout = dashboardBlocks.read(payload.dashboardLayout);

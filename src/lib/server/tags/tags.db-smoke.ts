@@ -25,8 +25,8 @@ env.RATE_LIMIT_HASH_SECRET ??= 'f6'.repeat(32);
  * kind this project has learned to run rather than reason about. SQLite serializes writers, so it
  * would pass locally whether or not the claim holds on the engines that matter.
  *
- * Whether pruneOrphanTags also needs withConcurrentWriteRetry is answered BY this file, not
- * assumed in advance.
+ * pruneOrphanTags does need withConcurrentWriteRetry (#1829): beside the API's longer transactions,
+ * MariaDB dropped 214 of 1,600 prunes for a write conflict, and none reached the caller with it.
  *
  * See vitest.db.config.ts for how to run it.
  */

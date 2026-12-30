@@ -66,6 +66,39 @@ with no rate for its date goes last. The order stays while you filter, search,
 or turn pages. **Reset filters** brings back the newest first. The **To classify**
 list keeps its own order.
 
+## Choose and move the columns
+
+The columns can change on a computer or a wide tablet. On a phone, each
+transaction is a card and stays as it is.
+
+To choose the columns, follow these steps:
+
+1. Above the list, select **Columns**.
+2. Select a column to show it or to hide it. **Label** and **Amount** always show.
+   **Account**, **Nature**, and **Note** are hidden at first.
+3. To change the order, select the up or the down arrow beside a column.
+4. Press Escape, or select anywhere else, to close the menu.
+
+![The Columns menu open over the list: each column shown has a check and two arrows, and the hidden columns follow](../screenshots/transactions/columns-desktop.png)
+
+You can also drag the title of a column. A line shows where the column lands.
+To cancel, press Escape before you let go.
+
+To bring back the first columns and their order, open **Columns**, and then
+select **Restore columns**.
+
+This browser keeps your choice, so another computer can have its own. Good to know:
+
+- If you hide **Date**, the menu above the list still sorts by date.
+- With many columns, the table scrolls sideways.
+- **Not enough room** under the name of a column means that it is chosen but has no place on
+  this screen. Widen the window, or close the details.
+- While the details of a transaction are open beside the list, the columns you added
+  step aside: the details already hold what they say.
+- **Note** shows the start of [your own note](#write-a-note). What your bank wrote is in the
+  details, under **Bank details**.
+- The columns change neither the search nor the export.
+
 ## Show more transactions per page
 
 Under the list, open the menu that says **25 per page**, and then select 25, 50, or 100.
@@ -233,7 +266,8 @@ When you move money from one of your accounts to another, it shows up
 twice: once leaving the first account and once arriving in the second.
 When the app finds two such transactions with the same amount, a few days
 apart, it lists them at the top of the screen under **transfers between
-your accounts**.
+your accounts**. The three most recent are there. To see the others, select
+**See all**.
 
 If the two accounts use different currencies, the amounts need to match
 within 5% at that day's exchange rate, to allow for bank fees. The line
@@ -246,9 +280,10 @@ To link one pair, follow these steps:
 1. Check the two accounts, the dates and the amount on the line.
 2. Select **Link** on that line.
 
-To link every line at once, select **Link all**, which states how many
-lines it links. To take a link back
-right away, select **Undo** in the message that appears.
+To link several lines at once, select **See all**, then the button above the
+list. It links the lines of the page you're on, and says how many. When there
+are two or three transfers in all, **Link all** is under them. To take a link back right away, select **Undo** in the message
+that appears.
 
 A linked transaction shows **Linked to** and the other account in the
 list. To remove a link later, open either transaction and select

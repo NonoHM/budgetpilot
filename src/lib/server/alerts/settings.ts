@@ -1,3 +1,9 @@
+import {
+	DEFAULT_UNUSUAL_FROM_CENTS,
+	DEFAULT_UNUSUAL_PERCENT,
+	storedUnusualPercent,
+	type UnusualPercent
+} from '$lib/domain/alerts';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
@@ -12,7 +18,11 @@ export interface AlertSettings {
 	budgetLimit: boolean;
 	largeChargeCents: number | null;
 	lowBalanceCents: number | null;
-	/** The unit of both thresholds: see `AlertSettings.currency` in the schema. */
+	/** The dashboard's unusual spending line (#1739), never sent as an alert. Null: off. */
+	unusualPercent: UnusualPercent | null;
+	/** Null: `DEFAULT_UNUSUAL_FROM_CENTS`, in the base whatever the unit of the others. */
+	unusualFromCents: number | null;
+	/** The unit of every amount: see `AlertSettings.currency` in the schema. */
 	denomination: Denomination;
 }
 
@@ -22,7 +32,9 @@ const DEFAULT_ALERT_SETTINGS = {
 	weeklyDigest: true,
 	budgetLimit: false,
 	largeChargeCents: null,
-	lowBalanceCents: null
+	lowBalanceCents: null,
+	unusualPercent: DEFAULT_UNUSUAL_PERCENT,
+	unusualFromCents: null
 } as const;
 
 export async function readAlertSettings(
@@ -37,6 +49,8 @@ export async function readAlertSettings(
 			budgetLimit: true,
 			largeChargeCents: true,
 			lowBalanceCents: true,
+			unusualPercent: true,
+			unusualFromCents: true,
 			currency: true,
 			exponent: true
 		}
@@ -44,13 +58,16 @@ export async function readAlertSettings(
 	if (!row) return { ...DEFAULT_ALERT_SETTINGS, denomination: await totalsCurrency(userId, db) };
 	// Field by field: an extended-client row carries a symbol key the page's payload refuses.
 	const { consentExpiry, weeklyDigest, budgetLimit, largeChargeCents, lowBalanceCents } = row;
-	const typed = largeChargeCents !== null || lowBalanceCents !== null;
+	const { unusualPercent, unusualFromCents } = row;
+	const typed = largeChargeCents !== null || lowBalanceCents !== null || unusualFromCents !== null;
 	return {
 		consentExpiry,
 		weeklyDigest,
 		budgetLimit,
 		largeChargeCents,
 		lowBalanceCents,
+		unusualPercent: storedUnusualPercent(unusualPercent),
+		unusualFromCents,
 		denomination: typed
 			? { currency: row.currency, exponent: row.exponent }
 			: await totalsCurrency(userId, db)
@@ -64,13 +81,15 @@ export interface AlertSettingsInput {
 	budgetLimit: boolean;
 	largeCharge: string | null;
 	lowBalance: string | null;
+	/** Null: off. Left out: what is stored stays. `percent` is one of `UNUSUAL_PERCENTS`. */
+	unusual?: { percent: UnusualPercent; from: string } | null;
 	/** The currency the amounts were typed in, as the screen showed it. */
 	currency: string;
 	/** Off for the API, see `parseNetWorthBalanceCents`. */
 	allowThousandsSeparator?: boolean;
 }
 
-export type AlertThreshold = 'largeCharge' | 'lowBalance';
+export type AlertThreshold = 'largeCharge' | 'lowBalance' | 'unusualFrom';
 
 /**
  * Saves the choice and names the thresholds it could not read. Those keep what was stored, so one
@@ -96,33 +115,52 @@ export function checkAlertSettings(
 	const refused: AlertThreshold[] = [];
 	const threshold = (
 		name: AlertThreshold,
+		typed: string | null,
 		read: (typed: string) => number | null,
 		kept: number | null
 	): number | null => {
-		const typed = input[name];
 		if (typed === null) return null;
 		const cents = input.currency === denomination.currency ? read(typed) : null;
 		if (cents !== null) return cents;
 		refused.push(name);
 		return kept;
 	};
+	const positive = (typed: string) => {
+		const cents = parseManualAmountCents(typed, denomination);
+		return cents !== null && cents > 0 ? cents : null;
+	};
+	const unusual =
+		input.unusual === undefined
+			? { percent: stored.unusualPercent, fromCents: stored.unusualFromCents }
+			: {
+					percent: input.unusual?.percent ?? null,
+					fromCents: threshold(
+						'unusualFrom',
+						input.unusual?.from ?? null,
+						positive,
+						stored.unusualFromCents
+					)
+				};
 	const data = {
 		consentExpiry: input.consentExpiry,
 		weeklyDigest: input.weeklyDigest,
 		budgetLimit: input.budgetLimit,
 		largeChargeCents: threshold(
 			'largeCharge',
-			(typed) => {
-				const cents = parseManualAmountCents(typed, denomination);
-				return cents !== null && cents > 0 ? cents : null;
-			},
+			input.largeCharge,
+			positive,
 			stored.largeChargeCents
 		),
 		lowBalanceCents: threshold(
 			'lowBalance',
+			input.lowBalance,
 			(typed) => parseNetWorthBalanceCents(typed, denomination, input.allowThousandsSeparator),
 			stored.lowBalanceCents
 		),
+		unusualPercent: unusual.percent,
+		// The default is stored as no choice, or saving any alert would keep every amount in the base
+		// of the day.
+		unusualFromCents: unusual.fromCents === DEFAULT_UNUSUAL_FROM_CENTS ? null : unusual.fromCents,
 		currency: denomination.currency,
 		exponent: denomination.exponent
 	};

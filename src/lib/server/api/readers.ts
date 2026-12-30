@@ -9,7 +9,7 @@ import { isTagColorToken } from '$lib/domain/tags';
 import { STORABLE_YEARS } from '$lib/domain/transaction';
 import { readInbox } from '$lib/server/alerts/inbox';
 import { readAlertSettings } from '$lib/server/alerts/settings';
-import { consentState } from '$lib/domain/alerts';
+import { consentState, DEFAULT_UNUSUAL_FROM_CENTS } from '$lib/domain/alerts';
 import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
 import { IMPORTED_COUNT_SELECT, importedCountOf } from '$lib/server/import/importedCount';
 import { readLastStatement } from '$lib/server/accounts/reconciliation';
@@ -22,7 +22,8 @@ import { readBudgetMonth } from '$lib/server/budget/month';
 import { isRuleTargetLive, readCategoryNameKeys } from '$lib/server/categories/references';
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { exclusiveEndOf, parseDateRange } from '$lib/server/date-range';
-import { FORECAST_REPORTS_HORIZON_DAYS, loadCashFlowForecast } from '$lib/server/forecast';
+import { DEFAULT_FORECAST_DAYS } from '$lib/domain/lookAhead';
+import { loadCashFlowForecast } from '$lib/server/forecast';
 import { buildPeriodReport } from '$lib/server/reports/monthly';
 import {
 	countViewCoverage,
@@ -601,7 +602,7 @@ export async function readAlerts({ userId }: ApiCaller): Promise<ApiAnswer<'/api
 export async function readAlertChoices({
 	userId
 }: ApiCaller): Promise<ApiAnswer<'/api/v1/alerts/settings'>> {
-	const { largeChargeCents, lowBalanceCents, denomination, ...on } =
+	const { largeChargeCents, lowBalanceCents, unusualFromCents, denomination, ...on } =
 		await readAlertSettings(userId);
 	const threshold = (cents: number | null) =>
 		cents === null ? null : decimal(cents, denomination);
@@ -612,6 +613,10 @@ export async function readAlertChoices({
 			budgetLimit: on.budgetLimit,
 			largeCharge: threshold(largeChargeCents),
 			lowBalance: threshold(lowBalanceCents),
+			unusualSpending: on.unusualPercent && {
+				percent: on.unusualPercent,
+				from: decimal(unusualFromCents ?? DEFAULT_UNUSUAL_FROM_CENTS, denomination)
+			},
 			currency: denomination.currency
 		}
 	};
@@ -719,7 +724,7 @@ export async function readForecast({
 }: ApiCaller): Promise<ApiAnswer<'/api/v1/reports/forecast'>> {
 	const base = await totalsCurrency(userId);
 	const [{ ledger, hasBalanceAnchor }, coverage] = await Promise.all([
-		loadCashFlowForecast(userId, FORECAST_REPORTS_HORIZON_DAYS),
+		loadCashFlowForecast(userId, DEFAULT_FORECAST_DAYS),
 		countViewCoverage(userId, base, 'forecast', { period: [], monthly: [] })
 	]);
 	return {

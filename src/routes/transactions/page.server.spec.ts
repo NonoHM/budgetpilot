@@ -653,13 +653,17 @@ vi.mock('$lib/server/transactions/accountOptions', () => ({
 	])
 }));
 
+// Its own real-engine suite too: listNotes.db-smoke.ts.
+vi.mock('$lib/server/transactions/listNotes', () => ({
+	listNotes: vi.fn(async () => new Map([['transaction-3', 'Avec Marc']]))
+}));
+
 // #1189: the proposals are their own read, measured against a real engine in
 // transferPairs.db-smoke.ts. Kept out of this fake so `findMany.mock.calls.at(-1)` stays the list.
 vi.mock('$lib/server/transactions/transferPairs', () => ({
 	loadProposalsWithPage: vi.fn(async () => ({ pairs: [], total: 0, ambiguousCount: 0 })),
 	loadTransferPartner: vi.fn(async () => null),
-	confirmTransferPair: vi.fn(),
-	pairAllProposed: vi.fn(),
+	confirmTransferPairs: vi.fn(),
 	undoTransferPairs: vi.fn()
 }));
 
@@ -706,6 +710,7 @@ const testUser = { id: 'user-a', email: 'a@example.test', role: 'USER' as const 
 
 interface TestTransactionPageData {
 	hasNoTransactions: boolean;
+	columns: string[];
 	transactions: Array<{
 		id: string;
 		suggestion: { category: string; source: string } | null;
@@ -717,6 +722,7 @@ interface TestTransactionPageData {
 		type: string;
 		amountCents: number;
 		payee: string;
+		note: string | null;
 	}>;
 	uncategorizedCount: number;
 	selectedTransaction: {
@@ -2618,10 +2624,36 @@ describe('/transactions tells « none yet » from « none for this filter »', (
 	});
 });
 
-async function runLoad(path: string, user: typeof testUser = testUser) {
+describe('the columns of the list (#1879)', () => {
+	it('are the ones the browser keeps, and the usual ones for a cookie nobody wrote', async () => {
+		const columns = async (kept?: string) =>
+			(await runLoad('/transactions', testUser, kept ? { 'bp-columns-transactions': kept } : {}))
+				.columns;
+		const resting = ['date', 'label', 'category', 'tags', 'amount'];
+		expect(await columns()).toEqual(resting);
+		expect(await columns('<script>.__proto__')).toEqual(resting);
+		expect(await columns('amount.note.label')).toEqual(['amount', 'note', 'label']);
+	});
+
+	it('asks for the notes of the page shown, for its member, and puts each on its row', async () => {
+		const { listNotes } = await import('$lib/server/transactions/listNotes');
+		const { transactions } = await runLoad('/transactions');
+		const [userId, ids] = vi.mocked(listNotes).mock.lastCall!;
+		expect(userId).toBe(testUser.id);
+		expect(ids).toEqual(transactions.map((tx) => tx.id));
+		expect(transactions.find((tx) => tx.id === 'transaction-3')?.note).toBe('Avec Marc');
+		expect(transactions.filter((tx) => tx.note === null)).toHaveLength(transactions.length - 1);
+	});
+});
+
+async function runLoad(
+	path: string,
+	user: typeof testUser = testUser,
+	cookies: Record<string, string> = {}
+) {
 	return (await load({
 		locals: { user },
-		cookies: { get: () => undefined },
+		cookies: { get: (name: string) => cookies[name] },
 		url: new URL(path, 'http://localhost')
 	} as unknown as Parameters<typeof load>[0])) as TestTransactionPageData;
 }

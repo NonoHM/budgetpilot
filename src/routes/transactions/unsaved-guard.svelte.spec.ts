@@ -1,4 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -77,6 +79,8 @@ const TX = {
 	matchedCategoryAllocation: null,
 	suggestion: null,
 	receiptCount: 0,
+	accountId: 'account-1',
+	note: null,
 	tags: [TAG]
 };
 
@@ -114,6 +118,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		allTags: [TAG],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,

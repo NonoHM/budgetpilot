@@ -1,4 +1,6 @@
 import { page } from 'vitest/browser';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -36,6 +38,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		allTags: [{ id: 'tag-1', name: 'Portugal', colorToken: 'clay' as const }],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,
@@ -310,6 +313,8 @@ describe('summary row', () => {
 			source: 'manual' as const,
 			suggestion: null,
 			receiptCount: 0,
+			accountId: 'account-1',
+			note: null,
 			tags: []
 		}
 	];

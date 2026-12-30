@@ -248,11 +248,18 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'covered: #1082, two-factor turned off by its member'
 		]
 	},
+	'src/lib/server/auth/profile.ts': {
+		sites: 1,
+		decisions: [
+			'exempt: the name and date of birth a member gives of themselves; they open nothing (#1905)'
+		]
+	},
 	'src/lib/server/backup/import.ts': {
-		sites: 52,
+		sites: 53,
 		decisions: [
 			'logged: sensitive_delete',
-			'covered: #1080, the base currency a restore puts back (#1483)'
+			'covered: #1080, the base currency a restore puts back (#1483)',
+			'exempt: the name and date of birth a restore puts back; they open nothing (#1905)'
 		]
 	},
 	'src/lib/server/banking/sync/service.ts': {
@@ -656,7 +663,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(389);
+		).toBe(391);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

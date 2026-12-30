@@ -6,7 +6,8 @@ import {
 	withConcurrentWriteRetry,
 	isUniqueConstraintViolation,
 	isForeignKeyViolation,
-	isMissingRecord
+	isMissingRecord,
+	isTransientWriteConflict
 } from '$lib/server/database/upsert';
 import {
 	normalizeTagName,
@@ -411,7 +412,12 @@ async function replaceLinks(
 export async function pruneOrphanTags(userId: string, tagIds: string[]): Promise<number> {
 	if (tagIds.length === 0) return 0;
 
-	const pruned = await pruneOrphanTagsWithin(prisma, userId, tagIds);
+	// The edit is committed by now, so a conflict here must not read as a failed edit (#1829). One
+	// delete with its condition inside: run again, it removes what is still unused.
+	const pruned = await withConcurrentWriteRetry(
+		() => pruneOrphanTagsWithin(prisma, userId, tagIds),
+		isTransientWriteConflict
+	);
 	// Logged here because only the prune knows an edit took a tag's last use (L4b-2). A prune that
 	// deleted nothing destroyed nothing, so it writes nothing.
 	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_tags');

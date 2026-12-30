@@ -5788,6 +5788,27 @@
 													],
 													"description": "Under this amount. Null: off."
 												},
+												"unusualSpending": {
+													"anyOf": [
+														{
+															"type": "object",
+															"properties": {
+																"percent": {
+																	"type": "number",
+																	"enum": [20, 30, 50, 100],
+																	"description": "How far above its usual month a category goes, in percent."
+																},
+																"from": {
+																	"type": "string",
+																	"description": "A decimal number in the unit of `currency`, as text so no digit is lost: `-12.50`."
+																}
+															},
+															"required": ["percent", "from"]
+														},
+														{ "type": "null" }
+													],
+													"description": "The category the to-do list of the dashboard names, once it has spent `from` or more. Never an alert. Null: off."
+												},
 												"currency": { "type": "string", "description": "ISO 4217 code." }
 											},
 											"required": [
@@ -5796,6 +5817,7 @@
 												"budgetLimit",
 												"largeCharge",
 												"lowBalance",
+												"unusualSpending",
 												"currency"
 											]
 										}
@@ -5873,6 +5895,29 @@
 												"type": "string",
 												"pattern": "^-?\\d{1,15}(\\.\\d{1,6})?$",
 												"description": "A decimal number as text. For a `debt`, what is owed, as a positive number."
+											},
+											{ "type": "null" }
+										]
+									},
+									"unusualSpending": {
+										"description": "The category the to-do list of the dashboard names, once it has spent `from` or more. Never an alert. Null: off.",
+										"anyOf": [
+											{
+												"type": "object",
+												"properties": {
+													"percent": {
+														"type": "number",
+														"enum": [20, 30, 50, 100],
+														"description": "How far above its usual month a category goes, in percent."
+													},
+													"from": {
+														"type": "string",
+														"pattern": "^\\d{1,15}(\\.\\d{1,6})?$",
+														"description": "A decimal number as text, without a sign: `250.00`. Not zero."
+													}
+												},
+												"required": ["percent", "from"],
+												"additionalProperties": false
 											},
 											{ "type": "null" }
 										]

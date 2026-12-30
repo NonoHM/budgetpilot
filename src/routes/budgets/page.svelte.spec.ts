@@ -1,3 +1,4 @@
+import * as m from '$lib/paraglide/messages';
 import { page } from 'vitest/browser';
 import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -329,6 +330,28 @@ describe('/budgets: budgets in another currency', () => {
 		await expect.element(screen.getByText('Dans une autre devise')).toBeInTheDocument();
 		await expect.element(screen.getByText(/250,00\s\$US/)).toBeInTheDocument();
 		expect(document.body.textContent).not.toContain('Aucun budget défini');
+	});
+
+	it('shows three, then the others on demand (#1912)', async () => {
+		const others = (length: number) =>
+			Array.from({ length }, (_, i) => ({ ...usd, id: `u${i}`, categoryName: `Poste ${i}` }));
+		const shown = () => document.querySelectorAll('#other-budgets-list > *').length;
+		const screen = await render(Page, {
+			data: baseData({ otherBudgets: others(4) }),
+			form: null as unknown as ActionData
+		});
+		expect(shown()).toBe(3);
+		await screen.getByRole('button', { name: m.common_see_all({ count: 4 }) }).click();
+		await expect.element(screen.getByText('Poste 3')).toBeInTheDocument();
+		expect(shown()).toBe(4);
+		await screen.getByRole('button', { name: m.common_see_less() }).click();
+		await expect.poll(shown).toBe(3);
+
+		await screen.rerender({ data: baseData({ otherBudgets: others(3) }) });
+		await expect
+			.poll(() => document.querySelector('[aria-controls="other-budgets-list"]'))
+			.toBe(null);
+		expect(shown()).toBe(3);
 	});
 
 	it('edits one with its amount left for the base, so saving moves it', async () => {

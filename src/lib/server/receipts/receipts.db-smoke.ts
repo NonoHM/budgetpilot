@@ -25,12 +25,13 @@ import { parseBackupExport } from '$lib/server/backup/schema';
 import { prisma } from '$lib/server/db';
 import { archivedReceiptFiles } from './backup';
 import { deleteImportBatch } from '$lib/server/import/deleteBatch';
-import { flushReceiptRemovals, queueReceiptFiles } from './removals';
+import { flushReceiptRemovals, queueReceiptFiles, startReceiptRemovals } from './removals';
 import {
 	attachReceipt,
 	keepReceipt,
 	linkReceipt,
 	listWaitingReceipts,
+	waitingReceiptsPage,
 	missingReceipts,
 	deleteReceipt,
 	listReceipts,
@@ -85,6 +86,7 @@ vi.mock('./storage', async (importOriginal) => {
 	};
 });
 
+const HOUR_MS = 60 * 60 * 1000;
 const root = mkdtempSync(join(tmpdir(), 'bp-receipts-'));
 const users: string[] = [];
 let alice = '';
@@ -448,6 +450,25 @@ describe('a file leaves with its row', () => {
 		expect([onDisk(alice).length, await pending(alice)]).toEqual([1, 1]);
 	});
 
+	it('goes within the hour after its wait, while the server runs (#1854)', async () => {
+		mkdirSync(join(root, alice), { recursive: true });
+		writeFileSync(join(root, alice, 'c'.repeat(32)), 'x');
+		await prisma.receiptFileRemoval.create({
+			data: { fileId: 'c'.repeat(32), userId: alice, dueAt: new Date(Date.now() + HOUR_MS) }
+		});
+		const left = async () => [onDisk(alice).length, await pending(alice)];
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+		try {
+			startReceiptRemovals();
+			await vi.advanceTimersByTimeAsync(HOUR_MS / 2);
+			const waiting = await left();
+			await vi.advanceTimersByTimeAsync(HOUR_MS / 2);
+			await vi.waitFor(async () => expect([waiting, await left()]).toEqual([[1, 1], [0, 0]])); // prettier-ignore
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('is not taken from an upload by a clean-up that runs before its row exists', async () => {
 		between.run = flushReceiptRemovals;
 		const id = await attached(alice, await transaction(alice));
@@ -461,6 +482,23 @@ describe('a file leaves with its row', () => {
 				data: { dueAt: new Date(0) }
 			});
 			await flushReceiptRemovals();
+		};
+		const target = await transaction(alice);
+		expect([
+			await attachReceipt(alice, target, { name: 'a.jpg', bytes: jpeg() }),
+			await prisma.receipt.count({ where: { transactionId: target } }),
+			onDisk(alice)
+		]).toEqual([{ ok: false, reason: 'storage' }, 0, []]);
+	});
+
+	// A clean-up may have read the order already and be about to remove the file: recorded now, the
+	// receipt would lose it a moment later.
+	it.each([-1, 60_000])('ends the upload whose order is due in %i ms', async (wait) => {
+		between.run = async () => {
+			await prisma.receiptFileRemoval.updateMany({
+				where: { userId: alice },
+				data: { dueAt: new Date(Date.now() + wait) }
+			});
 		};
 		const target = await transaction(alice);
 		expect([
@@ -527,6 +565,39 @@ describe('a receipt with no transaction yet', () => {
 		});
 		const short = await listWaitingReceipts(alice, 1);
 		expect([short.total, short.receipts.map(({ id }) => id)]).toEqual([2, [second]]);
+	});
+
+	it('is found by its name, whatever the case and the accents, a page at a time', async () => {
+		const rows = Array.from({ length: 60 }, (_, i) => ({
+			userId: alice,
+			fileId: `page-${alice}-${i}`,
+			fileName: i % 2 ? `Été ${i}.pdf` : `Garage_${i}.pdf`,
+			format: 'pdf' as const,
+			sizeBytes: 1,
+			sha256: '0'.repeat(64),
+			createdAt: new Date(Date.UTC(2026, 0, 1, 0, i))
+		}));
+		await prisma.receipt.createMany({ data: rows });
+		await prisma.receipt.create({ data: { ...rows[1], userId: bob, fileId: `page-${bob}` } });
+		const read = async (search: string, page: string | null) => {
+			const { paging, receipts } = await waitingReceiptsPage(alice, search, page);
+			return [paging.total, paging.page, receipts.length, receipts[0]?.fileName];
+		};
+		expect([
+			await read('', null),
+			await read('', '2'),
+			await read('', '9'),
+			await read('ete', null),
+			await read('GARAGE_58', null),
+			await read('garage%58', null)
+		]).toEqual([
+			[60, 1, 50, 'Été 59.pdf'],
+			[60, 2, 10, 'Été 9.pdf'],
+			[60, 2, 10, 'Été 9.pdf'],
+			[30, 1, 30, 'Été 59.pdf'],
+			[1, 1, 1, 'Garage_58.pdf'],
+			[0, 1, 0, undefined]
+		]);
 	});
 
 	it('is refused for the same reasons, and leaves nothing behind', async () => {

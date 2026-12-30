@@ -1,4 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { unreachableAnswer } from '$lib/testing/actionAnswers';
@@ -67,7 +69,9 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 				source: 'banque_populaire',
 				tags: [],
 				suggestion: null,
-				receiptCount: 0
+				receiptCount: 0,
+				accountId: 'account-1',
+				note: null
 			}
 		],
 		selectedTransaction: {
@@ -114,6 +118,7 @@ function baseData(selectedOverrides: Record<string, unknown> = {}): PageData {
 		allTags: [],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,
