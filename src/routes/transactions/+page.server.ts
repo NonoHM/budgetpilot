@@ -64,18 +64,13 @@ import { splitIndicatorOf } from '$lib/domain/allocation';
 import { projectAccountForDetail } from '$lib/server/transactions/accountProjection';
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
-import {
-	confirmTransferPair,
-	loadTransferPartner,
-	loadProposalsWithPage,
-	pairAllProposed,
-	undoTransferPairs
-} from '$lib/server/transactions/transferPairs';
+import { listNotes } from '$lib/server/transactions/listNotes';
+import { loadTransferPartner, loadProposalsWithPage } from '$lib/server/transactions/transferPairs';
+import { transferPairActions } from '$lib/server/transactions/transferPairActions';
 import {
 	buildTransactionWhere,
 	normalizeId,
 	normalizeIdList,
-	parseTransferPairList,
 	resolveUncategorizedCategoryId,
 	UNKNOWN_ID
 } from '$lib/server/transactions/where';
@@ -84,6 +79,8 @@ import { orderMatched, pageIdsByAmount } from '$lib/server/transactions/listOrde
 import { parseTableSort, sortParam } from '$lib/domain/tableSort';
 import { TRANSACTION_SORT } from '$lib/domain/transactionSort';
 import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
+import { parseColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { isSplitTransaction } from '$lib/server/transactions/splits';
 import { countSplitsInScope, userHasAnySplit } from '$lib/server/transactions/splitCounts';
 import type { Prisma } from '$lib/server/database/types';
@@ -628,7 +625,11 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 					return null;
 				});
 
-	const [accounts, transferProposals, transferPartner] = await Promise.all([
+	const [notes, accounts, transferProposals, transferPartner] = await Promise.all([
+		listNotes(
+			user.id,
+			transactions.map((row) => row.id)
+		),
 		accountsRead,
 		transferProposalsRead,
 		loadTransferPartner(user.id, selectedTransaction?.transferPairId ?? null)
@@ -648,9 +649,11 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		transferPartner,
 		splitFilterAvailable,
 		splitCounts,
-		transactions: transactions.map((t) =>
-			mapTransactionListItem(t, mappingMap, rules, history, categoryFilterNameKey)
-		),
+		transactions: transactions.map((t) => ({
+			...mapTransactionListItem(t, mappingMap, rules, history, categoryFilterNameKey),
+			note: notes.get(t.id) ?? null
+		})),
+		columns: parseColumns(cookies.get(TRANSACTION_COLUMNS.cookie), TRANSACTION_COLUMNS),
 		selectedTransaction: selectedTransaction
 			? mapTransactionDetail(selectedTransaction, mappingMap, categories, uncategorizedCategoryId)
 			: null,
@@ -1237,46 +1240,7 @@ export const actions: Actions = {
 		return { proposalsUndone: { undone: result.undone, changedSince: result.changedSince } };
 	},
 
-	// #1189. Each refusal is the server's answer, never the page's: the ids posted are claims, and
-	// `confirmTransferPair` resolves both under the session before linking anything.
-	linkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const outId = normalizeId(getFormValue(formData, 'outId'));
-		const inId = normalizeId(getFormValue(formData, 'inId'));
-		if (!outId || !inId) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await confirmTransferPair(user.id, outId, inId);
-		if (!result.ok && result.reason === 'not-found') {
-			// authz-exempt: logged by confirmTransferPair, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		if (!result.ok) return fail(409, { transferPairError: m.transfer_pairs_error_refused() });
-		return { transferPairLinked: [[outId, inId] as [string, string]] };
-	},
-
-	linkAllTransferPairs: async ({ locals }) => {
-		const user = requireUser(locals.user);
-		const { pairs } = await pairAllProposed(user.id);
-		return { transferPairLinked: pairs };
-	},
-
-	unlinkTransferPair: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		// The pairs the page names, `a:b,c:d`, refused whole rather than trimmed.
-		const pairs = parseTransferPairList(getFormValue(formData, 'pairs'));
-		if (!pairs) {
-			return fail(400, { transferPairError: m.transactions_error_invalid_transaction() });
-		}
-		const result = await undoTransferPairs(user.id, pairs);
-		if (!result.ok) {
-			// authz-exempt: logged by undoTransferPairs, the function that ran the userId-scoped lookup
-			return fail(404, { transferPairError: m.transactions_error_transaction_not_found() });
-		}
-		return { transferPairUnlinked: result.unlinked };
-	},
+	...transferPairActions,
 
 	deleteTransaction: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
@@ -1552,6 +1516,7 @@ function mapTransactionListItem(
 	const shownLabel = truncateText(transaction.label, 64);
 	return {
 		id: transaction.id,
+		accountId: transaction.accountId,
 		date: transaction.date.toISOString().slice(0, 10),
 		label: shownLabel,
 		payee: payeeName(transaction.label, shownLabel),

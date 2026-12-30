@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Icon from './ui/Icon.svelte';
+
 	// Sizes per the component referential (brick 13): 24 dense, 32 list rows,
 	// 36 navbar (default), 56 profile.
 	const SIZE_CLASSES = {
@@ -12,7 +14,12 @@
 		initials,
 		size = 36,
 		class: className = ''
-	}: { initials: string; size?: 24 | 32 | 36 | 56; class?: string } = $props();
+	}: {
+		/** Empty for a member who hides who they are: a figure takes the place of the letters. */
+		initials: string;
+		size?: 24 | 32 | 36 | 56;
+		class?: string;
+	} = $props();
 </script>
 
 <div
@@ -21,5 +28,5 @@
 	]} {className}"
 	aria-hidden="true"
 >
-	{initials}
+	{#if initials}{initials}{:else}<Icon name="user" class="h-1/2 w-1/2" />{/if}
 </div>

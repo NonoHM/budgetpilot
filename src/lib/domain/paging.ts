@@ -25,9 +25,11 @@ export interface Paging {
 export function pageOf(
 	counted: number,
 	asked: string | null,
-	perPage = ROWS_PER_PAGE
+	perPage = ROWS_PER_PAGE,
+	/** `Infinity` for a list worked out whole, where every page can be read. */
+	most = COUNTED_ROWS
 ): Paging & { skip: number; take: number } {
-	const total = Math.min(counted, COUNTED_ROWS);
+	const total = Math.min(counted, most);
 	const totalPages = Math.max(1, Math.ceil(total / perPage));
 	const wanted = /^\d{1,6}$/.test(asked ?? '') ? Number(asked) : 1;
 	const page = Math.min(Math.max(1, wanted), totalPages);
@@ -35,7 +37,7 @@ export function pageOf(
 		page,
 		totalPages,
 		total,
-		more: counted > COUNTED_ROWS,
+		more: counted > most,
 		hasPrevious: page > 1,
 		hasNext: page < totalPages,
 		skip: (page - 1) * perPage,

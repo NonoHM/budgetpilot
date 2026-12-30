@@ -1,4 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -50,7 +52,9 @@ function makeTransaction(id: string) {
 		source: 'csv',
 		tags: [],
 		suggestion: null,
-		receiptCount: 0
+		receiptCount: 0,
+		accountId: 'account-1',
+		note: null
 	};
 }
 
@@ -66,6 +70,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		allTags: [],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		filters: {
 			q: '',

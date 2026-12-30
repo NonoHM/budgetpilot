@@ -9,6 +9,12 @@ import {
 	validateNewEmail
 } from '$lib/server/auth';
 import { isBootstrapTokenValid } from '$lib/server/auth/bootstrapToken';
+import {
+	parseProfile,
+	profileRefusal,
+	typedProfile,
+	type MemberProfile
+} from '$lib/server/auth/profile';
 import { findValidInvitationByToken } from '$lib/server/auth/invitations';
 import {
 	newPasswordMinLength,
@@ -153,6 +159,9 @@ export const actions: Actions = {
 		const email = validateNewEmail(getFormValue(formData, 'email'));
 		const password = getFormValue(formData, 'password');
 		const bootstrapToken = getFormValue(formData, 'bootstrapToken');
+		const typed = typedProfile(formData);
+		// A refusal of anything else gives back the name and the date of birth (#1905).
+		const kept = Object.values(typed).some(Boolean) ? { profile: typed } : {};
 
 		if (!email) {
 			// Which rule was broken, not just that one was: an invitation issued before the ASCII
@@ -162,17 +171,22 @@ export const actions: Actions = {
 			return fail(400, {
 				error: isNonAsciiEmail(getFormValue(formData, 'email'))
 					? m.register_error_email_non_ascii()
-					: m.register_error_invalid_email()
+					: m.register_error_invalid_email(),
+				...kept
 			});
 		}
 		if (invitation?.email && invitation.email !== email) {
 			return refuse(
 				'email_mismatch',
-				fail(400, { error: m.register_error_invitation_email_mismatch() })
+				fail(400, { error: m.register_error_invitation_email_mismatch(), ...kept })
 			);
 		}
 		const refusal = refuseNewPassword(password, { email });
-		if (refusal) return fail(400, { error: passwordRefusalMessage(refusal), email });
+		if (refusal) return fail(400, { error: passwordRefusalMessage(refusal), email, ...kept });
+		const profile = parseProfile(typed, new Date());
+		if (typeof profile === 'string') {
+			return fail(400, { ...profileRefusal(profile), email, ...kept });
+		}
 		if (
 			!isOpenWith(userCount) &&
 			!invitation &&
@@ -199,7 +213,7 @@ export const actions: Actions = {
 			// is what makes naming the token in the failure a sound trade.
 			return refuse(
 				'bootstrap_token_invalid',
-				fail(403, { error: m.register_error_invalid_token() })
+				fail(403, { error: m.register_error_invalid_token(), ...kept })
 			);
 		}
 
@@ -210,12 +224,13 @@ export const actions: Actions = {
 				canClaimBackfillUser,
 				email,
 				passwordHash,
+				profile,
 				userCount,
 				invitationId: invitation?.id
 			});
 		} catch (caught) {
 			if (isUniqueConstraintError(caught)) {
-				return refuse('email_taken', fail(400, { error: m.register_error_failed() }));
+				return refuse('email_taken', fail(400, { error: m.register_error_failed(), ...kept }));
 			}
 			if (caught instanceof Error && caught.message === 'INVITATION_CONSUME_FAILED') {
 				return refuse(
@@ -262,18 +277,20 @@ function getFormValue(formData: FormData, key: string): string {
 	return typeof value === 'string' ? value : '';
 }
 
-async function createUser(input: {
-	canClaimBackfillUser: boolean;
+interface NewMember {
 	email: string;
 	passwordHash: string;
-	userCount: number;
-	invitationId?: string;
-}) {
+	profile: MemberProfile;
+}
+
+async function createUser(
+	input: NewMember & { canClaimBackfillUser: boolean; userCount: number; invitationId?: string }
+) {
 	if (input.invitationId) {
-		return await createUserFromInvitation(input.invitationId, input.email, input.passwordHash);
+		return await createUserFromInvitation(input.invitationId, input);
 	}
 	return input.canClaimBackfillUser
-		? await claimBackfillUser(input.email, input.passwordHash)
+		? await claimBackfillUser(input)
 		: await prisma.$transaction(async (tx) => {
 				const currentCount = await tx.user.count();
 				if (currentCount !== input.userCount) throw new Error('REGISTRATION_RACE');
@@ -281,6 +298,7 @@ async function createUser(input: {
 					data: {
 						email: input.email,
 						passwordHash: input.passwordHash,
+						...input.profile,
 						role: currentCount === 0 ? 'ADMIN' : 'USER',
 						baseCurrency: newMemberCurrency()
 					},
@@ -297,12 +315,11 @@ async function createUser(input: {
 // the created user), guaranteeing single-use under concurrency without a read-then-write window.
 async function createUserFromInvitation(
 	invitationId: string,
-	email: string,
-	passwordHash: string
+	{ email, passwordHash, profile }: NewMember
 ): Promise<{ id: string }> {
 	return prisma.$transaction(async (tx) => {
 		const user = await tx.user.create({
-			data: { email, passwordHash, role: 'USER', baseCurrency: newMemberCurrency() },
+			data: { email, passwordHash, ...profile, role: 'USER', baseCurrency: newMemberCurrency() },
 			select: { id: true }
 		});
 		const consumed = await tx.invitation.updateMany({
@@ -323,7 +340,11 @@ async function createUserFromInvitation(
  * SQLite creates this account on every new database, so it is the first one of most installs, and
  * takes the currency of a new member (#1738). One holding data from before accounts keeps its euros.
  */
-async function claimBackfillUser(email: string, passwordHash: string): Promise<{ id: string }> {
+async function claimBackfillUser({
+	email,
+	passwordHash,
+	profile
+}: NewMember): Promise<{ id: string }> {
 	const nothing = { none: {} };
 	const count = await prisma.$transaction(async (tx) => {
 		const claimed = await tx.user.updateMany({
@@ -335,6 +356,7 @@ async function claimBackfillUser(email: string, passwordHash: string): Promise<{
 			data: {
 				email,
 				passwordHash,
+				...profile,
 				role: 'ADMIN'
 			}
 		});

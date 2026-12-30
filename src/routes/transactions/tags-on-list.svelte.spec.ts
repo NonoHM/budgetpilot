@@ -1,4 +1,6 @@
 import { page } from 'vitest/browser';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { describe, it, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -48,6 +50,8 @@ function makeTransaction(overrides: Record<string, unknown> = {}) {
 		matchedCategoryAllocation: null,
 		suggestion: null,
 		receiptCount: 0,
+		accountId: 'account-1',
+		note: null,
 		...overrides
 	};
 }
@@ -102,6 +106,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		categories: [{ id: 'cat-alimentation', name: 'Alimentation' }],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,

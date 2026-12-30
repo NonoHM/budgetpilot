@@ -10,12 +10,16 @@ vi.mock('$lib/forms/enhance', () => ({
 	enhance: (
 		form: HTMLFormElement,
 		submitting: (input: {
-			formElement: HTMLFormElement;
-		}) => (result: { update: () => Promise<void> }) => Promise<void>
+			submitter: HTMLElement | null;
+		}) => (answer: { update: () => Promise<void>; result: { type: 'success' } }) => Promise<void>
 	) => {
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
-			void submitting({ formElement: form })({ update: () => applied.update() });
+			const { submitter } = event as SubmitEvent;
+			void submitting({ submitter })({
+				update: () => applied.update(),
+				result: { type: 'success' }
+			});
 		});
 	}
 }));
@@ -33,7 +37,9 @@ const pair = (toAccount: string) => ({
 	exponent: 2,
 	inAmountCents: 50000,
 	inCurrency: 'EUR',
-	inExponent: 2
+	inExponent: 2,
+	outLabel: 'VIREMENT',
+	inLabel: 'VIREMENT RECU'
 });
 const answer = (...accounts: string[]) => ({
 	pairs: accounts.map(pair),

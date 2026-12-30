@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { normalizeForMatch } from '$lib/domain/normalize';
+import { pageOf } from '$lib/domain/paging';
 import {
 	cleanReceipt,
 	detectReceiptFormat,
@@ -343,23 +345,46 @@ export async function listReceipts(userId: string, transactionId: string) {
 
 export type ReceiptItem = Awaited<ReturnType<typeof listReceipts>>[number];
 
+const NEWEST_FIRST: Prisma.ReceiptOrderByWithRelationInput[] = [
+	{ createdAt: 'desc' },
+	{ id: 'desc' }
+];
+
+async function readWaiting(userId: string, where: Prisma.ReceiptWhereInput, take: number) {
+	const rows = await prisma.receipt.findMany({
+		where: { ...where, userId, transactionId: null },
+		orderBy: NEWEST_FIRST,
+		take,
+		select: { ...RECEIPT_FIELDS, createdAt: true }
+	});
+	const receipts = await withAvailability(userId, rows);
+	return receipts.map(({ createdAt, ...receipt }) => ({ ...receipt, addedAt: createdAt }));
+}
+
 /** The newest `take` receipts with no transaction yet, and how many there are in all (#1759). */
 export async function listWaitingReceipts(userId: string, take: number) {
-	const where = { userId, transactionId: null };
-	const [total, rows] = await Promise.all([
-		prisma.receipt.count({ where }),
-		prisma.receipt.findMany({
-			where,
-			orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-			take,
-			select: { ...RECEIPT_FIELDS, createdAt: true }
-		})
+	const [total, receipts] = await Promise.all([
+		prisma.receipt.count({ where: { userId, transactionId: null } }),
+		readWaiting(userId, {}, take)
 	]);
-	const receipts = await withAvailability(userId, rows);
-	return {
-		total,
-		receipts: receipts.map(({ createdAt, ...receipt }) => ({ ...receipt, addedAt: createdAt }))
-	};
+	return { total, receipts };
+}
+
+/**
+ * One page of them, those whose name holds `search`. The names are compared here, so that case and
+ * accents count for as little on every engine: a member has `MAX_RECEIPTS_PER_MEMBER` at most.
+ */
+export async function waitingReceiptsPage(userId: string, search: string, page: string | null) {
+	const names = await prisma.receipt.findMany({
+		where: { userId, transactionId: null },
+		orderBy: NEWEST_FIRST,
+		select: { id: true, fileName: true }
+	});
+	const wanted = normalizeForMatch(search);
+	const found = names.filter(({ fileName }) => normalizeForMatch(fileName).includes(wanted));
+	const { skip, take, ...paging } = pageOf(found.length, page);
+	const ids = found.slice(skip, skip + take).map(({ id }) => id);
+	return { paging, receipts: await readWaiting(userId, { id: { in: ids } }, take) };
 }
 
 export type WaitingReceipts = Awaited<ReturnType<typeof listWaitingReceipts>>;

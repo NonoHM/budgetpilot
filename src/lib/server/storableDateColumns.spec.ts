@@ -11,6 +11,7 @@ vi.mock('$lib/server/db', () => ({ prisma: {} }));
 const { validateTransaction } = await import('$lib/domain/transaction');
 const { readRowDate } = await import('$lib/server/import/utils/csv');
 const { parseCsvTransactions } = await import('$lib/server/import/csv');
+const { parseBirthDate } = await import('$lib/domain/birthDate');
 const { parseTargetDate } = await import('$lib/server/savings-goals/service');
 const { parseAsOfDate } = await import('$lib/server/net-worth/service');
 const { parseStatementDate } = await import('$lib/server/accounts/reconciliation');
@@ -97,6 +98,15 @@ const COLUMNS: Record<string, Column> = {
 	'User.defaultRulesSeededAt': CLOCK,
 	'User.totpEnabledAt': CLOCK,
 	'User.categoryRenamePromptDismissedAt': CLOCK,
+	'User.birthDate': {
+		kind: 'parsed',
+		writers: [
+			{
+				name: 'date of birth (parseBirthDate, #1905)',
+				accepts: (value) => parseBirthDate(value, new Date()) instanceof Date
+			}
+		]
+	},
 	'User.createdAt': CLOCK,
 	'User.updatedAt': CLOCK,
 	'RecoveryCode.usedAt': CLOCK,
@@ -314,6 +324,7 @@ const COLUMNS: Record<string, Column> = {
  * element). `exportedAt` is the file's own stamp and is read, never stored.
  */
 const RESTORED_FROM: Record<string, string> = {
+	'User.birthDate': 'profile.birthDate',
 	'Account.archivedAt': 'accounts.[].archivedAt',
 	'Account.openingDate': 'accounts.[].openingDate',
 	'Account.statementDate': 'accounts.[].statementDate',

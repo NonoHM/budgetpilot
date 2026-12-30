@@ -108,7 +108,8 @@ over **three months** instead of to the end of the month. Choose **1 month** or
 **6 months** above the curve to change that; this browser keeps your choice. The
 dotted part is the future; the marker is today.
 
-Under it, **Detected flows** lists what the projection is built from.
+Under it, **Detected flows** lists what the projection is built from, the
+largest first. It shows three; **See all** opens the others.
 
 ![Detected flows: three monthly flows, each with a category, a cadence, a confidence badge and an average amount](../screenshots/reports/detected-flows-desktop.png)
 

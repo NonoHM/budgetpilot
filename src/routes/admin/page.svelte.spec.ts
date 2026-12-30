@@ -6,6 +6,7 @@ import Page from './+page.svelte';
 import { pageOf } from '$lib/domain/paging';
 import type { PageData } from './$types';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
+import { toggleAmounts } from '$lib/money/amountsHidden.svelte';
 import * as m from '$lib/paraglide/messages';
 
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/admin') }));
@@ -336,5 +337,89 @@ describe('the card of a member (#1878)', () => {
 		await expect.element(shown).toBeVisible();
 		await shown.getByRole('button', { name: m.api_done() }).click();
 		await expect.element(shown).not.toBeInTheDocument();
+	});
+});
+
+describe('the name a member gave (#1905)', () => {
+	const named = () => {
+		const data = buildData();
+		Object.assign(data.members[1], {
+			firstName: 'Paul',
+			lastName: 'Mercier',
+			birthDate: new Date('1985-03-12T00:00:00.000Z')
+		});
+		return data;
+	};
+
+	it.each([390, 1280])('leads the row and the card, over the email, at %i', async (width) => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(width, 900);
+		await render(Page, { data: named(), form: null, params: {} });
+		await page.getByRole('button', { name: /^Paul Mercier.*member@example\.test/ }).click();
+		const card = page.getByRole('dialog', { name: 'Paul Mercier' });
+		await expect.element(card.getByText('member@example.test')).toBeVisible();
+		await expect.element(card.getByText('12 mars 1985')).toBeVisible();
+	});
+
+	it('hides the date of birth in discreet mode, and leaves its line out when there is none', async () => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(1280, 900);
+		toggleAmounts();
+		try {
+			await render(Page, { data: named(), form: null, params: {} });
+			await page
+				.getByRole('button', { name: /Paul Mercier/ })
+				.first()
+				.click();
+			await expect.element(page.getByRole('dialog')).not.toMatchTextContent('1985');
+		} finally {
+			toggleAmounts();
+			document.cookie = 'bp-amounts=; path=/; max-age=0';
+		}
+		await userEvent.keyboard('{Escape}');
+		await page.getByRole('button', { name: 'admin@example.test' }).first().click();
+		await expect.element(page.getByRole('dialog')).not.toMatchTextContent(m.profile_birth_short());
+	});
+
+	it.each([390, 1280])('hides who the administrator is in discreet mode, at %i', async (width) => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(width, 900);
+		toggleAmounts();
+		try {
+			await render(Page, { data: named(), form: null, params: {} });
+			const own = page.getByRole('button', { name: /●●●●/ });
+			await expect.element(page.getByText('member@example.test').first()).toBeInTheDocument();
+			expect(document.body.innerHTML).not.toContain('admin@example.test');
+			await own.first().click();
+			await expect.element(page.getByRole('dialog', { name: '●●●●' })).toBeVisible();
+			expect(document.body.innerHTML).not.toContain('admin@example.test');
+		} finally {
+			toggleAmounts();
+			document.cookie = 'bp-amounts=; path=/; max-age=0';
+		}
+	});
+
+	it('is said again before the account is deleted or its password reset', async () => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(1280, 900);
+		await render(Page, { data: named(), form: null, params: {} });
+		for (const action of [m.common_delete(), m.admin_reset_password()]) {
+			await page.getByRole('button', { name: /^Paul Mercier/ }).click();
+			await page.getByRole('dialog').getByRole('button', { name: action }).click();
+			const question = page.getByRole('dialog');
+			await expect.element(question).toMatchTextContent(/Paul Mercier.*member@example\.test/);
+			await userEvent.keyboard('{Escape}');
+			await expect.element(question).not.toBeInTheDocument();
+		}
+	});
+
+	it('gives a row with a name the height of the others', async () => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(1280, 900);
+		await render(Page, { data: named(), form: null, params: {} });
+		const heights = [...document.querySelectorAll('tbody tr')].map(
+			(row) => row.getBoundingClientRect().height
+		);
+		expect(Math.abs(heights[0] - heights[1])).toBeLessThanOrEqual(1);
 	});
 });
