@@ -116,6 +116,8 @@ Each is an operator choice or a protocol fact, recorded here so that none passes
 - The Apprise API takes its key in the request path, so a member's key is in the log of the server
   they chose. An origin the operator lists in `BP_ALERT_PUSH_ORIGINS` as `http` receives the topic, key
   or token in clear (`src/lib/server/alerts/pushSend.ts`).
+- `BP_SMTP_SECURITY=off` sends mail in clear to the operator's own relay, the recipient's address
+  included. It is refused when a password is set (`src/lib/server/mail/server.ts`).
 
 ## What the code does today
 
@@ -425,6 +427,7 @@ application's own origin.
 | Enable Banking         | every request                     | `Authorization: Bearer`, an RS256 JWT signed by the application with `kid`, `iss`, `aud`, `iat`, `exp`                                                                              | Secret                                       |
 | Push service           | `POST`, one per message           | the topic, key or token the member gave; how many alerts are new; with the member's « Alert details », each alert's kind, the account, category or bank name, and the app's address | Secret, Operational; with details, Financial |
 | Browser's push service | `POST`, one per message           | the browser's address, in the path; the message encrypted for that browser (RFC 8291); an ES256 token with `aud`, `exp` and the project's public page as `sub`                      | Secret, Operational                          |
+| Mail server            | SMTP, one per message             | the account's name and password; the sender's and the recipient's address; a fixed text                                                                                             | Secret, Personal, Operational                |
 | Ollama                 | `GET /api/version`                | nothing: no body and no query string                                                                                                                                                | none                                         |
 | Ollama                 | `POST /api/chat`                  | a caller's prompt, the model name, the caller's JSON schema, `temperature` and `num_predict`; no caller in 1.3                                                                      | none in 1.3                                  |
 
@@ -439,6 +442,10 @@ The push service (`src/lib/server/alerts/pushSend.ts`, #1458) is one a member ch
 in `BP_ALERT_PUSH_ORIGINS`, and refuses every redirect. A bank label is never sent, because it can
 quote an amount. The browser's push service (#1734) is the one its browser named, among the origins in
 `BP_ALERT_BROWSER_ORIGINS`; it cannot read the message.
+
+The mail server (`src/lib/server/mail/send.ts`, #1735) is the one the operator sets in `BP_SMTP_HOST`.
+It receives its account's name and password, the sender, the recipient and the message. The only
+message today is an administrator's test, sent to their own address with a fixed text.
 
 ## The law, and what this page does about it
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Every door that asks the IMPORT, BANK_SYNC_START, ALERT_PUSH or EXPORT limiter writes the refusal's line (#250 L4b).
+ * Every door that asks the IMPORT, BANK_SYNC_START, ALERT_PUSH, MAIL_TEST or EXPORT limiter writes the refusal's line (#250 L4b).
  * The route logs, not the limiter (`rateLimit.spec.ts`, « the limiter module writes no log line »),
  * so a new door could ask and forget to log; this gate is what stops it.
  *
@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
  * and between that call and the next `return` (the refusal's answer) a `logWorkRateLimited` call
  * passing the KIND of the wrapper asked, so an import door logging a bank-sync refusal fails too. An
  * aliased import would hide a door from the name, so aliasing either wrapper fails on its own. The
- * calibration is the count: seven doors, three import, two bank-sync, one alert test and the one both
+ * calibration is the count: eight doors, three import, two bank-sync, one alert test, one test mail and the one both
  * export routes go through (`export/limit.ts`, each route's spec holds it to it).
  *
  * ITS PREMISES, named because a door outside them is invisible to it (narrow pass on L4b-1): a door
@@ -27,11 +27,13 @@ const KIND = {
 	isImportRateLimited: 'IMPORT',
 	isBankSyncStartRateLimited: 'BANK_SYNC_START',
 	claimAlertPushTest: 'ALERT_PUSH',
+	claimMailTest: 'MAIL_TEST',
 	claimExport: 'EXPORT'
 };
-const CALL = /\b(isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimExport)\(/g;
+const CALL =
+	/\b(isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimMailTest|claimExport)\(/g;
 const ALIAS =
-	/\b(?:isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimExport)\s+as\b/;
+	/\b(?:isImportRateLimited|isBankSyncStartRateLimited|claimAlertPushTest|claimMailTest|claimExport)\s+as\b/;
 
 const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'utf8' })
 	.split('\n')
@@ -59,8 +61,8 @@ const doors = sources.flatMap(({ path, code }) =>
 );
 
 describe('every door asking a work-kind limiter logs the refusal', () => {
-	it('reads the files and finds the seven doors', () => {
-		expect([files.length > 100, doors.length]).toEqual([true, 7]);
+	it('reads the files and finds the eight doors', () => {
+		expect([files.length > 100, doors.length]).toEqual([true, 8]);
 	});
 
 	it('finds the log call, with the kind asked, before each refusal answers', () => {

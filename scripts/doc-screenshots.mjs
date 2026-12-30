@@ -2049,6 +2049,12 @@ const GROUPS = {
 			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Session length'])
 		},
 		{
+			file: 'admin/mail-desktop.png',
+			url: '/admin?view=settings',
+			assert: (page) => assertVisible(page, 'mail', ['smtp.example.com:587', 'Send a test']),
+			clipAround: 'Email'
+		},
+		{
 			file: 'admin/users-desktop.png',
 			url: '/admin',
 			contentClip: true
