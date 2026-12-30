@@ -1,4 +1,5 @@
 import type { SubmitFunction } from '$app/forms';
+import { invalidateAll } from '$app/navigation';
 import { tick } from 'svelte';
 import { focusNeighbour } from '$lib/focus';
 
@@ -25,10 +26,12 @@ export function pairLinking() {
 	const submit: SubmitFunction = ({ submitter }) => {
 		pending = submitter?.getAttribute('value') ?? null;
 		const refocus = focusNeighbour(submitter?.closest('[data-row]'));
-		return async ({ update }) => {
+		return async ({ update, result }) => {
 			const held = document.activeElement;
 			try {
 				await update({ reset: false });
+				// What was refused is no longer proposed: show what is.
+				if (result.type === 'failure') await invalidateAll();
 			} finally {
 				pending = null;
 				await tick();

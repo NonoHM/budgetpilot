@@ -229,9 +229,9 @@ To link one pair, follow these steps:
 1. Check the two accounts, the dates and the amount on the line.
 2. Select **Link** on that line.
 
-To link every line at once, select **Link all**. If there are more lines than
-one page holds, the button links only the lines of the page you're on, and
-says how many. To take a link back right away, select **Undo** in the message
+To link several lines at once, select **See all**, then the button above the
+list. It links the lines of the page you're on, and says how many. When there
+are two or three transfers in all, **Link all** is under them. To take a link back right away, select **Undo** in the message
 that appears.
 
 A linked transaction shows **Linked to** and the other account in the

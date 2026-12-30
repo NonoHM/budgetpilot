@@ -11,9 +11,12 @@ import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { loadRateLookup } from '$lib/server/money/rateLookup';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { displayAccountName } from '$lib/server/accounts/projection';
+import { truncateText } from './anonymize';
 import { resolveTransactionType } from './totals';
 import { ADJUSTMENT, LEG_SELECT, readCandidateLegs } from './transferCandidates';
 
+/** As in the list of Transactions. */
+const LABEL_LENGTH = 64;
 const ACCOUNT_NAME_SELECT = { name: true, nameKey: true, source: true, institution: true } as const;
 
 /**
@@ -115,12 +118,17 @@ export const confirmTransferPairWithin = (tx: Tx, userId: string, aId: string, b
 	answered(userId, () => linkInside(tx, userId, aId, bId));
 
 async function answered(userId: string, link: () => Promise<void>): Promise<PairResult> {
+	const result = await refusing(link);
+	if (!result.ok && result.reason === 'not-found') logReferenceRefused(userId, 'transaction');
+	return result;
+}
+
+async function refusing(link: () => Promise<void>): Promise<PairResult> {
 	try {
 		await link();
 		return { ok: true };
 	} catch (error) {
 		if (!(error instanceof Refused)) throw error;
-		if (error.reason === 'not-found') logReferenceRefused(userId, 'transaction');
 		return { ok: false, reason: error.reason };
 	}
 }
@@ -215,6 +223,9 @@ export interface ProposedPairView {
 	inAmountCents: number;
 	inCurrency: string;
 	inExponent: number;
+	/** What the bank wrote on each side, to tell a transfer from two unrelated payments (#1913). */
+	outLabel: string;
+	inLabel: string;
 }
 
 /**
@@ -224,7 +235,6 @@ export interface ProposedPairView {
  *
  * Every pair is worked out each time, since a pair depends on its neighbours and no `LIMIT` can say
  * which are proposed; only the page's rows are named and sent (14 000 pairs made 21 MB, #1900).
- * `total` counts them all, where `pageOf` stops at `COUNTED_ROWS`.
  */
 export async function loadTransferProposalView(
 	userId: string,
@@ -236,7 +246,7 @@ export async function loadTransferProposalView(
 ): Promise<{ pairs: ProposedPairView[]; total: number; ambiguousCount: number }> {
 	const { rows, proposed, ambiguous } = await propose(userId, windowDays);
 	const byId = new Map(rows.map((row) => [row.id, row]));
-	const { skip, take } = pageOf(proposed.length, page, perPage);
+	const { skip, take } = pageOf(proposed.length, page, perPage, Infinity);
 	const shown = proposed
 		.map(([a, b]) => {
 			const first = byId.get(a)!;
@@ -248,14 +258,21 @@ export async function loadTransferProposalView(
 		// The pairs come sorted by id, which settles the ones of one day.
 		.sort((a, b) => b.out.date.getTime() - a.out.date.getTime())
 		.slice(skip, skip + take);
-	const accounts = shown.length
-		? await prisma.account.findMany({
-				where: { userId },
-				select: { id: true, ...ACCOUNT_NAME_SELECT }
-			})
-		: [];
+	const [accounts, labels] = shown.length
+		? await Promise.all([
+				prisma.account.findMany({
+					where: { userId },
+					select: { id: true, ...ACCOUNT_NAME_SELECT }
+				}),
+				prisma.transaction.findMany({
+					where: { userId, id: { in: shown.flatMap(({ out, into }) => [out.id, into.id]) } },
+					select: { id: true, label: true }
+				})
+			])
+		: [[], []];
 	// An account deleted since the legs were read took them with it: its pair is gone on the next visit.
 	const accountName = new Map(accounts.map((row) => [row.id, displayAccountName(row)]));
+	const labelOf = new Map(labels.map(({ id, label }) => [id, truncateText(label, LABEL_LENGTH)]));
 	const pairs = shown.map(({ out, into }) => ({
 		outId: out.id,
 		inId: into.id,
@@ -268,7 +285,9 @@ export async function loadTransferProposalView(
 		exponent: out.exponent,
 		inAmountCents: Math.abs(into.amountCents),
 		inCurrency: into.currency,
-		inExponent: into.exponent
+		inExponent: into.exponent,
+		outLabel: labelOf.get(out.id) ?? '',
+		inLabel: labelOf.get(into.id) ?? ''
 	}));
 	return { pairs, total: proposed.length, ambiguousCount: ambiguous.length };
 }
@@ -343,10 +362,16 @@ export async function confirmTransferPairs(
 ): Promise<{ linked: [string, string][]; refusal: LinkRefusal | null }> {
 	const linked: [string, string][] = [];
 	let refusal: LinkRefusal | null = null;
+	let unknown = false;
 	for (const [aId, bId] of pairs) {
-		const result = await confirmTransferPair(userId, aId, bId);
+		const result = await refusing(() =>
+			prisma.$transaction((tx) => linkInside(tx, userId, aId, bId))
+		);
 		if (result.ok) linked.push([aId, bId]);
 		else refusal = result.reason;
+		unknown ||= !result.ok && result.reason === 'not-found';
 	}
+	// One line for the list, never one for each id in it (docs/logging.md).
+	if (unknown) logReferenceRefused(userId, 'transaction');
 	return { linked, refusal: linked.length ? null : refusal };
 }

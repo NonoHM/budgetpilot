@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import * as authz from '$lib/server/logging/authz';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { buildBackupExport } from '$lib/server/backup/export';
@@ -331,12 +332,33 @@ describe('proposals and « Pair all »', () => {
 		expect([await linkOf(foreign[0]), await linkOf(foreign[1])]).toEqual([null, null]);
 	});
 
+	it('links once when the same list is sent twice at the same moment', async () => {
+		const s = await seed();
+		const pair: [string, string] = [
+			await row(s, s.checking, 'expense'),
+			await row(s, s.savings, 'income')
+		];
+		const sent = await Promise.all([1, 2].map(() => confirmTransferPairs(s.userId, [pair])));
+		expect(sent.flatMap(({ linked }) => linked)).toEqual([pair]);
+		expect([await linkOf(pair[0]), await linkOf(pair[1])]).toEqual([pair[1], pair[0]]);
+	});
+
+	it('writes one refusal for a list, however many ids in it are unknown', async () => {
+		const s = await seed();
+		const refused = vi.spyOn(authz, 'logReferenceRefused');
+		const unknown = Array.from({ length: 5 }, (_, i): [string, string] => [`gone${i}`, `away${i}`]);
+		await confirmTransferPairs(s.userId, unknown);
+		expect(refused).toHaveBeenCalledExactlyOnceWith(s.userId, 'transaction');
+		refused.mockRestore();
+	});
+
 	it('reads the newest first, page after page, each pair once', async () => {
 		const s = await seed();
 		const newestFirst: string[] = [];
 		for (let i = 0; i < 5; i += 1) {
-			const date = `2026-03-${20 - i}`;
-			newestFirst.push(await row(s, s.checking, 'expense', { amountCents: 100 + i, date }));
+			// The oldest is written first, so its id does not give the order away.
+			const date = `2026-03-${10 + i}`;
+			newestFirst.unshift(await row(s, s.checking, 'expense', { amountCents: 100 + i, date }));
 			await row(s, s.savings, 'income', { amountCents: 100 + i, date });
 		}
 		const read = (page: string | null) =>
@@ -696,7 +718,9 @@ describe('cross-currency pairs', () => {
 				exponent: 2,
 				inAmountCents: 11_680,
 				inCurrency: 'USD',
-				inExponent: 2
+				inExponent: 2,
+				outLabel: 'VIR SEPA LIVRET A',
+				inLabel: 'INCOMING WIRE'
 			})
 		]);
 	});

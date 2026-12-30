@@ -13,6 +13,8 @@
 		inAmountCents: number;
 		inCurrency: string;
 		inExponent: number;
+		outLabel: string;
+		inLabel: string;
 	}
 </script>
 
@@ -33,14 +35,14 @@
 		linking,
 		table = false,
 		formatAmount,
-		formatDate
+		formatDates
 	}: {
 		pairs: ProposedPair[];
 		linking: ReturnType<typeof pairLinking>;
-		/** A table from `lg`, on the page that shows them all. */
+		/** On the page that shows them all: a table from `lg`, and what the bank wrote on each side. */
 		table?: boolean;
 		formatAmount: (cents: number, denomination: Denomination) => string;
-		formatDate: (iso: string) => string;
+		formatDates: (first: string, last: string) => string;
 	} = $props();
 
 	const received = (pair: ProposedPair) => ({
@@ -54,7 +56,7 @@
 	// (passes 1189-code-1A N21, 1B N17). ISO days compare as strings.
 	function dates(pair: ProposedPair): string {
 		const [first, last] = [pair.outDate, pair.inDate].sort();
-		return first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last)}`;
+		return formatDates(first, last);
 	}
 </script>
 
@@ -115,6 +117,9 @@
 				<p class="text-sm font-semibold break-words text-zinc-900">
 					{m.transfer_pairs_route({ from: pair.fromAccount, to: pair.toAccount })}
 				</p>
+				{#if table}
+					<p class="mt-0.5 text-xs wrap-anywhere text-zinc-600">{pair.outLabel} → {pair.inLabel}</p>
+				{/if}
 				<p class="mt-0.5 text-[13px] text-zinc-600">{dates(pair)}</p>
 				<ImpliedRate sent={pair} received={received(pair)} class="text-[13px] text-zinc-600" />
 			</div>
@@ -150,8 +155,14 @@
 						class="border-b border-zinc-100 last:border-0"
 					>
 						<td class="px-4 py-2 whitespace-nowrap text-zinc-600 tabular-nums">{dates(pair)}</td>
-						<td class="min-w-40 px-4 py-2 wrap-anywhere text-zinc-900">{pair.fromAccount}</td>
-						<td class="min-w-40 px-4 py-2 wrap-anywhere text-zinc-900">{pair.toAccount}</td>
+						<td class="min-w-40 px-4 py-2 wrap-anywhere text-zinc-900">
+							{pair.fromAccount}
+							<span class="block text-xs text-zinc-600">{pair.outLabel}</span>
+						</td>
+						<td class="min-w-40 px-4 py-2 wrap-anywhere text-zinc-900">
+							{pair.toAccount}
+							<span class="block text-xs text-zinc-600">{pair.inLabel}</span>
+						</td>
 						<td
 							class="px-4 py-2 text-right font-semibold whitespace-nowrap text-zinc-900 tabular-nums"
 						>

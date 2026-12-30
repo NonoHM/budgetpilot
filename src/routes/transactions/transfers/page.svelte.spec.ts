@@ -25,6 +25,8 @@ const pair = (n: number, over = {}) => ({
 	inAmountCents: 50_000 + n,
 	inCurrency: 'EUR',
 	inExponent: 2,
+	outLabel: `VIR EMIS ${n}`,
+	inLabel: `VIR RECU ${n}`,
 	...over
 });
 const show = (query: string, pairs: object[], total = pairs.length, ambiguousCount = 0) => {
@@ -53,7 +55,13 @@ describe('/transactions/transfers', () => {
 		const long = pair(0, { fromAccount: 'Compte '.repeat(12), toAccount: 'X'.repeat(80) });
 		await show('', [long, ...fifty.slice(1)], 13_089);
 		await expect.element(page.getByText(m.transfers_count({ count: '13 089' }))).toBeVisible();
-		await expect.element(button(m.transfers_link_shown({ count: 50 }))).toBeVisible();
+		// On a phone, again under the last card.
+		expect(button(m.transfers_link_shown({ count: 50 })).elements()).toHaveLength(table ? 1 : 2);
+		// What the bank wrote on each side.
+		const seventh = page
+			.getByRole(table ? 'row' : 'listitem')
+			.filter({ hasText: 'Compte courant 7 ' });
+		expect(seventh.element().textContent).toMatch(/VIR EMIS 7(?!\d)[^]*VIR RECU 7(?!\d)/);
 		expect(page.getByRole('table').query() !== null).toBe(table);
 		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
 	});

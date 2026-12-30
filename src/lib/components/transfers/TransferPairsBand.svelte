@@ -61,7 +61,13 @@
 			<span class="-m-1.5 shrink-0"><InfoTip text={m.transfer_pairs_info()} /></span>
 		</div>
 
-		<TransferPairList {pairs} {linking} {formatAmount} {formatDate} />
+		<TransferPairList
+			{pairs}
+			{linking}
+			{formatAmount}
+			formatDates={(first, last) =>
+				first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last)}`}
+		/>
 
 		{#if total > pairs.length}
 			<a

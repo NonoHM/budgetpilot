@@ -35,4 +35,14 @@ describe('pageOf', () => {
 		expect(last).toMatchObject({ total: COUNTED_ROWS, more: true, hasNext: false });
 		expect(last.skip + last.take).toBe(COUNTED_ROWS);
 	});
+
+	// #1913: 13,089 proposed transfers, the last 3,089 on no page.
+	it('reaches the last row of a list worked out whole', () => {
+		expect(pageOf(13_089, '999999', ROWS_PER_PAGE, Infinity)).toMatchObject({
+			total: 13_089,
+			page: 262,
+			skip: 13_050,
+			more: false
+		});
+	});
 });

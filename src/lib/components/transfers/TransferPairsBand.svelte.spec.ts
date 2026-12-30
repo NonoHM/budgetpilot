@@ -24,7 +24,9 @@ const PAIR = {
 	exponent: 2,
 	inAmountCents: 50000,
 	inCurrency: 'EUR',
-	inExponent: 2
+	inExponent: 2,
+	outLabel: 'VIR LIVRET A',
+	inLabel: 'VIREMENT RECU'
 };
 const SECOND = {
 	...PAIR,

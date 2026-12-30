@@ -8,6 +8,7 @@
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
+	import { WORTH_SEARCHING } from '$lib/domain/paging';
 	import type { Denomination } from '$lib/domain/money';
 	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
@@ -32,11 +33,21 @@
 
 {#snippet leftOut()}
 	{#if data.ambiguousCount > 0}
-		<p class="text-[13px] leading-snug text-zinc-600">
+		<p class="text-sm text-zinc-600">
 			{data.ambiguousCount === 1
 				? m.transfer_pairs_ambiguous_one()
 				: m.transfer_pairs_ambiguous_many({ count: number.format(data.ambiguousCount) })}
 		</p>
+	{/if}
+{/snippet}
+
+{#snippet linkShown()}
+	{#if data.pairs.length > 1}
+		<Button type="submit" {...linking.all(data.pairs)} size="field">
+			{(data.total > data.pairs.length ? m.transfers_link_shown : m.transfer_pairs_link_all)({
+				count: data.pairs.length
+			})}
+		</Button>
 	{/if}
 {/snippet}
 
@@ -47,7 +58,10 @@
 			<h1 class={pageTitle}>{m.transfers_title()}</h1>
 			<InfoTip text={m.transfer_pairs_info()} />
 		</div>
-		<TransferPairBanner {form} />
+		{#if form}
+			<!-- In view from the last of fifty rows too, for as long as it holds the way back. -->
+			<div class="sticky top-2 z-10"><TransferPairBanner {form} /></div>
+		{/if}
 
 		{#if data.total === 0}
 			<EmptyState title={m.transfers_none()}>
@@ -59,15 +73,7 @@
 				paging={data.paging}
 				count={m.transfers_count({ count: number.format(data.total) })}
 			>
-				{#snippet actions()}
-					{#if data.pairs.length > 1}
-						<Button type="submit" {...linking.all(data.pairs)} size="field">
-							{(data.total > data.pairs.length
-								? m.transfers_link_shown
-								: m.transfer_pairs_link_all)({ count: data.pairs.length })}
-						</Button>
-					{/if}
-				{/snippet}
+				{#snippet actions()}{@render linkShown()}{/snippet}
 				{@render leftOut()}
 				<TransferPairList
 					table
@@ -75,8 +81,12 @@
 					{linking}
 					formatAmount={(cents: number, denomination: Denomination) =>
 						formatCents(cents, locale, denomination)}
-					formatDate={(iso: string) => day.format(new Date(iso))}
+					formatDates={(first, last) => day.formatRange(new Date(first), new Date(last))}
 				/>
+				<!-- Again under the last card, where a phone is eight screens below the first one. -->
+				{#if data.pairs.length > WORTH_SEARCHING}
+					<div class="flex justify-end lg:hidden">{@render linkShown()}</div>
+				{/if}
 			</LongList>
 		{/if}
 	</section>
