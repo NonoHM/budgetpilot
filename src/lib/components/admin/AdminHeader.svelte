@@ -5,10 +5,15 @@
 	import { pageTitle } from '$lib/styles';
 
 	/** The title of /admin and its tabs, each an address of its own. */
-	let { on, actions }: { on: 'members' | 'settings'; actions?: Snippet } = $props();
+	let { on, actions }: { on: 'members' | 'invitations' | 'settings'; actions?: Snippet } = $props();
 
 	const tabs = [
 		{ id: 'members', href: resolve('/admin'), label: m.admin_view_members() },
+		{
+			id: 'invitations',
+			href: resolve('/admin/invitations'),
+			label: m.admin_invitations_heading()
+		},
 		{
 			id: 'settings',
 			href: resolve('/admin/settings/[[category=adminSettings]]', {}),

@@ -3,17 +3,21 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
+import { pageOf } from '$lib/domain/paging';
 import type { PageData } from './$types';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
+import * as m from '$lib/paraglide/messages';
 
-vi.mock('$app/forms', () => ({ enhance: () => () => {} }));
+const at = vi.hoisted(() => ({ url: new URL('http://localhost/admin') }));
+vi.mock('$app/state', () => ({ page: at }));
+vi.mock('$app/navigation', async () => ({ ...(await import('$lib/testing/navigationStub')) }));
 
 // Tests run in `fr` (the cookie is pinned, see vitest.client.setup.ts), so the literals are French.
-function buildData(): PageData {
+function buildData(counted = 2): PageData {
 	return {
 		currentUserId: 'admin-1',
 		reauthAsksCode: false,
-		users: [
+		members: [
 			{
 				id: 'admin-1',
 				email: 'admin@example.test',
@@ -33,8 +37,7 @@ function buildData(): PageData {
 				budgetCount: 0
 			}
 		],
-		pagination: { page: 1, totalPages: 1, totalUsers: 2, hasPrevious: false, hasNext: false },
-		invitations: []
+		paging: pageOf(counted, null)
 	} as unknown as PageData;
 }
 
@@ -128,7 +131,7 @@ describe('/admin at 1280: icons on the row (#1295)', () => {
 		await render(Page, { data: buildData(), form: null, params: {} });
 		const last = [...document.querySelectorAll('thead th')].at(-1)!;
 		expect(last.textContent?.trim()).toBe('Actions');
-		expect(last.className.split(' ')).toContain('sr-only');
+		expect(last.querySelector('span')!.className.split(' ')).toContain('sr-only');
 	});
 });
 
@@ -177,29 +180,6 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 	});
 });
 
-// Owner 2026-12-04 « aère cette partie »: the invitation field cut its own placeholder at 220 px,
-// and Invitations and AI sat bare on the page under a carded users table. Each section is a card,
-// as on Settings, the reference screen, and the field is wide enough to read its hint.
-describe('/admin at 1280: sections as cards (#1295)', () => {
-	it('cards the invitations section and widens the invitation field', async () => {
-		await page.viewport(1280, 900);
-		await render(Page, { data: buildData(), form: null, params: {} });
-		expectCard('Invitations');
-		function expectCard(heading: string) {
-			const h2 = [...document.querySelectorAll<HTMLElement>('h2')].find(
-				(el) => el.checkVisibility() && el.textContent?.trim() === heading
-			)!;
-			const box = h2.closest<HTMLElement>('div[class*="border"]')!;
-			expect(getComputedStyle(box).borderTopWidth, heading).toBe('1px');
-			expect(box.className, heading).not.toContain('border-t ');
-		}
-		const field = [...document.querySelectorAll<HTMLInputElement>('input[name="email"]')].find(
-			(el) => el.checkVisibility()
-		)!;
-		expect(field.getBoundingClientRect().width).toBeGreaterThanOrEqual(320);
-	});
-});
-
 // Owner 2026-12-04: « Vous-même » sat in the actions column, right above another row's password
 // and trash, and read as one of them. It names the person, so it goes beside the email, as the
 // card does at 390; the own row's actions cell stays empty. Owner 2026-12-05: the badge is one
@@ -226,5 +206,54 @@ describe('header actions at 390 (#1295)', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: buildData(), form: null, params: {} });
 		expectHeaderActionsAt390();
+	});
+});
+
+describe('a long list of members (#1878)', () => {
+	const open = async (query: string, counted: number) => {
+		at.url = new URL(`http://localhost/admin${query}`);
+		await page.viewport(1280, 900);
+		await render(Page, { data: buildData(counted), form: null, params: {} });
+	};
+	const search = () => page.getByRole('searchbox', { name: m.admin_members_search() });
+	const role = () => page.getByRole('combobox', { name: m.admin_table_role() });
+
+	it('shows neither search nor filter for a household', async () => {
+		await open('', 10);
+		await expect.element(page.getByText('10 membres')).toBeVisible();
+		expect(search().query()).toBeNull();
+		expect(role().query()).toBeNull();
+	});
+
+	it('shows both past ten members, and stops the count at ten thousand', async () => {
+		await open('', 10_001);
+		await expect.element(search()).toBeVisible();
+		await expect.element(role()).toBeVisible();
+		await expect.element(page.getByText(/^10\s000\+ membres$/)).toBeVisible();
+	});
+
+	it('keeps the search in sight when it found one member only', async () => {
+		await open('?q=member', 1);
+		await expect.element(search()).toHaveValue('member');
+		await expect.element(page.getByText('1 membre', { exact: true })).toBeVisible();
+	});
+
+	it('comes back to the same search after a member is deleted', async () => {
+		await open('?q=member&page=2&/resetPassword', 60);
+		const forms = [...document.querySelectorAll('form[method="POST"]')].map((form) =>
+			form.getAttribute('action')
+		);
+		expect(forms).toEqual(['?q=member&page=2&/deleteUser', '?q=member&page=2&/resetPassword']);
+	});
+
+	it('cuts a long address rather than push the actions out', async () => {
+		at.url = new URL('http://localhost/admin');
+		await page.viewport(1024, 900);
+		const data = buildData();
+		data.members[1].email = `${'a'.repeat(120)}@example.test`;
+		await render(Page, { data, form: null, params: {} });
+		const table = document.querySelector('table')!;
+		const frame = table.parentElement!;
+		expect(table.getBoundingClientRect().width).toBeLessThanOrEqual(frame.clientWidth + 1);
 	});
 });

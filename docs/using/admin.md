@@ -4,17 +4,18 @@ Only an administrator sees it, and only administrators can reach `/admin`.
 It manages the people on the instance, not the money in it. To open it,
 open the account menu and select **Administration**.
 
-![The admin panel, Members tab: a table of users with their role, creation date and transaction count, then the Invitations section with a pending invitation](../screenshots/admin/users-desktop.png)
+![The admin panel, Members tab: a table of users with their role, creation date and transaction count](../screenshots/admin/users-desktop.png)
 
 The first account created on an instance becomes the administrator. Who may
 create an account at all is a setting, in the **Settings** tab.
 
-The page has two tabs. **Members** holds the user table and the invitations.
-**Settings** holds the settings of the whole instance.
+The page has three tabs. **Members** lists the accounts, **Invitations** the
+sign-up links that nobody has used yet, and **Settings** holds the settings of
+the whole instance.
 
 ## The user table
 
-One row per account, oldest first, twenty to a page. Each shows the email,
+One row per account, oldest first, 50 to a page. Each shows the email,
 the role (**Admin** or **Member**), the date the account was created, and
 how many transactions it holds.
 
@@ -22,6 +23,19 @@ Your own row carries **You** where the actions would be. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
 If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
+
+### Finding an account
+
+Past ten accounts, a search and a filter show above the table.
+
+- To find an account, type a part of its email.
+- To see only the administrators or only the members, choose a role.
+
+The count beside the page numbers follows the search. It stops at **10,000+**,
+and so do the pages: to reach an account further down, search for it. The search
+is in the address of the page, so you can bookmark it.
+
+### Resetting a password or deleting an account
 
 | Action         | What it does                                                                                |
 | -------------- | ------------------------------------------------------------------------------------------- |
@@ -49,20 +63,23 @@ budgets, rules, net worth history, goals and tags with it.
 An invitation is a **single-use sign-up link** you create here and pass to
 the person yourself.
 
-![The Invitations section: an optional email field, a Create invitation button, and a table listing a pending invitation with its expiry and a Revoke action](../screenshots/admin/invitations-desktop.png)
+![The Invitations tab: an optional email field, a Create invitation button, and a table listing a pending invitation with its expiry and a Revoke action](../screenshots/admin/invitations-desktop.png)
 
-1. Optionally type the address the invitation is for. Leaving it empty makes
+1. Open the **Invitations** tab.
+2. Optionally type the address the invitation is for. Leaving it empty makes
    a **generic link** anyone holding it can use, once.
-2. Press **Create invitation**.
-3. **Copy the link now.** It is shown once and cannot be shown again after
+3. Press **Create invitation**.
+4. **Copy the link now.** It is shown once and cannot be shown again after
    you leave the page.
-4. Send it however you like. Nothing is emailed.
+5. Send it however you like. Nothing is emailed.
 
 If you named an address, the link only works for that address: signing up
 with a different one is refused.
 
-Pending invitations are listed with the date they expire, and **Revoke**
-ends one early. An invitation expires by itself after **3 days** by default.
+Pending invitations are listed newest first, with the date they expire, and
+**Revoke** ends one early. One that has expired stays in the list, marked
+**Expired**, until you revoke it. Past ten invitations, you can search by email
+and show only the valid ones or only the expired ones. An invitation expires by itself after **3 days** by default.
 **Settings** > **Sign-up** > **Invitation validity** changes that for the next ones.
 
 ## Creating an account directly

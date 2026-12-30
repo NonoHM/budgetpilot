@@ -37,8 +37,10 @@ test.describe('admin mobile ListCard', () => {
 	test("reset password and delete are in the card's « ⋮ » menu", async ({ page }) => {
 		await page.goto('/admin');
 
-		const mobileList = page.locator('section.lg\\:hidden div.space-y-3').first();
-		const targetCard = mobileList.locator('> div', { hasText: E2E_USER_EMAIL }).first();
+		const targetCard = page
+			.getByRole('main')
+			.getByRole('listitem')
+			.filter({ hasText: E2E_USER_EMAIL });
 
 		await expect(targetCard.getByRole('button', { name: m.admin_reset_password() })).toHaveCount(0);
 		await expect(
@@ -61,8 +63,10 @@ test.describe('admin mobile ListCard', () => {
 	}) => {
 		await page.goto('/admin');
 
-		const mobileList = page.locator('section.lg\\:hidden div.space-y-3').first();
-		const selfCard = mobileList.locator('> div', { hasText: m.admin_you() }).first();
+		const selfCard = page
+			.getByRole('main')
+			.getByRole('listitem')
+			.filter({ has: page.getByText(m.admin_you(), { exact: true }) });
 
 		await expect(selfCard.getByText(m.admin_you())).toBeVisible();
 		await expect(selfCard.getByRole('button', { name: m.admin_reset_password() })).toHaveCount(0);
@@ -72,15 +76,18 @@ test.describe('admin mobile ListCard', () => {
 	test('creating an invitation shows it with revoke always visible (no expand toggle)', async ({
 		page
 	}) => {
-		await page.goto('/admin');
+		await page.goto('/admin/invitations');
 
 		const inviteEmail = 'e2e-listcard-invite@budgetpilot.test';
-		const inviteForm = page.locator('form[action="?/createInvitation"]').last();
+		const inviteForm = page.locator('form[action="?/createInvitation"]');
 		await inviteForm.getByLabel(m.admin_invitation_email_label()).fill(inviteEmail);
 		await inviteForm.getByRole('button', { name: m.admin_invitation_create() }).click();
 
-		const inviteSection = page.locator('div.space-y-2').last();
-		const inviteCard = inviteSection.locator('> div', { hasText: inviteEmail }).first();
+		const inviteCard = page
+			.getByRole('main')
+			.getByRole('listitem')
+			.filter({ hasText: inviteEmail })
+			.first();
 		await expect(inviteCard).toBeVisible();
 
 		await expect(
@@ -94,5 +101,29 @@ test.describe('admin mobile ListCard', () => {
 		await expect(
 			page.getByRole('dialog', { name: m.admin_invitation_revoke_confirm_title() })
 		).toBeVisible();
+	});
+
+	// #1878: the narrowed list is an address, and an action posted from it comes back to it.
+	test('an action keeps the search it was made from', async ({ page }) => {
+		await page.goto('/admin/invitations');
+		for (const email of ['e2e-kept-1@budgetpilot.test', 'e2e-kept-2@budgetpilot.test']) {
+			await page.getByLabel(m.admin_invitation_email_label()).fill(email);
+			await page.getByRole('button', { name: m.admin_invitation_create() }).click();
+			await expect(page.getByLabel(m.admin_invitation_link_aria())).toBeVisible();
+			await page.goto('/admin/invitations');
+		}
+
+		await page.goto('/admin/invitations?q=e2e-kept');
+		const cards = page.getByRole('main').getByRole('listitem');
+		await expect(cards).toHaveCount(2);
+		await cards.first().getByRole('button', { name: m.admin_invitation_revoke() }).click();
+		await page
+			.getByRole('dialog', { name: m.admin_invitation_revoke_confirm_title() })
+			.getByRole('button', { name: m.admin_invitation_revoke() })
+			.click();
+
+		await expect(page.getByText(m.admin_invitation_revoked())).toBeVisible();
+		await expect(cards).toHaveCount(1);
+		expect(new URL(page.url()).searchParams.get('q')).toBe('e2e-kept');
 	});
 });

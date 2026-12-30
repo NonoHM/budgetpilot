@@ -1,72 +1,140 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import AdminHeader from '$lib/components/admin/AdminHeader.svelte';
-	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
-	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
-	import {
-		cardBase,
-		headerAction,
-		headerActions,
-		inputBase,
-		tableHead,
-		pageShell
-	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import CopyButton from '$lib/components/ui/CopyButton.svelte';
-	import RowActions from '$lib/components/ui/RowActions.svelte';
-	import ListCard from '$lib/components/ui/ListCard.svelte';
-	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
-	import { formatShortDate } from '$lib/domain/dateFormat';
-	import type { PageProps } from './$types';
+	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import ListCard from '$lib/components/ui/ListCard.svelte';
+	import LongList from '$lib/components/ui/LongList.svelte';
+	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
+	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
+	import RowActions from '$lib/components/ui/RowActions.svelte';
+	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { WORTH_SEARCHING } from '$lib/domain/paging';
+	import { actionHere } from '$lib/navigation/listAddress';
+	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { cardBase, headerAction, headerActions, pageShell } from '$lib/styles';
+	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
+	type Member = PageProps['data']['members'][number];
+
+	const locale = getLocale();
+	const number = new Intl.NumberFormat(locale);
+
 	// The same short date every other screen writes (#1295): « 12/03/2026 » read as 12 March in English.
-	function formatDate(value: Date | string): string {
-		return formatShortDate(new Date(value).toISOString().slice(0, 10), getLocale());
-	}
+	const createdOn = ({ createdAt }: Member) =>
+		formatShortDate(new Date(createdAt).toISOString().slice(0, 10), locale);
+	const roleName = (role: Member['role']) =>
+		role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user();
+	const pluralTx = (count: number) =>
+		count > 1
+			? m.categories_delete_tx_count_many({ count: number.format(count) })
+			: m.categories_delete_tx_count_one({ count });
+	const isSelf = ({ id }: Member) => id === data.currentUserId;
 
-	function roleName(role: string): string {
-		return role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user();
-	}
+	const total = $derived(data.paging.total);
+	const countLine = $derived(
+		total === 1
+			? m.admin_members_count_one()
+			: m.admin_members_count_other({
+					count: `${number.format(total)}${data.paging.more ? '+' : ''}`
+				})
+	);
+	const narrowed = $derived(['q', 'role'].some((name) => page.url.searchParams.get(name)));
+	/** Once there, it stays: clearing the field must not take it away. */
+	const field = { shown: false };
+	const searchable = $derived((field.shown ||= total > WORTH_SEARCHING || narrowed));
+	const roleFilter = {
+		name: 'role',
+		label: m.admin_table_role(),
+		options: [
+			{ value: '', label: m.admin_role_all() },
+			{ value: 'ADMIN', label: m.admin_role_admin() },
+			{ value: 'USER', label: m.admin_role_user() }
+		]
+	};
 
-	const dateTimeFormatter = new Intl.DateTimeFormat(getLocale(), {
-		day: '2-digit',
-		month: '2-digit',
-		year: 'numeric',
-		hour: '2-digit',
-		minute: '2-digit'
-	});
-	function formatDateTime(value: Date | string): string {
-		return dateTimeFormatter.format(new Date(value));
-	}
+	// Beside the sidebar at 1024, the room goes to the email: the two others step aside until `xl`.
+	const columns: DataColumn<Member>[] = $derived([
+		{ key: 'email', label: m.admin_table_email(), cell: emailCell },
+		{ key: 'role', label: m.admin_table_role(), cell: roleCell, width: 'w-28' },
+		{
+			key: 'created',
+			label: m.admin_table_created(),
+			cell: createdCell,
+			width: 'w-36',
+			shown: 'hidden xl:table-cell'
+		},
+		{
+			key: 'transactions',
+			label: m.admin_table_transactions(),
+			cell: transactionsCell,
+			width: 'w-32',
+			shown: 'hidden xl:table-cell',
+			end: true
+		},
+		{
+			key: 'actions',
+			label: m.admin_table_actions(),
+			cell: actionsCell,
+			width: 'w-72',
+			titleHidden: true
+		}
+	]);
 
-	function pluralTx(n: number): string {
-		return n > 1
-			? m.categories_delete_tx_count_many({ count: n })
-			: m.categories_delete_tx_count_one({ count: n });
-	}
-
-	let deleteTarget: (typeof data.users)[number] | null = $state(null);
-	let resetTarget: (typeof data.users)[number] | null = $state(null);
-	let revokeInviteTarget: (typeof data.invitations)[number] | null = $state(null);
-
-	function buildPageHref(page: number): string {
-		// Local scratch value, built and discarded within this function; never stored as reactive state.
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity
-		const params = new URLSearchParams();
-		params.set('page', String(page));
-		return `?${params.toString()}`;
-	}
+	let deleteTarget: Member | null = $state(null);
+	let resetTarget: Member | null = $state(null);
 </script>
 
 <svelte:head>
 	<title>{m.admin_page_title()}</title>
 </svelte:head>
+
+{#snippet emailCell(member: Member)}
+	<span class="flex items-center gap-2 text-zinc-900">
+		<span class="min-w-0 truncate" title={member.email}>{member.email}</span>
+		{#if isSelf(member)}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
+	</span>
+{/snippet}
+{#snippet roleCell({ role }: Member)}
+	<Badge tone="neutral" solid={role === 'ADMIN'} bordered={role !== 'ADMIN'}>
+		{roleName(role)}
+	</Badge>
+{/snippet}
+{#snippet createdCell(member: Member)}
+	<span class="whitespace-nowrap text-zinc-500 tabular-nums">{createdOn(member)}</span>
+{/snippet}
+{#snippet transactionsCell({ transactionCount }: Member)}
+	<span class="text-zinc-500 tabular-nums">{number.format(transactionCount)}</span>
+{/snippet}
+{#snippet actionsCell(member: Member)}
+	{#if !isSelf(member)}
+		<RowActions
+			name={member.email}
+			actions={[
+				{
+					label: m.admin_reset_password(),
+					icon: 'key',
+					text: m.admin_reset_password_short(),
+					onSelect: () => (resetTarget = member)
+				},
+				{
+					label: m.common_delete(),
+					icon: 'delete',
+					text: m.common_delete(),
+					onSelect: () => (deleteTarget = member)
+				}
+			]}
+		/>
+	{/if}
+{/snippet}
 
 <main class={pageShell}>
 	<div class="mx-auto max-w-5xl">
@@ -79,412 +147,94 @@
 				</div>
 			{/snippet}
 		</AdminHeader>
-	</div>
-	{@render members()}
-</main>
-
-{#snippet members()}
-	<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
-	<section class="mx-auto hidden max-w-5xl space-y-4 lg:block">
-		{#if form?.temporaryPassword}
-			<div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-				<p class="font-medium">
-					{m.admin_temp_password_for({ email: form.resetTargetEmail ?? '' })}
-					<span class="font-mono text-base">{form.temporaryPassword}</span>
-				</p>
-				<p class="mt-1 text-xs text-amber-700">
-					{m.admin_temp_password_notice()}
-				</p>
-			</div>
-		{/if}
-
-		{#if form?.deleteSuccess}
-			<AlertBanner variant="success">{form.deleteSuccess}</AlertBanner>
-		{/if}
-
-		{#if form?.deleteError}
-			<AlertBanner variant="error">{form.deleteError}</AlertBanner>
-		{/if}
-
-		{#if form?.resetError}
-			<AlertBanner variant="error">{form.resetError}</AlertBanner>
-		{/if}
-
-		<div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-			<table class="w-full text-sm">
-				<thead class={tableHead}>
-					<tr>
-						<th class="px-4 py-3">{m.admin_table_email()}</th>
-						<th class="px-4 py-3">{m.admin_table_role()}</th>
-						<th class="px-4 py-3">{m.admin_table_created()}</th>
-						<th class="px-4 py-3">{m.admin_table_transactions()}</th>
-						<th class="sr-only px-4 py-3">{m.admin_table_actions()}</th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-zinc-100">
-					{#each data.users as user (user.id)}
-						<tr>
-							<td class="px-4 py-3 text-zinc-900">
-								<!-- « You » names the person, so it sits by the email, as on the card at 390. -->
-								<span class="inline-flex items-center gap-2">
-									{user.email}
-									{#if user.id === data.currentUserId}
-										<Badge tone="neutral">{m.admin_you()}</Badge>
-									{/if}
-								</span>
-							</td>
-							<td class="px-4 py-3">
-								{#if user.role === 'ADMIN'}
-									<Badge tone="neutral" solid>{roleName(user.role)}</Badge>
-								{:else}
-									<Badge tone="neutral" bordered>{roleName(user.role)}</Badge>
-								{/if}
-							</td>
-							<td class="px-4 py-3 text-zinc-500">{formatDate(user.createdAt)}</td>
-							<td class="px-4 py-3 text-zinc-500 tabular-nums">{user.transactionCount}</td>
-							<td class="px-4 py-3">
-								{#if user.id !== data.currentUserId}
-									<RowActions
-										name={user.email}
-										actions={[
-											{
-												label: m.admin_reset_password(),
-												icon: 'key',
-												text: m.admin_reset_password_short(),
-												onSelect: () => (resetTarget = user)
-											},
-											{
-												label: m.common_delete(),
-												icon: 'delete',
-												text: m.common_delete(),
-												onSelect: () => (deleteTarget = user)
-											}
-										]}
-									/>
-								{/if}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-
-		{#if data.pagination.totalPages > 1}
-			<div class="flex items-center justify-between gap-2">
-				<p class="text-sm text-zinc-500">
-					{m.admin_pagination_page({
-						page: data.pagination.page,
-						totalPages: data.pagination.totalPages
-					})}
-				</p>
-				<div class="flex gap-2">
-					<Button
-						variant="secondary"
-						size="sm"
-						href={buildPageHref(data.pagination.page - 1)}
-						disabled={!data.pagination.hasPrevious}
-					>
-						{m.transactions_previous()}
-					</Button>
-					<Button
-						variant="secondary"
-						size="sm"
-						href={buildPageHref(data.pagination.page + 1)}
-						disabled={!data.pagination.hasNext}
-					>
-						{m.transactions_next()}
-					</Button>
-				</div>
-			</div>
-		{/if}
-
-		<div class="space-y-4 {cardBase} p-5">
-			<div>
-				<h2 class="text-lg font-bold">{m.admin_invitations_heading()}</h2>
-				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>
-			</div>
-
-			<form method="POST" action="?/createInvitation" class="flex items-end gap-3">
-				<label class="grid w-full max-w-md gap-1 text-sm font-medium">
-					{m.admin_invitation_email_label()}
-					<input
-						class={inputBase}
-						name="email"
-						type="email"
-						autocomplete="off"
-						placeholder={m.admin_invitation_email_placeholder()}
-					/>
-				</label>
-				<Button variant="secondary" type="submit" size="field">
-					{m.admin_invitation_create()}
-				</Button>
-			</form>
-
-			{#if form?.inviteError}
-				<AlertBanner variant="error">{form.inviteError}</AlertBanner>
-			{/if}
-
-			{#if form?.inviteUrl}
-				<div
-					class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-				>
-					<p class="flex items-start gap-1.5 font-medium">
-						<Icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" />
-						{m.admin_invitation_created_notice()}
-					</p>
-					<div class="mt-2 flex items-center gap-2">
-						<input
-							class="w-full truncate rounded-md border border-amber-200 bg-white px-2 py-1 font-mono text-xs text-zinc-900"
-							type="text"
-							readonly
-							value={form.inviteUrl}
-							onclick={(event) => (event.currentTarget as HTMLInputElement).select()}
-						/>
-						<CopyButton value={form.inviteUrl} class="shrink-0" />
-					</div>
-					<p class="mt-1 text-xs text-amber-700">
-						{m.admin_invitation_created_expiry({
-							expiresAt: formatDateTime(form.inviteExpiresAt ?? new Date())
-						})}
-					</p>
-				</div>
-			{/if}
-
-			{#if form?.revokeInviteError}
-				<AlertBanner variant="error">{form.revokeInviteError}</AlertBanner>
-			{/if}
-			{#if form?.revokeInviteSuccess}
-				<AlertBanner variant="success">{form.revokeInviteSuccess}</AlertBanner>
-			{/if}
-
-			{#if data.invitations.length > 0}
-				<div class="overflow-hidden rounded-lg border border-zinc-200 bg-white">
-					<table class="w-full text-sm">
-						<thead class={tableHead}>
-							<tr>
-								<th class="px-4 py-3">{m.admin_table_email()}</th>
-								<th class="px-4 py-3">{m.admin_invitation_expires()}</th>
-								<th class="px-4 py-3">{m.admin_table_actions()}</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-zinc-100">
-							{#each data.invitations as invitation (invitation.id)}
-								<tr>
-									<td class="px-4 py-3 text-zinc-900">
-										{invitation.email ?? m.admin_invitation_generic_link()}
-									</td>
-									<td class="px-4 py-3 text-zinc-500">{formatDateTime(invitation.expiresAt)}</td>
-									<td class="px-4 py-3">
-										<button
-											type="button"
-											class="text-sm font-medium text-rose-600 hover:text-rose-700"
-											onclick={() => (revokeInviteTarget = invitation)}
-										>
-											{m.admin_invitation_revoke()}
-										</button>
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			{:else}
-				<p class="text-sm text-zinc-500">{m.admin_invitations_empty()}</p>
-			{/if}
-		</div>
-	</section>
-
-	<!-- ============ MOBILE (<lg) ============ -->
-	<section class="mx-auto max-w-4xl space-y-4 lg:hidden">
-		{#if form?.temporaryPassword}
-			<div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
-				<div
-					class="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-amber-800 uppercase"
-				>
-					<Icon name="warning" class="h-3.5 w-3.5 shrink-0" />
-					{m.admin_temp_password_title()}
-				</div>
-				<p class="mt-1.5 text-sm text-amber-900">
-					{m.admin_temp_password_prefix()}
-					<span class="font-semibold">{form.resetTargetEmail}</span>
-				</p>
-				<div class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
-					<span class="truncate font-mono text-base font-semibold text-zinc-900">
-						{form.temporaryPassword}
-					</span>
-					<CopyButton
-						value={form.temporaryPassword}
-						iconOnly
-						label={m.admin_copy_password_aria()}
-					/>
-				</div>
-				<p class="mt-2 text-xs text-amber-700">{m.admin_temp_password_notice_mobile()}</p>
-			</div>
-		{/if}
-
-		{#if form?.deleteSuccess}
-			<AlertBanner variant="success">{form.deleteSuccess}</AlertBanner>
-		{/if}
-
-		{#if form?.deleteError}
-			<AlertBanner variant="error">{form.deleteError}</AlertBanner>
-		{/if}
-
-		{#if form?.resetError}
-			<AlertBanner variant="error">{form.resetError}</AlertBanner>
-		{/if}
-
-		<div class="space-y-3">
-			{#each data.users as user (user.id)}
-				{@const isSelf = user.id === data.currentUserId}
-				<!-- One anatomy for every user card (#1295): the email alone on its line, every badge
-				     under it, the same ListCard insets whether or not the card has a menu. -->
-				{#snippet userPrimary()}
-					<span class="block truncate text-[15.5px] font-bold text-zinc-950">{user.email}</span>
-					<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-						<Badge tone="neutral" solid={user.role === 'ADMIN'} bordered={user.role !== 'ADMIN'}>
-							{roleName(user.role)}
-						</Badge>
-						{#if isSelf}
-							<Badge tone="neutral">{m.admin_you()}</Badge>
-						{/if}
-					</div>
-					<p class="mt-1.5 text-[12.5px] text-zinc-500">
-						{m.admin_table_created()}
-						{formatDate(user.createdAt)} · {pluralTx(user.transactionCount)}
-					</p>
-				{/snippet}
-
-				<ListCard
-					menuLabel={isSelf ? undefined : m.common_actions_for({ name: user.email })}
-					menuItems={isSelf
-						? []
-						: [
-								{ label: m.admin_reset_password(), onSelect: () => (resetTarget = user) },
-								{ label: m.common_delete(), danger: true, onSelect: () => (deleteTarget = user) }
-							]}
-				>
-					{@render userPrimary()}
-				</ListCard>
-			{/each}
-		</div>
-
-		{#if data.pagination.totalPages > 1}
-			<div class="flex items-center justify-between gap-2">
-				<Button
-					variant="secondary"
-					class="h-11"
-					href={buildPageHref(data.pagination.page - 1)}
-					disabled={!data.pagination.hasPrevious}
-				>
-					{m.transactions_previous()}
-				</Button>
-				<p class="text-xs text-zinc-500">
-					{m.admin_pagination_page({
-						page: data.pagination.page,
-						totalPages: data.pagination.totalPages
-					})}
-				</p>
-				<Button
-					variant="secondary"
-					class="h-11"
-					href={buildPageHref(data.pagination.page + 1)}
-					disabled={!data.pagination.hasNext}
-				>
-					{m.transactions_next()}
-				</Button>
-			</div>
-		{/if}
-
-		<div class="space-y-4 {cardBase} p-5">
-			<div>
-				<h2 class="text-lg font-bold">{m.admin_invitations_heading()}</h2>
-				<p class="mt-1 text-sm text-zinc-500">{m.admin_invitations_subtitle()}</p>
-			</div>
-
-			<form method="POST" action="?/createInvitation" class="space-y-2">
-				<label class="grid gap-1 text-sm font-medium">
-					{m.admin_invitation_email_label()}
-					<input
-						class={inputBase}
-						name="email"
-						type="email"
-						autocomplete="off"
-						placeholder={m.admin_invitation_email_placeholder()}
-					/>
-				</label>
-				<Button variant="secondary" type="submit" class="h-11 w-full !rounded-xl">
-					{m.admin_invitation_create()}
-				</Button>
-			</form>
-
-			{#if form?.inviteError}
-				<AlertBanner variant="error">{form.inviteError}</AlertBanner>
-			{/if}
-
-			{#if form?.inviteUrl}
+		<div class="space-y-4">
+			{#if form?.temporaryPassword}
 				<div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
 					<p class="flex items-start gap-1.5 text-sm font-medium text-amber-900">
 						<Icon name="warning" class="mt-0.5 h-4 w-4 shrink-0" />
-						{m.admin_invitation_created_notice()}
+						<span class="min-w-0 break-words">
+							{m.admin_temp_password_for({ email: form.resetTargetEmail ?? '' })}
+						</span>
 					</p>
-					<div class="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2">
-						<span class="truncate font-mono text-xs text-zinc-900">{form.inviteUrl}</span>
-						<CopyButton value={form.inviteUrl} variant="ghost" size="field" class="shrink-0" />
+					<div
+						class="mt-3 flex max-w-md items-center justify-between gap-3 rounded-xl bg-white px-4 py-3"
+					>
+						<span class="truncate font-mono text-base font-semibold text-zinc-900">
+							{form.temporaryPassword}
+						</span>
+						<CopyButton
+							value={form.temporaryPassword}
+							iconOnly
+							label={m.admin_copy_password_aria()}
+						/>
 					</div>
-					<p class="mt-2 text-xs text-amber-700">
-						{m.admin_invitation_created_expiry({
-							expiresAt: formatDateTime(form.inviteExpiresAt ?? new Date())
-						})}
-					</p>
+					<p class="mt-2 text-xs text-amber-700">{m.admin_temp_password_notice()}</p>
 				</div>
 			{/if}
-
-			{#if form?.revokeInviteError}
-				<AlertBanner variant="error">{form.revokeInviteError}</AlertBanner>
+			{#if form?.deleteSuccess}
+				<AlertBanner variant="success">{form.deleteSuccess}</AlertBanner>
 			{/if}
-			{#if form?.revokeInviteSuccess}
-				<AlertBanner variant="success">{form.revokeInviteSuccess}</AlertBanner>
+			{#if form?.deleteError}
+				<AlertBanner variant="error">{form.deleteError}</AlertBanner>
+			{/if}
+			{#if form?.resetError}
+				<AlertBanner variant="error">{form.resetError}</AlertBanner>
 			{/if}
 
-			{#if data.invitations.length > 0}
-				<div class="space-y-2">
-					{#each data.invitations as invitation (invitation.id)}
-						<!-- Revoke stays always visible: unlike the other cards in this migration wave,
-						     an invitation row has exactly one action — hiding a card's sole action
-						     behind an expand tap adds friction with no decluttering benefit, since
-						     there's nothing else on the card competing for space. -->
-						<ListCard>
-							<div class="flex items-center justify-between gap-3">
-								<div class="min-w-0">
-									<p class="truncate text-sm font-medium text-zinc-900">
-										{invitation.email ?? m.admin_invitation_generic_link()}
-									</p>
-									<p class="text-xs text-zinc-500">
-										{m.admin_invitation_expires()}
-										{formatDateTime(invitation.expiresAt)}
-									</p>
+			<LongList
+				paging={data.paging}
+				count={countLine}
+				search={searchable ? m.admin_members_search() : undefined}
+				filters={searchable ? [roleFilter] : []}
+			>
+				<ul class="space-y-3 lg:hidden">
+					{#each data.members as member (member.id)}
+						<!-- One anatomy for every user card (#1295): the email alone on its line, every badge
+						     under it, the same ListCard insets whether or not the card has a menu. -->
+						<li>
+							<ListCard
+								menuLabel={isSelf(member)
+									? undefined
+									: m.common_actions_for({ name: member.email })}
+								menuItems={isSelf(member)
+									? []
+									: [
+											{
+												label: m.admin_reset_password(),
+												onSelect: () => (resetTarget = member)
+											},
+											{
+												label: m.common_delete(),
+												danger: true,
+												onSelect: () => (deleteTarget = member)
+											}
+										]}
+							>
+								<span class="block truncate text-[15.5px] font-bold text-zinc-950">
+									{member.email}
+								</span>
+								<div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+									{@render roleCell(member)}
+									{#if isSelf(member)}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
 								</div>
-								<button
-									type="button"
-									class="flex min-h-11 shrink-0 items-center text-sm font-medium text-rose-600 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none"
-									onclick={() => (revokeInviteTarget = invitation)}
-								>
-									{m.admin_invitation_revoke()}
-								</button>
-							</div>
-						</ListCard>
+								<p class="mt-1.5 text-[12.5px] text-zinc-500">
+									{m.admin_table_created()}
+									{createdOn(member)} · {pluralTx(member.transactionCount)}
+								</p>
+							</ListCard>
+						</li>
 					{/each}
+				</ul>
+				<div class="{cardBase} hidden overflow-x-auto lg:block">
+					<DataTable {columns} rows={data.members} />
 				</div>
-			{:else}
-				<p class="text-sm text-zinc-500">{m.admin_invitations_empty()}</p>
-			{/if}
+			</LongList>
 		</div>
-	</section>
-{/snippet}
+	</div>
+</main>
 
 <!-- Confirm suppression -->
-<form method="POST" action="?/deleteUser">
+<form method="POST" action={actionHere(page.url, 'deleteUser')}>
 	<input type="hidden" name="targetUserId" value={deleteTarget?.id ?? ''} />
 	<ConfirmDialog
 		open={deleteTarget !== null}
@@ -499,9 +249,9 @@
 			<div class="mt-3">
 				<OutcomeList
 					rows={[
-						{ what: m.nav_transactions(), becomes: String(deleteTarget.transactionCount) },
-						{ what: m.nav_categories(), becomes: String(deleteTarget.categoryCount) },
-						{ what: m.nav_budgets(), becomes: String(deleteTarget.budgetCount) }
+						{ what: m.nav_transactions(), becomes: number.format(deleteTarget.transactionCount) },
+						{ what: m.nav_categories(), becomes: number.format(deleteTarget.categoryCount) },
+						{ what: m.nav_budgets(), becomes: number.format(deleteTarget.budgetCount) }
 					]}
 				/>
 			</div>
@@ -514,7 +264,7 @@
 </form>
 
 <!-- Confirm password reset -->
-<form method="POST" action="?/resetPassword">
+<form method="POST" action={actionHere(page.url, 'resetPassword')}>
 	<input type="hidden" name="targetUserId" value={resetTarget?.id ?? ''} />
 	<ConfirmDialog
 		open={resetTarget !== null}
@@ -531,27 +281,6 @@
 			<div class="mt-4">
 				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-reset" />
 			</div>
-		{/if}
-	</ConfirmDialog>
-</form>
-
-<!-- Confirm invitation revocation -->
-<form method="POST" action="?/revokeInvitation">
-	<input type="hidden" name="invitationId" value={revokeInviteTarget?.id ?? ''} />
-	<ConfirmDialog
-		open={revokeInviteTarget !== null}
-		title={m.admin_invitation_revoke_confirm_title()}
-		description={m.admin_invitation_revoke_confirm_description()}
-		confirmLabel={m.admin_invitation_revoke()}
-		tone="danger"
-		onClose={() => (revokeInviteTarget = null)}
-	>
-		{#if revokeInviteTarget}
-			<p class="text-sm text-zinc-600">
-				{m.admin_invitation_revoke_confirm_body({
-					email: revokeInviteTarget.email ?? m.admin_invitation_generic_link()
-				})}
-			</p>
 		{/if}
 	</ConfirmDialog>
 </form>

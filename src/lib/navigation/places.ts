@@ -60,6 +60,7 @@ const NAMES = new Map<string, () => string>([
 	['/settings/api', m.api_title],
 	['/settings/api/deletions', m.api_deletions_title],
 	['/settings/pdf', m.pdf_style_title],
+	['/admin/invitations', m.admin_invitations_heading],
 	['/admin/settings', m.admin_view_settings],
 	['/admin/pdf', m.pdf_style_title],
 	...ADMIN_SETTINGS_CATEGORIES.map(
