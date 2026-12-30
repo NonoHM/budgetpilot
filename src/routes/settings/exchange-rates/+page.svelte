@@ -1,13 +1,30 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { enhance } from '$lib/forms/enhance';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import RateOutcome from '$lib/components/rates/RateOutcome.svelte';
+	import RemoveRate from '$lib/components/rates/RemoveRate.svelte';
+	import TypedRate from '$lib/components/rates/TypedRate.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import DateField from '$lib/components/ui/DateField.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import { createFlash } from '$lib/flash.svelte';
-	import { cardBase, inputBase, pageShell, pageTitle } from '$lib/styles';
+	import {
+		cardBase,
+		inputBase,
+		pageShell,
+		pageTitle,
+		pressSurface,
+		pressTransition,
+		transitionHover
+	} from '$lib/styles';
 	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { shownRate } from '$lib/domain/exchangeRate';
+	import { COUNTED_ROWS } from '$lib/domain/paging';
+	import { rowLeave } from '$lib/motion';
+	import { pressable } from '$lib/press';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { PageProps } from './$types';
@@ -41,51 +58,26 @@
 		not_published: m.rates_missing_not_published,
 		not_fetched: m.rates_missing_fetching
 	};
-	// A typed rate in force is shown, with its Remove, in the rates in force; the list below holds
-	// the others, so no rate is told twice.
-	const inForce = $derived(
-		new Set(
-			data.currencies.flatMap(({ currency: code, found }) =>
-				found?.source === 'member' ? [`${code}|${found.date}`] : []
-			)
-		)
+	// `typed` leaves out those in force: they are shown above, with their Remove.
+	const inAll = $derived(data.typed.length + data.currencies.filter((c) => c.typedId).length);
+	const total = $derived(
+		`${new Intl.NumberFormat(getLocale()).format(Math.min(data.total, COUNTED_ROWS))}${data.total > COUNTED_ROWS ? '+' : ''}`
 	);
-	const typedInForce = (code: string, date: string) =>
-		data.typed.find((rate) => rate.currency === code && rate.date === date);
-	const others = $derived(
-		data.typed.filter((rate) => !inForce.has(`${rate.currency}|${rate.date}`))
-	);
+	let leaving = $state<string | null>(null);
 </script>
 
 <svelte:head>
 	<title>{m.rates_page_title()}</title>
 </svelte:head>
 
-{#snippet removeButton(rate: { id: string; currency: string; date: string })}
-	<form method="POST" action="?/removeRate" use:enhance>
-		<input type="hidden" name="id" value={rate.id} />
-		<Button
-			type="submit"
-			variant="ghost-danger"
-			size="sm"
-			aria-label={m.rates_remove_label({ currency: rate.currency, date: day(rate.date) })}
-		>
-			{m.rates_remove()}
-		</Button>
-	</form>
-{/snippet}
-
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
 		<PageTrail of="/settings/exchange-rates" />
 		<h1 class={pageTitle}>{m.rates_heading()}</h1>
 
-		{#if form?.removeError}
-			<AlertBanner variant="error">{form.removeError}</AlertBanner>
-		{:else if form?.rateSaved && !answeredByButton}
+		<RateOutcome outcome={form} />
+		{#if form?.rateSaved && !answeredByButton}
 			<AlertBanner variant="success">{m.rates_saved()}</AlertBanner>
-		{:else if form?.rateRemoved}
-			<AlertBanner variant="success">{m.rates_removed()}</AlertBanner>
 		{/if}
 
 		{#if data.currencies.length === 0}
@@ -94,22 +86,24 @@
 			<div class={card}>
 				<h2 class={eyebrow}>{m.rates_current_heading()}</h2>
 				<ul class="mt-3 divide-y divide-zinc-100">
-					{#each data.currencies as { currency: code, found, missing } (code)}
-						<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+					{#each data.currencies as { currency: code, found, typedId, missing } (code)}
+						<li data-row class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
 							<span class="font-medium">{code}</span>
 							{#if found}
-								<span class="flex items-center gap-3">
+								<span class="ml-auto flex items-center gap-3">
 									<span class="text-right">
-										<span class="tabular-nums">1 EUR = {found.rate} {code}</span>
+										<span class="tabular-nums">
+											1 EUR = {shownRate(found.rate, getLocale())}
+											{code}
+										</span>
 										<span class="block text-xs text-zinc-500">
 											{found.source === 'member'
 												? m.rates_source_member({ date: day(found.date) })
 												: m.rates_source_ecb({ date: day(found.date) })}
 										</span>
 									</span>
-									{#if found.source === 'member'}
-										{@const typed = typedInForce(code, found.date)}
-										{#if typed}{@render removeButton(typed)}{/if}
+									{#if typedId}
+										<RemoveRate rate={{ id: typedId, currency: code, date: found.date }} />
 									{/if}
 								</span>
 							{:else}
@@ -213,21 +207,32 @@
 			</form>
 		{/if}
 
-		{#if others.length > 0}
-			<div class={card}>
-				<h2 class={eyebrow}>{m.rates_typed_heading()}</h2>
-				<ul class="mt-3 divide-y divide-zinc-100">
-					{#each others as rate (rate.id)}
-						<li class="flex items-center justify-between gap-4 py-2">
-							<span class="tabular-nums">
-								<span class="font-medium">{rate.currency}</span>
-								<span class="text-zinc-500">· {day(rate.date)} ·</span>
-								1 EUR = {rate.rate}
-							</span>
-							{@render removeButton(rate)}
-						</li>
-					{/each}
-				</ul>
+		{#if data.typed.length > 0}
+			<div class="{cardBase} overflow-hidden">
+				<div class="px-5 pt-5 pb-3">
+					<h2 class={eyebrow}>{m.rates_typed_heading()}</h2>
+					<ul class="mt-3 divide-y divide-zinc-100">
+						{#each data.typed as rate (rate.id)}
+							<li
+								data-row
+								out:rowLeave={{ dealtWith: leaving === rate.id }}
+								class="flex items-center justify-between gap-4 py-2"
+							>
+								<TypedRate {rate} bind:leaving />
+							</li>
+						{/each}
+					</ul>
+				</div>
+				{#if data.total > inAll}
+					<a
+						use:pressable
+						href={resolve('/settings/exchange-rates/typed')}
+						class="flex min-h-12 items-center justify-center gap-1 border-t border-zinc-100 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset {transitionHover} {pressTransition} {pressSurface}"
+					>
+						{m.rates_typed_see_all({ count: total })}
+						<Icon name="chevron-right" class="h-4 w-4 rtl:-scale-x-100" />
+					</a>
+				{/if}
 			</div>
 		{/if}
 	</section>

@@ -1,6 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { apiTakesChanges, isApiOn } from '$lib/server/auth/accessTokenPolicy';
+import { apiTakesChanges, assistantsAllowed, isApiOn } from '$lib/server/auth/accessTokenPolicy';
+import { ASSISTANT_CLIENT } from '$lib/domain/accessTokens';
 import { verifyAccessToken, type AccessTokenVerdict } from '$lib/server/auth/accessTokens';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { log, requestErrorId } from '$lib/server/logging';
@@ -43,6 +44,10 @@ export function isApiRequest(event: Pick<RequestEvent, 'route' | 'url'>): boolea
 export const isApiUpload = ({ route, request }: Pick<RequestEvent, 'route' | 'request'>): boolean =>
 	isApiRouteId(route.id) && operationOf(route.id, request.method)?.upload !== undefined;
 
+/** Whether BudgetPilot's own MCP server asks (#1636), by the name it gives. */
+export const isAssistant = ({ headers }: Request): boolean =>
+	headers.get('user-agent')?.startsWith(`${ASSISTANT_CLIENT}/`) ?? false;
+
 /** RFC 6750 section 3.1: no error code when no token was sent. */
 export function unauthorized(invalidToken = false): Response {
 	return problem(
@@ -64,6 +69,10 @@ function tooMany(userId: string, reason: string, seconds: number): Response {
 export const handleApi: Handle = async ({ event, resolve }) => {
 	if (!isApiRequest(event)) return resolve(event);
 	if (!isApiOn()) return problem(404, 'The API is turned off on this server.'); // authz-exempt: the whole API, whoever asks
+	const assistant = isAssistant(event.request);
+	if (assistant && !assistantsAllowed()) {
+		return problem(403, 'AI assistants are turned off on this server.'); // authz-exempt: the whole instance, whoever asks
+	}
 
 	const header = event.request.headers.get('authorization');
 	const presented = header === null ? null : /^Bearer +([^\s]+)$/i.exec(header);
@@ -103,8 +112,9 @@ export const handleApi: Handle = async ({ event, resolve }) => {
 		return problem(405, `This route takes ${allow}.`, { allow });
 	}
 	// By the method, so a route added later is held to it without naming it here.
-	if (method !== 'GET' && method !== 'HEAD' && !apiTakesChanges()) {
-		return problem(403, 'This server only lets the API read: changes are turned off.'); // authz-exempt: the whole instance, whoever asks
+	if (method !== 'GET' && method !== 'HEAD' && !apiTakesChanges({ assistant })) {
+		const reader = apiTakesChanges() ? 'AI assistants' : 'the API';
+		return problem(403, `This server only lets ${reader} read: changes are turned off.`); // authz-exempt: the whole instance, whoever asks
 	}
 	const needed = scopesOf(operation);
 	const missing = needed.filter((scope) => !caller.scopes.includes(scope));

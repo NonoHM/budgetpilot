@@ -27,6 +27,7 @@ export const ADMIN_SETTINGS = {
 	],
 	api: [
 		'BP_API',
+		'BP_API_ASSISTANT',
 		'BP_API_TOKEN_MAX_DAYS',
 		'BP_API_TOKEN_MIN_DAYS',
 		'BP_API_TOKENS_PER_MEMBER',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sortTodos, type Todo } from './todo';
+import { sortTodos, withLateBills, type Todo } from './todo';
 
 const EUR = { currency: 'EUR', exponent: 2 };
 const consent = (state: 'soon' | 'ended'): Todo => ({
@@ -56,5 +56,13 @@ describe('sortTodos', () => {
 	it('keeps the order given between two of the same urgency', () => {
 		const [worst, next] = [budget('over_budget', 'Food'), budget('over_budget', 'Fun')];
 		expect(sortTodos([classify, worst, next])).toEqual([worst, next, classify]);
+	});
+});
+
+describe('withLateBills', () => {
+	it('puts the late payments after an overspent budget, and says nothing at zero', () => {
+		const [over, near] = [budget('over_budget'), budget('near_limit')];
+		expect(withLateBills([over, near], 2)).toEqual([over, { kind: 'late-bills', count: 2 }, near]);
+		expect(withLateBills([over, near], 0)).toEqual([over, near]);
 	});
 });

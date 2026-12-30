@@ -1,6 +1,10 @@
 import { prisma } from '$lib/server/db';
 import { toBase, toBaseParts, type Rates } from '$lib/domain/conversion';
-import { ANCHOR_CURRENCY, REFERENCE_RATE_MAX_AGE_DAYS } from '$lib/domain/exchangeRate';
+import {
+	ANCHOR_CURRENCY,
+	REFERENCE_RATE_MAX_AGE_DAYS,
+	type DatedRate
+} from '$lib/domain/exchangeRate';
 import { leftOutOf, mergeLeftOut, NOTHING_LEFT_OUT, type LeftOut } from '$lib/domain/leftOut';
 import { sameDenomination, type Denomination } from '$lib/domain/money';
 
@@ -32,29 +36,21 @@ export function utcDay(at: Date): Date {
 	return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
 }
 
+const select = { date: true, currency: true, rate: true } as const;
+
 /**
- * Every rate `toBase` can consult for rows of `currencies` dated in [from, to]: the member's own
- * (any age, as `rateOn` reads them; scoped by `userId` in the same where) and the ECB's from a week
- * before `from`, the furthest back `rateOn` looks for one. The base's own leg is included.
+ * The ECB's rates `rateOn` can consult for days in [from, to]: from a week before `from`, the
+ * furthest back it looks for one, and the newest older than that.
  */
-export async function loadRates(
-	userId: string,
-	currencies: Iterable<string>,
-	base: Denomination,
+export async function loadReferenceRates(
+	codes: readonly string[],
 	from: Date,
 	to: Date
-): Promise<Rates> {
-	const codes = [...new Set([...currencies, base.currency])].filter((c) => c !== ANCHOR_CURRENCY);
-	if (codes.length === 0) return { member: [], reference: [] };
-	const select = { date: true, currency: true, rate: true } as const;
+): Promise<DatedRate[]> {
 	const reach = new Date(from.getTime() - REFERENCE_RATE_MAX_AGE_DAYS * DAY_MS);
-	const [member, window, ...before] = await Promise.all([
-		prisma.memberRate.findMany({
-			where: { userId, currency: { in: codes }, date: { lte: to } },
-			select
-		}),
+	const [window, ...before] = await Promise.all([
 		prisma.referenceRate.findMany({
-			where: { currency: { in: codes }, date: { gte: reach, lte: to } },
+			where: { currency: { in: [...codes] }, date: { gte: reach, lte: to } },
 			select
 		}),
 		// The newest ECB rate older than the window, per currency: `rateOn` must see a STALE rate to
@@ -69,8 +65,35 @@ export async function loadRates(
 			})
 		)
 	]);
-	return { member, reference: [...window, ...before.filter((row) => row !== null)] };
+	return [...window, ...before.filter((row) => row !== null)];
 }
+
+/**
+ * Every rate `toBase` can consult for rows of `currencies` dated in [from, to]: the member's own
+ * (any age, as `rateOn` reads them; scoped by `userId` in the same where) and the ECB's. The base's
+ * own leg is included.
+ */
+export async function loadRates(
+	userId: string,
+	currencies: Iterable<string>,
+	base: Denomination,
+	from: Date,
+	to: Date
+): Promise<Rates> {
+	const codes = [...new Set([...currencies, base.currency])].filter((c) => c !== ANCHOR_CURRENCY);
+	if (codes.length === 0) return { member: [], reference: [] };
+	const [member, reference] = await Promise.all([
+		prisma.memberRate.findMany({
+			where: { userId, currency: { in: codes }, date: { lte: to } },
+			select
+		}),
+		loadReferenceRates(codes, from, to)
+	]);
+	return { member, reference };
+}
+
+/** Today's calendar day in UTC, as `utcDay`. */
+export const todayUtc = () => utcDay(new Date());
 
 type Foreign = Denomination & { date: Date };
 

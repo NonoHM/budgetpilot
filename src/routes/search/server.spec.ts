@@ -23,7 +23,8 @@ describe('the general search', () => {
 		await names.GET(event('/search?userId=user-b'));
 		await transactions.GET(event('/search/transactions?q=caf%C3%A9&userId=user-b'));
 		expect(search.searchableNames).toHaveBeenCalledWith('user-a');
-		expect(search.searchTransactions.mock.calls[0].slice(0, 2)).toEqual(['user-a', 'café']);
+		const [member, url] = search.searchTransactions.mock.calls[0];
+		expect([member, url.searchParams.get('q')]).toEqual(['user-a', 'café']);
 		expect(search.searchTransactions.mock.calls[0][2]).toBeInstanceOf(AbortSignal);
 	});
 
