@@ -4,6 +4,7 @@ import type {
 	ForecastInputTransaction,
 	RecurringFlow
 } from './forecast';
+import { roundRangeOutward } from './forecastRange';
 import {
 	getFlowDisplayTier,
 	groupTransactionsForRecurrence,
@@ -418,6 +419,17 @@ export function formatAmountRangeBounds(
 	return symbolLast
 		? { min: withoutSymbol(minMagnitudeCents), max: withSymbol(maxMagnitudeCents) }
 		: { min: withSymbol(minMagnitudeCents), max: withoutSymbol(maxMagnitudeCents) };
+}
+
+/** A projected balance as two round bounds, for the same message (#1194). Either can be negative. */
+export function formatBalanceRange(
+	lowCents: number,
+	highCents: number,
+	locale: string,
+	denomination: Denomination = DEFAULT_DENOMINATION
+): { min: string; max: string } {
+	const [low, high] = roundRangeOutward(lowCents, highCents, denomination.exponent);
+	return formatAmountRangeBounds(low, high, '', locale, denomination);
 }
 
 export interface ObservationCandidate {

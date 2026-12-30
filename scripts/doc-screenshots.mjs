@@ -419,6 +419,29 @@ async function assertDepictsFilteredRow(page) {
 	}
 }
 
+/** Sixteen months up to today: a salary, two bills, a shop every week and a surprise now and then. */
+function steadyRows() {
+	const now = new Date();
+	const today = now.toISOString().slice(0, 10);
+	const surprises = ['GARAGE LEROY', 'DENTIST', 'FURNITURE STORE', 'VET CLINIC'];
+	const rows = [];
+	for (let back = 16; back >= 0; back--) {
+		const add = (d, label, amount) => {
+			const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, d));
+			const day = at.toISOString().slice(0, 10);
+			if (day <= today) rows.push([day, label, amount.toFixed(2)]);
+		};
+		add(2, 'SALARY ATELIER NOVA', 2350);
+		add(6, 'RENT MARTIN AGENCY', -780);
+		add(18, 'ELECTRICITY COOP', -(62 + ((back * 7) % 19)));
+		for (const [week, d] of [4, 11, 19, 26].entries()) {
+			add(d, 'GREENGROCER MARTIN', -(58 + ((back * 13 + week * 17) % 47)));
+		}
+		if (back % 3 === 1) add(23, surprises[(back / 3) | 0] ?? 'BOOKSHOP', -(90 + back * 14));
+	}
+	return rows;
+}
+
 /** Rows dated in the current month, up to today, none recurring. */
 function oneOffRows() {
 	const now = new Date();
@@ -1265,12 +1288,6 @@ const GROUPS = {
 	// instance seeded with stale flows — see docs/screenshots/forecast/README.md.
 	forecast: [
 		{
-			file: 'forecast/card-desktop.png',
-			url: '/',
-			clipAround: 'Cash-flow forecast',
-			clipMinHeight: 200
-		},
-		{
 			file: 'forecast/reports-projection-desktop.png',
 			url: '/reports?view=forecast',
 			clipAround: 'Projected balance (3 months)',
@@ -1295,6 +1312,20 @@ const GROUPS = {
 			file: 'forecast/empty-dormant-desktop.png',
 			url: '/',
 			assert: (page) => assertForecastCardReads(page, 'Dormant recurring flows'),
+			clipAround: 'Cash-flow forecast',
+			clipMinHeight: 200
+		}
+	],
+	// The card with its range (#1194), on the second member too: the demo member has four months of
+	// history and a range takes more. Last of the three, since its flows end both empty states.
+	'forecast-range': [
+		{
+			file: 'forecast/card-desktop.png',
+			url: '/',
+			assert: async (page) => {
+				const band = page.locator('[data-forecast-range]').locator('visible=true');
+				if ((await band.count()) === 0) throw new Error('[docs] the forecast card has no range');
+			},
 			clipAround: 'Cash-flow forecast',
 			clipMinHeight: 200
 		}
@@ -2206,7 +2237,12 @@ let adminTotpSecret = null;
  * seeded with three healthy flows, can never show. The account is created from an invitation the
  * administrator issues, the way any member joins an admin-only instance.
  */
-const FRESH_GROUPS = new Set(['forecast-not-enough', 'forecast-dormant', 'two-factor-required']);
+const FRESH_GROUPS = new Set([
+	'forecast-not-enough',
+	'forecast-dormant',
+	'forecast-range',
+	'two-factor-required'
+]);
 const FRESH_EMAIL = 'lea.petit@example.invalid';
 const FRESH_PASSWORD = 'DemoForecastEmpty123!';
 
@@ -2349,6 +2385,19 @@ const ARRANGE = {
 	'forecast-dormant': async (page) => {
 		await importOnce(page, 'this-month.csv', oneOffRows());
 		await importOnce(page, 'last-spring.csv', staleFlowRows());
+	},
+	// Then a balance of today and sixteen months of steady movements, which a range is measured on.
+	'forecast-range': async (page) => {
+		await importOnce(page, 'current-account.csv', steadyRows());
+		await page.goto(`${BASE_URL}/net-worth`);
+		await page.waitForLoadState('networkidle');
+		if ((await page.getByText('Current account', { exact: true }).count()) > 0) return;
+		const res = await page.request.post(`${BASE_URL}/net-worth?/create`, {
+			headers: { Origin: BASE_URL, 'x-sveltekit-action': 'true' },
+			form: { name: 'Current account', type: 'checking', balance: '1480.00', currency: 'EUR' }
+		});
+		const body = await res.json();
+		if (body.type !== 'success') throw new Error('[docs] forecast-range: no checking account');
 	},
 	split: async (page) => {
 		await page.goto(`${BASE_URL}/transactions?q=SUPERMARKET`);
