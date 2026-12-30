@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTransactionsHref, buildTransactionsExportHref } from './hrefs';
+import { buildTransactionsHref, buildTransactionsExportHref, filterHiddenInputs } from './hrefs';
 
 const filters = {
 	q: 'lisboa',
@@ -12,7 +12,8 @@ const filters = {
 	ids: 'tx1,tx2',
 	tag: 'tag1234a',
 	split: 'split',
-	account: 'account1'
+	account: 'account1',
+	sort: 'amount:asc'
 };
 
 describe('buildTransactionsHref', () => {
@@ -187,7 +188,8 @@ describe('buildTransactionsHref', () => {
 				ids: '',
 				tag: '',
 				split: 'all',
-				account: ''
+				account: '',
+				sort: ''
 			},
 			{},
 			{ keepIds: true }
@@ -215,5 +217,29 @@ describe('buildTransactionsExportHref', () => {
 
 	it('points at the export route', () => {
 		expect(buildTransactionsExportHref(filters).startsWith('/transactions/export?')).toBe(true);
+	});
+});
+
+describe('the order of the list', () => {
+	const sortOf = (href: string) => new URLSearchParams(href.split('?')[1]).get('sort');
+
+	it('goes with paging, selection, a filter change and a search', () => {
+		expect(sortOf(buildTransactionsHref(filters, { page: '2' }, { keepIds: true }))).toBe(
+			'amount:asc'
+		);
+		expect(sortOf(buildTransactionsHref(filters, { selected: 'tx1' }, { keepIds: true }))).toBe(
+			'amount:asc'
+		);
+		expect(sortOf(buildTransactionsHref(filters, { type: 'income' }, { keepIds: false }))).toBe(
+			'amount:asc'
+		);
+		expect(filterHiddenInputs(filters)).toContainEqual({ name: 'sort', value: 'amount:asc' });
+	});
+
+	it('is not named at rest, nor in the export, which has its own order', () => {
+		expect(sortOf(buildTransactionsHref({ ...filters, sort: '' }, {}, { keepIds: true }))).toBe(
+			null
+		);
+		expect(sortOf(buildTransactionsExportHref(filters))).toBe(null);
 	});
 });

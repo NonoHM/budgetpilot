@@ -163,8 +163,7 @@ test.describe('the split editor on /transactions', () => {
 			await page
 				.getByRole('row', { name: new RegExp(SPLIT_LABEL) })
 				.first()
-				.getByRole('cell')
-				.nth(1)
+				.getByTestId('category-cell')
 				.innerText()
 		)
 			.split('\n')[0]
@@ -277,7 +276,7 @@ test.describe('the split editor on /transactions', () => {
 		// check in the artifact.
 		await page.goto('/transactions');
 		const listRow = page.getByRole('row', { name: new RegExp(SPLIT_LABEL) }).first();
-		const categoryCell = listRow.getByRole('cell').nth(1);
+		const categoryCell = listRow.getByTestId('category-cell');
 
 		// The dominant part's category, which the parent does not carry.
 		await expect(categoryCell).toContainText('Transport');
@@ -489,13 +488,10 @@ test.describe('the split editor on /transactions', () => {
 		).toBeVisible();
 
 		const row = () => page.getByRole('row', { name: new RegExp(SPLIT_LABEL) }).first();
-		const categoryCell = () => row().getByRole('cell').nth(1);
-		const amountCell = () => row().getByRole('cell').nth(3);
+		const categoryCell = () => row().getByTestId('category-cell');
+		const amountCell = () => row().getByTestId('amount-cell');
 
-		// ---- 1280, plain column set: row height must not move between the two states -----------
-		await page.goto(scopedTo(''));
-		const heightUnfiltered = (await row().boundingBox())!.height;
-
+		// ---- 1280, panel closed ------------------------------------------------------------------
 		await page.goto(scopedTo('category=Alimentation'));
 		// The MATCHED category, not the dominant Transport — decision B.
 		await expect(categoryCell()).toContainText('Alimentation');
@@ -513,24 +509,16 @@ test.describe('the split editor on /transactions', () => {
 		await expect(totals).not.toContainText('42,90');
 		await expect(totals).not.toContainText('30,00');
 
-		const heightFilteredPlain = (await row().boundingBox())!.height;
-		expect(
-			heightFilteredPlain,
-			`row height moved when the secondary "sur" line appeared: ${heightUnfiltered} -> ${heightFilteredPlain}`
-		).toBeCloseTo(heightUnfiltered, 0);
-
-		// ---- 1280, panel-open column set (1fr/140/190/110) --------------------------------------
-		await page.goto(scopedTo(''));
+		// ---- 1280, opening the panel: the row just pressed must not move -------------------------
+		// One height for every row of the page is asserted in matched-row-amount.svelte.spec.ts.
+		const heightClosed = (await row().boundingBox())!.height;
 		await row().getByRole('link').first().click();
-		const heightUnfilteredPanelOpen = (await row().boundingBox())!.height;
-
-		await page.goto(scopedTo('category=Alimentation'));
-		await row().getByRole('link').first().click();
-		const heightFilteredPanelOpen = (await row().boundingBox())!.height;
-		expect(
-			heightFilteredPanelOpen,
-			`row height moved in the panel-open column set: ${heightUnfilteredPanelOpen} -> ${heightFilteredPanelOpen}`
-		).toBeCloseTo(heightUnfilteredPanelOpen, 0);
+		await expect(page.getByTestId('transaction-detail').first()).toBeVisible();
+		const heightOpen = (await row().boundingBox())!.height;
+		expect(heightOpen, `row height moved: ${heightClosed} -> ${heightOpen}`).toBeCloseTo(
+			heightClosed,
+			0
+		);
 
 		// ---- the CSV export reads exactly what the row does --------------------------------------
 		const csv = await (

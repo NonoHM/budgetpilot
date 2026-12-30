@@ -147,7 +147,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 5210 },
 		converted: { count: 0, currencies: [] },
@@ -196,11 +197,11 @@ function selected(overrides: Record<string, unknown> = {}) {
 	});
 }
 
-/** The rendered width of each column, read off the header row. */
+/** The rendered width of each column after Date, from Libellé on, read off the header row. */
 function columnWidths(container: HTMLElement): number[] {
-	return [...container.querySelectorAll('table thead th')].map((th) =>
-		Math.round(th.getBoundingClientRect().width)
-	);
+	return [
+		...container.querySelectorAll('table thead th:not([data-testid="date-header-cell"])')
+	].map((th) => Math.round(th.getBoundingClientRect().width));
 }
 
 function rowHeights(container: HTMLElement): number[] {
@@ -225,7 +226,7 @@ const LONGEST_MEASURED = 'Produits ménagers';
 /** Every category name rendered on a PLAIN row, with whether the ellipse fired on it. */
 function truncatedCategories(container: HTMLElement): string[] {
 	return [...container.querySelectorAll('table tbody tr')]
-		.map((tr) => tr.querySelectorAll('td')[1]?.querySelector('span.truncate'))
+		.map((tr) => tr.querySelector('[data-testid="category-cell"] span.truncate'))
 		.filter((span): span is HTMLElement => span instanceof HTMLElement)
 		.filter((span) => span.scrollWidth > span.clientWidth)
 		.map((span) => (span.textContent ?? '').trim());
@@ -352,7 +353,7 @@ describe('the table holds its column set whatever the content', () => {
 	});
 
 	it('takes the room of a long amount from Étiquettes when no row has a tag', async () => {
-		await page.viewport(1024, 800);
+		await page.viewport(1280, 800);
 		const widths: number[] = [];
 		for (const row of [{ amountCents: -5210 }, { amountCents: 145025000, ...huf }]) {
 			const view = await render(Page, {
