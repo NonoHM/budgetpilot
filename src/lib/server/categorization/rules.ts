@@ -448,7 +448,8 @@ export type RuleMatches = Awaited<ReturnType<typeof matchCategoryRules>>;
 export async function matchCategoryRules(
 	userId: string,
 	options: { importBatchId?: string } & OneRuleOptions = {},
-	/** Called before each row. A promise is awaited, so a long run can let others through. */
+	/** Called before each row. A promise is awaited, so a long run can let others through: the caller
+	 *  then checks that the rules did not change before it writes. */
 	pace?: () => Promise<void> | undefined
 ) {
 	const refile = options.onlyRuleId !== undefined;
@@ -511,7 +512,10 @@ export async function matchCategoryRules(
 				groups.set(rule.id, group);
 				(transaction.manualCategory === null ? group.ids : group.refiled).push(transaction.id);
 			}
-		}
+		},
+		// The write does not read the rules again: a category renamed during a pause would come back
+		// under its old name. Only a caller that brings its own pauses checks them before it writes.
+		{ pauseBetween: pace !== undefined }
 	);
 
 	return [...groups.values()];

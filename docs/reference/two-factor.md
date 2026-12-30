@@ -69,25 +69,30 @@ password right.
 ## Other sessions
 
 Turning two-factor on or off, or replacing it, changes how the account signs in. Like a password
-change, it ends every other session and every sign-in still in progress.
+change, it ends every other session, every sign-in still in progress, and the alerts sent to
+another app or email address.
 
-| When two-factor is turned on or off, or replaced          | What happens                                                                |
-| --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Every other session of the account                        | **revoked**                                                                 |
-| The session that made the change                          | kept, with a new cookie                                                     |
-| Every [access token](./api.md#tokens) of the account      | **revoked**                                                                 |
-| A sign-in waiting for its code                            | ended: the code is refused and the person is sent back to the password page |
-| A sign-in whose password was being checked at that moment | refused with _Invalid credentials_                                          |
-| Sessions of other accounts                                | untouched                                                                   |
+| When two-factor is turned on or off, or replaced                      | What happens                                                                |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Every other session of the account                                    | **revoked**                                                                 |
+| The session that made the change                                      | kept, with a new cookie                                                     |
+| Every [access token](./api.md#tokens) of the account                  | **revoked**                                                                 |
+| Alerts to another app, or to another email address than the account's | **stopped**, the address erased                                             |
+| Alerts to the account's own email address                             | kept                                                                        |
+| A sign-in waiting for its code                                        | ended: the code is refused and the person is sent back to the password page |
+| A sign-in whose password was being checked at that moment             | refused with _Invalid credentials_                                          |
+| Sessions of other accounts                                            | untouched                                                                   |
 
 That sign-in is refused for its timing, not its password: the password was
 right, and signing in again works. Without the refusal, a sign-in proven by the
 password alone could finish after two-factor was turned on.
 
 Measured against SQLite, PostgreSQL and MariaDB by
-`src/lib/server/auth/sessionRotation.db-smoke.ts` and
+`src/lib/server/auth/sessionRotation.db-smoke.ts`,
 `src/lib/server/auth/pendingSignIn.db-smoke.ts`
-([#949](https://github.com/NonoHM/budgetpilot/issues/949)).
+([#949](https://github.com/NonoHM/budgetpilot/issues/949)) and
+`src/lib/server/auth/alertAddresses.db-smoke.ts`
+([#1886](https://github.com/NonoHM/budgetpilot/issues/1886)).
 
 ## Rate limiting
 
@@ -146,6 +151,7 @@ account. In one transaction, it:
 
 - turns two-factor off and deletes the secret and the recovery codes,
 - ends every session, every sign-in in progress and every access token,
+- stops the alerts sent to another app or to another email address than the account's,
 - adds **Two-factor authentication removed on the server** to the account's
   security activity, and [a line](../logging.md#budgetpilotauthntwo_factor_reset_on_server)
   to the server's log.

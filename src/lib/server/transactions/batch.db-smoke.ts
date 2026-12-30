@@ -196,3 +196,27 @@ describe.each(['desc', 'asc'] as const)('a batched read, %s', (order) => {
 		expect(rows.map(({ id }) => id)).toEqual(expected.map(({ id }) => id));
 	});
 });
+
+// SQLite compares dates as text, and Prisma writes them with « +00:00 »: a date that a script or an
+// older tool stored with « Z » is the same day, and sorts after it.
+it.runIf((process.env.DATABASE_PROVIDER ?? 'sqlite') === 'sqlite')(
+	'reads the rows whose date is written another way',
+	async () => {
+		const userId = await seedMember(3);
+		await prisma.$executeRaw`UPDATE "Transaction" SET "date" = replace("date", '+00:00', 'Z') WHERE "userId" = ${userId} AND "source" = 'manual'`;
+		const expected = await idsInOrder(userId, 'desc');
+
+		const seen: string[] = [];
+		await forEachTransactionBatch(
+			{ userId },
+			{ id: true },
+			(rows) => {
+				seen.push(...rows.map(({ id }) => id));
+			},
+			1
+		);
+
+		expect(expected).toHaveLength(9);
+		expect(seen).toEqual(expected);
+	}
+);

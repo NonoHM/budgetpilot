@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { prisma } from '$lib/server/db';
 import type { Prisma } from '../database/types.ts';
 
@@ -88,6 +89,8 @@ export async function countTagsInScope(
 		for (const row of await groupByTag(chunkWhere, userId)) {
 			totals.set(row.tagId, (totals.get(row.tagId) ?? 0) + row.count);
 		}
+		// As in `forEachTransactionBatch`: SQLite serves no other request until this turn ends (#1876).
+		await nextTurn();
 	}
 	// Summing across chunks is exact rather than approximate: the chunks partition a set of
 	// distinct transaction ids, so no transaction is counted by two chunks.

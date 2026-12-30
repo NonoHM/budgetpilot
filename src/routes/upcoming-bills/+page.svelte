@@ -3,7 +3,7 @@
 	import { tick } from 'svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import { enhance } from '$lib/forms/enhance';
-	import { navigating } from '$app/state';
+	import { isOpening } from '$lib/navigation/isOpening';
 	import { resolve } from '$app/paths';
 	import type { SubmitFunction } from '$app/forms';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -109,10 +109,10 @@
 		)
 	);
 
-	// Real perceptible-delay site: changing period re-runs `load()` server-side. `navigating` is
-	// only truthy for that client-side navigation, and is scoped to this route so moving to another
+	// Real perceptible-delay site: changing period re-runs `load()` server-side. `isOpening` is
+	// only true for that client-side navigation, and is scoped to this route so moving to another
 	// page of the app never shows the skeleton.
-	const isNavigatingBills = $derived(navigating.to?.url.pathname === '/upcoming-bills');
+	const isNavigatingBills = $derived(isOpening('/upcoming-bills'));
 
 	/**
 	 * Design B4's disabled navigator is the "recent account, insufficient history" state: NO stream

@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { prisma } from '$lib/server/db';
 import type { Prisma } from '../database/types.ts';
 
@@ -81,6 +82,8 @@ export async function countSplitsInScope(
 		});
 		totals.splitCount += chunk.splitCount;
 		totals.unsplitCount += chunk.unsplitCount;
+		// As in `forEachTransactionBatch`: SQLite serves no other request until this turn ends (#1876).
+		await nextTurn();
 	}
 	return totals;
 }

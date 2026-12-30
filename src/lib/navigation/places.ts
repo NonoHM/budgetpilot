@@ -1,4 +1,6 @@
+import { ADMIN_SETTINGS_CATEGORIES } from '$lib/domain/adminSettings';
 import * as m from '$lib/paraglide/messages';
+import { ADMIN_SETTINGS_LABELS } from './adminSettings';
 
 /** A screen by its name, and the address that opens it. */
 export interface Place {
@@ -29,7 +31,9 @@ export const TRAILS = {
 		SETTINGS,
 		{ label: m.settings_view_data, href: '/settings?view=data#comptes' }
 	],
-	'/admin/pdf': [ADMIN, { label: m.admin_view_settings, href: '/admin?view=settings' }]
+	// Drawn on a phone only: from `lg` the list beside the settings says where the page sits.
+	'/admin/settings/[category]': [{ label: m.admin_view_settings, href: '/admin/settings' }],
+	'/admin/pdf': [ADMIN, { label: m.admin_view_settings, href: '/admin/settings/receipts' }]
 } as const satisfies Record<string, readonly [Place, ...Place[]]>;
 
 export type TrailPage = keyof typeof TRAILS;
@@ -56,7 +60,11 @@ const NAMES = new Map<string, () => string>([
 	['/settings/api', m.api_title],
 	['/settings/api/deletions', m.api_deletions_title],
 	['/settings/pdf', m.pdf_style_title],
-	['/admin/pdf', m.pdf_style_title]
+	['/admin/settings', m.admin_view_settings],
+	['/admin/pdf', m.pdf_style_title],
+	...ADMIN_SETTINGS_CATEGORIES.map(
+		(id) => [`/admin/settings/${id}`, ADMIN_SETTINGS_LABELS[id].label] as const
+	)
 ]);
 const NAMES_BY_SHAPE: [RegExp, () => string][] = [
 	[/^\/net-worth\/[^/]+$/, m.nav_net_worth],

@@ -710,9 +710,9 @@ const GROUPS = {
 		{
 			file: 'dashboard/insights-desktop.png',
 			url: '/',
-			// No longer a collapsible panel: the dashboard draws its alerts as a « To review » band
-			// under the figures, always open, and the heading walk frames the band with its cards.
-			clipAround: 'To review',
+			// No longer a collapsible panel: the dashboard draws a « To do » list
+			// under the figures, and the heading walk frames it with its lines.
+			clipAround: 'To do',
 			clipMinHeight: 200
 		},
 		{
@@ -1400,7 +1400,7 @@ const GROUPS = {
 	'two-factor-require': [
 		{
 			file: 'admin/require-two-factor-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/sign-in',
 			before: async (page) => {
 				await page.getByRole('combobox', { name: /^Two-factor authentication,/ }).click();
 				await page.getByRole('option', { name: 'Everyone' }).click();
@@ -2096,6 +2096,20 @@ const GROUPS = {
 			clipMinHeight: 200
 		},
 		{
+			file: 'alerts/mail-code-desktop.png',
+			url: '/settings/alerts',
+			allowNotifications: true,
+			before: async (page) => {
+				await pretendCodeSent(page);
+				const row = page.locator('form[action="?/mailCode"]');
+				await row.getByRole('button', { name: 'Turn on' }).click();
+				await page.getByLabel('Code received').waitFor();
+			},
+			assert: (page) => assertVisible(page, 'mail-code', ['Code received', 'Confirm']),
+			clipAround: 'Notifications',
+			clipMinHeight: 200
+		},
+		{
 			// Before the list is opened by a later shot: opening it is what clears « New ».
 			file: 'alerts/list-desktop.png',
 			url: '/alerts',
@@ -2177,12 +2191,12 @@ const GROUPS = {
 		},
 		{
 			file: 'admin/settings-desktop.png',
-			url: '/admin?view=settings',
-			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Session length'])
+			url: '/admin/settings',
+			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Sign-in'])
 		},
 		{
 			file: 'admin/mail-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/alerts',
 			assert: (page) => assertVisible(page, 'mail', ['smtp.example.com:587', 'Send a test']),
 			clipAround: 'Email'
 		},
@@ -2806,6 +2820,27 @@ ARRANGE.tags = async (page) => {
 	]);
 	await page.waitForTimeout(500);
 };
+
+/**
+ * The code step of alerts by mail, with no mail: the demo instance's server is `smtp.example.com`,
+ * which exists nowhere. The answer and the page data are what a server that took the mail gives.
+ */
+async function pretendCodeSent(page) {
+	await page.route('**/settings/alerts?/mailCode', (route) =>
+		route.fulfill({ json: { type: 'success', status: 204 } })
+	);
+	await page.route('**/settings/alerts/__data.json*', async (route) => {
+		// One JSON value per line: the page data, then what the page waits for.
+		const [first, ...later] = (await (await route.fetch()).text()).split('\n');
+		const answer = JSON.parse(first);
+		for (const { data } of answer.nodes.filter((node) => node?.data)) {
+			// Each value is written once and named by its place in the list.
+			const mail = data.find((value) => value && Object.hasOwn(value, 'pending'));
+			if (mail) mail.pending = data.push('paul.mercier@example.com') - 1;
+		}
+		await route.fulfill({ body: [JSON.stringify(answer), ...later].join('\n') });
+	});
+}
 
 /** The three alerts that start off, turned on, with the amounts the app proposes. */
 ARRANGE.alerts = async (page) => {

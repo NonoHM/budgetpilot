@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +31,13 @@ function git(...args: string[]) {
 // on a runner where they hang instead of failing fast. Each test waits as long as the spawn does.
 const STATE_TIMEOUT_MS = 60_000;
 
-function runState() {
-	const r = spawnSync('bash', [script], { cwd: repo, encoding: 'utf8', timeout: STATE_TIMEOUT_MS });
+function runState(path = process.env.PATH) {
+	const r = spawnSync('bash', [script], {
+		cwd: repo,
+		encoding: 'utf8',
+		timeout: STATE_TIMEOUT_MS,
+		env: { ...process.env, PATH: path }
+	});
 	return r.stdout + r.stderr;
 }
 
@@ -93,5 +98,24 @@ describe('state.sh', { timeout: STATE_TIMEOUT_MS + 5_000 }, () => {
 		expect(out).toContain('pruned 1 registration(s)');
 		expect(out).not.toContain('fatal');
 		expect(out).toMatch(/read 1 worktrees:/);
+	});
+
+	it('lists the open pull requests where only the REST API answers, as in a cloud session', () => {
+		const bin = mkdtempSync(join(tmpdir(), 'state-sh-gh-'));
+		// GraphQL refused: every `gh pr` fails. The real jq filter runs on the REST answer.
+		writeFileSync(
+			join(bin, 'gh'),
+			[
+				'#!/usr/bin/env bash',
+				'[ "$1 $2" = "api repos/{owner}/{repo}/pulls?state=open&per_page=100" ] || exit 1',
+				'[ "$3" = "--jq" ] || exit 1',
+				`printf '%s' '[{"number":7,"title":"Piece A","draft":true,"head":{"ref":"a"}},{"number":8,"title":"Piece B","draft":false,"head":{"ref":"b"}}]' | jq -r "$4"`,
+				''
+			].join('\n')
+		);
+		chmodSync(join(bin, 'gh'), 0o755);
+		const out = runState(`${bin}:${process.env.PATH}`);
+		rmSync(bin, { recursive: true, force: true });
+		expect(out).toContain('## Open pull requests\n#7 a (draft): Piece A\n#8 b: Piece B\n');
 	});
 });

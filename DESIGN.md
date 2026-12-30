@@ -263,6 +263,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
   dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
   Courier's in-app centre.
+- **Connection lost** (`ConnectionNotice`, #1881): the page stays as it is, never dimmed, never replaced
+  by a skeleton (`isOpening` says when to draw one), and one pill says that the app retries. Anything done on the page meanwhile keeps it:
+  nothing opens under the member's hands. It names the connection, never « offline », and shows only
+  once a page or its refresh could not be read: no alarm for a member who is reading. Patterns read on 2026-12-30:
+  Next.js's `useOffline` (the page change waits and is retried), web.dev's offline guidelines (words,
+  not color alone).
 - **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`, on
   every page, first paint included. Always four dots, never one per digit, which would give the size
   away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its scale goes
@@ -274,8 +280,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
-- **Several ways to one end** (`AlertDevices`, `AlertPushCard`, #1734): the one that needs nothing
-  installed comes first with the primary button, the others follow with a secondary one, all in one
+- **Several ways to one end** (`AlertDevices`, `AlertMailCard`, `AlertPushCard`, #1734, #1735): the one
+  that needs nothing installed comes first with the primary button, the others follow with a secondary one, all in one
   card and any of them at once. What holds for all is one line under them. Where the browser forbids
   the action, the reason and its way out take the button's place: no disabled button. Once
   another way is being set up, its button leads and the first one turns secondary: one primary per
@@ -295,6 +301,16 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   set aside: three of them leave no room for the names at 390. GitHub's fine-grained tokens and
   Stripe's restricted keys, read on 2026-12-30, give one level per resource too. The menu is a `quiet`
   `Select`: no border, at the end of its row.
+- **What the dashboard asks for** (`TodoList`, #1880): one list, never one card style per subject. A
+  line is an icon, what it is about, its state, and the action in words with a chevron; the whole line
+  is the link. A line enters only if the member can act on it, and only if no other card of the page
+  already says it (late payments stay on the bills card). Rose for what is over or ended, amber for
+  what soon will be, grey for the rest; the order says the same, so color is never alone. Four lines
+  (owner 2026-12-30: 3 to 5 open at most), then « See all » in place. The heading is a `Collapsible`
+  inside the card, folded per browser. It must catch the eye (same day): the heading's band and its
+  solid count take the tone of the worst line, so a folded list still says how urgent it is, and each
+  icon sits in a round tint. Unlike the bell's, this count may be rose: it counts what is over.
+  Nothing to do is said in one calm line, never by an empty place.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its
@@ -304,6 +320,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   sub-page adds its trail to `src/lib/navigation/places.ts`. Read on 2026-12-29: NN/g (a breadcrumb
   shows the hierarchy, never the session's history), GOV.UK (a back link and a breadcrumb never
   together; back to the page « in the state they last saw it »), Android (Up never leaves the app).
+- **Many settings** (`SettingsCategories`, #1878, owner 2026-12-30): one page per category, each with its
+  address. From `lg` the list stays beside the settings, so another category is one press away; on a
+  phone the list is a screen, and each line says what is in force. The list itself does not fold: eight
+  lines fit. A limit rarely changed folds at the end of its own category, never in a catch-all
+  « Advanced ». Past fifteen or so lines, group the list under small titles that stay visible. A
+  setting's address is its page and `#setting-<NAME>`, and opens the fold it is in. Read on 2026-12-30:
+  Android (subscreens from 15 settings, the value in force under each title), GitLab (folded sections
+  on one page leave people guessing where a setting is).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. A label never takes two

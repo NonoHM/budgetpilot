@@ -167,6 +167,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a token ended for 30 days, deleted when the member next creates one, and the write that only locks the member row'
 		]
 	},
+	'src/lib/server/auth/alertAddresses.ts': {
+		sites: 5,
+		decisions: [
+			'logged: authz_admin',
+			'logged: budgetpilot.authn.password_reset_on_server',
+			'covered: #938, the alert addresses a new password erases (#1886); it is in the security activity'
+		]
+	},
 	'src/lib/server/auth/endAccess.ts': {
 		sites: 4,
 		decisions: [
@@ -217,7 +225,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
-		sites: 2,
+		sites: 3,
 		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
@@ -234,7 +242,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/twoFactorReset.ts': {
-		sites: 3,
+		sites: 4,
 		decisions: [
 			'logged: budgetpilot.authn.two_factor_reset_on_server',
 			'covered: #1082, two-factor turned off by its member'
@@ -484,8 +492,16 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a browser follows its member to a new session or goes with a revoked one, and both write their own line'
 		]
 	},
+	'src/lib/server/alerts/mail.ts': {
+		sites: 8,
+		decisions: [
+			'logged: budgetpilot.mail.send',
+			'covered: #1080, where a member has their alerts mailed (#1735); turning it on is in their security activity',
+			'exempt: a code waiting for its member, counted or cleared'
+		]
+	},
 	'src/lib/server/alerts/push.ts': {
-		sites: 17,
+		sites: 20,
 		decisions: [
 			'logged: budgetpilot.alerts.push',
 			'covered: #1080, where a member has their alerts sent (#1458); turning it on is in their security activity'
@@ -617,7 +633,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			44,
+			45,
 			true
 		]);
 	});
@@ -626,7 +642,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(367);
+		).toBe(385);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -656,6 +672,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([79, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([81, []]);
 	});
 });

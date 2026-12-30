@@ -308,6 +308,8 @@
 		}
 	});
 
+	const accessChanged = $derived(form?.passwordSuccess ?? form?.totpDisableSuccess);
+
 	// TOTP modal (disabling)
 	let mfaDisableModalOpen = $state(false);
 	// The account has a second factor, readable or not (#904): an unreadable one is still asked for,
@@ -322,11 +324,17 @@
 			? m.settings_mfa_disable_modal_description_unreadable()
 			: m.settings_mfa_disable_modal_description()
 	);
-	/** What ends with every other session, access tokens included when there are any (#1523). */
+	/**
+	 * What ends with every other session: access tokens (#1523), alerts sent elsewhere (#1886), each
+	 * named only when there are some.
+	 */
 	const otherSessionsNotice = $derived(
-		data.accessTokens > 0
-			? m.settings_other_sessions_and_tokens_notice()
-			: m.settings_other_sessions_logged_out_notice()
+		[
+			data.accessTokens > 0
+				? m.settings_other_sessions_and_tokens_notice()
+				: m.settings_other_sessions_logged_out_notice(),
+			...(data.otherAlertAddress ? [m.settings_alert_address_notice()] : [])
+		].join(' ')
 	);
 	const disableModalDescription = $derived(`${disableModalInstruction} ${otherSessionsNotice}`);
 	// Required by the instance (#1740), the factor is not turned off but replaced, in the same dialog
@@ -541,14 +549,27 @@
 			</ul>
 		</nav>
 
-		<!-- Succès désactivation TOTP (inline, modale fermée) -->
-		{#if form?.totpDisableSuccess}
-			<AlertBanner variant="success">{form.totpDisableSuccess}</AlertBanner>
-		{/if}
-
-		<!-- Succès changement de mot de passe (inline, modale fermée) -->
-		{#if form?.passwordSuccess}
-			<AlertBanner variant="success">{form.passwordSuccess}</AlertBanner>
+		<!-- A change of password or of second factor, its dialog closed. Turning the factor on answers
+		     with its recovery codes, so only what else it did is said here. -->
+		{#if accessChanged || form?.alertAddressErased}
+			{#if form?.alertAddressErased}
+				<!-- Stays until closed: the alerts have to be turned on again by hand. The link is in the
+				     text and not in the banner's own action slot, which keeps it on the first line: at
+				     320 that left the sentence a third of the width. -->
+				<AlertBanner variant="success" autoDismissMs={Infinity}>
+					<span class="flex flex-col items-start sm:flex-row sm:justify-between sm:gap-4">
+						<span>{accessChanged} {m.settings_alert_address_erased()}</span>
+						<a
+							href={resolve('/settings/alerts')}
+							class="-mx-1.5 -mb-2.5 inline-flex min-h-11 shrink-0 items-center rounded px-1.5 font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none focus-visible:ring-inset sm:-my-3"
+						>
+							{m.settings_alert_address_again()}
+						</a>
+					</span>
+				</AlertBanner>
+			{:else}
+				<AlertBanner variant="success">{accessChanged}</AlertBanner>
+			{/if}
 		{/if}
 
 		{#if view === 'account'}

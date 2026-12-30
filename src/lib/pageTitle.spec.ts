@@ -8,6 +8,7 @@ import { pageShell, pageTitle } from './styles';
 // screens and the import wizard have their own centred layouts and are out of scope.
 const SCREENS = [
 	'admin',
+	'admin/settings/[[category=adminSettings]]',
 	'budgets',
 	'categories',
 	'imports',
@@ -21,13 +22,19 @@ const SCREENS = [
 	'upcoming-bills'
 ].map((route) => `src/routes/${route}/+page.svelte`);
 
+// The two admin tabs share one header, which holds their title.
+const ADMIN_HEADER = 'src/lib/components/admin/AdminHeader.svelte';
+const titleFile = (file: string) =>
+	readFileSync(file, 'utf8').includes('<AdminHeader') ? ADMIN_HEADER : file;
+const TITLES = [...new Set(SCREENS.map(titleFile))];
+
 describe('every app screen shares one title and one shell (#1295)', () => {
 	it('reads every screen and finds a title in each', () => {
-		for (const file of SCREENS) expect(readFileSync(file, 'utf8')).toMatch(/<h1\b/);
+		for (const file of TITLES) expect(readFileSync(file, 'utf8')).toMatch(/<h1\b/);
 	});
 
 	it('titles each screen with class={pageTitle}', () => {
-		const off = SCREENS.flatMap((file) =>
+		const off = TITLES.flatMap((file) =>
 			[...readFileSync(file, 'utf8').matchAll(/<h1\b[^>]*>/g)]
 				.filter((m) => !/^<h1\s+class=\{pageTitle\}>$/.test(m[0]))
 				.map((m) => `${file}: ${m[0]}`)

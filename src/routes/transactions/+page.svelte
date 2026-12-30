@@ -4,7 +4,7 @@
 	import { enhance } from '$lib/forms/enhance';
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { navigating } from '$app/state';
+	import { isOpening } from '$lib/navigation/isOpening';
 	import { tick } from 'svelte';
 	import { formatCents } from '$lib/money/display';
 	import { textPx } from '$lib/domain/textFit';
@@ -210,9 +210,9 @@
 	);
 	// Real perceptible-delay site (see CLAUDE.md's Skeleton decision): a paginated transactions
 	// list, potentially thousands of rows server-side, reloaded via `load()` on every filter/page
-	// link click. `navigating` is only truthy for the duration of that client-side navigation —
+	// link click. `isOpening` is only true for the duration of that client-side navigation —
 	// scoped to this same route so switching to another page of the app never shows it.
-	const isNavigatingTransactions = $derived(navigating.to?.url.pathname === '/transactions');
+	const isNavigatingTransactions = $derived(isOpening('/transactions'));
 
 	// Focus mode: classifyStackIds is computed server-side (independent of the current tab, see
 	// +page.server.ts) and frozen into focusStackIds when opened (see declaration above). We
