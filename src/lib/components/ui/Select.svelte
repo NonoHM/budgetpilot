@@ -42,7 +42,9 @@
 		open = false;
 	}
 
-	const selectedLabel = $derived(options.find((o) => o.value === value)?.label ?? placeholder);
+	/** Also the one valued `''`, such as « All types »: a choice, not a hint to make one. */
+	const selected = $derived(options.find((o) => o.value === value));
+	const selectedLabel = $derived(selected?.label ?? placeholder);
 </script>
 
 <Select.Root
@@ -67,7 +69,7 @@
 		<span
 			class="min-w-0 {quiet
 				? 'text-right leading-tight'
-				: `truncate text-left ${value ? 'text-zinc-900' : 'text-zinc-400'}`}"
+				: `truncate text-left ${selected ? 'text-zinc-900' : 'text-zinc-400'}`}"
 		>
 			{selectedLabel}
 		</span>

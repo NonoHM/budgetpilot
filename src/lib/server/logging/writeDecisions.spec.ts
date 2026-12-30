@@ -115,6 +115,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	// #1802: the rest is written by the pages' own functions, and logged here all the same.
+	'src/lib/server/api/deletions.ts': {
+		sites: 7,
+		decisions: [
+			'logged: sensitive_delete',
+			'logged: sensitive_update',
+			'exempt: a request seen, gone, or dropped with its token or the API: nothing of the member changes'
+		]
+	},
 	'src/lib/server/api/detailWriters.ts': {
 		sites: 2,
 		decisions: ['logged: sensitive_update']
@@ -151,7 +159,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/accessTokens.ts': {
-		sites: 5,
+		sites: 6,
 		decisions: [
 			'logged: authn_token_created',
 			'logged: authn_token_revoked',
@@ -160,7 +168,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/endAccess.ts': {
-		sites: 3,
+		sites: 4,
 		decisions: [
 			'logged: authn_token_revoked',
 			'exempt: pending second-factor challenges, ended with the change its door logs',
@@ -233,7 +241,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 50,
+		sites: 51,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)'
@@ -274,11 +282,16 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_create', 'covered: #1080, the category a budget edit names']
 	},
 	'src/lib/server/categories/service.ts': {
-		sites: 1,
+		sites: 6,
 		decisions: [
 			'logged: sensitive_update',
+			'logged: sensitive_delete',
 			'covered: #1080, a category renamed or given its default name on the page'
 		]
+	},
+	'src/lib/server/categorization/deleteRule.ts': {
+		sites: 1,
+		decisions: ['logged: sensitive_delete']
 	},
 	'src/lib/server/categorization/defaultRules.ts': {
 		sites: 2,
@@ -394,7 +407,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/net-worth/service.ts': {
-		sites: 11,
+		sites: 12,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -530,7 +543,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_delete', 'logged: authz_admin']
 	},
 	'src/routes/categories/+page.server.ts': {
-		sites: 7,
+		sites: 2,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -547,7 +560,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: user_created', 'logged: authz_admin']
 	},
 	'src/routes/rules/+page.server.ts': {
-		sites: 6,
+		sites: 5,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -562,8 +575,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'covered: #938, a password change'
 		]
 	},
+	'src/lib/server/transactions/delete.ts': {
+		sites: 1,
+		decisions: ['logged: sensitive_delete']
+	},
 	'src/routes/transactions/+page.server.ts': {
-		sites: 6,
+		sites: 5,
 		decisions: [
 			'logged: sensitive_delete',
 			'logged: sensitive_create',
@@ -608,7 +625,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			44,
+			45,
 			true
 		]);
 	});
@@ -617,7 +634,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(366);
+		).toBe(377);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -647,6 +664,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([77, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([80, []]);
 	});
 });

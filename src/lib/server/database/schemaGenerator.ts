@@ -58,6 +58,8 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	'BankAuthorizationRequest.stateEncrypted': { mysql: '@db.Text' },
 	// Every permission of an access token, joined: past 191 characters since #1799.
 	'PersonalAccessToken.scopes': { mysql: '@db.Text' },
+	// Whatever the thing is called, a transaction's label included.
+	'ApiDeletion.label': { mysql: '@db.Text' },
 	// The options of a PDF's look, as JSON: three hundred characters, and more with each option.
 	'PdfStyle.style': { mysql: '@db.Text' },
 	'AlertPush.addressEncrypted': { mysql: '@db.Text' },

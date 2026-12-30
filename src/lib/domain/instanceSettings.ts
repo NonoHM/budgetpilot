@@ -44,7 +44,9 @@ export const INSTANCE_SETTINGS = {
 	BP_TRANSFER_PAIR_WINDOW_DAYS: ['3', '5', '10', '31'],
 	BP_API_RATE_LIMIT_PER_MINUTE: ['30', '60', '120', '600'],
 	BP_API_CONCURRENT_REQUESTS: ['1', '3', '5', '10'],
-	BP_API_WRITES_PER_DAY: ['50', '200', '1000', '10000']
+	BP_API_WRITES_PER_DAY: ['50', '200', '1000', '10000'],
+	BP_API_DELETIONS_PER_DAY: ['10', '50', '200', '1000'],
+	BP_API_DELETE_DELAY_DAYS: ['1', '7', '14', '30']
 } as const satisfies Record<string, readonly string[]>;
 
 export type InstanceSettingName = keyof typeof INSTANCE_SETTINGS;

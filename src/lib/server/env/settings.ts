@@ -510,6 +510,35 @@ export const SETTINGS = {
 			"How many changes the API can make to a member's account in 24 hours, all their access tokens together.",
 		page: 'configuration.md#the-api'
 	},
+	BP_API_DELETIONS_PER_DAY: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 50,
+		min: 1,
+		max: 1000,
+		unit: 'deletions',
+		ceiling:
+			'Each one waits for the member to look at it: past a thousand a day nobody reads the list, and a leaked token hides what matters in it.',
+		summary:
+			"How many deletions the API can ask for in a member's account in 24 hours, all their access tokens together.",
+		page: 'configuration.md#the-api'
+	},
+	BP_API_DELETE_DELAY_DAYS: {
+		kind: 'integer',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 7,
+		min: 1,
+		max: 30,
+		unit: 'days',
+		ceiling: 'After a month a member no longer remembers which script asked, or why.',
+		summary:
+			'How many days a deletion asked for through the API waits, while the member can still keep what it names.',
+		page: 'configuration.md#the-api'
+	},
 	BP_PASSWORD_MIN_LENGTH: {
 		kind: 'integer',
 		tier: 'common',

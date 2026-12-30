@@ -298,7 +298,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   under it the two totals stacked, label above a 20 px figure, one even gap between count,
   expenses and income. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
   chevrons with « 1 / 3 » between, the word as accessible name; « Filtres » carries a funnel
-  beside its word.
+  beside its word. `Pager` is the only one.
+- **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
+  rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
+  « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
+  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary
+  that opens its own page. An action on everything found goes beside the count.
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the

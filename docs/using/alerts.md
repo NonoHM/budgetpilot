@@ -40,7 +40,10 @@ Each change is saved as you make it.
 | Large expense      | No          | An expense of the last 30 days at your amount or above                      |
 | Low balance        | No          | A checking account of **Net worth** below your amount, once a month at most |
 
-The last two need an amount. BudgetPilot proposes one from your last three
+**Deletions asked for by** a token has no switch: it shows as soon as a
+[script asks to delete something](./api-access.md#delete-something), until you keep it or it is deleted.
+
+**Large expense** and **Low balance** need an amount. BudgetPilot proposes one from your last three
 months: twice your usual largest expense of a month, and your lowest balance.
 
 **Bank access ending** is listed only where

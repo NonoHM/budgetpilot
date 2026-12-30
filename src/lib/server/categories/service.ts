@@ -1,6 +1,7 @@
 import { MAX_CATEGORY_NAME_LENGTH } from '$lib/domain/categories';
 import type { TransactionClient } from '$lib/server/auth';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { isReservedCategoryName } from './nameMatch';
 import { renameCategoryReferences } from './references';
 
@@ -42,4 +43,39 @@ export async function renameCategoryWithin(
 	await tx.category.update({ where: { id, userId }, data: { name: newName, nameKey: newKey } });
 	await renameCategoryReferences(tx, { userId, oldKey, newName, newKey });
 	return true;
+}
+
+/**
+ * Deletes a category, for the page and the API (#1804), and says how many budgets went with it; null
+ * when it is gone. Its transactions move to `fallbackId`, « not categorized », and never go. One that a
+ * split uses is refused by its foreign key: the caller asks first, to say so.
+ *
+ * The caller holds the member's lock and the name is read HERE, under it: a rename that committed since
+ * (#1800) would leave the pins and the budget behind, on a name that no category has.
+ */
+export async function deleteCategoryWithin(
+	tx: TransactionClient,
+	userId: string,
+	id: string,
+	fallbackId: string
+): Promise<number | null> {
+	const held = await tx.category.findFirst({ where: { id, userId }, select: { name: true } });
+	if (!held) return null;
+	const deletedKey = computeNameKey(held.name);
+	await tx.transaction.updateMany({
+		where: { categoryId: id, userId },
+		data: { categoryId: fallbackId }
+	});
+	// Keyed, like the rename above: a budget or a pin written as "courses" belongs to the "Courses" being
+	// deleted and must not survive it.
+	await tx.transaction.updateMany({
+		where: { userId, manualCategoryKey: deletedKey },
+		data: manualCategoryUpdate(null, null)
+	});
+	await tx.categoryNatureMapping.deleteMany({ where: { userId, categoryNameKey: deletedKey } });
+	const budgets = await tx.monthlyBudget.deleteMany({
+		where: { userId, categoryNameKey: deletedKey }
+	});
+	await tx.category.delete({ where: { id, userId } });
+	return budgets.count;
 }

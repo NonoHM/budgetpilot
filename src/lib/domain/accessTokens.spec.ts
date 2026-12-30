@@ -7,6 +7,7 @@ import {
 	API_SUBJECT_FAMILIES,
 	DEFAULT_API_SCOPES,
 	defaultAccessTokenDays,
+	FORCE_DELETION,
 	parseAccessTokenDays,
 	parseAccessTokenScopes,
 	withAccessLevel
@@ -36,25 +37,28 @@ describe('parseAccessTokenScopes', () => {
 	});
 });
 
-describe('what the form offers, by subject', () => {
-	const subjects = Object.values(API_SUBJECT_FAMILIES).flat();
+const subjects = Object.values(API_SUBJECT_FAMILIES).flat();
 
+describe('what the form offers, by subject', () => {
 	it('can give every permission there is', () => {
 		const given = subjects.flatMap((subject) =>
 			accessLevelsOf(subject).flatMap((level) => withAccessLevel([], subject, level))
 		);
-		expect(API_SCOPES.filter((scope) => !given.includes(scope))).toEqual([]);
+		// A choice of its own, under the subjects (#1804).
+		expect(API_SCOPES.filter((scope) => !given.includes(scope))).toEqual([FORCE_DELETION]);
 	});
 
 	it('has each subject once, in one family', () => {
-		const names = API_SCOPES.map((scope) => scope.slice(0, scope.indexOf(':')));
+		const names = API_SCOPES.filter((scope) => scope !== FORCE_DELETION).map((scope) =>
+			scope.slice(0, scope.indexOf(':'))
+		);
 		expect([...subjects].sort()).toEqual([...new Set(names)].sort());
 	});
 
 	it('offers only the levels that stand for a permission', () => {
-		expect(accessLevelsOf('budgets')).toEqual(['none', 'read', 'write', 'both']);
+		expect(accessLevelsOf('budgets')).toEqual(['none', 'read', 'write', 'both', 'delete']);
 		expect(accessLevelsOf('reports')).toEqual(['none', 'read']);
-		expect(accessLevelsOf('tags')).toEqual(['none', 'write']);
+		expect(accessLevelsOf('tags')).toEqual(['none', 'write', 'delete']);
 	});
 
 	it('gives exactly the level chosen, and leaves the other subjects alone', () => {
@@ -77,6 +81,76 @@ describe('what the form offers, by subject', () => {
 		expect(withAccessLevel(['net-worth-history:read'], 'net-worth', 'none')).toEqual([
 			'net-worth-history:read'
 		]);
+	});
+});
+
+describe('deleting (#1804)', () => {
+	const DELETED = [
+		'transactions:delete',
+		'receipts:delete',
+		'categories:delete',
+		'tags:delete',
+		'budgets:delete',
+		'net-worth:delete',
+		'goals:delete',
+		'rules:delete',
+		'recurring:delete',
+		'exchange-rates:delete'
+	];
+
+	it('is a permission of its own for each thing the app lets a member delete, and for no other', () => {
+		expect(API_SCOPES.filter((scope) => scope.endsWith(':delete')).toSorted()).toEqual(
+			DELETED.toSorted()
+		);
+	});
+
+	it('is never ticked for the member, and no level under the last one gives it', () => {
+		expect(DEFAULT_API_SCOPES.filter((scope) => !scope.endsWith(':read'))).toEqual([]);
+		for (const subject of subjects) {
+			for (const level of accessLevelsOf(subject)) {
+				const gives = withAccessLevel([], subject, level).some((scope) =>
+					scope.endsWith(':delete')
+				);
+				expect(gives, `${subject} ${level}`).toBe(level === 'delete');
+			}
+		}
+	});
+
+	it('comes with everything else the subject has, and leaves with it', () => {
+		expect(withAccessLevel([], 'budgets', 'delete')).toEqual([
+			'budgets:read',
+			'budgets:write',
+			'budgets:delete'
+		]);
+		// Read along with Transactions, so there is no `categories:read` to give.
+		expect(withAccessLevel([], 'categories', 'delete')).toEqual([
+			'categories:write',
+			'categories:delete'
+		]);
+		const all = withAccessLevel([], 'budgets', 'delete');
+		expect(withAccessLevel(all, 'budgets', 'both')).toEqual(['budgets:read', 'budgets:write']);
+		expect(withAccessLevel(all, 'budgets', 'none')).toEqual([]);
+	});
+
+	it('is offered only where something can be deleted', () => {
+		for (const subject of subjects) {
+			expect(accessLevelsOf(subject).includes('delete'), subject).toBe(
+				DELETED.includes(`${subject}:delete`)
+			);
+		}
+	});
+
+	it('skips the wait only beside something to delete: refused alone, gone with the last one', () => {
+		expect(parseAccessTokenScopes([FORCE_DELETION])).toBeNull();
+		expect(parseAccessTokenScopes(['tags:write', FORCE_DELETION])).toBeNull();
+		expect(parseAccessTokenScopes(['tags:delete', FORCE_DELETION])).toEqual([
+			'tags:delete',
+			FORCE_DELETION
+		]);
+		const two = parseAccessTokenScopes(['tags:delete', 'goals:delete', FORCE_DELETION])!;
+		const one = withAccessLevel(two, 'tags', 'none');
+		expect(one).toEqual(['goals:delete', FORCE_DELETION]);
+		expect(withAccessLevel(one, 'goals', 'both')).toEqual(['goals:read', 'goals:write']);
 	});
 });
 

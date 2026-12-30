@@ -110,6 +110,10 @@ const COLUMNS: Record<string, Column> = {
 	'Session.accessConfirmedUntil': CLOCK,
 	'SecurityEvent.occurredAt': CLOCK,
 	'ApiCreation.createdAt': CLOCK,
+	'ApiDeletion.requestedAt': CLOCK,
+	'ApiDeletion.seenAt': CLOCK,
+	// The request's day and a setting of 30 days at most.
+	'ApiDeletion.dueAt': CLOCK,
 	'PersonalAccessToken.createdAt': CLOCK,
 	'PersonalAccessToken.expiresAt': CLOCK,
 	'PersonalAccessToken.lastUsedAt': CLOCK,

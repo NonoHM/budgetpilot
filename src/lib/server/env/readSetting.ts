@@ -141,6 +141,12 @@ export function assertApiConcurrentRequestsConfigured(): void {
 export function assertApiWritesPerDayConfigured(): void {
 	checkIntegerSetting('BP_API_WRITES_PER_DAY');
 }
+export function assertApiDeletionsPerDayConfigured(): void {
+	checkIntegerSetting('BP_API_DELETIONS_PER_DAY');
+}
+export function assertApiDeleteDelayConfigured(): void {
+	checkIntegerSetting('BP_API_DELETE_DELAY_DAYS');
+}
 export function assertApiTokenMinDaysConfigured(): void {
 	checkIntegerSetting('BP_API_TOKEN_MIN_DAYS');
 }
