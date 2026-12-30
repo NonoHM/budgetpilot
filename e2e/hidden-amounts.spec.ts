@@ -117,6 +117,13 @@ test('no page writes an amount once they are hidden', async ({ page, context }) 
 				openingBalanceCents, statementDate, statementBalanceCents, createdAt, updatedAt)
 			SELECT ?, id, ?, 'EUR', 2, 'csv', ?, 100000, ?, 123456, ?, ? FROM User WHERE email = ?`
 		).run(loan, loan, day, day, day, day, E2E_USER_EMAIL);
+		// A payment due today: no other spec has seeded one yet, and an empty month writes no amount.
+		const today = `${new Date().toISOString().slice(0, 10)}T00:00:00.000+00:00`;
+		db.prepare(
+			`INSERT INTO ScheduledTransaction (id, userId, label, direction, amountCents, currency,
+				exponent, cadence, firstDate, createdAt, updatedAt)
+			SELECT ?, id, ?, 'expense', 4321, 'EUR', 2, 'monthly', ?, ?, ? FROM User WHERE email = ?`
+		).run(loan, loan, today, today, today, E2E_USER_EMAIL);
 		const routes = [...SHOWS_AMOUNTS, loanPage, `/settings/accounts/${loan}`];
 
 		// The detector first, on the pages as they are: one that finds nothing there proves nothing below.
@@ -136,9 +143,10 @@ test('no page writes an amount once they are hidden', async ({ page, context }) 
 			expect(await amountsOn(page), `${route}, browser`).toEqual([]);
 		}
 	} finally {
-		// The other specs count the accounts of the page.
+		// The other specs count the accounts and the payments of these pages.
 		db.prepare('DELETE FROM NetWorthAccount WHERE name = ?').run(loan);
 		db.prepare('DELETE FROM Account WHERE id = ?').run(loan);
+		db.prepare('DELETE FROM ScheduledTransaction WHERE id = ?').run(loan);
 		db.close();
 	}
 });

@@ -42,7 +42,7 @@ const IGNORED_BANNER = m.bills_banner_ignored({
 });
 
 /** The one exception to "everything lives in the anchor's month", used by the remaining-total test
- *  below: a period that is OVER carries no "reste à sortir" figure on either header surface, so the
+ *  below: a period that is OVER has no "left to pay" figure on its headline card, so the
  *  claim that test makes has no rendering surface there. Identical to `BILLS_MONTH_URL` on every day
  *  but the first few of a month, and the test holds either way — `OVERDUE_GYM` is monthly, so the
  *  current month carries one of its unsettled occurrences whichever month the anchor landed in. */
@@ -78,6 +78,11 @@ async function groupOf(row: Locator): Promise<string | null> {
 	return row.evaluate(
 		(element) => element.closest('[role="list"]')?.getAttribute('aria-labelledby') ?? null
 	);
+}
+
+/** The card a row sits in: the tint is painted there. */
+function listOf(row: Locator) {
+	return row.locator('xpath=ancestor::*[@role="list"][1]');
 }
 
 async function activeElementInfo(page: Page) {
@@ -156,15 +161,11 @@ function parseCents(text: string): number {
 	return units * 100 + Number(match[2]);
 }
 
-/** The period's "reste \u00e0 sortir" total, read off the mobile header line \u2014 the one place it appears
- *  as a lone figure. `textContent` does not require visibility, so this works on both breakpoints.
- *
- *  Only meaningful on a CURRENT or FUTURE period: on a month that is over both header surfaces drop
- *  the figure, because "reste \u00e0 sortir" is not a claim a finished period can make. Calling this on
- *  a month that is over throws out of `parseCents` rather than reading a stale number. */
+/** What is left to pay, read off the card that leads the screen. Only a CURRENT or FUTURE period has
+ *  it: on a month that is over the card says what was paid. */
 async function remainingExpenseCents(page: Page): Promise<number> {
-	const text = await page.locator('header p.lg\\:hidden').first().textContent();
-	return parseCents(text ?? '');
+	const text = await page.locator('[data-hero] dd').first().innerText();
+	return parseCents(text);
 }
 
 /** The undo id the result banner is currently offering. Captured before a second action replaces
@@ -305,7 +306,7 @@ test.describe('Dashboard widget — mobile 390x844', () => {
 test.describe('/upcoming-bills — desktop 1280x800', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
-	test('locked tier gate: an "Incertain" row whose estimated date is long past still reads "À venir", never "En retard"', async ({
+	test('locked tier gate: an "Incertain" row whose estimated date is long past is an estimate gone by, never "En retard"', async ({
 		page
 	}) => {
 		await page.goto(BILLS_MONTH_URL);
@@ -318,17 +319,9 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		// what makes the assertions below say something.
 		await expect(row.getByText(m.bills_tier_uncertain(), { exact: true }).first()).toBeVisible();
 
-		// The locked decision. Asserted BEFORE the "date estimée dépassée" line below on purpose:
-		// removing the gate also removes that line (a lateness sub-line takes its place), so a test
-		// that checked it first would go red one assertion too early and never exercise these.
-		// An upcoming row carries no status badge since #1295: its group is the claim.
-		// Neither the badge, nor the sub-line under the date, nor the mobile badge.
+		// The locked decision: neither the group, nor the line under the date, calls it late.
 		await expect(row.getByText(/En retard/)).toHaveCount(0);
-		expect(await groupOf(row)).toBe('bills-group-upcoming');
-
-		// ...and the date really is past, so "À venir" above is the gate holding rather than a row
-		// that simply is not due yet.
-		await expect(row.getByText(m.bills_date_estimate_passed(), { exact: true })).toBeVisible();
+		expect(await groupOf(row)).toBe('bills-group-passed');
 	});
 
 	/**
@@ -413,7 +406,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		await expandSettledGroup(page);
 		const realized = billRow(page, RETIRED_STREAM.display);
 		await expect(realized).toHaveCount(1);
-		await expect(realized.getByText(m.bills_status_paid(), { exact: true }).first()).toBeVisible();
+		expect(await groupOf(realized)).toBe('bills-group-settled');
 	});
 
 	test('list semantics: every status group is a role="list" named by its own visible heading', async ({
@@ -502,7 +495,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		expect(active.ariaLabel).toBe(m.bills_period_prev_aria());
 	});
 
-	test('the desktop row is a 5-column grid and the mobile row is not rendered', async ({
+	test('the desktop row is a 4-column grid and the mobile row is not rendered', async ({
 		page
 	}) => {
 		await page.goto(BILLS_MONTH_URL);
@@ -514,26 +507,25 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		const columns = await desktop.evaluate(
 			(element) => getComputedStyle(element).gridTemplateColumns
 		);
-		expect(columns.trim().split(/\s+/)).toHaveLength(5);
+		expect(columns.trim().split(/\s+/)).toHaveLength(4);
 		await expect(mobile).toBeHidden();
 	});
 
-	test('the locked amber pairs render as specified (row 4.85:1, tier badge 6.1:1)', async ({
-		page
-	}) => {
+	test('the locked amber pairs render as specified (row 4.85:1)', async ({ page }) => {
 		await page.goto(BILLS_MONTH_URL);
 
 		const row = billRow(page, OVERDUE_WATER.display);
 		expect(await groupOf(row)).toBe('bills-group-overdue');
 
-		// Pair 1 — the row: text-amber-700 on bg-amber-50, i.e. #b45309 on #fffbeb in the design's
+		// The row: text-amber-700 on bg-amber-50, i.e. #b45309 on #fffbeb in the design's
 		// (v3) notation. Both sides are compared against the utility's OWN painted value: Tailwind v4
 		// ships the palette in oklch, so amber-200 paints (254, 230, 133) rather than the #fde68a the
 		// design writes. The ratio below is computed from the pixels either way, which is the number
 		// the AA threshold is actually about.
 		const amber50 = await paintTailwind(page, 'bg-amber-50 border-amber-200');
 		const amber700 = await paintTailwind(page, 'text-amber-700');
-		const rowColors = await paintedColors(row);
+		// The group is one card, so the tint and the border are the list's.
+		const rowColors = await paintedColors(listOf(row));
 		expect(rowColors.background).toEqual(amber50.background);
 		expect(rowColors.border).toEqual(amber50.border);
 
@@ -543,22 +535,6 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		const rowRatio = contrastRatio(lateColors.color, rowColors.background);
 		expect(rowRatio).toBeGreaterThanOrEqual(4.5);
 		expect(rowRatio).toBeCloseTo(4.85, 1);
-
-		// Pair 2 — the confidence badge sitting ON that overdue row: text-amber-800 on bg-amber-100
-		// (#92400e on #fef3c7), a deliberately darker pair than the row's.
-		const amber100 = await paintTailwind(page, 'bg-amber-100 text-amber-800');
-		const badge = row.getByText(m.bills_tier_confirmed(), { exact: true }).first();
-		const badgeColors = await paintedColors(badge);
-		expect(badgeColors.color).toEqual(amber100.color);
-		expect(badgeColors.background).toEqual(amber100.background);
-		// Measured 6.36:1, not the 6.1:1 the design plate states. The plate's figure was computed on
-		// Tailwind v3's #92400e / #fef3c7; v4's oklch palette paints (151, 60, 0) on (254, 243, 198),
-		// which is slightly darker text and therefore a slightly HIGHER ratio. The accessibility
-		// claim holds with room to spare, so the assertion is "at least what the design promised"
-		// rather than an equality that would go red on a difference nobody can see.
-		const badgeRatio = contrastRatio(badgeColors.color, badgeColors.background);
-		expect(badgeRatio).toBeGreaterThanOrEqual(4.5);
-		expect(badgeRatio).toBeGreaterThanOrEqual(6.1);
 	});
 
 	test('the loading skeleton stops pulsing under prefers-reduced-motion', async ({ page }) => {
@@ -681,8 +657,8 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		}
 	});
 
-	// The one test on the CURRENT month, and deliberately so: its subject is the "reste à sortir"
-	// figure, which a period that is over does not print on either header surface. `OVERDUE_GYM`'s
+	// The one test on the CURRENT month, and deliberately so: its subject is the figure left to
+	// pay, which a period that is over does not print. `OVERDUE_GYM`'s
 	// last real occurrence is two months back, so the monthly projection puts an unsettled — hence
 	// counted — occurrence in this month as well as in the previous one.
 	test('ignoring an expense lowers "reste à sortir" by its amount, and undoing restores it', async ({
@@ -724,14 +700,12 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 
 		const row = billRow(page, OVERDUE_WATER.display);
 		expect(await groupOf(row)).toBe('bills-group-overdue');
-		expect((await paintedColors(row)).background).toEqual([255, 251, 235]);
+		expect((await paintedColors(listOf(row))).background).toEqual([255, 251, 235]);
 
 		await row.getByRole('button', { name: m.bills_action_mark_paid_short() }).click();
 
 		const settledRow = billRow(page, OVERDUE_WATER.display);
-		await expect(
-			settledRow.getByText(m.bills_status_paid(), { exact: true }).first()
-		).toBeVisible();
+		await expect(settledRow.getByText(/de retard/)).toHaveCount(0);
 		// Captured before the assertions: a leftover "paid" would silently change the shape of the
 		// month every later test reads.
 		const actionId = await bannerActionId(page);
@@ -739,7 +713,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		try {
 			expect(await groupOf(settledRow)).toBe('bills-group-settled');
 			// White again — the amber tint is the only tinted row treatment in the app.
-			expect((await paintedColors(settledRow)).background).toEqual([255, 255, 255]);
+			expect((await paintedColors(listOf(settledRow))).background).toEqual([255, 255, 255]);
 			await expect(settledRow.getByText(/de retard/)).toHaveCount(0);
 		} finally {
 			await undoViaApi(page, actionId);
