@@ -260,8 +260,9 @@ statement is compared, with one of two results:
 - **The transactions add up to this statement.** The statement is recorded and
   becomes the last one.
 - **Statement not recorded.** The screen shows both balances, the
-  difference, and the transactions since the last statement. Select one to
-  open it, correct it, then compare again. Nothing is recorded until the
+  difference, and the three latest transactions since the last statement.
+  **See all** opens the whole period on the **Transactions** page. Select one
+  to open it, correct it, then compare again. Nothing is recorded until the
   difference is zero.
 
 ### Close a difference you cannot explain
