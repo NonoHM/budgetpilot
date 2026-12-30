@@ -42,14 +42,27 @@ export interface ClassifyTodo {
 	count: number;
 }
 
+/** Only while the bills card, which already says it, is hidden (#1882). */
+export interface LateBillsTodo {
+	kind: 'late-bills';
+	count: number;
+}
+
 export type Todo =
-	ConsentAlert | BalanceAlert | BudgetTodo | ChangedChargeTodo | UnusualSpendingTodo | ClassifyTodo;
+	| ConsentAlert
+	| BalanceAlert
+	| BudgetTodo
+	| LateBillsTodo
+	| ChangedChargeTodo
+	| UnusualSpendingTodo
+	| ClassifyTodo;
 
 /** What is broken or overspent, then what is about to be, then what is worth a look. */
 const URGENCY = [
 	'consent:ended',
 	'balance',
 	'budget:over_budget',
+	'late-bills',
 	'consent:soon',
 	'budget:near_limit',
 	'changed-charge',
@@ -71,4 +84,8 @@ function urgency(todo: Todo): number {
 /** Most urgent first; two of the same urgency keep the order they came in. */
 export function sortTodos(todos: readonly Todo[]): Todo[] {
 	return [...todos].sort((a, b) => urgency(a) - urgency(b));
+}
+
+export function withLateBills(todos: readonly Todo[], count: number): Todo[] {
+	return sortTodos(count > 0 ? [...todos, { kind: 'late-bills', count }] : todos);
 }

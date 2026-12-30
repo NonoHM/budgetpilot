@@ -2507,8 +2507,9 @@ describe('/transactions tells « none yet » from « none for this filter »', (
 async function runLoad(path: string, user: typeof testUser = testUser) {
 	return (await load({
 		locals: { user },
+		cookies: { get: () => undefined },
 		url: new URL(path, 'http://localhost')
-	} as Parameters<typeof load>[0])) as TestTransactionPageData;
+	} as unknown as Parameters<typeof load>[0])) as TestTransactionPageData;
 }
 
 async function runSaveManualCategory(input: Record<string, string>) {

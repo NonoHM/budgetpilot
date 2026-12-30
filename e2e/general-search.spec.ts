@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 import { SEEDED_TRANSACTION_LABELS } from './seed';
 import * as m from '../src/lib/paraglide/messages';
 
-const [LABEL] = SEEDED_TRANSACTION_LABELS;
+const [LABEL, OTHER_LABEL] = SEEDED_TRANSACTION_LABELS;
 const dialog = (page: Page) => page.getByRole('dialog', { name: m.search_label() });
 const field = (page: Page) => dialog(page).getByRole('combobox');
 
@@ -39,6 +39,25 @@ for (const width of [390, 1280]) {
 					.filter({ visible: true })
 					.first()
 			).toBeVisible();
+		});
+
+		test('opens Transactions filtered on what a phrase says', async ({ page }) => {
+			await page.goto('/');
+			await search(page, 'courses juin 2026');
+			const line = dialog(page)
+				.getByRole('group', { name: m.search_phrase_title() })
+				.getByRole('option');
+			await expect(line).toHaveCount(1);
+			await expect(dialog(page).getByRole('option', { name: LABEL }).first()).toBeVisible();
+			await page.keyboard.press('Enter');
+			await expect(page).toHaveURL(
+				'/transactions?category=Alimentation&from=2026-06-01&to=2026-06-30'
+			);
+			const list = page.locator('#main-content');
+			const shown = (label: string) =>
+				list.getByText(label, { exact: true }).filter({ visible: true });
+			await expect(shown(LABEL).first()).toBeVisible();
+			await expect(shown(OTHER_LABEL)).toHaveCount(0);
 		});
 
 		test('leads to the very block of a setting, from another tab of Settings', async ({ page }) => {

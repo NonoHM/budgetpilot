@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { rowsThatFit } from '$lib/domain/blockLayout';
 	import { textEms } from '$lib/domain/textFit';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -44,7 +45,16 @@
 	 * 19:00 UTC-5 is already "tomorrow" in UTC while the server-computed row statuses still read
 	 * today's date, and rendering off `new Date()` would print a sub-line that disagrees with them.
 	 */
-	let { widget }: { widget: UpcomingBillsWidgetView } = $props();
+	let {
+		widget,
+		rows
+	}: {
+		widget: UpcomingBillsWidgetView;
+		/** The height the member gave the card, in rows of the dashboard's grid. */
+		rows?: number;
+	} = $props();
+
+	const shownRows = $derived(rowsThatFit(rows, 120, 60));
 
 	// #1451: every figure here is a total, in the member's base.
 	const baseUnit = $derived(baseDenomination());
@@ -171,7 +181,9 @@
 				{@const isLastDesktopVisible = index === widget.rows.length - 1}
 				{@const natureTag = getNatureTag(row.nature)}
 				<div
-					class="{index >= MOBILE_ROW_LIMIT ? 'max-lg:hidden' : ''} flex items-center gap-3
+					class="{index >= MOBILE_ROW_LIMIT ? 'max-lg:hidden' : ''} {index === shownRows - 1
+						? 'beside:border-b-0'
+						: ''} {index >= shownRows ? 'beside:hidden' : ''} flex items-center gap-3
 						rounded-xl py-3 {index === 0 ? 'pt-0' : ''} {isLastDesktopVisible ? 'pb-0' : ''}
 						{isLastMobileVisible ? 'max-lg:pb-0' : ''} {row.status === 'overdue'
 						? `-mx-2 border px-2 ${OVERDUE_ROW_CLASS}`
