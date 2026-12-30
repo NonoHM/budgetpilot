@@ -25,6 +25,7 @@
 		status: SavingsGoalStatus;
 		linkedAccount: { id: string; name: string } | null;
 		linkStale: boolean;
+		retypedAccountName: string | null;
 		history: Array<{ capturedAt: string; balanceCents: number }>;
 	}
 
@@ -163,6 +164,10 @@
 			{#if goal.linkedAccount}
 				<p class="mt-2 text-xs text-zinc-500">
 					{m.savings_goal_linked_to({ account: goal.linkedAccount.name })}
+				</p>
+			{:else if goal.retypedAccountName}
+				<p class="mt-2 text-xs text-amber-600">
+					{m.savings_goal_retyped_notice({ account: goal.retypedAccountName })}
 				</p>
 			{:else if goal.linkStale}
 				<p class="mt-2 text-xs text-amber-600">{m.savings_goal_unlinked_notice()}</p>

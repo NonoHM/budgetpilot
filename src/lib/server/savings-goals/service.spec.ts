@@ -16,6 +16,7 @@ const db = vi.hoisted(() => ({
 			findFirst: vi.fn()
 		},
 		netWorthSnapshot: {
+			findFirst: vi.fn(),
 			findMany: vi.fn()
 		}
 	}
@@ -85,6 +86,7 @@ describe('readSavingsGoals', () => {
 					select: {
 						id: true,
 						name: true,
+						type: true,
 						balanceCents: true,
 						currency: true,
 						exponent: true,
@@ -131,6 +133,7 @@ describe('readSavingsGoals', () => {
 				netWorthAccount: {
 					id: 'acc-1',
 					name: 'Livret A',
+					type: 'savings',
 					balanceCents: 42_000,
 					currency: 'EUR',
 					exponent: 2,
@@ -154,6 +157,7 @@ describe('readSavingsGoals', () => {
 				netWorthAccount: {
 					id: 'acc-1',
 					name: 'Livret A',
+					type: 'savings',
 					balanceCents: 42_000,
 					currency: 'EUR',
 					exponent: 2,
@@ -178,6 +182,7 @@ describe('readSavingsGoals', () => {
 				netWorthAccount: {
 					id: 'acc-1',
 					name: 'Livret A',
+					type: 'savings',
 					balanceCents: 42_000,
 					currency: 'EUR',
 					exponent: 2,
@@ -199,6 +204,7 @@ describe('readSavingsGoals', () => {
 				netWorthAccount: {
 					id: 'acc-1',
 					name: 'Livret A',
+					type: 'savings',
 					balanceCents: 99_000,
 					currency: 'EUR',
 					exponent: 2,
@@ -215,6 +221,31 @@ describe('readSavingsGoals', () => {
 	});
 });
 
+describe('readSavingsGoals on an account that became a debt', () => {
+	it('reads its last savings once, however many goals follow it', async () => {
+		const debt = {
+			id: 'acc-1',
+			name: 'Prêt',
+			type: 'debt',
+			balanceCents: 1_200_000,
+			currency: 'EUR',
+			exponent: 2,
+			deletedAt: null
+		};
+		db.prisma.savingsGoal.findMany.mockResolvedValue(
+			['goal-00000001', 'goal-00000002', 'goal-00000003'].map((id) =>
+				makeGoal({ id, netWorthAccountId: 'acc-1', netWorthAccount: debt })
+			)
+		);
+		db.prisma.netWorthSnapshot.findFirst.mockResolvedValue({ balanceCents: 40_000 });
+
+		const goals = await readSavingsGoals(userId);
+
+		expect(goals.map((goal) => goal.currentAmountCents)).toEqual([40_000, 40_000, 40_000]);
+		expect(db.prisma.netWorthSnapshot.findFirst).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe('readSavingsGoals currency guard', () => {
 	it("ignore le solde d'un compte lié dans une autre devise que celle de l'objectif", async () => {
 		db.prisma.savingsGoal.findMany.mockResolvedValue([
@@ -224,6 +255,7 @@ describe('readSavingsGoals currency guard', () => {
 				netWorthAccount: {
 					id: 'acc-1',
 					name: 'Compte GBP',
+					type: 'savings',
 					balanceCents: 42_000,
 					currency: 'GBP',
 					exponent: 2,
@@ -273,7 +305,11 @@ describe('readSavingsGoalHistory', () => {
 		const result = await readSavingsGoalHistory(userId, goalId);
 
 		expect(db.prisma.netWorthSnapshot.findMany).toHaveBeenCalledWith({
-			where: { userId, accountId: 'acc-1' },
+			where: {
+				userId,
+				accountId: 'acc-1',
+				type: { in: ['checking', 'savings', 'investment'] }
+			},
 			orderBy: { capturedAt: 'asc' },
 			select: { capturedAt: true, balanceCents: true }
 		});
@@ -659,17 +695,17 @@ describe('deleteSavingsGoal', () => {
 
 describe('dismissReachedBanner', () => {
 	it('404 sur un id malformé sans toucher la base', async () => {
-		await expect(dismissReachedBanner(userId, 'x')).rejects.toThrow();
+		await expect(dismissReachedBanner(userId, ['x'])).rejects.toThrow();
 		expect(db.prisma.savingsGoal.updateMany).not.toHaveBeenCalled();
 	});
 
 	it('scope par userId + id ET exige reachedAt déjà non-null', async () => {
 		db.prisma.savingsGoal.updateMany.mockResolvedValue({ count: 1 });
 
-		await dismissReachedBanner(userId, goalId);
+		await dismissReachedBanner(userId, [goalId]);
 
 		expect(db.prisma.savingsGoal.updateMany).toHaveBeenCalledWith({
-			where: { id: goalId, userId, deletedAt: null, reachedAt: { not: null } },
+			where: { id: { in: [goalId] }, userId, deletedAt: null, reachedAt: { not: null } },
 			data: { reachedBannerDismissedAt: expect.any(Date) }
 		});
 	});
@@ -677,16 +713,21 @@ describe('dismissReachedBanner', () => {
 	it("404 si le goal n'est pas encore reached (aucune ligne matchée par reachedAt: { not: null })", async () => {
 		db.prisma.savingsGoal.updateMany.mockResolvedValue({ count: 0 });
 
-		await expect(dismissReachedBanner(userId, goalId)).rejects.toThrow();
+		await expect(dismissReachedBanner(userId, [goalId])).rejects.toThrow();
 	});
 
 	it('404 si le goal appartient à un autre utilisateur', async () => {
 		db.prisma.savingsGoal.updateMany.mockResolvedValue({ count: 0 });
 
-		await expect(dismissReachedBanner('other-user', goalId)).rejects.toThrow();
+		await expect(dismissReachedBanner('other-user', [goalId])).rejects.toThrow();
 
 		expect(db.prisma.savingsGoal.updateMany).toHaveBeenCalledWith({
-			where: { id: goalId, userId: 'other-user', deletedAt: null, reachedAt: { not: null } },
+			where: {
+				id: { in: [goalId] },
+				userId: 'other-user',
+				deletedAt: null,
+				reachedAt: { not: null }
+			},
 			data: { reachedBannerDismissedAt: expect.any(Date) }
 		});
 	});

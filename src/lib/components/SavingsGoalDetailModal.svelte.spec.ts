@@ -26,6 +26,7 @@ describe('SavingsGoalDetailModal', () => {
 				status: 'in_progress',
 				linkedAccount: null,
 				linkStale: false,
+				retypedAccountName: null,
 				history: []
 			},
 			onClose: noop,
@@ -39,5 +40,33 @@ describe('SavingsGoalDetailModal', () => {
 		expect(current.right).toBeLessThanOrEqual(right);
 		expect(target.right).toBeLessThanOrEqual(right);
 		expect(target.top >= current.bottom - 4 ? 2 : 1).toBe(lines);
+	});
+
+	// #1836: the account is still there, so the notice names it instead of calling it removed.
+	it.each([
+		['Livret', 'Livret a changé de type ; montant figé à sa dernière valeur connue.'],
+		[null, 'Le compte lié a été supprimé ; montant figé à sa dernière valeur connue.']
+	])('says why the amount no longer moves (retyped: %s)', async (retypedAccountName, notice) => {
+		const noop = () => {};
+		const screen = await render(SavingsGoalDetailModal, {
+			goal: {
+				name: 'Voyage',
+				currentAmountCents: 90_000,
+				targetAmountCents: 500_000,
+				currency: 'EUR',
+				exponent: 2,
+				targetDate: null,
+				progressPercent: 18,
+				status: 'in_progress',
+				linkedAccount: null,
+				linkStale: true,
+				retypedAccountName,
+				history: []
+			},
+			onClose: noop,
+			onEdit: noop,
+			onDelete: noop
+		});
+		await expect.element(screen.getByText(notice, { exact: true })).toBeVisible();
 	});
 });

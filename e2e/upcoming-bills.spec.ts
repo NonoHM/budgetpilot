@@ -249,9 +249,7 @@ async function paintTailwind(page: Page, classes: string) {
 test.describe('Dashboard widget — footer horizon label (desktop 1280x800)', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
-	test('"Reste à sortir · 30 prochains jours" is fully visible, not merely present', async ({
-		page
-	}) => {
+	test('the label of the total is fully visible, not merely present', async ({ page }) => {
 		await page.goto('/');
 
 		const footer = page.getByText(m.dashboard_upcoming_footer_label(), { exact: true });

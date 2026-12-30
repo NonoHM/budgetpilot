@@ -8,7 +8,9 @@ it, go to [getting started](../getting-started.md) first.
 1. Open the link the administrator sent you. It works once, and expires after 3
    days unless the administrator chose another duration.
 2. Enter your email, unless it is already filled in, and choose a password.
-3. Select **Create account**. You are signed in, and your account is empty until
+3. To be shown by your name instead of your email, select **Name and birth
+   date (optional)**. You can also [add it later](./account.md#add-your-name).
+4. Select **Create account**. You are signed in, and your account is empty until
    you [import a statement](./imports.md#import-a-file).
 
 ![The sign-up form an invitation opens, with a line saying that you are signing up via an invitation](../screenshots/admin/join-desktop.png)
@@ -87,6 +89,8 @@ a new one at once.
   Settings: language, currency and theme, security, and your data.
 - **[Use your account from a script](./api-access.md)**: creating an access
   token, and examples to paste to fill a spreadsheet, add an expense or feed Home Assistant.
+- **[Ask an AI assistant about your accounts](./ai-assistant.md)**: what leaves your
+  computer, connecting Claude or another assistant, and what it can and cannot do.
 - **[The admin panel](./admin.md)**: for administrators only, covering the
   user table, password resets, and single-use invitation links.
 - **[What the security log records about you](./security-logging.md)**: what

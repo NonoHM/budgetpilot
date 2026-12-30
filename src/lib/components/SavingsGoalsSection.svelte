@@ -5,6 +5,7 @@
 	import AlertBanner from './AlertBanner.svelte';
 	import GoalStatusCard from './ui/GoalStatusCard.svelte';
 	import IconButton from './ui/IconButton.svelte';
+	import SeeAll from './ui/SeeAll.svelte';
 	import TapLink from './ui/TapLink.svelte';
 	import SavingsGoalForm from './SavingsGoalForm.svelte';
 	import SavingsGoalDetailModal from './SavingsGoalDetailModal.svelte';
@@ -30,6 +31,7 @@
 		status: SavingsGoalStatus;
 		linkedAccount: { id: string; name: string } | null;
 		linkStale: boolean;
+		retypedAccountName: string | null;
 		reachedAt: string | null;
 		reachedBannerDismissedAt: string | null;
 		createdAt: string;
@@ -51,12 +53,12 @@
 
 	let expanded = $state(false);
 	const visibleGoals = $derived(expanded ? goals : goals.slice(0, SUMMARY_ROWS));
-	const overflowCount = $derived(Math.max(0, goals.length - SUMMARY_ROWS));
 
-	const reachedBanners = $derived(
+	/** One banner for all of them, dismissed together (#1912). */
+	const reached = $derived(
 		goals.filter((goal) => goal.reachedAt !== null && goal.reachedBannerDismissedAt === null)
 	);
-	const dismissForms: Record<string, HTMLFormElement> = {};
+	let dismissForm = $state<HTMLFormElement>();
 
 	let showCreateModal = $state(false);
 	let editingGoal = $state<SavingsGoalListItem | null>(null);
@@ -108,9 +110,9 @@
 		</IconButton>
 	</div>
 
-	{#each reachedBanners as goal (goal.id)}
+	{#if reached.length > 0}
 		<form
-			bind:this={dismissForms[goal.id]}
+			bind:this={dismissForm}
 			method="POST"
 			action="?/dismissSavingsGoalReachedBanner"
 			class="hidden"
@@ -119,23 +121,27 @@
 					await update();
 				}}
 		>
-			<input type="hidden" name="id" value={goal.id} />
+			{#each reached as goal (goal.id)}
+				<input type="hidden" name="id" value={goal.id} />
+			{/each}
 		</form>
 		<div class="mt-3">
 			<AlertBanner
 				variant="success"
 				autoDismissMs={Infinity}
-				onDismiss={() => dismissForms[goal.id]?.requestSubmit()}
+				onDismiss={() => dismissForm?.requestSubmit()}
 			>
-				{m.savings_goal_reached_banner({ name: goal.name })}
+				{reached.length === 1
+					? m.savings_goal_reached_banner({ name: reached[0].name })
+					: m.savings_goals_reached_banner({ count: reached.length })}
 			</AlertBanner>
 		</div>
-	{/each}
+	{/if}
 
 	{#if goals.length === 0}
 		<p class="mt-4 text-sm text-zinc-500">{m.savings_goals_empty()}</p>
 	{:else}
-		<div class="mt-4 space-y-3">
+		<div id="savings-goals-list" class="mt-4 space-y-3">
 			{#each visibleGoals as goal (goal.id)}
 				<GoalStatusCard
 					name={goal.name}
@@ -148,12 +154,8 @@
 				/>
 			{/each}
 		</div>
-		{#if !expanded && overflowCount > 0}
-			<div class="mt-1">
-				<TapLink onclick={() => (expanded = true)}>
-					{m.savings_goals_see_all()} ({overflowCount})
-				</TapLink>
-			</div>
+		{#if goals.length > SUMMARY_ROWS}
+			<SeeAll class="mt-1" count={goals.length} bind:all={expanded} controls="savings-goals-list" />
 		{/if}
 	{/if}
 </section>

@@ -425,9 +425,16 @@ async function captureFirstAccount() {
 		mkdirSync(path.join(SCREENSHOT_DIR, 'getting-started'), { recursive: true });
 		// The logo folds itself in for a moment after the page opens.
 		await page.waitForTimeout(2500);
+		// The whole card, however many fields the form has.
+		const card = await page.locator('main:has([data-panel]) > div').first().boundingBox();
 		await page.screenshot({
 			path: path.join(SCREENSHOT_DIR, 'getting-started', 'first-account-desktop.png'),
-			clip: { x: 130, y: 210, width: 1020, height: 660 }
+			clip: {
+				x: card.x - 24,
+				y: card.y - 24,
+				width: card.width + 48,
+				height: card.height + 48
+			}
 		});
 	} finally {
 		await browser.close();

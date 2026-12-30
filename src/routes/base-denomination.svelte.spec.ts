@@ -59,6 +59,7 @@ const data = {
 	},
 	upcomingBills: {
 		rows: [],
+		daysAhead: 30 as const,
 		overdueCount: 0,
 		remainingExpenseCents: 0,
 		// The period figures show only with the dashboard body (#1423).

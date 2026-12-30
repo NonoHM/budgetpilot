@@ -1,11 +1,8 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import {
-	MAX_PAIRS_PER_REQUEST,
-	proposeTransferPairs,
-	type PairLeg
-} from '$lib/domain/transferPair';
+import { ROWS_PER_PAGE } from '$lib/domain/paging';
+import { proposeTransferPairs, type PairLeg } from '$lib/domain/transferPair';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { loadRateLookup } from '$lib/server/money/rateLookup';
 import { resolveTransactionType } from './totals';
@@ -262,11 +259,11 @@ it('answers more candidates than one query may name', async () => {
 	});
 	const { proposed } = await listTransferProposals(m.userId, WINDOW_DAYS);
 	expect(proposed).toHaveLength(PAIRS);
-	// The page draws the ones « Link all » would link, and says how many there are.
-	const { pairs, total } = await loadTransferProposalView(m.userId, WINDOW_DAYS);
+	// One page of them, and how many there are.
+	const { pairs, total } = await loadTransferProposalView(m.userId, { windowDays: WINDOW_DAYS });
 	expect(total).toBe(PAIRS);
 	expect(pairs.map((pair) => [pair.outId, pair.inId].sort())).toEqual(
-		proposed.slice(0, MAX_PAIRS_PER_REQUEST)
+		proposed.slice(0, ROWS_PER_PAGE)
 	);
 });
 
@@ -317,7 +314,7 @@ describe('the rows read', () => {
 		const [small, large] = [await history(500), await history(3000)];
 		const read = async (m: Member) => {
 			const rows = await rowsRead(async () => {
-				const { pairs } = await loadTransferProposalView(m.userId, WINDOW_DAYS);
+				const { pairs } = await loadTransferProposalView(m.userId, { windowDays: WINDOW_DAYS });
 				expect(pairs).toHaveLength(1);
 			});
 			vi.restoreAllMocks();

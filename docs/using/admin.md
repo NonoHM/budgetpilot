@@ -28,7 +28,7 @@ If you forgot your own password, [reset it on the server](../troubleshooting.md#
 
 Past ten accounts, a search and a filter show above the table.
 
-- To find an account, type a part of its email.
+- To find an account, type a part of its name or of its email.
 - To see only the administrators or only the members, choose a role.
 
 The count beside the page numbers follows the search. It stops at **10,000+**,
@@ -39,6 +39,7 @@ is in the address of the page, so you can bookmark it.
 
 To open the details of an account, select its row. They show:
 
+- the name, the email, and the date of birth when the member gave them;
 - the role, and the date the account was created;
 - when the account was last used, and how many sessions are open;
 - whether two-factor authentication is on;
@@ -110,7 +111,7 @@ when they should not, or cannot.
 
 The **Settings** tab holds who can create an account, how long a session
 lasts, whether exchange rates are downloaded, which services members may use
-for their alerts, whether they can read their account through the API, and how
+for their alerts, whether they and their AI assistants can reach their account through the API, and how
 much room their receipts take. The settings are in categories. Each one has a page of its own.
 
 1. Open the **Settings** tab, and select a category. The API request limits are

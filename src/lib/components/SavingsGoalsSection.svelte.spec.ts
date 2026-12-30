@@ -23,6 +23,7 @@ function goal(currency: string, exponent: number, targetAmountCents: number) {
 		status: 'in_progress' as const,
 		linkedAccount: null,
 		linkStale: false,
+		retypedAccountName: null,
 		reachedAt: null,
 		reachedBannerDismissedAt: null,
 		createdAt: '2026-11-01T00:00:00.000Z',
@@ -84,5 +85,45 @@ describe('SavingsGoalsSection edit follows the goal pair (#1451)', () => {
 		await screen.getByRole('button', { name: 'Ouvrir la liste' }).click();
 		await expect.element(screen.getByRole('option', { name: 'Yucho' })).toBeInTheDocument();
 		expect(screen.getByRole('option').elements()).toHaveLength(1);
+	});
+});
+
+/** #1912: 25 goals reached stacked 25 banners above the goals. */
+describe('SavingsGoalsSection: goals reached', () => {
+	const reached = (id: string, over: object = {}) => ({
+		...goal('EUR', 2, 1_000),
+		id,
+		name: `Goal ${id}`,
+		reachedAt: '2026-11-02T00:00:00.000Z',
+		...over
+	});
+	const ids = () =>
+		[...document.querySelectorAll<HTMLInputElement>('form input[name="id"]')].map((i) => i.value);
+
+	it('names the only one', async () => {
+		const screen = await render(SavingsGoalsSection, {
+			goals: [reached('a'), { ...goal('EUR', 2, 1_000), id: 'z' }],
+			linkableAccounts: []
+		});
+		await expect
+			.element(screen.getByText(m.savings_goal_reached_banner({ name: 'Goal a' })))
+			.toBeVisible();
+		expect(ids()).toEqual(['a']);
+	});
+
+	it('counts several in one banner, which posts those it counted', async () => {
+		const screen = await render(SavingsGoalsSection, {
+			goals: [
+				reached('a'),
+				reached('b'),
+				reached('seen', { reachedBannerDismissedAt: '2026-11-03T00:00:00.000Z' })
+			],
+			linkableAccounts: []
+		});
+		await expect
+			.element(screen.getByText(m.savings_goals_reached_banner({ count: 2 })))
+			.toBeVisible();
+		expect(screen.getByRole('status').elements()).toHaveLength(1);
+		expect(ids()).toEqual(['a', 'b']);
 	});
 });

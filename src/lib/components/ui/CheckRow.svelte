@@ -14,6 +14,8 @@
 		value,
 		checked,
 		onchange,
+		disabled = false,
+		first = false,
 		class: extraClass = '',
 		children
 	}: {
@@ -21,6 +23,10 @@
 		value: string;
 		checked: boolean;
 		onchange: (checked: boolean) => void;
+		/** Kept, and not the member's to leave out. */
+		disabled?: boolean;
+		/** The check before the words, where the end of the row holds something else. */
+		first?: boolean;
 		class?: string;
 		children: Snippet;
 	} = $props();
@@ -29,28 +35,40 @@
 	let pressed = $state(false);
 </script>
 
+{#snippet mark()}
+	<span
+		aria-hidden="true"
+		class="grid size-6 shrink-0 place-items-center rounded-full {transitionHover} {checked
+			? disabled
+				? 'bg-zinc-200 text-zinc-600'
+				: 'bg-zinc-900 text-surface'
+			: 'border-[1.5px] border-zinc-500'}"
+	>
+		{#if checked}<Icon name="check" class="size-4" draw={pressed} />{/if}
+	</span>
+{/snippet}
+
 <label
 	use:pressable
-	class="relative -mx-3 flex cursor-pointer items-center rounded-xl px-3 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 {transitionHover} {pressTransition} {pressNeutral} {extraClass}"
+	class="relative -mx-3 flex {disabled
+		? ''
+		: 'cursor-pointer'} items-center rounded-xl px-3 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 {transitionHover} {pressTransition} {disabled
+		? ''
+		: pressNeutral} {extraClass}"
 >
 	<input
 		type="checkbox"
 		{name}
 		{value}
 		{checked}
+		{disabled}
 		onchange={(event) => {
 			pressed = true;
 			onchange(event.currentTarget.checked);
 		}}
 		class="sr-only scroll-mb-24"
 	/>
+	{#if first}{@render mark()}{/if}
 	{@render children()}
-	<span
-		aria-hidden="true"
-		class="grid size-6 shrink-0 place-items-center rounded-full {transitionHover} {checked
-			? 'bg-zinc-900 text-surface'
-			: 'border-[1.5px] border-zinc-500'}"
-	>
-		{#if checked}<Icon name="check" class="size-4" draw={pressed} />{/if}
-	</span>
+	{#if !first}{@render mark()}{/if}
 </label>

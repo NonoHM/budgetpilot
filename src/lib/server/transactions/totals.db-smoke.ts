@@ -1,7 +1,13 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { describe, it, expect } from 'vitest';
 import { prisma } from '$lib/server/db';
-import { resolveTransactionType, computeFilteredTotals, sumFilteredTotals } from './totals';
+import {
+	resolveTransactionType,
+	computeFilteredTotals,
+	computeForeignTotals,
+	sumFilteredTotals,
+	tallyTransactions
+} from './totals';
 import { buildTransactionWhere, transactionKindWhere } from './where';
 import { replaceSplits } from './splits';
 import { computeNameKey } from '$lib/server/naming/nameKey';
@@ -564,6 +570,129 @@ describe('filtered totals over mixed stored signs', () => {
 		expect(sumFilteredTotals(loaded, DEFAULT_DENOMINATION, 'Maison')).toEqual(
 			await computeFilteredTotals(whereMaison, DEFAULT_DENOMINATION, { userId, name: 'Maison' })
 		);
+
+		await prisma.transaction.deleteMany({ where: { userId } });
+		await prisma.user.delete({ where: { id: userId } });
+	}, 60_000);
+});
+
+/**
+ * #1917: one grouped read stands for the count, the sums, the foreign count and the count of each
+ * kind. Checked against the rows themselves, over every type, sign and currency, because a group
+ * that mixed two signs or two kinds would still add up to a plausible figure.
+ */
+describe('tallyTransactions', () => {
+	it('gives what the rows add up to, for the whole history and inside a filter', async () => {
+		const mine = await seedUser();
+		const other = await seedUser();
+		const foreign = { currency: 'USD', exponent: 2 };
+		const shapes = [DEFAULT_DENOMINATION, foreign].flatMap((denomination, d) =>
+			TYPES.flatMap((type) =>
+				[-300, -1, 0, 1, 7000].map((amountCents) => ({
+					...denomination,
+					type,
+					// Another figure per currency, so a row summed on the wrong side shows.
+					amountCents: amountCents * (d + 1)
+				}))
+			)
+		);
+		for (const { userId, accountId, categoryId } of [mine, other]) {
+			await prisma.transaction.createMany({
+				data: shapes.map((shape, index) => ({
+					...shape,
+					userId,
+					accountId,
+					categoryId,
+					date: new Date(Date.UTC(2026, 6, 1 + (index % 28))),
+					label: `tally ${index}`,
+					source: 'manual'
+				}))
+			});
+		}
+
+		for (const type of ['all', 'income', 'expense'] as const) {
+			const where = buildTransactionWhere({
+				userId: mine.userId,
+				type,
+				category: '',
+				importBatchId: '',
+				from: new Date('2026-07-03T00:00:00.000Z')
+			});
+			const rows = await prisma.transaction.findMany({
+				where,
+				select: { amountCents: true, type: true, currency: true }
+			});
+			expect(rows.length).toBeGreaterThan(5);
+			const kinds = (currency: string) => {
+				const inIt = rows.filter((row) => row.currency === currency).map(resolveTransactionType);
+				const income = inIt.filter((kind) => kind === 'income').length;
+				return { income, expense: inIt.length - income };
+			};
+			const sum = (wanted: string) =>
+				rows
+					.filter((row) => row.currency === 'EUR' && resolveTransactionType(row) === wanted)
+					.reduce((total, row) => total + Math.abs(row.amountCents), 0);
+
+			expect(await tallyTransactions(where, DEFAULT_DENOMINATION), type).toEqual({
+				count: rows.length,
+				baseKinds: kinds('EUR'),
+				foreignCount: rows.filter((row) => row.currency === 'USD').length,
+				totals: { incomeCents: sum('income'), expenseCents: sum('expense') }
+			});
+
+			// No rate here: every dollar row is left out of the sums, and still counted.
+			const foreign = await computeForeignTotals(mine.userId, where, DEFAULT_DENOMINATION);
+			expect(foreign.kinds, type).toEqual(kinds('USD'));
+			expect(foreign.totals, type).toEqual({ incomeCents: 0, expenseCents: 0 });
+		}
+
+		for (const { userId } of [mine, other]) {
+			await prisma.transaction.deleteMany({ where: { userId } });
+			await prisma.user.delete({ where: { id: userId } });
+		}
+	}, 60_000);
+
+	it('adds only the matching part of a foreign row under a category', async () => {
+		const { userId, accountId, categoryId } = await seedUser();
+		const name = 'Maison';
+		const maison = await prisma.category.create({
+			data: { userId, name, nameKey: computeNameKey(name) },
+			select: { id: true }
+		});
+		const date = new Date('2026-07-05T00:00:00.000Z');
+		await prisma.memberRate.create({ data: { userId, currency: 'USD', date, rate: '2' } });
+		const { id } = await prisma.transaction.create({
+			data: {
+				userId,
+				accountId,
+				categoryId,
+				date,
+				label: 'tally split',
+				amountCents: -10_000,
+				currency: 'USD',
+				exponent: 2,
+				type: 'expense',
+				source: 'manual'
+			},
+			select: { id: true }
+		});
+		expect(
+			await replaceSplits(userId, id, [
+				{ categoryId: maison.id, amountCents: -3_000 },
+				{ categoryId, amountCents: -7_000 }
+			])
+		).toEqual({ ok: true });
+		const read = (category: string) =>
+			computeForeignTotals(
+				userId,
+				buildTransactionWhere({ userId, type: 'all', category, importBatchId: '' }),
+				DEFAULT_DENOMINATION,
+				category
+			);
+
+		// Two dollars to a euro: the whole row is 50 €, the part 15 €.
+		expect((await read('')).totals.expenseCents).toBe(5_000);
+		expect((await read(name)).totals.expenseCents).toBe(1_500);
 
 		await prisma.transaction.deleteMany({ where: { userId } });
 		await prisma.user.delete({ where: { id: userId } });

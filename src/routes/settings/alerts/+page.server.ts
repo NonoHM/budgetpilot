@@ -9,6 +9,11 @@ import {
 	type Denomination
 } from '$lib/domain/money';
 import { serviceNames } from '$lib/domain/alertText';
+import {
+	DEFAULT_UNUSUAL_FROM_CENTS,
+	DEFAULT_UNUSUAL_PERCENT,
+	UNUSUAL_PERCENTS
+} from '$lib/domain/alerts';
 import { MAX_NET_WORTH_BALANCE_MAJOR } from '$lib/domain/netWorth';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
@@ -68,9 +73,14 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, locals }) => {
 	const user = requireUser(locals.user);
-	const { denomination, largeChargeCents, lowBalanceCents, ...choice } = await readAlertSettings(
-		user.id
-	);
+	const {
+		denomination,
+		largeChargeCents,
+		lowBalanceCents,
+		unusualPercent,
+		unusualFromCents,
+		...choice
+	} = await readAlertSettings(user.id);
 	// Read only for an amount still to be proposed: it goes through three months of transactions.
 	const suggested =
 		largeChargeCents === null || lowBalanceCents === null
@@ -98,6 +108,11 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 			on: lowBalanceCents !== null,
 			amount: typed(lowBalanceCents ?? suggested?.lowBalanceCents)
 		},
+		unusual: {
+			on: unusualPercent !== null,
+			percent: String(unusualPercent ?? DEFAULT_UNUSUAL_PERCENT),
+			amount: typed(unusualFromCents ?? DEFAULT_UNUSUAL_FROM_CENTS)
+		},
 		currency: denomination.currency,
 		bankSync: isBankSyncEnabled(env),
 		sending,
@@ -105,9 +120,11 @@ export const load: PageServerLoad = async ({ cookies, locals }) => {
 	};
 };
 
+const aboveZero = (unit: Denomination) =>
+	m.alert_settings_error_charge({ max: upTo(MAX_MANUAL_AMOUNT_MAJOR, unit) });
 const refusal = {
-	largeCharge: (unit: Denomination) =>
-		m.alert_settings_error_charge({ max: upTo(MAX_MANUAL_AMOUNT_MAJOR, unit) }),
+	largeCharge: aboveZero,
+	unusualFrom: aboveZero,
 	lowBalance: (unit: Denomination) =>
 		m.alert_settings_error_balance({ max: upTo(MAX_NET_WORTH_BALANCE_MAJOR, unit) })
 };
@@ -181,12 +198,26 @@ export const actions: Actions = {
 			const value = form.get(name);
 			return typeof value === 'string' ? value : null;
 		};
+		// The one switch whose field is posted either way: it is on by default, so a page opened before
+		// the update, which has no such field, must not turn it off.
+		const asked = form.get('unusual');
+		const from = amount('unusualFrom');
+		const percent = UNUSUAL_PERCENTS.find(
+			(offered) => String(offered) === amount('unusualPercent')
+		);
+		if (asked === 'on' && (from === null || percent === undefined)) return fail(400);
 		const chosen = {
 			consentExpiry: form.has('consentExpiry'),
 			weeklyDigest: form.has('weeklyDigest'),
 			budgetLimit: form.has('budgetLimit'),
 			largeCharge: amount('largeCharge'),
 			lowBalance: amount('lowBalance'),
+			unusual:
+				asked === null
+					? undefined
+					: from !== null && percent !== undefined
+						? { percent, from }
+						: null,
 			currency: amount('currency') ?? ''
 		};
 		const { refused } = await skipAlertsRaisedBy(user.id, () => saveAlertSettings(user.id, chosen));

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { tick } from 'svelte';
-	import { focusNeighbour } from '$lib/focus';
-	import { rowLeave } from '$lib/motion';
-	import { enhance } from '$lib/forms/enhance';
+	import { resolve } from '$app/paths';
 	import Button from '$lib/components/Button.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
+	import type { Denomination } from '$lib/domain/money';
+	import * as m from '$lib/paraglide/messages';
 	import {
 		cardBase,
 		pressSurface,
@@ -12,40 +12,16 @@
 		sectionTitle,
 		transitionHover
 	} from '$lib/styles';
-	import { SUMMARY_ROWS } from '$lib/domain/paging';
-	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
-	import * as m from '$lib/paraglide/messages';
-	import type { Denomination } from '$lib/domain/money';
-	import ImpliedRate from './ImpliedRate.svelte';
-	import Icon from '$lib/components/ui/Icon.svelte';
+	import { pairLinking } from './pairLinking.svelte';
+	import TransferPairList, { type ProposedPair } from './TransferPairList.svelte';
 
-	// #1189: the proposals the server computed, each from its outgoing leg to its incoming one. The
-	// page never decides a pair: every button posts two ids that `confirmTransferPair` re-resolves.
-	interface ProposedPair extends Denomination {
-		outId: string;
-		inId: string;
-		fromAccount: string;
-		toAccount: string;
-		outDate: string;
-		inDate: string;
-		amountCents: number;
-		/** #1455: what arrived, in its own currency; equal to the above in one currency. */
-		inAmountCents: number;
-		inCurrency: string;
-		inExponent: number;
-	}
-
-	const received = (pair: ProposedPair) => ({
-		amountCents: pair.inAmountCents,
-		currency: pair.inCurrency,
-		exponent: pair.inExponent
-	});
-	const crosses = (pair: ProposedPair) => pair.inCurrency !== pair.currency;
-
+	// #1189: the newest proposals the server computed, above the transactions; the others have their
+	// own page (#1913).
 	let {
 		pairs,
 		total = pairs.length,
 		ambiguousCount,
+		waiting = false,
 		formatAmount,
 		formatDate
 	}: {
@@ -53,37 +29,13 @@
 		/** Every pair proposed, when the server sent only the first ones (#1900). */
 		total?: number;
 		ambiguousCount: number;
+		/** Fresher proposals are on their way: nothing is linked from these (#1917). */
+		waiting?: boolean;
 		formatAmount: (cents: number, denomination: Denomination) => string;
 		formatDate: (iso: string) => string;
 	} = $props();
 
-	let all = $state(false);
-	const folds = $derived(pairs.length > SUMMARY_ROWS);
-	const folded = $derived(folds && !all);
-	const shown = $derived(folded ? pairs.slice(0, SUMMARY_ROWS) : pairs);
-
-	let pending = $state<string | null>(null);
-
-	// Earliest to latest: the window is symmetric, so money can be dated in before it is dated out
-	// (passes 1189-code-1A N21, 1B N17). ISO days compare as strings.
-	function dates(pair: ProposedPair): string {
-		const [first, last] = [pair.outDate, pair.inDate].sort();
-		return first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last)}`;
-	}
-
-	function submitting(key: string) {
-		return ({ formElement }: { formElement: HTMLElement }) => {
-			pending = key;
-			const refocus = focusNeighbour(formElement.closest('li'));
-			return async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => {
-				const held = document.activeElement;
-				await update({ reset: false });
-				pending = null;
-				await tick();
-				refocus(held);
-			};
-		};
-	}
+	const linking = pairLinking(() => waiting);
 </script>
 
 {#if pairs.length > 0}
@@ -112,90 +64,22 @@
 			<span class="-m-1.5 shrink-0"><InfoTip text={m.transfer_pairs_info()} /></span>
 		</div>
 
-		<ul id="transfer-pairs-list" class="flex flex-col gap-2">
-			{#each shown as pair (pair.outId)}
-				<li
-					out:rowLeave={{ dealtWith: pending === pair.outId || pending === 'all' }}
-					class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5"
-				>
-					<!-- Below sm the text takes the whole first line and the amounts with Link the second:
-					     three columns in 300 px wrapped the route to three lines (walk 1455, w390). -->
-					<div class="min-w-0 flex-1 basis-full sm:basis-0">
-						<!-- Wraps rather than truncates: the destination account is the fact being checked,
-						     and at 390 an ellipsis cut it off (walk 1189, w390). -->
-						<p class="text-sm font-semibold break-words text-zinc-900">
-							{m.transfer_pairs_route({ from: pair.fromAccount, to: pair.toAccount })}
-						</p>
-						<p class="mt-0.5 text-[13px] text-zinc-600">{dates(pair)}</p>
-						<ImpliedRate sent={pair} received={received(pair)} class="text-[13px] text-zinc-600" />
-					</div>
-					<span
-						class="shrink-0 text-right text-sm font-semibold text-zinc-900 tabular-nums max-sm:mr-auto max-sm:text-left"
-					>
-						{formatAmount(pair.amountCents, pair)}
-						{#if crosses(pair)}
-							<span class="block font-normal text-zinc-700">
-								<span aria-hidden="true">→</span>
-								{formatAmount(pair.inAmountCents, received(pair))}
-							</span>
-						{/if}
-					</span>
-					<form
-						method="POST"
-						action="?/linkTransferPair"
-						class="shrink-0"
-						use:enhance={submitting(pair.outId)}
-					>
-						<input type="hidden" name="outId" value={pair.outId} />
-						<input type="hidden" name="inId" value={pair.inId} />
-						<Button
-							type="submit"
-							variant="secondary"
-							size="field"
-							loading={pending === pair.outId}
-							disabled={pending !== null}
-							aria-label={crosses(pair)
-								? m.transfer_pairs_link_aria_received({
-										amount: formatAmount(pair.amountCents, pair),
-										from: pair.fromAccount,
-										to: pair.toAccount,
-										received: formatAmount(pair.inAmountCents, received(pair))
-									})
-								: m.transfer_pairs_link_aria({
-										amount: formatAmount(pair.amountCents, pair),
-										from: pair.fromAccount,
-										to: pair.toAccount
-									})}
-						>
-							{m.transfer_pairs_link()}
-						</Button>
-					</form>
-				</li>
-			{/each}
-		</ul>
+		<TransferPairList
+			{pairs}
+			{linking}
+			{formatAmount}
+			formatDates={(first, last) =>
+				first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last)}`}
+		/>
 
-		{#if folds}
-			<button
-				type="button"
+		{#if total > pairs.length}
+			<a
+				href={resolve('/transactions/transfers')}
 				class="flex min-h-11 w-full items-center justify-center gap-1 rounded-xl text-sm font-semibold text-zinc-700 hover:bg-zinc-100 {transitionHover} {pressTransition} {pressSurface} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
-				aria-expanded={all}
-				aria-controls="transfer-pairs-list"
-				onclick={() => (all = !all)}
 			>
-				{all ? m.dashboard_todo_show_less() : m.dashboard_todo_see_all()}
-				<Icon
-					name="chevron-down"
-					class="h-4 w-4 transition-transform duration-150 motion-reduce:transition-none {all
-						? 'rotate-180'
-						: ''}"
-				/>
-			</button>
-		{/if}
-
-		{#if !folded && total > pairs.length}
-			<p class="text-[13px] leading-snug text-zinc-600">
-				{m.transfer_pairs_shown({ shown: pairs.length, count: total })}
-			</p>
+				{m.dashboard_todo_see_all()}
+				<Icon name="chevron-right" class="h-4 w-4" />
+			</a>
 		{/if}
 
 		{#if ambiguousCount > 0}
@@ -206,20 +90,16 @@
 			</p>
 		{/if}
 
-		<!-- Not while folded: one press never links a pair that is not on screen. -->
-		{#if pairs.length > 1 && !folded}
-			<form method="POST" action="?/linkAllTransferPairs" use:enhance={submitting('all')}>
-				<Button
-					type="submit"
-					size="field"
-					class="w-full lg:w-auto"
-					loading={pending === 'all'}
-					disabled={pending !== null}
-				>
-					<!-- What one press links: the server stops at the cap, the rest stay proposed. -->
-					{m.transfer_pairs_link_all({ count: Math.min(total, MAX_PAIRS_PER_REQUEST) })}
-				</Button>
-			</form>
+		<!-- Only when all of them are here: one press never links a pair that is not on screen. -->
+		{#if pairs.length > 1 && total === pairs.length}
+			<Button
+				type="submit"
+				{...linking.all(pairs)}
+				size="field"
+				class="w-full lg:w-auto lg:self-start"
+			>
+				{m.transfer_pairs_link_all({ count: pairs.length })}
+			</Button>
 		{/if}
 	</section>
 {/if}

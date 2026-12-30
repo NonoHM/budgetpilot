@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { MAX_MEMBER_RATES, parseRate } from '$lib/domain/exchangeRate';
 import { getCadencePeriodDays } from '$lib/domain/forecast';
-import { sameDenomination, type Denomination } from '$lib/domain/money';
+import type { Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 import { MAX_SCHEDULED_TRANSACTIONS } from '$lib/domain/scheduledTransactions';
 import { MAX_YEARS_AHEAD } from '$lib/domain/transaction';
@@ -15,7 +15,13 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logApiCreate, logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
 import { readMemberRate, type MemberRateRefusal } from '$lib/server/money/memberRates';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { followedBalance, parseTargetDate } from '$lib/server/savings-goals/service';
+import {
+	followedAmount,
+	followedBalance,
+	NOT_REACHED,
+	parseTargetDate,
+	reachedByDebt
+} from '$lib/server/savings-goals/service';
 import {
 	checkSchedule,
 	findSameDeclaration,
@@ -96,7 +102,13 @@ export async function changeGoal(
 				where: { id, userId, deletedAt: null },
 				include: {
 					netWorthAccount: {
-						select: { balanceCents: true, currency: true, exponent: true, deletedAt: true }
+						select: {
+							type: true,
+							balanceCents: true,
+							currency: true,
+							exponent: true,
+							deletedAt: true
+						}
 					}
 				}
 			}));
@@ -124,27 +136,20 @@ export async function changeGoal(
 					? await follow(tx, userId, netWorthAccountId, goal)
 					: netWorthAccountId === null && {
 							netWorthAccountId,
-							currentAmountCents: lastSaved(goal)
+							// What the goal shows as saved now, which it keeps once it follows nothing.
+							currentAmountCents:
+								(await followedAmount(tx, userId, goal)) ?? goal.currentAmountCents
 						}),
+				// The page cannot tell it any more once the goal follows another account, or none.
+				...(netWorthAccountId !== undefined &&
+					(await reachedByDebt(tx, userId, goal)) &&
+					NOT_REACHED),
 				...(current !== undefined && { currentAmountCents: savedOf(current, goal) })
 			}
 		});
 	});
 	logSensitiveUpdate(userId, 'update_savings_goal', caller.tokenId);
 	return { data: { id: id as string } };
-}
-
-/** What the goal shows as saved now, which it keeps once it follows nothing. */
-function lastSaved({
-	netWorthAccount: account,
-	...goal
-}: Denomination & {
-	currentAmountCents: number;
-	netWorthAccount: (Denomination & { balanceCents: number; deletedAt: Date | null }) | null;
-}): number {
-	return account?.deletedAt === null && sameDenomination(account, goal)
-		? account.balanceCents
-		: goal.currentAmountCents;
 }
 
 async function follow(tx: TransactionClient, userId: string, posted: string, unit: Denomination) {
@@ -343,7 +348,7 @@ export async function decidePayment(
 
 export async function changeAlertChoices(
 	caller: ApiCaller,
-	{ currency, ...body }: ApiBody<'/api/v1/alerts/settings', 'PATCH'>,
+	{ currency, unusualSpending, ...body }: ApiBody<'/api/v1/alerts/settings', 'PATCH'>,
 	event: RequestEvent
 ): Promise<ApiAnswer<'/api/v1/alerts/settings', 'PATCH'>> {
 	const { userId } = caller;
@@ -364,6 +369,7 @@ export async function changeAlertChoices(
 				largeCharge: kept(stored.largeChargeCents),
 				lowBalance: kept(stored.lowBalanceCents),
 				...body,
+				unusual: unusualSpending,
 				currency: unit.currency,
 				// `1234.500` is a decimal number in the API, never 1,234,500.
 				allowThousandsSeparator: false

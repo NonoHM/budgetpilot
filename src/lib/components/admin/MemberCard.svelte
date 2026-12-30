@@ -3,7 +3,9 @@
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { personName } from '$lib/domain/personName';
 	import * as m from '$lib/paraglide/messages';
+	import { shownIdentity } from '$lib/shownIdentity';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { MemberRow } from '$lib/server/auth/members';
 
@@ -31,7 +33,12 @@
 	const number = new Intl.NumberFormat(locale);
 	const day = (value: Date) => formatShortDate(new Date(value).toISOString().slice(0, 10), locale);
 
+	const own = $derived(self ? shownIdentity : (text: string) => text);
+	const name = $derived(personName(member));
 	const account = $derived([
+		...(member.birthDate
+			? [{ label: m.profile_birth_short(), value: shownIdentity(day(member.birthDate)) }]
+			: []),
 		{ label: m.admin_table_created(), value: day(member.createdAt) },
 		{
 			label: m.admin_member_last_seen(),
@@ -65,7 +72,13 @@
 	</dl>
 {/snippet}
 
-<Modal open title={member.email} widthClass="max-lg:rounded-3xl lg:rounded-xl" {onClose}>
+<Modal
+	open
+	title={own(name ?? member.email)}
+	widthClass="max-lg:rounded-3xl lg:rounded-xl"
+	{onClose}
+>
+	{#if name}<p class="mb-3 text-sm wrap-anywhere text-zinc-600">{own(member.email)}</p>{/if}
 	<div class="flex flex-wrap items-center gap-1.5">
 		<Badge tone="neutral" solid={member.role === 'ADMIN'} bordered={member.role !== 'ADMIN'}>
 			{member.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user()}

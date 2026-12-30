@@ -43,6 +43,17 @@ describe('root layout load', () => {
 		expect(await run(null)).not.toHaveProperty('alertCount');
 	});
 
+	it('carries what the member asked to be called, and nothing in its place (#1905)', async () => {
+		db.prisma.user.findUnique.mockResolvedValue({ baseCurrency: 'EUR' });
+		const member = { id: 'user-a', email: 'a@example.test', role: 'USER' };
+		const shown = { email: 'a@example.test', role: 'USER' };
+		expect(await run({ ...member, name: 'Paul Mercier' })).toHaveProperty('user', {
+			...shown,
+			name: 'Paul Mercier'
+		});
+		expect((await run(member)) as object).toHaveProperty('user', shown);
+	});
+
 	it('carries the default with no member and reads nothing', async () => {
 		inbox.countUnreadAlerts.mockClear();
 		db.prisma.user.findUnique.mockClear();
@@ -61,7 +72,14 @@ describe('root layout load', () => {
 		db.prisma.user.findUnique.mockClear();
 		vi.stubEnv('BP_REQUIRE_TWO_FACTOR', required);
 		try {
-			const data = await run({ id: 'user-a', email: 'a@example.test', role: 'USER', ...state });
+			const data = await run({
+				id: 'user-a',
+				email: 'a@example.test',
+				role: 'USER',
+				name: 'Paul Mercier',
+				...state
+			});
+			expect(data).toHaveProperty('user', { email: 'a@example.test', role: 'USER' });
 			expect(data).not.toHaveProperty('alertCount');
 			expect(data.baseDenomination).toEqual({ currency: 'EUR', exponent: 2 });
 			expect(db.prisma.user.findUnique).not.toHaveBeenCalled();

@@ -1,7 +1,13 @@
-import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
+const reload = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('$app/navigation', async () => ({
+	...(await import('$lib/testing/navigationStub')),
+	invalidateAll: reload
+}));
+
 import UpcomingBillsCard from './UpcomingBillsCard.svelte';
 import { formatCents } from '$lib/domain/budget';
 import { formatShortDate } from '$lib/domain/dateFormat';
@@ -53,6 +59,7 @@ function buildRow(overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRow
 
 function buildWidget(overrides: Partial<UpcomingBillsWidgetView> = {}): UpcomingBillsWidgetView {
 	return {
+		daysAhead: 30,
 		rows: [buildRow()],
 		overdueCount: 0,
 		remainingExpenseCents: 4500,
@@ -116,7 +123,8 @@ describe('UpcomingBillsCard.svelte', () => {
 
 		// Real stylesheet is loaded (see the `layout.css` import above), so `toBeVisible()` reflects
 		// an actual computed style here, not an inert assertion against unstyled markup.
-		await expect.element(page.getByText('Reste à sortir · 30 prochains jours')).toBeVisible();
+		await expect.element(page.getByText('Reste à sortir', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('30 prochains jours', { exact: true })).toBeVisible();
 
 		const footer = container.querySelector('.border-t.border-zinc-100');
 		expect(footer).not.toBeNull();
@@ -127,7 +135,8 @@ describe('UpcomingBillsCard.svelte', () => {
 		await page.viewport(1280, 800);
 		const { container } = await render(UpcomingBillsCard, { widget: buildWidget() });
 
-		await expect.element(page.getByText('Reste à sortir · 30 prochains jours')).toBeVisible();
+		await expect.element(page.getByText('Reste à sortir', { exact: true })).toBeVisible();
+		await expect.element(page.getByText('30 prochains jours', { exact: true })).toBeVisible();
 
 		const footer = container.querySelector('.border-t.border-zinc-100');
 		expect(footer).not.toBeNull();
@@ -202,11 +211,26 @@ describe('UpcomingBillsCard.svelte', () => {
 		await expect.element(page.getByText('Aucun flux détecté')).toBeInTheDocument();
 		// No total exists in this state, so nothing should conflict with the neighbouring forecast
 		// card's — the footer (and its second link to the same page) must not render (design A3).
-		expect(page.getByText('Reste à sortir · 30 prochains jours').elements().length).toBe(0);
+		expect(page.getByText('Reste à sortir').elements().length).toBe(0);
 		expect(container.querySelectorAll('a[href="/upcoming-bills"]').length).toBe(1);
 	});
 
-	it('renders a different empty state, still without a footer, when streams exist but none survive into the window', async () => {
+	// Seven days with nothing due must leave a way back to thirty (#1739).
+	it.each([[[]], [[buildRow()]]])(
+		'changes how far it looks, with or without a payment',
+		async (rows) => {
+			document.cookie = 'bp-bills=; path=/; max-age=0';
+			reload.mockClear();
+			await render(UpcomingBillsCard, { widget: buildWidget({ rows, daysAhead: 7 }) });
+			await userEvent.click(page.getByRole('combobox', { name: /7 prochains jours/ }));
+			await userEvent.click(page.getByRole('option', { name: '90 prochains jours' }));
+			expect(document.cookie).toContain('bp-bills=90');
+			expect(reload).toHaveBeenCalledOnce();
+			document.cookie = 'bp-bills=; path=/; max-age=0';
+		}
+	);
+
+	it('renders a different empty state, without a total, when streams exist but none survive into the window', async () => {
 		await render(UpcomingBillsCard, {
 			widget: buildWidget({ rows: [], overdueCount: 0, hasStreams: true, remainingExpenseCents: 0 })
 		});
@@ -217,7 +241,7 @@ describe('UpcomingBillsCard.svelte', () => {
 			.toBeInTheDocument();
 		// Must NOT reuse the "nothing detected" copy — streams WERE detected, just none are due.
 		expect(page.getByText('Aucun flux détecté').elements().length).toBe(0);
-		expect(page.getByText('Reste à sortir · 30 prochains jours').elements().length).toBe(0);
+		expect(page.getByText('Reste à sortir').elements().length).toBe(0);
 	});
 
 	// Task 2026-08-02, follow-up to #97: an all-stale user is a THIRD state, distinct from both
@@ -241,7 +265,9 @@ describe('UpcomingBillsCard.svelte', () => {
 		expect(container.textContent).toContain(m.dashboard_upcoming_stale_description());
 		// Neither of the other two empty copies leaks in.
 		expect(page.getByText(m.dashboard_upcoming_empty_title()).elements().length).toBe(0);
-		expect(page.getByText(m.dashboard_upcoming_none_due_title()).elements().length).toBe(0);
+		expect(
+			page.getByText(m.dashboard_upcoming_none_due_title({ days: 30 })).elements().length
+		).toBe(0);
 	});
 
 	it('hides rows past index 2 below lg and keeps the first 3 visible on both breakpoints', async () => {
@@ -456,24 +482,23 @@ describe('UpcomingBillsCard.svelte', () => {
 		expect(rowEls[4].className).toMatch(/(^|\s)pb-0(\s|$)/);
 	});
 
-	// #1744: on a narrow phone a large total ran under the link beside it.
-	it.each([
-		[202_725, 1],
-		[506_812_500_000, 2]
-	])('keeps the total clear of the link at 320 (%i)', async (remainingExpenseCents, lines) => {
-		await page.viewport(320, 844);
-		const { container } = await render(UpcomingBillsCard, {
-			widget: buildWidget({ remainingExpenseCents })
-		});
-		(container as HTMLElement).style.width = '288px';
-		await document.fonts.ready;
-		const footer = container.querySelector('[data-upcoming-footer]')!;
-		const range = document.createRange();
-		range.selectNodeContents(footer.querySelector('.tabular-nums')!);
-		const amount = range.getBoundingClientRect();
-		const link = footer.querySelector('a')!.getBoundingClientRect();
-		const below = link.top >= amount.bottom - 1;
-		expect(below || link.left >= amount.right).toBe(true);
-		expect(below ? 2 : 1).toBe(lines);
-	});
+	// #1744: on a narrow phone a large total ran under what stands beside it, now the period.
+	it.each([202_725, 506_812_500_000])(
+		'keeps the total clear of the period at 320 (%i)',
+		async (remainingExpenseCents) => {
+			await page.viewport(320, 844);
+			const { container } = await render(UpcomingBillsCard, {
+				widget: buildWidget({ remainingExpenseCents })
+			});
+			(container as HTMLElement).style.width = '288px';
+			await document.fonts.ready;
+			const footer = container.querySelector('[data-upcoming-footer]')!;
+			const range = document.createRange();
+			range.selectNodeContents(footer.querySelector('.tabular-nums')!);
+			const amount = range.getBoundingClientRect();
+			const period = footer.querySelector('button')!.getBoundingClientRect();
+			expect(amount.top >= period.bottom - 1 || amount.left >= period.right).toBe(true);
+			expect(amount.right).toBeLessThanOrEqual(footer.getBoundingClientRect().right + 1);
+		}
+	);
 });

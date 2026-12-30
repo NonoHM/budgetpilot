@@ -10,7 +10,7 @@ import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
 import { SCHEDULE_CADENCES } from '$lib/domain/forecast';
-import { CONSENT_SOON_DAYS } from '$lib/domain/alerts';
+import { CONSENT_SOON_DAYS, UNUSUAL_PERCENTS } from '$lib/domain/alerts';
 import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
 import { MAX_RULE_FIELD_LENGTH } from '$lib/domain/ruleConditions';
 import { SAVINGS_GOAL_STATUSES } from '$lib/domain/savingsGoal';
@@ -126,7 +126,7 @@ const goal = z.object({
 	frozen: z
 		.boolean()
 		.describe(
-			'The account it followed was removed: `current` is the last balance saved in the goal.'
+			'The account it followed was removed, or became one a goal cannot follow, such as a `debt`: `current` is its last balance before.'
 		)
 });
 
@@ -344,6 +344,11 @@ const positiveAmount = z
 	.string()
 	.regex(/^\d{1,15}(\.\d{1,6})?$/, 'Not a decimal number such as 250.00.')
 	.describe('A decimal number as text, without a sign: `250.00`. Not zero.');
+const unusualPercent = z
+	.literal(UNUSUAL_PERCENTS)
+	.describe('How far above its usual month a category goes, in percent.');
+const UNUSUAL_SPENDING =
+	'The category the to-do list of the dashboard names, once it has spent `from` or more. Never an alert. Null: off.';
 const newGoalCurrent = positiveAmount.describe(
 	'What is saved so far, as text. Not for a goal that follows a net worth account.'
 );
@@ -479,7 +484,8 @@ const page = z.strictObject({
 const nextCursor = z.string().nullable().describe('Null on the last page.');
 
 export interface ApiOperation {
-	scope: ApiScope;
+	/** The one it needs. Null: any token that works, for an answer that holds nothing of the member. */
+	scope: ApiScope | null;
 	/** Another one it needs as well. */
 	also?: ApiScope;
 	summary: string;
@@ -501,6 +507,23 @@ export type ApiMethod = (typeof API_METHODS)[number];
 export type ApiRoute = Partial<Record<ApiMethod, ApiOperation>>;
 
 export const API_ROUTES = {
+	'/api/v1/token': {
+		GET: {
+			scope: null,
+			summary: 'What the access token of the request can do. Any token that works can ask.',
+			query: noParameters,
+			response: z.object({
+				data: z.object({
+					scopes: z.array(z.string()).describe('What it was created with. New names can come.'),
+					changes: z
+						.boolean()
+						.describe(
+							'False while the server lets the caller only read, whatever `scopes` holds. An AI assistant has a setting of its own.'
+						)
+				})
+			})
+		}
+	},
 	'/api/v1/accounts': {
 		GET: {
 			scope: 'accounts:read',
@@ -1097,6 +1120,10 @@ export const API_ROUTES = {
 					budgetLimit: z.boolean(),
 					largeCharge: amount.nullable().describe('From this amount. Null: off.'),
 					lowBalance: amount.nullable().describe('Under this amount. Null: off.'),
+					unusualSpending: z
+						.object({ percent: unusualPercent, from: amount })
+						.nullable()
+						.describe(UNUSUAL_SPENDING),
 					currency
 				})
 			})
@@ -1118,6 +1145,11 @@ export const API_ROUTES = {
 						.nullable()
 						.optional()
 						.describe('Under this amount, as text. Null: off.'),
+					unusualSpending: z
+						.strictObject({ percent: unusualPercent, from: positiveAmount })
+						.nullable()
+						.optional()
+						.describe(UNUSUAL_SPENDING),
 					currency: z
 						.string()
 						.max(3)
@@ -1128,8 +1160,8 @@ export const API_ROUTES = {
 				})
 				.refine(({ currency: _, ...choices }) => namesAField(choices), NO_FIELD)
 				.refine(
-					({ currency, largeCharge, lowBalance }) =>
-						currency !== undefined || (!largeCharge && !lowBalance),
+					({ currency, largeCharge, lowBalance, unusualSpending }) =>
+						currency !== undefined || (!largeCharge && !lowBalance && !unusualSpending),
 					'currency: send the one the amounts are in.'
 				),
 			response: z.object({ data: z.object({}).describe('Empty: the change is made.') })
@@ -1432,12 +1464,12 @@ export function operationOf(route: ApiRouteId, method: string): ApiOperation | u
 
 /** Every scope an operation needs. */
 export const scopesOf = ({ scope, also }: Pick<ApiOperation, 'scope' | 'also'>): ApiScope[] =>
-	also ? [scope, also] : [scope];
+	[scope, also].filter((each) => each != null);
 
 /** A route a token with these scopes can read, for the command shown with a new token. */
 export function firstRouteOf(scopes: readonly ApiScope[]): ApiRouteId | undefined {
 	return (Object.keys(API_ROUTES) as ApiRouteId[]).find((route) => {
 		const read = operationOf(route, 'GET');
-		return read !== undefined && scopes.includes(read.scope);
+		return read?.scope != null && scopes.includes(read.scope);
 	});
 }

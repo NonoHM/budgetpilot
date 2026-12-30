@@ -8,8 +8,16 @@ import type { TokenLife } from '$lib/domain/accessTokens';
  */
 export const isApiOn = (): boolean => readChoiceSetting('BP_API') !== 'off';
 
-/** Off, or `read_only` (#1738), a token changes nothing whatever it was created for. */
-export const apiTakesChanges = (): boolean => readChoiceSetting('BP_API') === 'on';
+/** Whether BudgetPilot's own MCP server gets an answer (#1636). `BP_API` comes first. */
+export const assistantsAllowed = (): boolean => readChoiceSetting('BP_API_ASSISTANT') !== 'off';
+
+/**
+ * Off, or `read_only` (#1738), a token changes nothing whatever it was created for. An assistant has
+ * a setting of its own on top (#1636), which can only take away.
+ */
+export const apiTakesChanges = ({ assistant = false } = {}): boolean =>
+	readChoiceSetting('BP_API') === 'on' &&
+	(!assistant || readChoiceSetting('BP_API_ASSISTANT') === 'on');
 
 /**
  * The shortest and the longest life a member can give a token, in days. One may come from `.env` and
@@ -27,6 +35,9 @@ const readTokenLife = (): TokenLife => ({
 
 export function assertApiConfigured(): void {
 	readChoiceSetting('BP_API');
+}
+export function assertApiAssistantConfigured(): void {
+	readChoiceSetting('BP_API_ASSISTANT');
 }
 
 /** The rule across the two. One that cannot be read is reported by its own check, not again here. */

@@ -16,6 +16,7 @@
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Menu from '$lib/components/ui/DropdownMenu.svelte';
@@ -161,6 +162,7 @@
 	 * working in would hide the rest of the list under them.
 	 */
 	let excludedOpen = $state(false);
+	let allExcluded = $state(false);
 	// Reset whenever `bills` changes identity — a period change, but also any `update()` after a row
 	// mutation. The flag is about ONE render of the settled group, and leaving it set would land the
 	// next data swap pre-expanded with no visible control that says so. `focusAfterAction` below
@@ -1316,7 +1318,7 @@
 					class="mt-2 space-y-2"
 					hidden={!excludedOpen}
 				>
-					{#each bills.excludedStreams as stream (stream.actionId)}
+					{#each allExcluded ? bills.excludedStreams : bills.excludedStreams.slice(0, SUMMARY_ROWS) as stream (stream.actionId)}
 						<div
 							role="listitem"
 							out:rowLeave={{ dealtWith: submittingKeys.has(`excluded:${stream.actionId}`) }}
@@ -1350,6 +1352,14 @@
 						</div>
 					{/each}
 				</div>
+				{#if excludedOpen && bills.excludedStreams.length > SUMMARY_ROWS}
+					<SeeAll
+						count={bills.excludedStreams.length}
+						controls="bills-excluded-list"
+						bind:all={allExcluded}
+						class="mt-2"
+					/>
+				{/if}
 			</section>
 		{/if}
 	</section>

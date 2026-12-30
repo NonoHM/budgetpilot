@@ -1,3 +1,4 @@
+import type { BillsDays } from '$lib/domain/lookAhead';
 import type { ChangedChargeTodo } from '$lib/domain/todo';
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -92,8 +93,8 @@ import { withMemberDeclaredFlows } from '$lib/server/scheduled/service';
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
 
-/** Rolling half-window of the widget, in days, on both sides of today (locked decisions 4 & 5). */
-const WIDGET_WINDOW_DAYS = 30;
+/** How far back the widget looks for late payments. How far ahead is chosen on it (#1739). */
+const WIDGET_LATE_DAYS = 30;
 const WIDGET_ROW_LIMIT = 5;
 
 /**
@@ -327,10 +328,12 @@ export interface UpcomingBillsMonthView {
 }
 
 export interface UpcomingBillsWidgetView {
+	/** How far ahead the rows and the total look, as this browser chose. */
+	daysAhead: BillsDays;
 	/** <= 5; upcoming|overdue only; confirmed|likely tiers only; date ascending. */
 	rows: UpcomingBillRowView[];
 	overdueCount: number;
-	/** Rolling 30-day window, not the calendar month (locked decisions 4 & 5). */
+	/** Over the rolling `daysAhead`, not the calendar month (locked decisions 4 & 5). */
 	remainingExpenseCents: number;
 	/**
 	 * True when at least one LIVE (non-stale) stream survives the user's exclusions — unlike
@@ -574,11 +577,14 @@ export async function readBillsMonth(
 	};
 }
 
-export async function loadUpcomingBillsWidget(userId: string): Promise<UpcomingBillsWidgetView> {
+export async function loadUpcomingBillsWidget(
+	userId: string,
+	daysAhead: BillsDays
+): Promise<UpcomingBillsWidgetView> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
-	const fromIso = addDaysIso(todayIso, -WIDGET_WINDOW_DAYS);
-	const toIsoExclusive = addDaysIso(todayIso, WIDGET_WINDOW_DAYS);
+	const fromIso = addDaysIso(todayIso, -WIDGET_LATE_DAYS);
+	const toIsoExclusive = addDaysIso(todayIso, daysAhead);
 
 	const { transactions, allocations, actions, flows } = await readMemberFlows(userId, now);
 	const splitIndicators = splitIndicatorsByTransactionId(allocations);
@@ -606,6 +612,7 @@ export async function loadUpcomingBillsWidget(userId: string): Promise<UpcomingB
 	const liveFlows = survivingFlows.filter((flow) => !isStreamStale(flow, todayIso));
 
 	return {
+		daysAhead,
 		rows: kept
 			.slice(0, WIDGET_ROW_LIMIT)
 			.map((occurrence, index) => toRowView(occurrence, index, splitIndicators)),
@@ -629,8 +636,8 @@ async function readMemberFlows(userId: string, now: Date) {
 		readDashboardDataForRange(userId, {
 			from: lookbackStart,
 			// Pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
-			// forecast use — never `today + 30 days` (the rolling window's own end). The window still
-			// PROJECTS 30 days ahead (`toIsoExclusive`, used below as `buildBillOccurrences`' own
+			// forecast use — never `today + daysAhead` (the rolling window's own end). The window still
+			// PROJECTS `daysAhead` ahead (`toIsoExclusive`, used below as `buildBillOccurrences`' own
 			// bound); only the detector's INPUT is pinned to today, so a transaction dated inside the
 			// rolling window but after today no longer confirms a stream early on this surface while
 			// the forecast and the month view still see it as tentative. See `detectionEndExclusive`.
