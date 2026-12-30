@@ -35,6 +35,11 @@ Under them, a line runs from the 1st to the last day of the month. Each bar
 is a day with a payment, taller when more money moves: amber is late, grey is
 settled, green is money coming in. The thin line marks today.
 
+To see what a bar holds, point at it, or tap it or drag a finger along the
+line on a phone. A card shows the day, its payments and their amounts. With the
+keyboard, press **Tab** to reach the line, the arrow keys to change day and
+**Esc** to close the card.
+
 `Uncertain` flows are **excluded from that total**, and each such row says so
 under its amount. The reasoning is that a total you cannot rely on is worse
 than a smaller one you can, so the app only counts what it is sure about,

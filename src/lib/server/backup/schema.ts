@@ -1010,6 +1010,19 @@ export const MAX_RESTORED = {
 	receipts: MAX_RECEIPTS_PER_MEMBER
 } as const;
 
+/** Far above the six blocks there are, so a later version's file passes and a flood does not. */
+const MAX_DASHBOARD_BLOCKS = 50;
+const dashboardBlockName = z.string().max(50);
+const dashboardBlockNames = z.array(dashboardBlockName).max(MAX_DASHBOARD_BLOCKS);
+const backupDashboardLayoutSchema = z.object({
+	grid: z
+		.array(z.object({ name: dashboardBlockName, x: z.int(), w: z.int(), h: z.int() }))
+		.max(MAX_DASHBOARD_BLOCKS)
+		.nullable(),
+	order: dashboardBlockNames.nullable(),
+	hidden: dashboardBlockNames
+});
+
 export const backupExportSchema = z
 	.object({
 		formatVersion: z.literal(1),
@@ -1018,6 +1031,10 @@ export const backupExportSchema = z
 		// The member's base currency (#1483). Optional, so a file written before it restores and
 		// leaves the base as it was. Held to `setBaseCurrency`'s own rule: a listed code only.
 		baseCurrency: listedCurrencyCode.optional(),
+		// Which blocks the dashboard shows and where (#1882). Optional like `baseCurrency`; null is the
+		// default layout. The names are read by `dashboardBlocks` at the restore, which drops one
+		// this version does not know, so a file from a later version still restores.
+		dashboardLayout: backupDashboardLayoutSchema.nullable().optional(),
 		accounts: z.array(backupAccountSchema).max(MAX_RESTORED.accounts),
 		categories: z.array(backupCategorySchema).max(MAX_RESTORED.categories),
 		importBatches: z.array(backupImportBatchSchema).max(MAX_RESTORED.importBatches),

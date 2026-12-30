@@ -41,17 +41,9 @@ describe('CashFlowForecastChart.svelte', () => {
 		expect(Math.abs(box.height - height)).toBeLessThan(1);
 	});
 
-	it('gives each marked day a target of 24 px', async () => {
-		const { container } = await show(390, 358);
-		for (const point of container.querySelectorAll('[data-forecast-point]')) {
-			const { width, height } = point.getBoundingClientRect();
-			expect(Math.min(width, height)).toBeGreaterThanOrEqual(24);
-		}
-	});
-
-	it('reads any day under a finger, and lets it go on a tap elsewhere', async () => {
+	it('reads any day in a card on its point, never past the edges', async () => {
 		const { container, svg, box } = await show(390, 358);
-		const card = () => container.querySelector('[data-forecast-card]')?.textContent ?? '';
+		const card = () => container.querySelector('[data-chart-card]');
 		const at = (share: number, type: string) =>
 			svg.dispatchEvent(
 				new PointerEvent(type, {
@@ -63,13 +55,20 @@ describe('CashFlowForecastChart.svelte', () => {
 			);
 
 		at(0, 'pointerdown');
-		await expect.poll(card).toContain('1 nov.');
+		await expect.poll(() => card()?.textContent).toContain('1 nov.');
+		// The curve's first day is low: the card stands above it, on the drawing.
+		await expect.poll(() => card()!.getBoundingClientRect().bottom).toBeLessThan(box.bottom - 20);
 		at(1, 'pointermove');
-		await expect.poll(card).toContain('31 déc.');
-		// The click a phone sends once the finger is lifted.
-		svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-		await expect.poll(card).toContain('31 déc.');
-		document.body.click();
-		await expect.poll(card).toBe('');
+		await expect.poll(() => card()?.textContent).toContain('31 déc.');
+		await expect
+			.poll(() => card()!.getBoundingClientRect().right)
+			.toBeLessThanOrEqual(box.right + 1);
+	});
+
+	it('is one tab stop, whatever its length', async () => {
+		const { container } = await show(390, 358);
+		const stops = [...container.querySelectorAll<HTMLElement>('button')].map((b) => b.tabIndex);
+		expect(stops).toHaveLength(61);
+		expect(stops.filter((stop) => stop === 0)).toHaveLength(1);
 	});
 });

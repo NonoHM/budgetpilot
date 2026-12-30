@@ -15,9 +15,9 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## What it contains
 
-Twenty-seven top-level keys:
+Twenty-eight top-level keys:
 
-`formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `accounts`, `categories`,
+`formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `dashboardLayout`, `accounts`, `categories`,
 `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
 `monthlyBudgets`, `categoryRules`, `categorizationRules`,
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
@@ -106,6 +106,12 @@ the account. A file written before this key existed leaves it unchanged. The
 exception is a member still on the currency the instance gives new members, when
 that is not euros: they go back to euros, the only currency totals could be in
 at the time. Each bank account keeps its own.
+
+`dashboardLayout` is the place and size of the dashboard's blocks (`grid`), their
+order on a phone (`order`) and which are off the page (`hidden`),
+or `null` for the default layout. A restore sets it on the account. A file
+written before this key existed leaves it unchanged, and a block the version
+restoring it does not have is dropped.
 
 ## What restoring does
 

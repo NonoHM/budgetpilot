@@ -5,7 +5,14 @@
 	import { enhance } from '$lib/forms/enhance';
 	import Button from '$lib/components/Button.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
-	import { cardBase, sectionTitle } from '$lib/styles';
+	import {
+		cardBase,
+		pressSurface,
+		pressTransition,
+		sectionTitle,
+		transitionHover
+	} from '$lib/styles';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 	import * as m from '$lib/paraglide/messages';
 	import type { Denomination } from '$lib/domain/money';
@@ -37,15 +44,23 @@
 
 	let {
 		pairs,
+		total = pairs.length,
 		ambiguousCount,
 		formatAmount,
 		formatDate
 	}: {
 		pairs: ProposedPair[];
+		/** Every pair proposed, when the server sent only the first ones (#1900). */
+		total?: number;
 		ambiguousCount: number;
 		formatAmount: (cents: number, denomination: Denomination) => string;
 		formatDate: (iso: string) => string;
 	} = $props();
+
+	let all = $state(false);
+	const folds = $derived(pairs.length > SUMMARY_ROWS);
+	const folded = $derived(folds && !all);
+	const shown = $derived(folded ? pairs.slice(0, SUMMARY_ROWS) : pairs);
 
 	let pending = $state<string | null>(null);
 
@@ -86,9 +101,9 @@
 			</span>
 			<div class="min-w-0 flex-1">
 				<h2 id="transfer-pairs-title" class="{sectionTitle} text-zinc-900">
-					{pairs.length === 1
+					{total === 1
 						? m.transfer_pairs_title_one()
-						: m.transfer_pairs_title_many({ count: pairs.length })}
+						: m.transfer_pairs_title_many({ count: total })}
 				</h2>
 				<p class="mt-0.5 text-[13px] leading-snug text-zinc-600">
 					{m.transfer_pairs_subtitle()}
@@ -97,8 +112,8 @@
 			<span class="-m-1.5 shrink-0"><InfoTip text={m.transfer_pairs_info()} /></span>
 		</div>
 
-		<ul class="flex flex-col gap-2">
-			{#each pairs as pair (pair.outId)}
+		<ul id="transfer-pairs-list" class="flex flex-col gap-2">
+			{#each shown as pair (pair.outId)}
 				<li
 					out:rowLeave={{ dealtWith: pending === pair.outId || pending === 'all' }}
 					class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5"
@@ -159,6 +174,30 @@
 			{/each}
 		</ul>
 
+		{#if folds}
+			<button
+				type="button"
+				class="flex min-h-11 w-full items-center justify-center gap-1 rounded-xl text-sm font-semibold text-zinc-700 hover:bg-zinc-100 {transitionHover} {pressTransition} {pressSurface} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+				aria-expanded={all}
+				aria-controls="transfer-pairs-list"
+				onclick={() => (all = !all)}
+			>
+				{all ? m.dashboard_todo_show_less() : m.dashboard_todo_see_all()}
+				<Icon
+					name="chevron-down"
+					class="h-4 w-4 transition-transform duration-150 motion-reduce:transition-none {all
+						? 'rotate-180'
+						: ''}"
+				/>
+			</button>
+		{/if}
+
+		{#if !folded && total > pairs.length}
+			<p class="text-[13px] leading-snug text-zinc-600">
+				{m.transfer_pairs_shown({ shown: pairs.length, count: total })}
+			</p>
+		{/if}
+
 		{#if ambiguousCount > 0}
 			<p class="text-[13px] leading-snug text-zinc-600">
 				{ambiguousCount === 1
@@ -167,7 +206,8 @@
 			</p>
 		{/if}
 
-		{#if pairs.length > 1}
+		<!-- Not while folded: one press never links a pair that is not on screen. -->
+		{#if pairs.length > 1 && !folded}
 			<form method="POST" action="?/linkAllTransferPairs" use:enhance={submitting('all')}>
 				<Button
 					type="submit"
@@ -177,7 +217,7 @@
 					disabled={pending !== null}
 				>
 					<!-- What one press links: the server stops at the cap, the rest stay proposed. -->
-					{m.transfer_pairs_link_all({ count: Math.min(pairs.length, MAX_PAIRS_PER_REQUEST) })}
+					{m.transfer_pairs_link_all({ count: Math.min(total, MAX_PAIRS_PER_REQUEST) })}
 				</Button>
 			</form>
 		{/if}

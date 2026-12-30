@@ -16,6 +16,7 @@ const LEFT_OUT = {
 	'/two-factor-setup': 'a step the member is held at',
 	'/import/columns': 'a step of an import',
 	'/imports/[batchId]/columns': 'one past import',
+	'/settings/exchange-rates/typed': 'opened from the exchange rates, which the search holds',
 	'/net-worth/[accountId]': 'one account, found by its name',
 	'/settings/accounts/[accountId]': 'one account, found by its name'
 };

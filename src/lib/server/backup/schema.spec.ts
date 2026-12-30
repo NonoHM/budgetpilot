@@ -1257,6 +1257,34 @@ describe('backupExportSchema baseCurrency', () => {
 	});
 });
 
+// #1882: names are read at the restore; the shape and the size are held here.
+describe('backupExportSchema dashboardLayout', () => {
+	const parse = (dashboardLayout: unknown) =>
+		backupExportSchema.safeParse({ ...buildValidPayload(), dashboardLayout }).success;
+	const empty = { grid: null, order: null, hidden: [] };
+	const tile = { name: 'bills', x: 0, w: 12, h: 9 };
+
+	it('accepts a layout, one naming a later block, none, and a file without the key', () => {
+		expect([
+			parse({ grid: [tile, { ...tile, name: 'weather' }], order: ['weather'], hidden: [] }),
+			parse(null),
+			backupExportSchema.safeParse(buildValidPayload()).success
+		]).toEqual([true, true, true]);
+	});
+
+	it.each([
+		['a text', 'bills'],
+		['a missing list', { grid: null, order: null }],
+		['a name that is no text', { ...empty, order: [1] }],
+		['more names than any version has', { ...empty, order: Array(51).fill('bills') }],
+		['more tiles than any version has', { ...empty, grid: Array(51).fill(tile) }],
+		['a tile whose width is no whole number', { ...empty, grid: [{ ...tile, w: 1.5 }] }],
+		['a name of any length', { ...empty, hidden: ['x'.repeat(51)] }]
+	])('refuses %s', (_name, bad) => {
+		expect(parse(bad)).toBe(false);
+	});
+});
+
 // #1458: the settings restore only as a row the alerts screen could have written.
 describe('backupExportSchema alertSettings', () => {
 	const settings = {

@@ -11,6 +11,7 @@
 		active = false,
 		href,
 		linkId,
+		onOpen,
 		menuLabel,
 		menuItems = [],
 		children
@@ -34,6 +35,8 @@
 		// row (e.g. transactions' mobile sheet restores focus to its opener row,
 		// since navigation-driven opens lose the pre-open focus to <body>).
 		linkId?: string;
+		/** Opens a dialog about the row, in place of `href`. The children are then phrasing content only. */
+		onOpen?: () => void;
 		/** The menu button's accessible name, unique per row (« Actions for {name} »). */
 		menuLabel?: string;
 		menuItems?: RowMenuItem[];
@@ -75,6 +78,18 @@
 			{@render children()}
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{:else if onOpen}
+		<button
+			use:pressable
+			type="button"
+			aria-haspopup="dialog"
+			onclick={onOpen}
+			class="block w-full p-4 text-left {menuItems.length
+				? 'pr-12'
+				: ''} hover:bg-zinc-50 active:bg-zinc-100 {transitionHover} {pressTransition} {pressSurface} focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset"
+		>
+			{@render children()}
+		</button>
 	{:else}
 		<div class="p-4 {menuItems.length ? 'pr-12' : ''}">
 			{@render children()}

@@ -12,11 +12,11 @@ see the French wording in the same places.
 
 ![The Transactions screen: a dark card with the difference, income and expenses, a band for transactions to classify, a band for a transfer between accounts, the filters and the search, then the list](../screenshots/transactions/overview-desktop.png)
 
-25 transactions per page, newest first. Select any row to open its detail
-panel, on the right on a computer, as a sheet from the bottom on a phone.
+The list starts with the newest transactions, 25 per page. Select any row to open
+its detail panel, on the right on a computer, as a sheet from the bottom on a phone.
 
 On a phone, the rows are grouped under a heading for each day, so a row
-carries no date of its own. The page arrows appear both above and under the
+carries no date of its own unless you [sort by amount](#sort-the-list). The page arrows appear both above and under the
 list, so you can turn the page without scrolling back up.
 
 ![The list on a phone: one card per transaction, under a heading for each day](../screenshots/transactions/overview-mobile.png)
@@ -45,6 +45,32 @@ To find a payment, for example a restaurant from last month, follow these steps:
    (**Apply the period** on a phone).
 4. Select the transaction to open its details.
 5. To see the whole list again, select **Reset filters**.
+
+## Sort the list
+
+On a computer, select the title of a column, **Date** or **Amount**. The arrow beside the
+title shows the order. To reverse it, select the title again. The first
+selection of **Amount** puts your largest expenses at the top.
+
+On a phone, or where the **Date** column has no room, use the menu above the list:
+
+| Choice             | First in the list   |
+| ------------------ | ------------------- |
+| **Newest first**   | The latest date     |
+| **Oldest first**   | The earliest date   |
+| **Expenses first** | The largest expense |
+| **Income first**   | The largest income  |
+
+Amounts in several currencies are compared in your base currency. A transaction
+with no rate for its date goes last. The order stays while you filter, search,
+or turn pages. **Reset filters** brings back the newest first. The **To classify**
+list keeps its own order.
+
+## Show more transactions per page
+
+Under the list, open the menu that says **25 per page**, and then select 25, 50, or 100.
+This browser keeps your choice. The menu appears when more than 25
+transactions match, and not in the **To classify** list.
 
 ## Search
 

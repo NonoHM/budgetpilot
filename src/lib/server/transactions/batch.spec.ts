@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { otherRequests } from '$lib/testing/otherRequests';
 
 interface Row {
 	id: string;
 	date: Date;
 	label: string;
 	userId: string;
+}
+
+interface Clause {
+	userId?: string;
+	date?: { lte: Date };
 }
 
 const db = vi.hoisted(() => {
@@ -33,7 +39,7 @@ const db = vi.hoisted(() => {
 						skip,
 						take
 					}: {
-						where?: { userId?: string };
+						where?: Clause & { AND?: Clause[] };
 						orderBy?: Array<Record<string, 'asc' | 'desc'>>;
 						cursor?: { id: string };
 						skip?: number;
@@ -51,15 +57,21 @@ const db = vi.hoisted(() => {
 						// Throwing on an unmodelled key rather than ignoring it is the other half:
 						// a fake that narrows on something it does not understand fails noisily and
 						// sends you to look, while one that ignores it ships.
-						const modelled = new Set(['userId']);
-						for (const key of Object.keys(where ?? {})) {
+						const modelled = new Set(['userId', 'date']);
+						const clauses = where?.AND ?? [where ?? {}];
+						for (const key of clauses.flatMap((clause) => Object.keys(clause))) {
 							if (!modelled.has(key)) {
 								throw new Error(
 									`batch.spec fake cannot model where.${key} — model it or assert against a real engine`
 								);
 							}
 						}
-						let result = [...rows].filter((row) => !where?.userId || row.userId === where.userId);
+						let result = rows.filter((row) =>
+							clauses.every(
+								({ userId, date }) =>
+									(!userId || row.userId === userId) && (!date || row.date <= date.lte)
+							)
+						);
 						result = result.sort((a, b) => {
 							for (const clause of orderBy ?? []) {
 								const [field, dir] = Object.entries(clause)[0] as [keyof Row, 'asc' | 'desc'];
@@ -101,6 +113,8 @@ function makeRows(count: number, userId = 'user-a'): Row[] {
 	}));
 }
 
+const nextDay = (date: Date) => new Date(date.getTime() + 86_400_000);
+
 describe('forEachTransactionBatch', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -125,6 +139,23 @@ describe('forEachTransactionBatch', () => {
 		expect(seen).toHaveLength(11);
 		expect(new Set(seen).size).toBe(11); // no duplicates across batch boundaries
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(4); // ceil(11/3)
+	});
+
+	it('lets another request in between two batches', async () => {
+		db.rows.push(...makeRows(7));
+		const { served } = otherRequests();
+		const servedBefore: number[] = [];
+
+		await forEachTransactionBatch(
+			{ userId: 'user-a' },
+			{ id: true },
+			() => {
+				servedBefore.push(served());
+			},
+			3
+		);
+
+		expect(servedBefore).toEqual([0, 1, 2]);
 	});
 
 	it('never requests more than batchSize rows per call', async () => {
@@ -268,6 +299,25 @@ describe('forEachTransactionBatch', () => {
 			Array.from({ length: 9 }, (_, i) => `user-a-tx-${String(9 - i).padStart(6, '0')}`)
 		);
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(3); // ceil(9/4)
+	});
+
+	/**
+	 * Prisma's cursor compares with a subquery, which SQLite cannot start an index from: each batch
+	 * walked the index from its first row, and a million rows took 184 s to read (#1876).
+	 */
+	it('tells the engine the date to start from after the first batch', async () => {
+		expect.assertions(1);
+		db.rows.push(...makeRows(7));
+
+		await forEachTransactionBatch({ userId: 'user-a' }, { id: true }, () => {}, 3);
+
+		const calls = db.prisma.transaction.findMany.mock.calls as Array<[{ where: unknown }]>;
+		// Rows are one day apart, and the bound is one day past the last row of the batch before.
+		expect(calls.map(([args]) => args.where)).toEqual([
+			{ userId: 'user-a' },
+			{ AND: [{ userId: 'user-a' }, { date: { lte: nextDay(new Date(2026, 0, 5)) } }] },
+			{ AND: [{ userId: 'user-a' }, { date: { lte: nextDay(new Date(2026, 0, 2)) } }] }
+		]);
 	});
 
 	it('advances the cursor to the last row id of the previous batch, with skip: 1 (excludes it from the next page)', async () => {

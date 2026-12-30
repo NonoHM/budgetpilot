@@ -111,6 +111,43 @@ you marked there as paid or ignored, gives no line.
 **Transactions to classify** counts every transaction whose nature is Unclassified, across all dates, and opens
 the **To classify** view of the transactions list.
 
+**Late payments** adds a line only while the **Upcoming bills** block is
+[hidden](#layout), since the block already counts them. It comes after the
+budgets over their limit and opens **Upcoming bills**.
+
+## Layout
+
+| Part                                                                                                                               | Can move | Can be hidden |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------- |
+| The three figures, **To do**                                                                                                       | No       | No            |
+| **Recent transactions**, **Breakdown by type**, **Budget tracking**, **Savings goals**, **Upcoming bills**, **Cash-flow forecast** | Yes      | Yes           |
+
+The layout belongs to the account, so it is the same on every device, and a
+[backup](./backup-restore.md) carries it.
+
+On a computer, the blocks sit on a grid of 12 columns. A block is at least 4
+columns wide, and at least as tall as it needs to say something. Blocks rise to
+fill the space above them, so there is never an overlap. A block given less
+height lists fewer lines.
+
+A phone, an upright tablet and a narrow window have one column. The order there is
+separate: changing it leaves the grid as it is. Until it is changed, it follows
+the grid from top to bottom. A block taken off the page is off on both.
+
+### Keys while editing the layout
+
+| Key                    | What it does                                         |
+| ---------------------- | ---------------------------------------------------- |
+| **Tab**                | Goes to the next block, or to its buttons            |
+| Arrow keys             | Move the block                                       |
+| **Shift** + arrow keys | Make the block wider, narrower, taller or shorter    |
+| **Delete**, Backspace  | Takes the block off the page                         |
+| **Escape**             | Cancels a drag in progress, or closes the side panel |
+
+A block that a later version adds is shown: in its default columns under the
+others on a grid that was changed, in its default place on one that was not. Until a layout is saved, the dashboard follows the default one, and
+saving the default layout goes back to that.
+
 ## Recent transactions
 
 | Where    | Rows |

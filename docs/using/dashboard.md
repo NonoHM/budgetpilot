@@ -131,6 +131,37 @@ which. On the last day of a month they are as different as they get: the
 forecast has almost nothing left to project while the total of the next 30 days
 still holds a month of bills. If the two totals disagree, that is why.
 
+## Choose what the page shows
+
+The blocks under **To do** can change place and size, or leave the page.
+
+On a computer:
+
+1. Beside the **Dashboard** title, select the pencil, **Edit layout**.
+2. Drag a block to where you want it. The others make room.
+3. To change its size, pull one of its edges or corners.
+4. To take a block off the page, point at it and select its cross.
+5. To put one back, select **Add a block**. A panel opens on the right with
+   every block, sorted by kind. Select a block, or drag it onto the page.
+6. Select **Save**. **Cancel** leaves the page as it was, and the round arrow,
+   **Default layout**, brings back the original one.
+
+![The Edit layout screen: the dashboard's own cards, one of them selected with a handle at each corner, and on the right the Add a block panel, where Savings goals can be added](../screenshots/dashboard/edit-layout-desktop.png)
+
+Without dragging: the three dots on a block hold its place, its width and its
+height. The arrow keys do the same, see
+[the keys](../reference/dashboard.md#keys-while-editing-the-layout).
+
+On a phone, the blocks are one below the other, so the pencil opens a list of
+their titles: drag one by its handle or use its arrows, and select the eye to
+hide it. **Show** puts it back.
+
+![The Edit layout screen on a phone: one line per block, each with a handle, two arrows and an eye, and a Hidden list holding Breakdown by type](../screenshots/dashboard/edit-layout-mobile.png)
+
+The layout follows your account on every device. The three figures and **To do**
+always stay at the top. When **Upcoming bills** is hidden, late payments are
+listed in **To do** instead.
+
 ## On a phone
 
 The same cards, stacked, with the navigation at the bottom of the screen.

@@ -173,4 +173,17 @@ describe('Tooltip.svelte', () => {
 		expect(tooltipIdB).toBeTruthy();
 		expect(tooltipIdA).not.toBe(tooltipIdB);
 	});
+
+	it('stays on the screen under a trigger at its right edge', async () => {
+		const { container } = await render(Tooltip, {
+			label: 'A name longer than its icon',
+			side: 'below',
+			children: buttonSnippet('i')
+		});
+		container.setAttribute('style', 'position: fixed; top: 0; right: 4px');
+		page.getByRole('button').element().focus();
+		await expect.element(page.getByRole('tooltip')).toBeInTheDocument();
+		const { left, right } = page.getByRole('tooltip').element().getBoundingClientRect();
+		expect([left >= 0, right <= document.documentElement.clientWidth]).toEqual([true, true]);
+	});
 });

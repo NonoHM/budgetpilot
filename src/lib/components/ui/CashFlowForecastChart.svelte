@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatBalanceRange, formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
-	import { keepInside } from '$lib/domain/textFit';
+	import ChartReader from './ChartReader.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { FlowCadence } from '$lib/domain/forecast';
@@ -116,10 +116,8 @@
 		Math.min(Math.max(todayIndex, 0), Math.max(points.length - 1, 0))
 	);
 
-	// Only "today" (the realized/projected boundary), event days, and the final projected day get a
-	// visible marker + are keyboard-reachable — every other day is purely part of the line
-	// (selective direct labels, not a number on every point; also avoids up to ~90 tab stops on a
-	// 3-month horizon).
+	// Only today, the days with a payment and the last day get a dot: a dot on every day would hide
+	// the line.
 	const markerIndexes = $derived.by(() => {
 		// Local scratch value, built and discarded within this computation; never stored as reactive state.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -162,60 +160,23 @@
 	const todayX = $derived(points[clampedTodayIndex]?.x ?? 0);
 	const horizonEndX = $derived(points[points.length - 1]?.x ?? WIDTH - PADDING);
 
-	let activeIndex = $state<number | null>(null);
-	const activePoint = $derived(activeIndex !== null ? (points[activeIndex] ?? null) : null);
-
-	function selectPoint(index: number): void {
-		activeIndex = index;
-	}
-	function dismissActivePoint(): void {
-		activeIndex = null;
-	}
-	function handlePointerEnter(index: number, event: PointerEvent): void {
-		if (event.pointerType === 'mouse') activeIndex = index;
-	}
-	function handlePointerLeave(event: PointerEvent): void {
-		if (event.pointerType === 'mouse') dismissActivePoint();
-	}
-	function handleWindowClick(event: MouseEvent): void {
-		const target = event.target as Element | null;
-		if (target?.closest('[data-forecast-chart]')) return;
-		dismissActivePoint();
-	}
-
-	/** A finger reads the nearest day, any day: no dot a few pixels wide to aim at. */
-	function readUnderFinger(event: PointerEvent & { currentTarget: SVGSVGElement }): void {
-		if (event.pointerType !== 'touch') return;
-		const box = event.currentTarget.getBoundingClientRect();
-		const share = (event.clientX - box.left - PADDING) / (box.width - PADDING * 2);
-		activeIndex = Math.round(Math.min(Math.max(share, 0), 1) * (points.length - 1));
-	}
-
-	function labelAnchor(x: number): 'start' | 'middle' | 'end' {
-		if (x < 60) return 'start';
-		if (x > WIDTH - 60) return 'end';
-		return 'middle';
-	}
-
-	let cardWidth = $state(0);
-	/** Beside its point, and always on the chart, however long the amount is (#1744). */
-	const cardLeft = $derived.by(() => {
-		if (!activePoint) return 0;
-		const x = (activePoint.x / WIDTH) * chartWidth;
-		const anchor = labelAnchor(activePoint.x);
-		const shift = anchor === 'start' ? 0 : anchor === 'end' ? cardWidth : cardWidth / 2;
-		return keepInside(x - shift, cardWidth, chartWidth);
-	});
-
-	const activeCardTransform = $derived.by(() => {
-		if (!activePoint) return '';
-		const showAbove = activePoint.y > PADDING + LABEL_MARGIN + 20;
-		const translateY = showAbove ? 'calc(-100% - 10px)' : '10px';
-		return `translateY(${translateY})`;
-	});
+	/** Every day can be read, so a dot a few pixels wide needs no aim. */
+	const marks = $derived(
+		points.map((point, index) => ({
+			...point,
+			key: point.date,
+			index,
+			at: point.x / WIDTH,
+			top: (point.y / HEIGHT) * 100,
+			label: [
+				pointDateLabel(index, point.date),
+				formatCents(point.balanceCents, getLocale(), baseUnit),
+				...(point.bounds ? [rangeText(point.bounds)] : []),
+				...(point.events.length > 0 ? [point.events.map((event) => event.label).join(', ')] : [])
+			].join(' · ')
+		}))
+	);
 </script>
-
-<svelte:window onclick={handleWindowClick} />
 
 {#if points.length === 0}
 	<p class="text-sm text-zinc-500">{m.forecast_chart_empty()}</p>
@@ -223,180 +184,130 @@
 	{#if !hasBalanceAnchor}
 		<p class="mb-2 text-xs text-zinc-500">{m.forecast_chart_relative_caption()}</p>
 	{/if}
-	<!-- A phone gives the curve the height of the net worth one, a computer its width's share, 160 px at least. -->
-	<div
-		class="relative h-56 w-full lg:aspect-[15/4] lg:h-auto lg:min-h-40"
-		data-forecast-chart
-		bind:clientWidth={chartWidth}
-		bind:clientHeight={chartHeight}
-	>
-		<!-- `touch-pan-y`: a vertical move still scrolls the page. -->
-		<svg
-			class="absolute inset-0 h-full w-full touch-pan-y"
-			preserveAspectRatio="none"
-			onpointerdown={readUnderFinger}
-			onpointermove={readUnderFinger}
-			viewBox="0 0 {WIDTH} {HEIGHT}"
-			role="img"
-			aria-label={m.forecast_chart_caption()}
-		>
-			<defs>
-				<linearGradient id={areaGradientId} x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0%" stop-color={REALIZED_COLOR} stop-opacity="0.12" />
-					<stop offset="100%" stop-color={REALIZED_COLOR} stop-opacity="0" />
-				</linearGradient>
-				<!-- Luminance mask: white = fully visible, black = fully transparent. Combined
+	<ChartReader label={m.forecast_chart_caption()} {marks}>
+		{#snippet drawing(read)}
+			<!-- A phone gives the curve the height of the net worth one, a computer its width's share, 160 px at least. -->
+			<div
+				class="relative h-56 w-full lg:aspect-[15/4] lg:h-auto lg:min-h-40"
+				bind:clientWidth={chartWidth}
+				bind:clientHeight={chartHeight}
+			>
+				<svg
+					class="absolute inset-0 h-full w-full"
+					preserveAspectRatio="none"
+					viewBox="0 0 {WIDTH} {HEIGHT}"
+				>
+					<defs>
+						<linearGradient id={areaGradientId} x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0%" stop-color={REALIZED_COLOR} stop-opacity="0.12" />
+							<stop offset="100%" stop-color={REALIZED_COLOR} stop-opacity="0" />
+						</linearGradient>
+						<!-- Luminance mask: white = fully visible, black = fully transparent. Combined
 				     (multiplied) with the vertical area gradient above, this fades the projected fill
 				     both top-to-bottom (like the realized portion) AND left-to-right toward the end of
 				     the horizon — "less certain the further out we project" — without ever tinting the
 				     fill itself (still REALIZED_COLOR, monochrome). -->
-				<linearGradient
-					id={projectedFadeMaskId}
-					x1={todayX}
-					y1="0"
-					x2={horizonEndX}
-					y2="0"
-					gradientUnits="userSpaceOnUse"
+						<linearGradient
+							id={projectedFadeMaskId}
+							x1={todayX}
+							y1="0"
+							x2={horizonEndX}
+							y2="0"
+							gradientUnits="userSpaceOnUse"
+						>
+							<stop offset="0%" stop-color="var(--color-white)" />
+							<stop offset="100%" stop-color="black" />
+						</linearGradient>
+						<mask
+							id="{projectedFadeMaskId}-mask"
+							maskUnits="userSpaceOnUse"
+							x="0"
+							y="0"
+							width={WIDTH}
+							height={HEIGHT}
+						>
+							<rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="url(#{projectedFadeMaskId})" />
+						</mask>
+					</defs>
+					<path d={realizedAreaPath} fill="url(#{areaGradientId})" stroke="none" />
+					{#if range}
+						<path d={rangePath} data-forecast-range fill={REALIZED_COLOR} fill-opacity="0.14" />
+					{:else}
+						<path
+							d={projectedAreaPath}
+							fill="url(#{areaGradientId})"
+							stroke="none"
+							mask="url(#{projectedFadeMaskId}-mask)"
+						/>
+					{/if}
+					<line
+						x1={todayX}
+						y1={PADDING}
+						x2={todayX}
+						y2={HEIGHT - PADDING}
+						stroke={TODAY_LINE_COLOR}
+						stroke-width="1"
+						stroke-dasharray="2 3"
+					/>
+					{#if read}
+						<line
+							x1={read.x}
+							x2={read.x}
+							y1={PADDING + LABEL_MARGIN}
+							y2={HEIGHT}
+							stroke={TODAY_LINE_COLOR}
+						/>
+					{/if}
+					<path d={realizedLinePath} fill="none" stroke={REALIZED_COLOR} stroke-width="2" />
+					<path
+						d={projectedLinePath}
+						fill="none"
+						stroke={REALIZED_COLOR}
+						stroke-opacity="0.55"
+						stroke-width="2"
+						stroke-dasharray="5 4"
+					/>
+					{#each markerIndexes as index (points[index].date)}
+						{@const isBoundaryMarker = index === clampedTodayIndex || index === points.length - 1}
+						<circle
+							cx={points[index].x}
+							cy={points[index].y}
+							r={read?.index === index ? 5 : isBoundaryMarker ? 4.5 : 3.5}
+							fill={isBoundaryMarker ? REALIZED_COLOR : 'var(--color-white)'}
+							stroke={isBoundaryMarker ? REALIZED_COLOR : PROJECTED_MARKER_STROKE}
+							stroke-width="1.5"
+						/>
+					{/each}
+					{#if read && !markerIndexes.includes(read.index)}
+						<circle cx={read.x} cy={read.y} r="5" fill={REALIZED_COLOR} />
+					{/if}
+				</svg>
+				<div
+					class="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-full bg-inverse px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-on-inverse"
+					style:left="{(todayX / WIDTH) * 100}%"
 				>
-					<stop offset="0%" stop-color="var(--color-white)" />
-					<stop offset="100%" stop-color="black" />
-				</linearGradient>
-				<mask
-					id="{projectedFadeMaskId}-mask"
-					maskUnits="userSpaceOnUse"
-					x="0"
-					y="0"
-					width={WIDTH}
-					height={HEIGHT}
-				>
-					<rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="url(#{projectedFadeMaskId})" />
-				</mask>
-			</defs>
-			<path d={realizedAreaPath} fill="url(#{areaGradientId})" stroke="none" />
-			{#if range}
-				<path d={rangePath} data-forecast-range fill={REALIZED_COLOR} fill-opacity="0.14" />
-			{:else}
-				<path
-					d={projectedAreaPath}
-					fill="url(#{areaGradientId})"
-					stroke="none"
-					mask="url(#{projectedFadeMaskId}-mask)"
-				/>
-			{/if}
-			<line
-				x1={todayX}
-				y1={PADDING}
-				x2={todayX}
-				y2={HEIGHT - PADDING}
-				stroke={TODAY_LINE_COLOR}
-				stroke-width="1"
-				stroke-dasharray="2 3"
-			/>
-			{#if activePoint}
-				<line
-					x1={activePoint.x}
-					x2={activePoint.x}
-					y1={PADDING + LABEL_MARGIN}
-					y2={HEIGHT}
-					stroke={TODAY_LINE_COLOR}
-				/>
-			{/if}
-			<path d={realizedLinePath} fill="none" stroke={REALIZED_COLOR} stroke-width="2" />
-			<path
-				d={projectedLinePath}
-				fill="none"
-				stroke={REALIZED_COLOR}
-				stroke-opacity="0.55"
-				stroke-width="2"
-				stroke-dasharray="5 4"
-			/>
-			{#each markerIndexes as index (points[index].date)}
-				{@const point = points[index]}
-				{@const isBoundaryMarker = index === clampedTodayIndex || index === points.length - 1}
-				<g
-					role="button"
-					tabindex="0"
-					data-forecast-point
-					aria-label={`${pointDateLabel(index, point.date)} · ${formatCents(point.balanceCents, getLocale(), baseUnit)}${point.bounds ? ` · ${rangeText(point.bounds)}` : ''}${point.events.length > 0 ? ` · ${point.events.map((e) => e.label).join(', ')}` : ''}`}
-					onpointerenter={(event) => handlePointerEnter(index, event)}
-					onpointerleave={handlePointerLeave}
-					onclick={(event) => {
-						event.stopPropagation();
-						selectPoint(index);
-					}}
-					onkeydown={(event) => {
-						if (event.key === 'Enter' || event.key === ' ') {
-							event.preventDefault();
-							event.stopPropagation();
-							selectPoint(index);
-						}
-					}}
-					class="cursor-pointer"
-				>
-					<circle cx={point.x} cy={point.y} r="12" fill="transparent" />
-					<circle
-						cx={point.x}
-						cy={point.y}
-						r={activeIndex === index ? 5 : isBoundaryMarker ? 4.5 : 3.5}
-						fill={isBoundaryMarker ? REALIZED_COLOR : 'var(--color-white)'}
-						stroke={isBoundaryMarker ? REALIZED_COLOR : PROJECTED_MARKER_STROKE}
-						stroke-width="1.5"
-					>
-						<title>
-							{pointDateLabel(index, point.date)} · {formatCents(
-								point.balanceCents,
-								getLocale(),
-								baseUnit
-							)}
-						</title>
-					</circle>
-				</g>
-			{/each}
-			{#if activePoint && activeIndex !== null && !markerIndexes.includes(activeIndex)}
-				<circle
-					cx={activePoint.x}
-					cy={activePoint.y}
-					r="5"
-					fill={REALIZED_COLOR}
-					class="pointer-events-none"
-				/>
-			{/if}
-		</svg>
-		<div
-			class="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-full bg-inverse px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-on-inverse"
-			style:left="{(todayX / WIDTH) * 100}%"
-		>
-			{m.forecast_chart_today_label()}
-		</div>
-		{#if activePoint}
-			<div
-				data-forecast-card
-				class="pointer-events-none absolute z-10 max-w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs whitespace-nowrap shadow-sm"
-				bind:offsetWidth={cardWidth}
-				style:left="{cardLeft}px"
-				style:top="{(activePoint.y / HEIGHT) * 100}%"
-				style:transform={activeCardTransform}
-			>
-				<div class="font-semibold text-zinc-900 tabular-nums">
-					{formatCents(activePoint.balanceCents, getLocale(), baseUnit)}
+					{m.forecast_chart_today_label()}
 				</div>
-				{#if activePoint.bounds}
-					<div class="mt-0.5 text-zinc-600 tabular-nums">{rangeText(activePoint.bounds)}</div>
-				{/if}
-				<div class="mt-0.5 text-zinc-400">
-					{pointDateLabel(activeIndex ?? -1, activePoint.date)}
-				</div>
-				{#each activePoint.events as event (event.label + event.amountCents)}
-					<div class="mt-1 flex items-center gap-1.5 border-t border-zinc-100 pt-1 text-zinc-500">
-						<span class="truncate">{event.label}</span>
-						<span class="font-medium text-zinc-700 tabular-nums">
-							{formatCents(event.amountCents, getLocale(), baseUnit)}
-						</span>
-					</div>
-				{/each}
 			</div>
-		{/if}
-	</div>
+		{/snippet}
+		{#snippet card(day)}
+			<div class="font-semibold text-zinc-900 tabular-nums">
+				{formatCents(day.balanceCents, getLocale(), baseUnit)}
+			</div>
+			{#if day.bounds}
+				<div class="mt-0.5 text-zinc-600 tabular-nums">{rangeText(day.bounds)}</div>
+			{/if}
+			<div class="mt-0.5 text-zinc-400">{pointDateLabel(day.index, day.date)}</div>
+			{#each day.events as event (event.label + event.amountCents)}
+				<div class="mt-1 flex items-center gap-1.5 border-t border-zinc-100 pt-1 text-zinc-500">
+					<span class="truncate">{event.label}</span>
+					<span class="font-medium text-zinc-700 tabular-nums">
+						{formatCents(event.amountCents, getLocale(), baseUnit)}
+					</span>
+				</div>
+			{/each}
+		{/snippet}
+	</ChartReader>
 	<div class="mt-1 flex justify-between text-xs text-zinc-500">
 		<span>{formatFullDate(points[0].date)}</span>
 		<span>{formatFullDate(points[points.length - 1].date)}</span>

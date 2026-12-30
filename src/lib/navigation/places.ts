@@ -20,6 +20,10 @@ export const TRAILS = {
 	'/net-worth/[accountId]': [NET_WORTH],
 	'/settings/alerts': [SETTINGS],
 	'/settings/exchange-rates': [SETTINGS],
+	'/settings/exchange-rates/typed': [
+		SETTINGS,
+		{ label: m.rates_heading, href: '/settings/exchange-rates' }
+	],
 	'/settings/api': [SETTINGS, { label: m.settings_view_account, href: '/settings?view=account' }],
 	'/settings/api/deletions': [
 		SETTINGS,
@@ -57,9 +61,11 @@ const NAMES = new Map<string, () => string>([
 	['/imports/bank-connections', m.bank_connections_heading],
 	['/settings/alerts', m.nav_alerts],
 	['/settings/exchange-rates', m.rates_heading],
+	['/settings/exchange-rates/typed', m.rates_typed_title],
 	['/settings/api', m.api_title],
 	['/settings/api/deletions', m.api_deletions_title],
 	['/settings/pdf', m.pdf_style_title],
+	['/admin/invitations', m.admin_invitations_heading],
 	['/admin/settings', m.admin_view_settings],
 	['/admin/pdf', m.pdf_style_title],
 	...ADMIN_SETTINGS_CATEGORIES.map(

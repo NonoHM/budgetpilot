@@ -249,7 +249,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 51,
+		sites: 52,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)'
@@ -334,6 +334,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 6,
 		decisions: [
 			'exempt: raw SELECTs that take, keep alive or release an advisory lock and read the database name; no row is written'
+		]
+	},
+	'src/lib/server/database/plannerStats.ts': {
+		sites: 1,
+		decisions: [
+			"exempt: SQLite's own row counts, no member's row; budgetpilot.database.planner_stats_failed reports a failure"
 		]
 	},
 	'src/lib/server/database/privileges.ts': {
@@ -472,6 +478,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/alerts/settings.ts': {
 		sites: 1,
 		decisions: ['covered: #1080, the alerts a member chose (#1458)']
+	},
+	'src/lib/server/dashboard/layout.ts': {
+		sites: 1,
+		decisions: ['covered: #1080, the dashboard layout a member chose (#1882)']
 	},
 	// #1722: how a PDF looks. The administrator's one, everybody's start, is an admin action.
 	'src/lib/server/pdf/style.ts': {
@@ -642,7 +652,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(385);
+		).toBe(388);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -672,6 +682,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([81, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([83, []]);
 	});
 });

@@ -13,6 +13,7 @@ import { categorySetBy } from '$lib/domain/categorySetBy';
 import { prisma } from '$lib/server/db';
 import type { BackupExport } from './schema';
 import type { FlowCadence } from '$lib/domain/forecast';
+import { dashboardBlocks } from '$lib/domain/dashboardLayout';
 
 type TransactionKind = BackupExport['transactions'][number]['type'];
 type CategorizationRuleKind = BackupExport['categorizationRules'][number]['type'];
@@ -57,7 +58,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 	] = await Promise.all([
 		prisma.user.findUniqueOrThrow({
 			where: { id: userId },
-			select: { email: true, baseCurrency: true }
+			select: { email: true, baseCurrency: true, dashboardLayout: true }
 		}),
 		prisma.account.findMany({
 			where: { userId },
@@ -369,6 +370,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		exportedAt: new Date().toISOString(),
 		userEmail: user.email,
 		baseCurrency: user.baseCurrency,
+		dashboardLayout: user.dashboardLayout ? dashboardBlocks.stored(user.dashboardLayout) : null,
 		accounts: accounts.map((account) => ({
 			...account,
 			archivedAt: account.archivedAt ? account.archivedAt.toISOString() : null,
