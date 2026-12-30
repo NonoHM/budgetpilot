@@ -229,8 +229,9 @@ each file under a random name with mode 0600 (`src/lib/server/receipts/storage.t
 Financial, and in clear like the columns. The metadata of a photo, its position included, is removed
 before it is stored (`cleanReceipt`, `src/lib/domain/receipts/file.ts`); that of a PDF is not.
 Every deletion that takes a transaction writes the order to remove its files in the same database
-transaction, and the files go right after the commit, or at the next start if the server stopped in
-between (`src/lib/server/receipts/removals.ts`). A copy of the database holds no file, and a copy of
+transaction, and the files go right after the commit, or with the hourly pass if the server stopped
+in between (`src/lib/server/receipts/removals.ts`). So does the file of an upload cut before its
+receipt was recorded, one to two hours after. A copy of the database holds no file, and a copy of
 the folder holds no name.
 
 **The copy made before an update.** On SQLite, `boot.mjs` copies the whole database beside it before a

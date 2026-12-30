@@ -425,6 +425,7 @@ export type LogEvent =
 			event: typeof E.sysCrash;
 			attributes: ErrorFields & {
 				[A.crashOrigin]: 'uncaughtException' | 'unhandledRejection';
+				[A.crashSite]?: string;
 			};
 	  }
 	| { event: typeof E.sysMonitorDisabled; attributes: { [A.monitor]: 'security_log' } }
@@ -877,7 +878,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: 'BudgetPilot stopped on an error nothing caught. It exits with status 1.',
 		flood: false,
 		security: false,
-		attributes: { ...ERROR_LEVELS, [A.crashOrigin]: 'Operational' }
+		attributes: { ...ERROR_LEVELS, [A.crashOrigin]: 'Operational', [A.crashSite]: 'Operational' }
 	},
 	[E.sysMonitorDisabled]: {
 		severity: 'WARN',
@@ -1259,7 +1260,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	// Summarised: a full or unmounted disk fails every upload the same way.
 	[E.receiptStorageFailed]: {
 		severity: 'ERROR',
-		body: 'A receipt file could not be written to, or removed from, the receipts directory. A removal stays queued and is tried again after the next deletion and at the next start.',
+		body: 'A receipt file could not be written to, or removed from, the receipts directory. A removal stays queued and is tried again after the next deletion, at the next start and every hour.',
 		flood: true,
 		security: false,
 		floodBy: [A.receiptOperation],

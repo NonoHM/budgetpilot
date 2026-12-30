@@ -57,6 +57,7 @@ export const ATTRIBUTE = {
 	causeType: 'budgetpilot.error.cause_type',
 	causeCode: 'budgetpilot.error.cause_code',
 	crashOrigin: 'budgetpilot.crash.origin',
+	crashSite: 'budgetpilot.crash.site',
 
 	// Configuration read at boot.
 	configPublicInstance: 'budgetpilot.config.public_instance',

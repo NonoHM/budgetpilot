@@ -56,7 +56,7 @@ import { startAlertPush } from '$lib/server/alerts/push';
 import { startReferenceRefresh } from '$lib/server/money/referenceRates';
 import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
-import { flushReceiptRemovals } from '$lib/server/receipts/removals';
+import { startReceiptRemovals } from '$lib/server/receipts/removals';
 
 // Before `init` can fail, which is the boot half of #816: Node's own printer would otherwise write a
 // failing backfill's nested database message, which can quote a user's transaction. Not in dev, whose
@@ -103,9 +103,9 @@ export const init: ServerInit = async () => {
 	// Before the server listens, so a reset made while it was stopped is logged ahead of the sign-in it
 	// allows (#1792).
 	await startServerResetLog();
-	// Finishes what a stop left half done, and never holds the start: it reads and deletes only what
-	// a committed deletion queued (#1459).
-	void flushReceiptRemovals();
+	// Not awaited: finishes what a stop left half done, now and every hour. It reads and deletes only
+	// what a deletion or an unfinished upload queued (#1459, #1854).
+	startReceiptRemovals();
 	// Deletes the copy made before the last update once its days are over (#1752).
 	startUpdateCopyRetention();
 	// Not awaited: the ECB fetch must never hold the start or fail it (#1452). Last, so it reads the
