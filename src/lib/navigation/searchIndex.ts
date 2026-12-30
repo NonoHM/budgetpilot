@@ -1,5 +1,12 @@
 import type { IconName } from '$lib/components/ui/Icon.svelte';
+import { SETTING_ROWS } from '$lib/components/admin/settingRows';
+import {
+	ADMIN_SETTINGS,
+	ADMIN_SETTINGS_CATEGORIES,
+	type AdminSettingsCategory
+} from '$lib/domain/adminSettings';
 import * as m from '$lib/paraglide/messages';
+import { ADMIN_SETTINGS_LABELS } from './adminSettings';
 
 /** A screen, or one block of the settings, as the general search finds it. */
 export interface SearchEntry {
@@ -128,6 +135,12 @@ const ACCOUNT = m.settings_view_account;
 const DATA = m.settings_view_data;
 const ADMIN = m.account_menu_admin;
 
+/** What a page of Admin > Settings holds beside the settings it is found by. */
+const ADMIN_WORDS: Partial<Record<AdminSettingsCategory, () => string>> = {
+	alerts: () => `smtp ${m.admin_mail_server()}`,
+	ai: m.search_words_admin_ai
+};
+
 export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 	setting(
 		'language',
@@ -255,11 +268,25 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 	setting('members', '/admin', ADMIN, m.admin_view_members, m.search_words_members, 'admin'),
 	setting(
 		'instance-settings',
-		'/admin?view=settings',
+		'/admin/settings',
 		ADMIN,
 		m.admin_view_settings,
 		m.search_words_instance,
 		'admin'
+	),
+	...ADMIN_SETTINGS_CATEGORIES.map((id) =>
+		setting(
+			`admin-${id}`,
+			`/admin/settings/${id}`,
+			ADMIN,
+			ADMIN_SETTINGS_LABELS[id].label,
+			() =>
+				[
+					...ADMIN_SETTINGS[id].map((name) => SETTING_ROWS[name].label()),
+					ADMIN_WORDS[id]?.() ?? ''
+				].join(' '),
+			'admin'
+		)
 	),
 	setting(
 		'instance-pdf',

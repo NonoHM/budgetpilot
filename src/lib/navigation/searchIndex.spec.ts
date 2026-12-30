@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RECENT_SEARCH_LIMIT, withRecentSearch } from '$lib/domain/recentSearch';
+import * as m from '$lib/paraglide/messages';
 import { SEARCH_PAGES, SEARCH_SETTINGS } from './searchIndex';
 
 const ENTRIES = [...SEARCH_PAGES, ...SEARCH_SETTINGS];
@@ -22,7 +23,10 @@ const LEFT_OUT = {
 describe('what the general search can open', () => {
 	it('holds every screen, or says why not', () => {
 		const screens = Object.keys(import.meta.glob('../../routes/**/+page.svelte')).map(
-			(file) => file.slice('../../routes'.length, -'/+page.svelte'.length) || '/'
+			// An optional part also answers without it: that shorter address is the screen's.
+			(file) =>
+				file.slice('../../routes'.length, -'/+page.svelte'.length).replace(/\/\[\[.+?\]\]/g, '') ||
+				'/'
 		);
 		expect(screens.length).toBeGreaterThan(20);
 		const found = new Set(ENTRIES.map(({ href }) => href.split(/[?#]/)[0]));
@@ -48,5 +52,13 @@ describe('what the general search can open', () => {
 	it('shows an admin screen to admins alone', () => {
 		for (const { href, needs } of ENTRIES)
 			expect(needs === 'admin', href).toBe(href.startsWith('/admin'));
+	});
+
+	// Separates « each page of the admin settings » from « their list alone ».
+	it('finds the page that holds an admin setting by the name of that setting', () => {
+		const holding = SEARCH_SETTINGS.filter(({ words }) =>
+			words().includes(m.admin_settings_session())
+		);
+		expect(holding.map(({ href }) => href)).toEqual(['/admin/settings/sign-in']);
 	});
 });
