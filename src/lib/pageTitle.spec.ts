@@ -18,6 +18,7 @@ const SCREENS = [
 	'rules',
 	'settings',
 	'settings/exchange-rates',
+	'settings/exchange-rates/typed',
 	'transactions',
 	'upcoming-bills'
 ].map((route) => `src/routes/${route}/+page.svelte`);

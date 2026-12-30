@@ -9,7 +9,8 @@ import {
 } from '$lib/domain/exchangeRate';
 import { findRate, oldestWaiting } from '$lib/domain/conversion';
 import { isStorableIsoDate } from '$lib/domain/transaction';
-import { loadRates } from './conversion';
+import { COUNTED_ROWS, pageOf, type Paging } from '$lib/domain/paging';
+import { loadReferenceRates } from './conversion';
 
 /**
  * The rates a member types (#1452). Every read and write names `userId` in the same where clause;
@@ -68,13 +69,15 @@ export async function setMemberRate(
 	return 'saved';
 }
 
+/** Removes one rate and answers what it was, for « Undo », or null when this member has no such one. */
 export async function removeMemberRate(
 	userId: string,
 	id: string,
 	client: TransactionClient = prisma
-): Promise<'removed' | 'not-found'> {
+): Promise<TypedRate | null> {
+	const rate = await client.memberRate.findFirst({ where: { id, userId }, select: typedRate });
 	const { count } = await client.memberRate.deleteMany({ where: { id, userId } });
-	return count === 1 ? 'removed' : 'not-found';
+	return count === 1 ? rate : null;
 }
 
 /**
@@ -83,19 +86,64 @@ export async function removeMemberRate(
  */
 export type MissingRate = 'stale' | 'not_published' | 'not_fetched';
 
+export type TypedRate = { id: string; currency: string; date: Date; rate: string };
+const typedRate = { id: true, currency: true, date: true, rate: true } as const;
+
+/** The member's latest rate for `currency` dated on or before `date`: the one `rateOn` picks. */
+const newestTyped = (userId: string, currency: string, date: Date) =>
+	prisma.memberRate.findFirst({
+		where: { userId, currency, date: { lte: date } },
+		orderBy: { date: 'desc' },
+		select: typedRate
+	});
+
+/** How many typed rates the rates screen shows; the others are on their own page (#1910). */
+export const TYPED_RATES_SHOWN = 3;
+
+/** One page of the member's typed rates, the latest day first, and the currencies they are in. */
+export async function typedRatesPage(
+	userId: string,
+	currency: string | null,
+	asked: string | null
+): Promise<{ rates: TypedRate[]; paging: Paging; currencies: string[] }> {
+	const where = { userId, ...(currency && { currency }) };
+	const [counted, inUse] = await Promise.all([
+		prisma.memberRate.count({ where, take: COUNTED_ROWS + 1 }),
+		prisma.memberRate.groupBy({
+			by: ['currency'],
+			where: { userId },
+			orderBy: { currency: 'asc' }
+		})
+	]);
+	const { skip, take, ...paging } = pageOf(counted, asked);
+	const rates = await prisma.memberRate.findMany({
+		where,
+		select: typedRate,
+		orderBy: [{ date: 'desc' }, { currency: 'asc' }],
+		skip,
+		take
+	});
+	return { rates, paging, currencies: inUse.map((row) => row.currency) };
+}
+
 export type ExchangeRatesScreen = {
 	currencies: {
 		currency: string;
 		found: FoundRate | null;
+		/** The typed rate in force, or null when the one in force is the ECB's. */
+		typedId: string | null;
 		missing: MissingRate | null;
 		waitingSince: Date | null;
 	}[];
-	typed: { id: string; currency: string; date: Date; rate: string }[];
+	/** The last ones typed, but for those in force. */
+	typed: TypedRate[];
+	/** How many are typed in all, those in force too. `COUNTED_ROWS` and one more at most. */
+	total: number;
 };
 
 /**
  * What the member's rates screen shows on `today`: each currency they use beyond the euro, with the
- * rate in force, and their typed rates.
+ * rate in force, and the last rates they typed.
  */
 export async function exchangeRatesScreen(
 	userId: string,
@@ -108,13 +156,8 @@ export async function exchangeRatesScreen(
 		select: { currency: true },
 		distinct: ['currency' as const]
 	};
-	const [user, typed, ...inUse] = await Promise.all([
+	const [user, ...inUse] = await Promise.all([
 		prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { baseCurrency: true } }),
-		prisma.memberRate.findMany({
-			where: { userId },
-			select: { id: true, currency: true, date: true, rate: true },
-			orderBy: [{ currency: 'asc' }, { date: 'desc' }]
-		}),
 		prisma.account.findMany(query),
 		prisma.transaction.findMany(query),
 		prisma.netWorthAccount.findMany(query),
@@ -128,32 +171,54 @@ export async function exchangeRatesScreen(
 
 	// The newest ECB rate per currency, at ANY age: `rateOn` must see a stale one to know it is
 	// stale, or an older typed rate would win in its place (1452-note-1, F1).
-	const [anyReference, ...newest] = await Promise.all([
+	const [anyReference, newest, own, waiting] = await Promise.all([
 		prisma.referenceRate.findFirst({ select: { currency: true } }),
-		...codes.map((currency) =>
-			prisma.referenceRate.findFirst({
-				where: { currency, date: { lte: today } },
-				orderBy: { date: 'desc' },
-				select: { date: true, currency: true, rate: true }
-			})
-		)
+		Promise.all(
+			codes.map((currency) =>
+				prisma.referenceRate.findFirst({
+					where: { currency, date: { lte: today } },
+					orderBy: { date: 'desc' },
+					select: { date: true, currency: true, rate: true }
+				})
+			)
+		),
+		Promise.all(codes.map((currency) => newestTyped(userId, currency, today))),
+		rowsWaiting(userId, codes, user.baseCurrency, today)
 	]);
 	const reference = newest.filter((row) => row !== null);
-	const waiting = await rowsWaiting(userId, codes, user.baseCurrency, today);
-	return {
-		currencies: codes.map((currency) => {
-			const found = findRate({ member: typed, reference }, currency, today);
-			const missing: MissingRate | null = found
-				? null
-				: reference.some((row) => row.currency === currency)
-					? 'stale'
-					: anyReference
-						? 'not_published'
-						: 'not_fetched';
-			return { currency, found, missing, waitingSince: waiting.get(currency) ?? null };
+	const member = own.filter((row) => row !== null);
+	const currencies = codes.map((currency) => {
+		const found = findRate({ member, reference }, currency, today);
+		const missing: MissingRate | null = found
+			? null
+			: reference.some((row) => row.currency === currency)
+				? 'stale'
+				: anyReference
+					? 'not_published'
+					: 'not_fetched';
+		return {
+			currency,
+			found,
+			typedId:
+				found?.source === 'member'
+					? (member.find((row) => row.currency === currency)?.id ?? null)
+					: null,
+			missing,
+			waitingSince: waiting.get(currency) ?? null
+		};
+	});
+	const inForce = currencies.flatMap(({ typedId }) => typedId ?? []);
+	const [typed, total] = await Promise.all([
+		prisma.memberRate.findMany({
+			where: { userId, id: { notIn: inForce } },
+			select: typedRate,
+			// A restore writes them all at once: the latest day then goes first.
+			orderBy: [{ updatedAt: 'desc' }, { date: 'desc' }, { currency: 'asc' }],
+			take: TYPED_RATES_SHOWN
 		}),
-		typed
-	};
+		prisma.memberRate.count({ where: { userId }, take: COUNTED_ROWS + 1 })
+	]);
+	return { currencies, typed, total };
 }
 
 /**
@@ -176,12 +241,8 @@ async function rowsWaiting(
 		orderBy: { date: 'asc' }
 	});
 	if (rows.length === 0) return new Map();
-	const rates = await loadRates(
-		userId,
-		rows.map((row) => row.currency),
-		{ currency: base, exponent: 0 },
-		rows[0].date,
-		rows[rows.length - 1].date
+	const reference = await loadReferenceRates(codes, rows[0].date, rows[rows.length - 1].date);
+	return oldestWaiting(rows, codes, base, reference, (currency, date) =>
+		newestTyped(userId, currency, date)
 	);
-	return oldestWaiting(rows, codes, base, rates);
 }
