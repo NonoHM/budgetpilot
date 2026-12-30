@@ -53,6 +53,7 @@ site cannot use it to call the API.
 
 | Route                                     | Scope                                  | Returns or does                                                                                        |
 | ----------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/token`                       | any                                    | the scopes of the token, and whether the server lets the caller change anything                        |
 | `GET /api/v1/accounts`                    | `accounts:read`                        | the accounts transactions belong to, archived ones included                                            |
 | `GET /api/v1/categories`                  | `transactions:read`                    | the categories, by name, with the nature set for each                                                  |
 | `GET /api/v1/tags`                        | `transactions:read`                    | the tags, newest first, one page at a time                                                             |

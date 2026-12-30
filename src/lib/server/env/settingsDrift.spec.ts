@@ -46,7 +46,9 @@ const PRODUCTION = trackedFiles(
 )
 	.filter((path) => !/\.(spec|test|db-smoke)\.ts$/.test(path))
 	.filter((path) => !path.startsWith('src/lib/server/database/generated/'))
-	.filter((path) => !path.startsWith('src/lib/paraglide/'));
+	.filter((path) => !path.startsWith('src/lib/paraglide/'))
+	// Its settings are those of a member's computer (#1636), and the instance reads none.
+	.filter((path) => !path.startsWith('src/mcp/'));
 
 const read = (path: string) => readFileSync(REPO_ROOT + path, 'utf8');
 

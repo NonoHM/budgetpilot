@@ -125,9 +125,11 @@ const operation = (
 				: 'A parameter is unknown, given twice, or has a value it does not take.'
 		),
 		401: refusal('No access token, or one that is unknown, expired or revoked.'),
-		403: refusal(
-			`The access token was created without \`${scopesOf({ scope, also }).join('` or `')}\`${method === 'DELETE' ? ', or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`' : ''}.`
-		),
+		...(scope && {
+			403: refusal(
+				`The access token was created without \`${scopesOf({ scope, also }).join('` or `')}\`${method === 'DELETE' ? ', or asks for `force` without `deletions:force`. In plain text: sent with no `Content-Type`' : ''}.`
+			)
+		}),
 		...('accountId' in query.shape ? { 404: refusal('No such account.') } : {}),
 		...(path.includes('[id]')
 			? {

@@ -23,6 +23,7 @@
 		"fonts:build": "uv run --no-project scripts/fonts/build.py && prettier --write src/lib/pdf/fonts/characters.json",
 		"brand:build": "node scripts/brand/build.mjs",
 		"build": "vite build",
+		"build:mcp": "svelte-kit sync && npm run paraglide:compile && node scripts/build-mcp.mjs",
 		"preview": "vite preview",
 		"prepare": "(svelte-kit sync && npm run paraglide:compile) || echo ''",
 		"paraglide:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --output-structure message-modules --strategy cookie preferredLanguage baseLocale && node scripts/assert-message-catalogue.mjs",
@@ -42,6 +43,7 @@
 		"@inlang/paraglide-js": "^3.5.1",
 		"@inlang/plugin-message-format": "4.6.4",
 		"@lucide/svelte": "^1.96.0",
+		"@modelcontextprotocol/client": "^2.6.0",
 		"@playwright/test": "^1.66.1",
 		"@sveltejs/adapter-node": "^6.0.8",
 		"@sveltejs/kit": "^3.7.0",
@@ -91,6 +93,7 @@
 		}
 	},
 	"dependencies": {
+		"@modelcontextprotocol/server": "^2.6.0",
 		"@prisma/adapter-better-sqlite3": "^7.10.1",
 		"@prisma/adapter-mariadb": "^7.10.1",
 		"@prisma/adapter-pg": "^7.10.1",
