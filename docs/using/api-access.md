@@ -262,7 +262,8 @@ curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \
   https://budget.example.com/api/v1/statement-balances
 ```
 
-Your receipts, with **Receipts**:
+The receipts of your transactions, with **Receipts**. One that is not linked yet is not in the
+list:
 
 ```sh
 curl -H "Authorization: Bearer $BUDGETPILOT_TOKEN" \

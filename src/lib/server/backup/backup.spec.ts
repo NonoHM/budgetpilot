@@ -237,25 +237,18 @@ const db = vi.hoisted(() => {
 		};
 	}
 
-	/** No userId column either: ownership goes through the transaction, and nothing else is accepted. */
 	const receiptTable = {
 		findMany: vi.fn(
-			async ({
-				where,
-				select
-			}: {
-				where: { transaction: { userId: string } };
-				select?: Record<string, boolean>;
-			}) =>
-				store.receipts
-					.filter((row) => row.userId === where.transaction.userId)
-					.map((row) => pick(row, select))
+			async ({ where, select }: { where: { userId: string }; select?: Record<string, boolean> }) =>
+				store.receipts.filter((row) => row.userId === where.userId).map((row) => pick(row, select))
 		),
+		deleteMany: vi.fn(async ({ where }: { where: { userId: string } }) => {
+			const before = store.receipts.length;
+			store.receipts = store.receipts.filter((row) => row.userId !== where.userId);
+			return { count: before - store.receipts.length };
+		}),
 		createMany: vi.fn(async ({ data }: { data: Array<Record<string, unknown>> }) => {
-			for (const entry of data) {
-				const owner = store.transactions.find((row) => row.id === entry.transactionId);
-				store.receipts.push({ id: genId('receipt'), ...entry, userId: owner?.userId } as Row);
-			}
+			for (const entry of data) store.receipts.push({ id: genId('receipt'), ...entry } as Row);
 			return { count: data.length };
 		})
 	};

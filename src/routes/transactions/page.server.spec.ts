@@ -602,7 +602,9 @@ const categoryRules: Array<{
 const receiptService = vi.hoisted(() => ({
 	attachReceipt: vi.fn(),
 	deleteReceipt: vi.fn(),
-	listReceipts: vi.fn(async () => [])
+	linkReceipt: vi.fn(),
+	listReceipts: vi.fn(async () => []),
+	listWaitingReceipts: vi.fn(async () => ({ total: 0, receipts: [] }))
 }));
 vi.mock('$lib/server/receipts/service', () => receiptService);
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
@@ -2912,12 +2914,13 @@ describe('receipts on /transactions', () => {
 	const lines = () => (logged as Line[]).map(({ event, attributes }) => [event, attributes['budgetpilot.data.operation'] ?? attributes['budgetpilot.authz.reference']]); // prettier-ignore
 
 	async function post(
-		action: 'attachReceipt' | 'deleteReceipt',
-		fields: Record<string, string | File>
+		action: 'attachReceipt' | 'linkReceipts' | 'deleteReceipt',
+		fields: Record<string, string | string[] | File>
 	) {
-		// prettier-ignore
 		const body = new FormData();
-		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		for (const [name, value] of Object.entries(fields)) {
+			for (const one of Array.isArray(value) ? value : [value]) body.append(name, one);
+		}
 		return actions[action]!({
 			locals: { user: testUser },
 			request: new Request('http://localhost/transactions', { method: 'POST', body })
@@ -2991,6 +2994,67 @@ describe('receipts on /transactions', () => {
 			['authz_fail', 'transaction'],
 			['authz_fail', 'receipt']
 		]);
+	});
+
+	// #1759
+	it('links each receipt once, for the signed-in member, and logs each', async () => {
+		receiptService.linkReceipt.mockResolvedValue({ ok: true, id: 'x' });
+		const answer = await post('linkReceipts', {
+			transactionId: 'transaction-1',
+			userId: 'user-b',
+			receiptId: ['receipt-1', 'receipt-2', 'receipt-1']
+		});
+		expect(answer).toEqual({ receiptsLinked: true });
+		expect(receiptService.linkReceipt.mock.calls).toEqual([
+			[testUser.id, 'receipt-1', 'transaction-1'],
+			[testUser.id, 'receipt-2', 'transaction-1']
+		]);
+		expect(lines()).toEqual([
+			['sensitive_update', 'link_receipt'],
+			['sensitive_update', 'link_receipt']
+		]);
+	});
+
+	it('stops at the first receipt it cannot link, and says which kind of reference failed', async () => {
+		const first = { ok: true, id: 'receipt-1' };
+		for (const [reason, status, logged] of [
+			['gone', 404, ['authz_fail', 'receipt']],
+			['transaction', 404, ['authz_fail', 'transaction']],
+			['too-many', 400, null]
+		] as const) {
+			vi.clearAllMocks();
+			receiptService.linkReceipt
+				.mockResolvedValueOnce(first)
+				.mockResolvedValueOnce({ ok: false, reason });
+			const before = lines().length;
+			const answer = await post('linkReceipts', {
+				transactionId: 'transaction-1',
+				receiptId: ['receipt-1', 'receipt-2', 'receipt-3']
+			});
+			expect(answer).toMatchObject({ status });
+			expect(receiptService.linkReceipt).toHaveBeenCalledTimes(2);
+			expect(lines().slice(before)).toEqual([
+				['sensitive_update', 'link_receipt'],
+				...(logged ? [logged] : [])
+			]);
+		}
+	});
+
+	it('refuses more receipts than a transaction takes, before reading any', async () => {
+		const receiptId = Array.from({ length: 11 }, (_, i) => `receipt-${i}`);
+		expect(await post('linkReceipts', { transactionId: 'transaction-1', receiptId })).toMatchObject(
+			{
+				status: 400,
+				data: { receiptError: m.receipts_error_too_many({ max: 10 }) }
+			}
+		);
+		expect(receiptService.linkReceipt).not.toHaveBeenCalled();
+	});
+
+	it('answers a request that names no receipt like one that names a missing one', async () => {
+		const answer = await post('linkReceipts', { transactionId: 'transaction-1' });
+		expect(answer).toMatchObject({ status: 404 });
+		expect(lines()).toEqual([['authz_fail', 'receipt']]);
 	});
 
 	it('deletes one and logs it', async () => {

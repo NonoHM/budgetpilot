@@ -157,6 +157,8 @@ export async function restoreBackup(
 
 		// a. Full purge for this user, in dependency order.
 		const purged = await tx.transaction.deleteMany({ where: { userId } });
+		// The ones that wait for a transaction (#1759): nothing above cascades to them.
+		await tx.receipt.deleteMany({ where: { userId } });
 		// Before the accounts it hangs off, and explicitly rather than through the cascade the
 		// foreign key would give. Two reasons, and the second is the one that matters: every
 		// remembered account carries an account identifier fragment, which the export does not
@@ -1086,6 +1088,8 @@ function assertReferentialIntegrity(payload: BackupExport): void {
 	}
 	const receiptsByTransaction = new Map<string, number>();
 	for (const { transactionId } of payload.receipts) {
+		// Waiting for its transaction: none to check, and no limit per transaction.
+		if (transactionId === null) continue;
 		if (!transactionIds.has(transactionId)) {
 			throw new BackupImportError(
 				'unknown_receipt_transaction',

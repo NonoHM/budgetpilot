@@ -25,6 +25,15 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2026-12-30, receipts kept without a transaction
+
+Refs #1759. A receipt can be stored before its transaction exists. The letters do not move.
+
+| Row            | Letter | Ground                                                                                                                                                                                  |
+| -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-8.2.2` | `C`    | A receipt carries its member's id, and every lookup names it. Linking resolves the receipt and the transaction under that id; `receipts.db-smoke.ts` asks for another member's of each. |
+| `v5.0.0-2.4.1` | `C`    | The same gate and quotas as a receipt sent to a transaction, and the ones that wait count in them.                                                                                      |
+
 ## 2026-12-29, two-factor that the instance can require
 
 Closes #1740 and #155. The letters are this change's own reading, not a move from a recorded one.

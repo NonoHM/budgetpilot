@@ -36,6 +36,7 @@
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
+	import ReceiptText from '@lucide/svelte/icons/receipt-text';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Search from '@lucide/svelte/icons/search';
@@ -68,6 +69,8 @@
 		rules: Workflow,
 		// Not `import`: its arrow into a tray reads as the export button of Transactions.
 		imports: FileUp,
+		// Not `receipt`: a dollar sign is drawn on it.
+		receipts: ReceiptText,
 		alerts: Bell,
 		unplug: Unplug,
 		more: Ellipsis,

@@ -39,7 +39,35 @@ transaction in the list.
 The app reads the content of the file to know its format, so renaming a file
 does not make it accepted.
 
-### Heavy photos are made lighter
+## Keep a receipt before its transaction arrives
+
+Your bank often shows a payment days after you made it. Keep the receipt right
+away, and link it later.
+
+1. Open **Receipts**. On a phone, it's under **More**.
+2. Add the photo or the file, as on a transaction.
+
+The receipt appears under **Not linked yet**:
+
+![The Receipts page: the button that adds a file, then the receipts that are not linked yet](../screenshots/receipts/waiting-desktop.png)
+
+When the transaction is there, link them:
+
+1. Open **Transactions** and select the transaction.
+2. In its details, under **Receipts**, select **Choose a kept receipt**.
+3. Select one or more receipts, then select **Link**.
+
+![The window that links receipts, with one of them selected](../screenshots/receipts/link-desktop.png)
+
+A linked receipt leaves the **Receipts** page and stays with its transaction.
+You can't unlink it. If you linked the wrong one, download it, delete it, then
+add it again.
+
+A receipt that isn't linked counts toward the space your receipts can take. A
+[backup](./backup-restore.md#receipts) includes it, but an export of your
+transactions doesn't.
+
+## Heavy photos are made lighter
 
 A phone photo often weighs several megabytes. When you attach a JPEG or PNG
 photo over 500 kB, your browser makes it lighter before it sends it. The photo

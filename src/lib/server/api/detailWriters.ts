@@ -205,7 +205,7 @@ const PAIR_REFUSALS: Record<LinkRefusal, [400 | 409, string]> = {
 const RECEIPTS = '/api/v1/transactions/[id]/receipts';
 
 const RECEIPT_REFUSALS: Record<
-	Exclude<ReceiptRefusal, 'transaction' | 'storage' | 'unexpected'>,
+	Exclude<ReceiptRefusal, 'transaction' | 'gone' | 'storage' | 'unexpected'>,
 	[400 | 409 | 413 | 415, string]
 > = {
 	empty: [400, 'The file is empty.'],
@@ -275,7 +275,11 @@ export async function addReceipt(
 			);
 			if (result.ok) return { id: result.id, isFirst };
 			if (result.reason === 'transaction') throw noTransaction(userId);
-			if (result.reason === 'storage' || result.reason === 'unexpected') {
+			if (
+				result.reason === 'storage' ||
+				result.reason === 'gone' ||
+				result.reason === 'unexpected'
+			) {
 				throw new Error(`receipt not kept: ${result.reason}`);
 			}
 			throw new ApiRefusal(...RECEIPT_REFUSALS[result.reason]);

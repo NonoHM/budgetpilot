@@ -22,7 +22,7 @@ import { markAlertsSeen, readInbox } from '$lib/server/alerts/inbox';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
 import { readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { join as bytesOf, ascii, jpeg, pdf, PLANTED } from '$lib/domain/receipts/fixtures.testing';
-import { attachReceipt, readReceipt } from '$lib/server/receipts/service';
+import { attachReceipt, keepReceipt, readReceipt } from '$lib/server/receipts/service';
 import { lockMember } from '$lib/server/receipts/removals';
 import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
 import { clearSplits, replaceSplits, replaceSplitsWithin } from '$lib/server/transactions/splits';
@@ -1701,6 +1701,9 @@ describe('receipts', () => {
 
 	it('are listed with what the page shows, and downloaded as the app gives them', async () => {
 		const c = await member('Juniper');
+		// One with no transaction yet is not in this list, whose rows all name theirs.
+		const waiting = await keepReceipt(c.id, { name: 'waiting.pdf', bytes: pdf() });
+		expect(waiting.ok).toBe(true);
 		const attached = await attachReceipt(c.id, c.ids[2], {
 			name: 'reçu "café".jpg',
 			bytes: jpeg()

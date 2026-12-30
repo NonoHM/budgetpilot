@@ -912,6 +912,8 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 			return m.settings_restore_kind_imports();
 		case 'transactions':
 			return m.settings_restore_kind_transactions();
+		case 'receipts':
+			return m.settings_restore_kind_receipts();
 		case 'categoryRules':
 			return m.settings_restore_kind_category_rules();
 		// Two kinds, one word for the reader: a net worth line and its snapshots are both patrimoine.
@@ -937,8 +939,6 @@ function restoreCountKindLabel(kind: keyof typeof MAX_RESTORED): string {
 			return m.settings_restore_kind_tags();
 		case 'netWorthAccounts':
 			return m.settings_restore_kind_net_worth_accounts();
-		case 'receipts':
-			return m.settings_restore_kind_receipts();
 		default:
 			return restoreDateKindLabel(kind);
 	}

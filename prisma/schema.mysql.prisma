@@ -139,6 +139,7 @@ model User {
   sessions                        Session[]
   personalAccessTokens            PersonalAccessToken[]
   apiCreations                    ApiCreation[]
+  receipts                        Receipt[]
   invitationsCreated              Invitation[]               @relation("InvitationCreatedBy")
   invitationsUsed                 Invitation[]               @relation("InvitationUsedBy")
   recoveryCodes                   RecoveryCode[]
@@ -765,15 +766,18 @@ model TransactionSplit {
   @@index([categoryId, transactionId])
 }
 
-/// A file kept beside a transaction as proof (#1459). The row describes it; the bytes are on the
+/// A file kept as proof of a transaction (#1459). The row describes it; the bytes are on the
 /// instance's own disk, at `<BP_RECEIPTS_DIR>/<userId>/<fileId>` (`server/receipts/storage.ts`).
 ///
-/// No userId column, for the reason TransactionTag records: queries scope through
-/// `transaction: { userId }`. Deleting the transaction cascades to this row and says nothing to the
-/// disk, so every door that deletes one calls `queueReceiptFiles` in the same database transaction.
+/// `transactionId` is NULL while the receipt waits for its transaction (#1759): in hand at the shop,
+/// days before the statement. So the member is named here, and every query scopes by `userId`.
+/// `linkReceipt` is the one writer that fills it, and nothing empties it. Deleting the transaction or
+/// the member cascades to this row and says nothing to the disk, so every door that deletes one calls
+/// `queueReceiptFiles` in the same database transaction.
 model Receipt {
   id            String        @id @default(cuid())
-  transactionId String
+  userId        String
+  transactionId String?
   /// The random name of the file on disk, never sent to a client. NULL while a restored backup is
   /// still waiting for this receipt's bytes, and in no other case: an upload writes its row last.
   fileId        String?       @unique
@@ -784,9 +788,11 @@ model Receipt {
   /// SHA-256 of the stored bytes, in hex: how a restore recognises the file a row waits for.
   sha256        String
   createdAt     DateTime      @default(now())
-  transaction   Transaction   @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction   Transaction?  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 
   @@index([transactionId])
+  @@index([userId, transactionId])
 }
 
 /// A file to remove from the disk, written in the same transaction as what makes it unwanted and
