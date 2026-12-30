@@ -58,15 +58,18 @@
 		const body = new FormData();
 		body.set('transactionId', transactionId);
 		for (const id of ids) body.append('receiptId', id);
-		const refusal = await postReceipt(linkAction, body, m.receipts_error_link_failed());
+		const { refusal, answered } = await postReceipt(
+			linkAction,
+			body,
+			m.receipts_error_link_failed()
+		);
 		// Also after a refusal: some may have been linked before it, or be gone.
-		await invalidateAll();
+		if (answered) await invalidateAll();
 		if (gone) {
 			if (refusal !== null) onLateRefusal(refusal);
 			return;
 		}
-		// All there despite the refusal: only the answer was lost.
-		if (refusal !== null && !ids.every((id) => receipts.some((receipt) => receipt.id === id))) {
+		if (refusal !== null) {
 			linkError = refusal;
 			phase = 'error';
 			return;

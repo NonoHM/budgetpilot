@@ -2,13 +2,16 @@ import { applyAction, deserialize } from '$app/forms';
 
 /**
  * Posts to a receipt action without `update()`, which would move the focus and take what is being
- * typed beside it. Null when the action succeeded, else what to say. A sign-in that ended is followed.
+ * typed beside it. A sign-in that ended is followed.
+ *
+ * `refusal` is null when the action succeeded, else what to say. `answered` is false when nothing came
+ * back: the page is then not to be reloaded, since SvelteKit replaces one it cannot load by an error.
  */
 export async function postReceipt(
 	action: string,
 	body: FormData,
 	failed: string
-): Promise<string | null> {
+): Promise<{ refusal: string | null; answered: boolean }> {
 	try {
 		const response = await fetch(action, {
 			method: 'POST',
@@ -16,11 +19,11 @@ export async function postReceipt(
 			headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
 		});
 		const result = deserialize(await response.text());
-		if (result.type === 'success') return null;
+		if (result.type === 'success') return { refusal: null, answered: true };
 		if (result.type === 'redirect') await applyAction(result);
 		const said = result.type === 'failure' ? result.data?.receiptError : undefined;
-		return typeof said === 'string' ? said : failed;
+		return { refusal: typeof said === 'string' ? said : failed, answered: true };
 	} catch {
-		return failed;
+		return { refusal: failed, answered: false };
 	}
 }

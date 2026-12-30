@@ -2132,7 +2132,7 @@
 	"receipts_restore_damaged_one": "{count} file of the backup cannot be read.",
 	"receipts_restore_damaged_many": "{count} files of the backup cannot be read.",
 	"receipts_added_on": "added {date}",
-	"receipts_error_link_failed": "The receipts were not linked. Try again.",
+	"receipts_error_link_failed": "The receipts may not be linked. Try again.",
 	"receipts_pick": "Choose a kept receipt ({count})",
 	"receipts_pick_title": "Link receipts",
 	"receipts_pick_recent": "The {count} most recent.",

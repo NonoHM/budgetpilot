@@ -212,6 +212,19 @@ describe('TransactionReceipts.svelte', () => {
 		]);
 	});
 
+	it('says a deletion had no answer without reloading a page the network cannot give', async () => {
+		serve(() => {
+			throw new TypeError('network');
+		});
+		await render(TransactionReceipts, props([receipt('photo')]));
+		await page.getByRole('button', { name: m.receipts_delete_aria({ name: 'photo.png' }) }).click();
+		await page.getByRole('dialog').getByRole('button', { name: m.common_delete() }).click();
+		await expect
+			.element(page.getByRole('dialog').getByRole('alert'))
+			.toHaveTextContent(m.receipts_error_delete_failed());
+		expect(invalidateAll).not.toHaveBeenCalled();
+	});
+
 	it('takes a receipt deleted meanwhile for deleted: the window closes, the focus is kept', async () => {
 		serve(() => refusal('Refusé.'));
 		const { rerender } = await render(TransactionReceipts, props([receipt('photo')]));
@@ -431,14 +444,18 @@ describe('TransactionReceipts.svelte', () => {
 			expect(invalidateAll).toHaveBeenCalledTimes(1);
 		});
 
-		it('takes a lost answer for a success once the receipts are there', async () => {
+		it('says the answer was lost without reloading a page the network cannot give, then links again', async () => {
 			serve(() => {
 				throw new TypeError('network');
-			});
-			const { rerender } = await render(TransactionReceipts, { ...props(), waiting: waiting(1) });
-			invalidateAll.mockImplementationOnce(() => rerender(props([receipt('w0')])));
+			}, ok);
+			await render(TransactionReceipts, { ...props(), waiting: waiting(1) });
 			await pick(1).click();
 			await page.getByText('w0.png').click();
+			await linkButton(1).click();
+			await expect
+				.element(page.getByRole('dialog').getByRole('alert'))
+				.toHaveTextContent(m.receipts_error_link_failed());
+			expect(invalidateAll).not.toHaveBeenCalled();
 			await linkButton(1).click();
 			await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 			await expect.element(page.getByText(m.receipts_added_one())).toBeInTheDocument();

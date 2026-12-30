@@ -88,7 +88,7 @@
 				const body = new FormData();
 				for (const [name, value] of target.fields) body.set(name, value);
 				body.set('receipt', file);
-				refusal = await postReceipt(target.action, body, m.receipts_error_failed());
+				({ refusal } = await postReceipt(target.action, body, m.receipts_error_failed()));
 			}
 			if (refusal === null) {
 				added += 1;

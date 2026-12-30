@@ -59,11 +59,15 @@
 		const body = new FormData();
 		body.set('receiptId', deleting.id);
 		const { id } = deleting;
-		const refusal = await postReceipt(deleteAction, body, m.receipts_error_delete_failed());
+		const { refusal, answered } = await postReceipt(
+			deleteAction,
+			body,
+			m.receipts_error_delete_failed()
+		);
 		if (refusal === null) removed = id;
-		await invalidateAll();
-		// No longer in the list, or the list itself gone with its last row: deleted, by another tab or
-		// by a request whose answer was lost.
+		if (answered) await invalidateAll();
+		// No longer in the list, or the list itself gone with its last row: deleted before, by another
+		// tab or by a request whose answer was lost.
 		if (refusal !== null && !gone && receipts.some((receipt) => receipt.id === id)) {
 			deleteError = refusal;
 			deletePhase = 'error';

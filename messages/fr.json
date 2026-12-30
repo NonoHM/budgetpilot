@@ -2132,7 +2132,7 @@
 	"receipts_restore_damaged_one": "{count} fichier de la sauvegarde est illisible.",
 	"receipts_restore_damaged_many": "{count} fichiers de la sauvegarde sont illisibles.",
 	"receipts_added_on": "ajouté le {date}",
-	"receipts_error_link_failed": "Les justificatifs n’ont pas été reliés. Réessayer.",
+	"receipts_error_link_failed": "Les justificatifs ne sont peut-être pas reliés. Réessayer.",
 	"receipts_pick": "Choisir un justificatif gardé ({count})",
 	"receipts_pick_title": "Relier des justificatifs",
 	"receipts_pick_recent": "Les {count} plus récents.",
