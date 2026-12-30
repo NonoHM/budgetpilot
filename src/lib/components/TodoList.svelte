@@ -4,6 +4,7 @@
 	import { formatBudgetDelta, formatCents } from '$lib/money/display';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import { periodPresetRange } from '$lib/domain/periodPresets';
 	import type { Todo } from '$lib/domain/todo';
 	import { todoListCookie } from '$lib/domain/todoListFold';
@@ -29,10 +30,8 @@
 		document.cookie = todoListCookie(pressed, location.protocol === 'https:');
 	}
 
-	const VISIBLE = 4;
 	let all = $state(false);
-	// A button that hides a single line would take that line's place.
-	const folds = $derived(todos.length > VISIBLE + 1);
+	const folds = $derived(todos.length > SUMMARY_ROWS);
 
 	const locale = getLocale();
 	// #1451: every figure here but an account's own balance is a total, in the member's base.
@@ -152,7 +151,7 @@
 	const solid = { danger: 'bg-rose-700', warning: 'bg-amber-700', plain: 'bg-zinc-600' };
 
 	const rows = $derived(todos.map(describe));
-	const shown = $derived(folds && !all ? rows.slice(0, VISIBLE) : rows);
+	const shown = $derived(folds && !all ? rows.slice(0, SUMMARY_ROWS) : rows);
 	// The heading takes the tone of the worst line, so a folded list still says how urgent it is.
 	const worst = $derived(
 		(['danger', 'warning'] as const).find((tone) => rows.some((row) => row.tone === tone)) ??

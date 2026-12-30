@@ -5,6 +5,8 @@
  */
 export const COUNTED_ROWS = 10_000;
 export const ROWS_PER_PAGE = 50;
+/** What a list shows inside a page about something else; « See all » leads to the rest. */
+export const SUMMARY_ROWS = 3;
 
 export interface Paging {
 	page: number;
