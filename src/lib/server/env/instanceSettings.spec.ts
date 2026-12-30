@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INSTANCE_SETTINGS, INSTANCE_SETTING_NAMES } from '$lib/domain/instanceSettings';
 import { denominationOf } from '$lib/domain/currencies';
 import { browserAlertsOn } from '$lib/server/alerts/webPush';
 import { alertChannels } from '$lib/server/alerts/channels';
+import { alertMailServer } from '$lib/server/alerts/mail';
 import { tokenLife } from '$lib/server/auth/accessTokenPolicy';
 import { resolveImportMaxAttempts } from '$lib/server/auth/rateLimit';
 import { getRegistrationMode } from '$lib/server/auth/registration';
@@ -34,6 +35,7 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_SECURITY_EVENTS_RETENTION_DAYS: () => readIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS'),
 	BP_EXCHANGE_RATES: () => readChoiceSetting('BP_EXCHANGE_RATES'),
 	BP_ALERT_BROWSER: () => (browserAlertsOn() ? 'on' : 'off'),
+	BP_ALERT_MAIL: () => (alertMailServer() ? 'on' : 'off'),
 	BP_ALERT_NTFY: () => (alertChannels().includes('ntfy') ? 'on' : 'off'),
 	BP_ALERT_GOTIFY: () => (alertChannels().includes('gotify') ? 'on' : 'off'),
 	BP_ALERT_APPRISE: () => (alertChannels().includes('apprise') ? 'on' : 'off'),
@@ -60,6 +62,12 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 /** A value offered that is not the default, so a reader that ignores the store is told apart. */
 const other = (name: keyof typeof INSTANCE_SETTINGS) =>
 	INSTANCE_SETTINGS[name].find((value) => value !== String(SETTINGS[name].default))!;
+
+// Alerts leave by mail only with a server to send through.
+beforeEach(() => {
+	vi.stubEnv('BP_SMTP_HOST', 'smtp.example.com');
+	vi.stubEnv('BP_SMTP_FROM', 'budget@example.com');
+});
 
 afterEach(() => {
 	holdStoredSettings([]);

@@ -28,6 +28,8 @@ export interface MailResult {
 	outcome: MailOutcome;
 	/** The three figures the server refused with, which its own documentation explains. */
 	reply?: number;
+	/** With `no_answer`: the whole message had left, so it may be in the mailbox. */
+	mayHaveArrived?: true;
 }
 
 export async function sendMail(
@@ -57,7 +59,23 @@ async function send(
 	stepMs: number,
 	signal: AbortSignal
 ): Promise<MailResult> {
+	// The library's log is the one place that says when the last byte of the message left. Nothing of
+	// it is written anywhere.
+	let handedOver = false;
+	const ignored = () => {};
+	const watch = (entry: { tnx?: string }) => {
+		if (entry.tnx === 'message') handedOver = true;
+	};
 	const transport = createTransport({
+		logger: {
+			level: ignored,
+			trace: ignored,
+			debug: ignored,
+			info: watch,
+			warn: ignored,
+			error: ignored,
+			fatal: ignored
+		},
 		host,
 		port,
 		secure: encryption === 'tls',
@@ -89,8 +107,12 @@ async function send(
 		});
 		return { outcome: 'sent' };
 	} catch (caught) {
-		if (signal.aborted) return { outcome: 'no_answer' };
-		return readFailure(caught as SmtpFailure);
+		const failure: MailResult = signal.aborted
+			? { outcome: 'no_answer' }
+			: readFailure(caught as SmtpFailure);
+		return failure.outcome === 'no_answer' && handedOver
+			? { ...failure, mayHaveArrived: true }
+			: failure;
 	} finally {
 		transport.close();
 	}

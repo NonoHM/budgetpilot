@@ -77,7 +77,9 @@ describe('Admin > Settings on a phone (#1878)', () => {
 		);
 		await expect
 			.element(line('alerts'))
-			.toHaveTextContent(`${labelOf('alerts')} ${m.admin_settings_browser()}, ntfy`);
+			.toHaveTextContent(
+				`${labelOf('alerts')} ${m.admin_settings_browser()}, ${m.admin_mail_title()}, ntfy`
+			);
 	});
 
 	it('says nothing of the tokens in the list while the API is closed', async () => {

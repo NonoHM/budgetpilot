@@ -46,13 +46,7 @@ const data = {
 	},
 	transfersLeftOutCount: 0,
 	recentTransactions: [],
-	insights: {
-		alerts: [],
-		alertOverflowCount: 0,
-		unusualSpending: null,
-		changedCharge: null,
-		uncategorizedCount: 0
-	},
+	todos: [],
 	savingsGoals: [],
 	savingsGoalsOverflowCount: 0,
 	cashFlowForecast: {

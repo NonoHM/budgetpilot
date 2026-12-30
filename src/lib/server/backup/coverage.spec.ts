@@ -49,6 +49,8 @@ const NOT_EXPORTED: Record<string, string> = {
 	AlertSent: 'which alerts were sent outside the app; a restore records the restored ones anew',
 	// A credential of another service, encrypted under this instance's key.
 	AlertPush: 'where alerts are sent: a credential, chosen again on another server',
+	// #1735: confirmed by the mail server of this instance, not by the next one's.
+	AlertMail: 'where alerts go by mail; the address is confirmed again on another server',
 	// #1734: a browser accepts messages from the server it subscribed to and from no other.
 	AlertDevice: 'browsers that show the alerts; each one is turned on again on another server',
 	// #1452: install-wide, keyed by no member, and fetched again from the ECB after a restore.

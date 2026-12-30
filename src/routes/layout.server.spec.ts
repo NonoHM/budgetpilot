@@ -83,6 +83,18 @@ describe('root layout load', () => {
 		expect(await read()).not.toHaveProperty('amountsHidden');
 	});
 
+	it('carries the folded to-do list, so the first paint is already folded (#1880)', async () => {
+		const read = async (value?: string) =>
+			load({
+				locals: { user: null },
+				url: new URL('http://localhost/'),
+				cookies: { get: (name: string) => (name === 'bp-todo' ? value : undefined) }
+			} as never);
+		expect(await read('folded')).toHaveProperty('todoFolded', true);
+		expect(await read('open')).not.toHaveProperty('todoFolded');
+		expect(await read()).not.toHaveProperty('todoFolded');
+	});
+
 	it('carries the collapsed column only for the listed cookie value', async () => {
 		expect((await run(null, 'collapsed')).navCollapsed).toBe(true);
 		expect((await run(null, 'expanded')).navCollapsed ?? false).toBe(false);

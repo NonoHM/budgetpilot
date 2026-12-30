@@ -27,6 +27,9 @@ const HOST = /^(?=.{1,253}$)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/;
 const ADDRESS =
 	/^(?=.{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?=.{1,253}$)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/;
 
+/** One address and nothing else: no list, no name, no line break a header could start on. */
+export const isMailAddress = (address: string): boolean => ADDRESS.test(address);
+
 /** Throws an `OperatorFacingError` on a setting that cannot work, never quoting the password. */
 export function readMailServer(env: Env = process.env): MailServer | null {
 	const security = readChoiceSetting('BP_SMTP_SECURITY', env);
@@ -62,13 +65,13 @@ export function readMailServer(env: Env = process.env): MailServer | null {
 	}
 
 	const written = env.BP_SMTP_FROM?.trim();
-	if (!written && !ADDRESS.test(user)) {
+	if (!written && !isMailAddress(user)) {
 		throw new OperatorFacingError(
 			'BP_SMTP_FROM is required when BP_SMTP_USER is not an email address: it is the address mail is sent from.'
 		);
 	}
 	const from = written || user;
-	if (!ADDRESS.test(from)) {
+	if (!isMailAddress(from)) {
 		throw new OperatorFacingError(
 			'BP_SMTP_FROM must be one email address and nothing else, such as budget@example.com.'
 		);

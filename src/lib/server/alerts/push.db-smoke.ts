@@ -10,9 +10,9 @@ import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import * as m from '$lib/paraglide/messages';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { markAlertsSeen, readInbox } from './inbox';
+import { PUSH_MAX_FAILURES } from './channels';
 import {
 	countPushMembers,
-	PUSH_MAX_FAILURES,
 	pushAllNewAlerts,
 	readPushStatus,
 	setPushDetails,

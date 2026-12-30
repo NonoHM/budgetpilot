@@ -8,12 +8,14 @@ import type { TransactionClient } from '$lib/server/auth';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
-import { isUniqueConstraintViolation, withConcurrentWriteRetry } from '$lib/server/database/upsert';
+import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { errorFields, log } from '$lib/server/logging';
-import type { AlertPushOutcome } from '$lib/server/logging/events';
+import type { AlertPushOutcome, MailOutcome } from '$lib/server/logging/events';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import type { MailServer } from '$lib/server/mail/server';
 import { configuredOrigin } from '$lib/server/origin';
+import { PUSH_MAX_FAILURES } from './channels';
 import {
 	MAX_ALERT_DEVICES,
 	listAlertDevices,
@@ -23,6 +25,18 @@ import {
 	replaceDevice,
 	type AlertDeviceItem
 } from './devices';
+import { committed, type Commit } from './commit';
+import {
+	alertMailServer,
+	judgeMailCode,
+	pruneMailCodes,
+	readMailStatus,
+	recordMailOutcome,
+	sendAlertMail,
+	useMailAddress,
+	type CodeRefusal,
+	type MailStatus
+} from './mail';
 import { currentAlerts, READ_KEPT_DAYS, readKeys } from './inbox';
 import { sendPush, type SendOptions } from './pushSend';
 import {
@@ -43,7 +57,7 @@ import {
 
 /**
  * Alerts sent outside the app: to the one address a member gave (#1458), to the browsers they turned
- * on (#1734), or both. Off until they do either. One message goes to all of them at once, and counts
+ * on (#1734), by mail (#1735), or several of these. Off until they do one. One message goes to all of them at once, and counts
  * as sent as soon as one takes it, so nothing is repeated on the others.
  *
  * - An alert is recorded in `AlertSent` BEFORE its message leaves, in a transaction that first takes
@@ -58,11 +72,6 @@ import {
 
 const TITLE = 'BudgetPilot';
 const DAY_MS = 86_400_000;
-/**
- * A dead address is not called for ever: after this many failures in a row, three days of hourly
- * runs on one server, only a test that goes through starts it again.
- */
-export const PUSH_MAX_FAILURES = 72;
 
 type RunOptions = SendOptions & { now?: Date };
 
@@ -94,6 +103,7 @@ export async function readSending(
 	session: string
 ): Promise<{
 	browser: BrowserStatus | null;
+	mail: MailStatus | null;
 	push: PushStatus | null;
 	/** Null while nothing is sent anywhere. */
 	details: boolean | null;
@@ -102,9 +112,11 @@ export async function readSending(
 		? { key: vapidPublicKey(), devices: await listAlertDevices(userId, deviceId) }
 		: null;
 	const push = await readPushStatus(userId, session);
-	if (!push?.on && !browser?.devices.length) return { browser, push, details: null };
+	const mail = await readMailStatus(userId);
+	if (!push?.on && !mail?.address && !browser?.devices.length)
+		return { browser, mail, push, details: null };
 	const row = await prisma.alertPush.findUnique({ where: { userId }, select: { details: true } });
-	return { browser, push, details: row?.details ?? false };
+	return { browser, mail, push, details: row?.details ?? false };
 }
 
 /** What the settings screen shows of the address, null where the operator turned this off. */
@@ -175,16 +187,6 @@ const testMessage = (locale: Locale) => ({
 const retried = <T>(run: (tx: TransactionClient) => Promise<T>): Promise<T> =>
 	withConcurrentWriteRetry(() => prisma.$transaction(run));
 
-/**
- * Runs the write of a new way out in one transaction. The route passes the one that also judges the
- * session again: the test has just waited on another server, and the session may have ended meanwhile.
- */
-type Commit = <T>(change: (tx: TransactionClient) => Promise<T>) => Promise<T>;
-
-/** `commit` runs again on an engine abort; two first ways out at once can also collide on the row. */
-const committed = <T>(commit: Commit, change: (tx: TransactionClient) => Promise<T>): Promise<T> =>
-	withConcurrentWriteRetry(() => commit(change), isUniqueConstraintViolation);
-
 const newSeed = () => randomBytes(16).toString('hex');
 
 /** Sends a test to an address and keeps it only if the test went through. */
@@ -209,7 +211,7 @@ export async function turnPushOn(
 		failures: 0
 	};
 	const first = await committed(commit, async (tx) => {
-		const alone = (await tx.alertDevice.count({ where: reachableDevices(userId) })) === 0;
+		const alone = !(await isSending(tx, userId, { besides: 'address' }));
 		await tx.alertPush.upsert({
 			where: { userId },
 			update: { ...data, ...(alone && { primed: false }) },
@@ -221,6 +223,100 @@ export async function turnPushOn(
 	});
 	if (first) await skipCurrentAlerts(userId, now);
 	return null;
+}
+
+/** Whether alerts leave by any way `besides` the one being changed. */
+async function isSending(
+	db: Pick<TransactionClient, 'alertDevice' | 'alertMail' | 'alertPush'>,
+	userId: string,
+	{ besides }: { besides?: 'address' | 'mail' | { device: string } } = {}
+): Promise<boolean> {
+	const device = typeof besides === 'object' ? besides.device : '';
+	return (
+		(await db.alertDevice.count({
+			where: { ...reachableDevices(userId), id: { not: device } }
+		})) > 0 ||
+		(besides !== 'address' &&
+			(await db.alertPush.count({ where: { userId, addressEncrypted: { not: null } } })) > 0) ||
+		(besides !== 'mail' &&
+			(await db.alertMail.count({ where: { userId, address: { not: null } } })) > 0)
+	);
+}
+
+/**
+ * What a browser or a mail address just turned on shares with every other way out. True when it is
+ * the only one: everything starts afresh, and the caller then records what already exists.
+ */
+async function addWayOut(
+	tx: TransactionClient,
+	userId: string,
+	added: 'mail' | { device: string },
+	locale: Locale,
+	origin: RequestOrigin | null
+): Promise<boolean> {
+	const first = !(await isSending(tx, userId, { besides: added }));
+	const fresh = { details: false, primed: false, failures: 0, locale };
+	// As in `turnPushOn`: who can read the messages at a new address is another question.
+	await tx.alertPush.upsert({
+		where: { userId },
+		update: first ? fresh : { locale, ...(added === 'mail' && { details: false }) },
+		create: { userId, topicSeed: newSeed(), ...fresh }
+	});
+	if (first) await tx.alertSent.deleteMany({ where: { userId } });
+	await recordSecurityEvent(tx, userId, 'alert_push_enabled', origin);
+	return first;
+}
+
+/** Puts in use the address whose code came back (`mail.ts`). */
+export async function turnMailOn(
+	userId: string,
+	typed: string,
+	locale: Locale,
+	origin: RequestOrigin | null,
+	commit: Commit
+): Promise<CodeRefusal | null> {
+	const judged = await judgeMailCode(userId, typed);
+	if ('refused' in judged) return judged.refused;
+	const first = await committed(commit, async (tx) =>
+		(await useMailAddress(tx, userId, judged))
+			? addWayOut(tx, userId, 'mail', locale, origin)
+			: null
+	);
+	if (first) await skipCurrentAlerts(userId, new Date());
+	return first === null ? 'expired' : null;
+}
+
+/** A test to the address in use. One that goes through starts a stopped sending again. */
+export async function testMail(
+	userId: string,
+	locale: Locale
+): Promise<{ outcome: MailOutcome | 'closed'; address: string }> {
+	const server = alertMailServer();
+	const row = await prisma.alertMail.findUnique({ where: { userId }, select: { address: true } });
+	if (!server || !row?.address) return { outcome: 'closed', address: '' };
+	const { outcome } = await sendAlertMail(
+		server,
+		row.address,
+		{
+			subject: m.admin_mail_subject({}, { locale }),
+			text: m.alert_push_test_body({}, { locale })
+		},
+		'test',
+		locale
+	);
+	if (outcome === 'sent') await recordMailOutcome(prisma, userId, row.address, outcome);
+	return { outcome, address: row.address };
+}
+
+/** Forgets the address, and the one waiting for its code. */
+export async function turnMailOff(userId: string): Promise<void> {
+	await retried(async (tx) => {
+		// Takes the lock a run holds to its claim, so none under way still writes to the address.
+		await tx.alertPush.updateMany({ where: { userId }, data: { updatedAt: new Date() } });
+		await tx.alertMail.deleteMany({ where: { userId } });
+		// What was sent stays recorded for the other ways out.
+		if (!(await isSending(tx, userId))) await tx.alertSent.deleteMany({ where: { userId } });
+	});
 }
 
 export type DeviceRefusal = PushRefusal | SubscriptionRefusal | { refused: 'too_many' };
@@ -256,24 +352,7 @@ export async function turnDeviceOn(
 			previousId,
 			now
 		);
-		// Counted with the row just written, so what is left is what was on before.
-		const devices = await tx.alertDevice.count({
-			where: { ...reachableDevices(userId), id: { not: id } }
-		});
-		const row = await tx.alertPush.findUnique({
-			where: { userId },
-			select: { addressEncrypted: true }
-		});
-		const first = devices === 0 && !row?.addressEncrypted;
-		const fresh = { details: false, primed: false, failures: 0, locale };
-		await tx.alertPush.upsert({
-			where: { userId },
-			update: first ? fresh : { locale },
-			create: { userId, topicSeed: newSeed(), ...fresh }
-		});
-		if (first) await tx.alertSent.deleteMany({ where: { userId } });
-		await recordSecurityEvent(tx, userId, 'alert_push_enabled', origin);
-		return { id, first };
+		return { id, first: await addWayOut(tx, userId, { device: id }, locale, origin) };
 	});
 	if (first) await skipCurrentAlerts(userId, now);
 	return { id };
@@ -325,9 +404,8 @@ export async function turnPushOff(userId: string): Promise<void> {
 			where: { userId },
 			data: { addressEncrypted: null, topicSeed: newSeed() }
 		});
-		// What was sent stays recorded for the member's browsers.
-		if ((await tx.alertDevice.count({ where: reachableDevices(userId) })) === 0)
-			await tx.alertSent.deleteMany({ where: { userId } });
+		// What was sent stays recorded for the other ways out.
+		if (!(await isSending(tx, userId))) await tx.alertSent.deleteMany({ where: { userId } });
 	});
 }
 
@@ -375,9 +453,7 @@ const ROW = {
 /** Null while nothing is sent anywhere. */
 async function readRow(userId: string) {
 	const row = await prisma.alertPush.findUnique({ where: { userId }, select: ROW });
-	if (row?.addressEncrypted) return row;
-	const devices = await prisma.alertDevice.count({ where: reachableDevices(userId) });
-	return devices > 0 ? row : null;
+	return row && (await isSending(prisma, userId)) ? row : null;
 }
 type PushRow = NonNullable<Awaited<ReturnType<typeof readRow>>>;
 
@@ -418,30 +494,45 @@ async function claim(
 	});
 }
 
-type WayOut = { deviceId: string | null; target: Parameters<typeof sendPush>[0] | 'lost' | null };
+type WayOut =
+	| { to: 'device'; id: string; target: Parameters<typeof sendPush>[0] | 'lost' }
+	| { to: 'address'; target: Parameters<typeof sendPush>[0] | null }
+	| { to: 'mail'; address: string; server: MailServer };
 
-const isStopped = ({ addressEncrypted, failures }: PushRow) =>
-	addressEncrypted !== null && failures >= PUSH_MAX_FAILURES;
-
-/** Where a message can go now. One the operator turned off is left as it is, for when it is back. */
-async function waysOut(row: PushRow): Promise<WayOut[]> {
-	const { userId, addressEncrypted } = row;
+/**
+ * Where a message can go now. One the operator turned off is left as it is, for when it is back.
+ * `stopped` says that one failed too often: what it could not deliver is still owed.
+ */
+async function waysOut(row: PushRow): Promise<{ ways: WayOut[]; stopped: boolean }> {
+	const { userId, addressEncrypted, failures } = row;
 	const devices = browserAlertsOn(env) ? await readDeviceTargets(userId) : [];
-	const ways: WayOut[] = devices.map(({ id, target }) => ({ deviceId: id, target }));
-	if (addressEncrypted && !isStopped(row) && alertPushOrigins(env).length > 0) {
+	const ways: WayOut[] = devices.map(({ id, target }) => ({ to: 'device', id, target }));
+	const addressStopped = addressEncrypted !== null && failures >= PUSH_MAX_FAILURES;
+	if (addressEncrypted && !addressStopped && alertPushOrigins(env).length > 0) {
 		const read = readStoredAddress(addressEncrypted);
-		if ('target' in read) ways.push({ deviceId: null, target: read.target });
-		else if (read.refused !== 'channel') ways.push({ deviceId: null, target: null });
+		if ('target' in read) ways.push({ to: 'address', target: read.target });
+		else if (read.refused !== 'channel') ways.push({ to: 'address', target: null });
 	}
-	return ways;
+	const mail = await prisma.alertMail.findUnique({
+		where: { userId },
+		select: { address: true, failures: true }
+	});
+	const mailStopped = Boolean(mail?.address) && mail!.failures >= PUSH_MAX_FAILURES;
+	const server = alertMailServer();
+	if (mail?.address && !mailStopped && server)
+		ways.push({ to: 'mail', address: mail.address, server });
+	return { ways, stopped: addressStopped || mailStopped };
 }
+
+/** Null: there was nothing to call. */
+type Outcome = AlertPushOutcome | MailOutcome | null;
 
 /** One member's new alerts, in one message. What they have seen in the app is not repeated. */
 async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promise<void> {
 	const { userId, addressEncrypted, details } = row;
-	const ways = await waysOut(row);
+	const { ways, stopped } = await waysOut(row);
 	// An address that stopped still owes what it could not deliver; its test sends it.
-	if (ways.length === 0 && isStopped(row)) return;
+	if (ways.length === 0 && stopped) return;
 	const current = await alertsOf(userId, now);
 	// All of it closed by the operator: what comes up meanwhile is old by the time it opens again.
 	if (ways.length === 0) return void (await claim(row, current, now));
@@ -457,22 +548,34 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 		body: pushBody(fresh, details, locale),
 		url: details && app ? `${app}/alerts` : null
 	};
+	const mailed = {
+		subject: m.alert_mail_subject({ count: pushBody(fresh, false, locale) }, { locale }),
+		text: message.url ? `${message.body}\n\n${message.url}` : message.body
+	};
 	const outcomes = await Promise.all(
-		ways.map(async ({ deviceId, target }) => ({
-			deviceId,
-			outcome: target && target !== 'lost' ? await sendPush(target, message, send) : null
-		}))
+		ways.map(async (way): Promise<{ way: WayOut; outcome: Outcome; mayHaveArrived?: true }> => {
+			if (way.to === 'mail') {
+				const result = await sendAlertMail(way.server, way.address, mailed, 'alert', locale);
+				return { way, ...result };
+			}
+			const { target } = way;
+			return {
+				way,
+				outcome: target && target !== 'lost' ? await sendPush(target, message, send) : null
+			};
+		})
 	);
-	const devices = (which: (outcome: AlertPushOutcome | null) => boolean) =>
-		outcomes.flatMap(({ deviceId, outcome }) => (deviceId && which(outcome) ? [deviceId] : []));
+	const devices = (which: (outcome: Outcome) => boolean) =>
+		outcomes.flatMap(({ way, outcome }) => (way.to === 'device' && which(outcome) ? [way.id] : []));
 	const [took, gone, failed] = [
 		devices((outcome) => outcome === 'sent'),
 		devices((outcome) => outcome === 'gone'),
 		devices((outcome) => outcome !== 'sent' && outcome !== 'gone')
 	];
-	const address = outcomes.find(({ deviceId }) => deviceId === null);
+	const address = outcomes.find(({ way }) => way.to === 'address');
 	await retried(async (tx) => {
-		if (!outcomes.some(({ outcome }) => outcome === 'sent'))
+		// A mail that may have arrived is not sent again: the same one every hour is worse than none.
+		if (!outcomes.some(({ outcome, mayHaveArrived }) => outcome === 'sent' || mayHaveArrived))
 			await tx.alertSent.deleteMany({
 				// Only what this run recorded: a new address given meanwhile starts from its own records.
 				where: { userId, sentAt: now, alertKey: { in: fresh.map(({ key }) => key) } }
@@ -497,14 +600,24 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 				where: { userId, addressEncrypted },
 				data: { failures: address.outcome === 'sent' ? 0 : { increment: 1 } }
 			});
+		for (const { way, outcome } of outcomes)
+			if (way.to === 'mail')
+				await recordMailOutcome(tx, userId, way.address, outcome as MailOutcome);
 	});
 }
 
 /** Every member who asked, one after the other. One member's failure is not the next one's. */
 export async function pushAllNewAlerts({ fetchImpl, now }: RunOptions = {}): Promise<void> {
 	await pruneAlertDevices();
+	await pruneMailCodes();
 	const rows = await prisma.alertPush.findMany({
-		where: { OR: [{ addressEncrypted: { not: null } }, { user: { alertDevices: { some: {} } } }] },
+		where: {
+			OR: [
+				{ addressEncrypted: { not: null } },
+				{ user: { alertDevices: { some: {} } } },
+				{ user: { alertMail: { address: { not: null } } } }
+			]
+		},
 		select: { userId: true }
 	});
 	for (const { userId } of rows) {
