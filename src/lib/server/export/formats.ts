@@ -1,7 +1,7 @@
 import type { ExportFormat } from '$lib/domain/exportFormats';
 import type { DataExport } from '$lib/server/logging/events';
 import type { TransactionScope } from '$lib/server/transactions/scope';
-import type { ArchiveFile } from '$lib/server/zip/stream';
+import type { ArchiveFile } from '$lib/zip/stream';
 import { writeCsv } from './csv';
 import { writeOfx } from './ofx';
 import { writePdf } from './pdf';

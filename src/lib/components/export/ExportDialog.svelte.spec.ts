@@ -1,6 +1,7 @@
 import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { zipSync } from 'fflate';
 import '../../../routes/layout.css';
 import { overwriteGetLocale } from '$lib/paraglide/runtime';
 import type { ExportFormat } from '$lib/domain/exportFormats';
@@ -347,6 +348,112 @@ describe('with receipts', () => {
 		await screen.rerender({ open: false, onClose, source: choose });
 		await screen.rerender({ open: true, onClose, source: list() });
 		await expect.element(box()).not.toBeChecked();
+	});
+
+	describe('and their photos', () => {
+		const holding =
+			(photos: number, heic = 0) =>
+			() =>
+				Response.json({ count: 38, receipts: { count: 9, photos, heic, bytes: 5000 } });
+		const photoFormat = () => page.getByRole('combobox', { name: 'Format des photos' });
+		const pickPhotos = async (label: string) => {
+			await photoFormat().click();
+			await page.getByRole('option', { name: label }).click();
+		};
+		const forget = () => (document.cookie = 'bp-export-photos=; path=/; max-age=0');
+		beforeEach(forget);
+		afterEach(forget);
+
+		it('offers their format once the box is ticked, as stored unless chosen', async () => {
+			answerCount = holding(3);
+			const { onClose } = await show(list());
+			await expect.element(box()).toBeVisible();
+			expect(photoFormat().elements()).toEqual([]);
+			await box().click();
+			await expect.element(photoFormat()).toHaveTextContent('Original');
+			await submit().click();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			expect(exports()[0].searchParams.has('photos')).toBe(false);
+		});
+
+		it('offers nothing when no receipt is a photo it can turn', async () => {
+			answerCount = holding(0, 2);
+			await show(list());
+			await box().click();
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			expect(photoFormat().elements()).toEqual([]);
+		});
+
+		it('turns them, says which stay, and opens again on that format', async () => {
+			answerCount = holding(1, 1);
+			const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 40 });
+			canvas.getContext('2d')!.fillRect(0, 0, 40, 40);
+			const webp = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), 'image/webp'));
+			const zip = zipSync({ 'J/a.webp': new Uint8Array(await webp.arrayBuffer()) });
+			answerFile = () => new Response(zip, { headers: { 'content-disposition': 'attachment; filename="a.zip"' } }); // prettier-ignore
+			const { onClose, screen } = await show(list());
+			await box().click();
+			expect(page.getByText('Les photos HEIC restent').elements()).toEqual([]);
+			await pickPhotos('JPEG');
+			await expect.element(page.getByText('Les photos HEIC restent en HEIC.')).toBeVisible();
+			await submit().click();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			expect(exports()[0].search).toMatch(/&receipts=1&photos=jpeg$/);
+			expect(await saved[0].text).toContain('J/a.jpg');
+			await screen.unmount();
+
+			await show(list());
+			await box().click();
+			await expect.element(photoFormat()).toHaveTextContent('JPEG');
+		});
+
+		it('sends the format it remembers, even pressed before the browser has said what it encodes', async () => {
+			document.cookie = 'bp-export-photos=jpeg; path=/';
+			answerCount = holding(1);
+			answerFile = () => new Response(zipSync({ 'J/a.pdf': new Uint8Array(9) }));
+			let release = () => {};
+			const held = new Promise<void>((done) => (release = done));
+			const real = window.createImageBitmap;
+			vi.spyOn(window, 'createImageBitmap').mockImplementation(async (...asked: unknown[]) => {
+				await held;
+				return real(...(asked as [Blob]));
+			});
+			const { onClose } = await show(list());
+			await box().click();
+			await submit().click();
+			expect(exports()).toEqual([]);
+			release();
+			await expect.poll(() => onClose.mock.calls.length).toBe(1);
+			expect(exports()[0].searchParams.get('photos')).toBe('jpeg');
+		});
+
+		it('stays open and says what to choose when one cannot be turned', async () => {
+			answerCount = holding(1);
+			answerFile = () => new Response(zipSync({ 'J/a.webp': new Uint8Array(9) }));
+			const { onClose } = await show(list());
+			await box().click();
+			await pickPhotos('JPEG');
+			await submit().click();
+			await expect
+				.element(page.getByRole('alert'))
+				.toHaveTextContent('Une photo ne peut pas être convertie. Choisir le format « Original ».');
+			expect([onClose.mock.calls.length, saved.length]).toEqual([0, 0]);
+			await pickPhotos('Original');
+			await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+		});
+
+		it('still sends the format while another choice is being counted', async () => {
+			answerCount = (url) =>
+				url.searchParams.has('account') ? new Promise<Response>(() => {}) : holding(2)();
+			await show(choose);
+			await box().click();
+			await pickPhotos('WebP');
+			await page.getByRole('combobox', { name: 'Compte' }).click();
+			await page.getByRole('option', { name: 'Livret A' }).click();
+			await expect.element(photoFormat()).toHaveTextContent('WebP');
+			await submit().click();
+			await expect.poll(() => exports().at(-1)?.searchParams.get('photos')).toBe('webp');
+		});
 	});
 
 	it('says that the receipts are too heavy before the export is asked for', async () => {

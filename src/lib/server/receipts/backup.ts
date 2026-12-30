@@ -1,7 +1,7 @@
 import { RECEIPT_FORMATS, receiptFileName } from '$lib/domain/receipts/file';
 import { RECEIPTS_FOLDER } from '$lib/domain/receipts/archive';
 import type { TransactionClient } from '$lib/server/auth';
-import type { ArchiveFile } from '$lib/server/zip/stream';
+import type { ArchiveFile } from '$lib/zip/stream';
 import type { BackupExport } from '$lib/server/backup/schema';
 import { prisma } from '$lib/server/db';
 import { lockMember, queueFileIds } from './removals';

@@ -65,6 +65,7 @@
 				? 'min-w-[var(--bits-select-anchor-width)] whitespace-nowrap'
 				: 'w-[var(--bits-select-anchor-width)]'} rounded-xl border border-zinc-200 bg-white shadow-sm"
 			sideOffset={4}
+			collisionPadding={8}
 		>
 			<Select.Viewport class="p-1">
 				{#each options as option (option.value)}

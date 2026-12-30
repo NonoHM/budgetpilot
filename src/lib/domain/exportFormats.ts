@@ -1,4 +1,4 @@
-import { browserCookie } from './browserCookie';
+import { browserCookie, readBrowserCookie } from './browserCookie';
 
 /**
  * The formats a member can export transactions in, in the order the dialog lists them. The first is
@@ -38,9 +38,6 @@ export function exportFormatCookie(format: ExportFormat, secure: boolean): strin
 
 /** `cookies` is `document.cookie`. A format no longer offered is as good as none. */
 export function lastExportFormat<F extends string>(cookies: string, offered: readonly F[]): F {
-	const kept = cookies
-		.split('; ')
-		.find((cookie) => cookie.startsWith(`${EXPORT_FORMAT_COOKIE}=`))
-		?.slice(EXPORT_FORMAT_COOKIE.length + 1);
+	const kept = readBrowserCookie(cookies, EXPORT_FORMAT_COOKIE);
 	return offered.find((format) => format === kept) ?? offered[0];
 }
