@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CheckboxField from '$lib/components/ui/CheckboxField.svelte';
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
@@ -7,6 +8,8 @@
 		accessLevelsOf,
 		API_SCOPES,
 		API_SUBJECT_FAMILIES,
+		canDelete,
+		FORCE_DELETION,
 		withAccessLevel,
 		type AccessLevel,
 		type ApiFamily,
@@ -16,7 +19,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import {
 		FAMILY_LABEL,
-		LEVEL_LABEL,
+		levelLabel,
 		permissionLines,
 		SUBJECT_INFO,
 		SUBJECT_LABEL
@@ -101,7 +104,7 @@
 										: 'font-medium text-zinc-900'}"
 									options={levels(subject).map((each) => ({
 										value: each,
-										label: LEVEL_LABEL[each]()
+										label: levelLabel(subject, each)
 									}))}
 									value={level}
 									onValueChange={(next) => {
@@ -117,4 +120,23 @@
 			</div>
 		{/each}
 	</div>
+	<!-- Means nothing without something to delete, so it shows and goes with it (#1804). -->
+	{#if canDelete(scopes)}
+		<div class="flex min-h-11 items-center">
+			<CheckboxField
+				name="force"
+				label={m.api_force()}
+				bind:checked={
+					() => scopes.includes(FORCE_DELETION),
+					(force) => {
+						scopes = force
+							? [...scopes, FORCE_DELETION]
+							: scopes.filter((scope) => scope !== FORCE_DELETION);
+						onchange?.();
+					}
+				}
+			/>
+			<InfoTip text={m.api_force_info()} />
+		</div>
+	{/if}
 </fieldset>

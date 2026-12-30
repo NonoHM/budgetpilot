@@ -42,6 +42,8 @@ const NOT_EXPORTED: Record<string, string> = {
 	PersonalAccessToken: 'a credential; a member creates a new one after a restore',
 	// #1731: keys of requests already answered here; a restored row is not one a script is adding.
 	ApiCreation: 'which API request added a row; on another server, one sent again adds it twice',
+	// #1804: a restore must not delete anything days later, so it carries none and drops those here.
+	ApiDeletion: 'what a token asked to delete on this server, by the ids of this server',
 	// #1458: losing one only shows an alert as new again; the alerts themselves are never stored.
 	AlertRead: 'which alerts were seen; lost, an alert is only shown as new again',
 	AlertSent: 'which alerts were sent outside the app; a restore records the restored ones anew',

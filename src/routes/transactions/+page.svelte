@@ -58,6 +58,7 @@
 	} from '$lib/domain/transactionFocus';
 	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
+	import Pager from '$lib/components/ui/Pager.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
@@ -4043,32 +4044,9 @@
 			{/if}
 		</div>
 
-		<!-- The one pager, four mounts (#1295). Chevrons, as every comparable pager draws them; the
-		     word stays as each control's accessible name (owner 2026-12-05). -->
+		<!-- The one pager, four mounts (#1295). -->
 		{#snippet pageControls()}
-			<Button
-				variant="ghost"
-				size="sm"
-				class="h-11 w-11"
-				href={buildPageHref(data.pagination.page - 1)}
-				disabled={!data.pagination.hasPrevious}
-			>
-				<Icon name="chevron-left" class="h-5 w-5" />
-				<span class="sr-only">{m.transactions_previous()}</span>
-			</Button>
-			<span class="text-sm text-zinc-500 tabular-nums">
-				{data.pagination.page} / {data.pagination.totalPages}
-			</span>
-			<Button
-				variant="ghost"
-				size="sm"
-				class="h-11 w-11"
-				href={buildPageHref(data.pagination.page + 1)}
-				disabled={!data.pagination.hasNext}
-			>
-				<Icon name="chevron-right" class="h-5 w-5" />
-				<span class="sr-only">{m.transactions_next()}</span>
-			</Button>
+			<Pager paging={data.pagination} hrefOf={buildPageHref} />
 		{/snippet}
 
 		{#snippet mobilePager()}

@@ -80,6 +80,9 @@ const WRITER_SITES: Record<string, number> = {
 	// deleteBankConnection, and the expired authorization requests.
 	'src/lib/server/banking/sync/service.ts': 2,
 	'src/lib/server/budget/dashboard.ts': 1,
+	// deleteCategoryWithin: nature mapping, budget, category.
+	'src/lib/server/categories/service.ts': 3,
+	'src/lib/server/categorization/deleteRule.ts': 1,
 	// The overrule in rememberAnsweredAccount, and forgetRememberedAccount.
 	'src/lib/server/import/accountMemory.ts': 2,
 	// The batch's transactions, then the batch.
@@ -97,6 +100,7 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/tags/bulk.ts': 1,
 	// deleteTag, pruneOrphanTags, and the unlinking of setTransactionTags and replaceTagsWithin.
 	'src/lib/server/tags/service.ts': 4,
+	'src/lib/server/transactions/delete.ts': 1,
 	// The nature taken off a category, from the page and by the API.
 	'src/lib/server/transactions/nature.ts': 2,
 	// replaceSplits and clearSplits.
@@ -105,26 +109,21 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/upcoming-bills/service.ts': 2,
 	// deleteUser: sessions, transactions, user.
 	'src/routes/admin/+page.server.ts': 3,
-	// deleteCategory: nature mapping, budget, category.
-	'src/routes/categories/+page.server.ts': 3,
-	'src/routes/rules/+page.server.ts': 1,
 	// deleteAccount: sessions, transactions, user.
-	'src/routes/settings/+page.server.ts': 3,
-	'src/routes/transactions/+page.server.ts': 1
+	'src/routes/settings/+page.server.ts': 3
 };
 
 type Door = [door: string, operation: string];
 
 const SETTINGS = 'src/routes/settings/+page.server.ts';
 const CATEGORIES = 'src/routes/categories/+page.server.ts';
+/** What the API deletes (#1804), at once or when the day has come: one entry per kind, each with its log. */
+const API = 'src/lib/server/api/deletable.ts';
 
 /** The routes that delete through Prisma themselves, and the operation each logs. */
 const ROUTE_DOORS: Door[] = [
 	[SETTINGS, 'delete_account'],
-	['src/routes/admin/+page.server.ts', 'delete_user'],
-	['src/routes/transactions/+page.server.ts', 'delete_transaction'],
-	[CATEGORIES, 'delete_category'],
-	['src/routes/rules/+page.server.ts', 'delete_rule']
+	['src/routes/admin/+page.server.ts', 'delete_user']
 ];
 
 /**
@@ -146,9 +145,36 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		]
 	},
 	{
+		module: 'src/lib/server/transactions/delete.ts',
+		name: 'deleteTransactionWithin',
+		doors: [
+			['src/routes/transactions/+page.server.ts', 'delete_transaction'],
+			[API, 'delete_transaction']
+		]
+	},
+	{
+		module: 'src/lib/server/categories/service.ts',
+		name: 'deleteCategoryWithin',
+		doors: [
+			[CATEGORIES, 'delete_category'],
+			[API, 'delete_category']
+		]
+	},
+	{
+		module: 'src/lib/server/categorization/deleteRule.ts',
+		name: 'deleteRuleWithin',
+		doors: [
+			['src/routes/rules/+page.server.ts', 'delete_rule'],
+			[API, 'delete_rule']
+		]
+	},
+	{
 		module: 'src/lib/server/tags/service.ts',
 		name: 'deleteTag',
-		doors: [[SETTINGS, 'delete_tag']]
+		doors: [
+			[SETTINGS, 'delete_tag'],
+			[API, 'delete_tag']
+		]
 	},
 	{
 		module: 'src/lib/server/tags/service.ts',
@@ -162,12 +188,21 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		doors: [
 			['src/lib/server/api/writers.ts', 'prune_tags'],
 			['src/lib/server/api/ruleWriters.ts', 'prune_tags']
+		],
+		// Its two callers log what it returns: `prune_tags`, checked on both below.
+		importers: [
+			'src/lib/server/api/writers.ts',
+			'src/lib/server/api/ruleWriters.ts',
+			'src/lib/server/categorization/deleteRule.ts'
 		]
 	},
 	{
 		module: 'src/lib/server/budget/dashboard.ts',
 		name: 'deleteBudget',
-		doors: [['src/routes/budgets/+page.server.ts', 'delete_budget']]
+		doors: [
+			['src/routes/budgets/+page.server.ts', 'delete_budget'],
+			[API, 'delete_budget']
+		]
 	},
 	{
 		module: 'src/lib/server/import/mapping/store.ts',
@@ -206,14 +241,25 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		doors: [['src/routes/net-worth/+page.server.ts', 'delete_net_worth_account']]
 	},
 	{
+		module: 'src/lib/server/net-worth/service.ts',
+		name: 'deleteNetWorthAccountWithin',
+		doors: [[API, 'delete_net_worth_account']]
+	},
+	{
 		module: 'src/lib/server/savings-goals/service.ts',
 		name: 'deleteSavingsGoal',
-		doors: [['src/routes/net-worth/+page.server.ts', 'delete_savings_goal']]
+		doors: [
+			['src/routes/net-worth/+page.server.ts', 'delete_savings_goal'],
+			[API, 'delete_savings_goal']
+		]
 	},
 	{
 		module: 'src/lib/server/scheduled/service.ts',
 		name: 'deleteScheduledTransaction',
-		doors: [['src/routes/upcoming-bills/+page.server.ts', 'delete_scheduled_transaction']]
+		doors: [
+			['src/routes/upcoming-bills/+page.server.ts', 'delete_scheduled_transaction'],
+			[API, 'delete_scheduled_transaction']
+		]
 	},
 	{
 		module: 'src/lib/server/receipts/service.ts',
@@ -221,6 +267,20 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		doors: [
 			['src/routes/transactions/+page.server.ts', 'delete_receipt'],
 			['src/routes/receipts/+page.server.ts', 'delete_receipt']
+		]
+	},
+	{
+		module: 'src/lib/server/receipts/service.ts',
+		name: 'deleteReceiptWithin',
+		doors: [[API, 'delete_receipt']]
+	},
+	// Deleted within `deleteRuleWithin`, which says how many: each caller logs them.
+	{
+		module: 'src/lib/server/categorization/deleteRule.ts',
+		name: 'deleteRuleWithin',
+		doors: [
+			['src/routes/rules/+page.server.ts', 'prune_tags'],
+			[API, 'prune_tags']
 		]
 	},
 	// Rev 3b: the helpers that log themselves, each the only place that knows it deleted.
@@ -361,16 +421,17 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 		);
 	});
 
-	// The operation literal is matched inside a `logSensitiveDelete(` call, so a file with several
+	// The operation literal is matched inside a `logSensitiveDelete(` or `logApiDelete(` call, so a file with several
 	// doors needs every call. The first two figures calibrate: every door was read, and
 	// `delete_transaction` is the one operation with two of them.
-	it('each door calls logSensitiveDelete with its own operation', () => {
-		const call = (operation: string) => new RegExp(`logSensitiveDelete\\([^;]*'${operation}'`, 's');
+	it('each door logs sensitive_delete with its own operation', () => {
+		const call = (operation: string) =>
+			new RegExp(`log(?:SensitiveDelete|ApiDelete)\\([^;]*'${operation}'`, 's');
 		expect([
 			doors.length,
 			new Set(doors.map(([, operation]) => operation)).size,
 			doors.filter(([path, operation]) => !call(operation).test(code(path))).map(String)
-		]).toEqual([28, 22, []]);
+		]).toEqual([39, 22, []]);
 	});
 
 	// #187: a member's deletion of some transactions asks before it takes rows a checked statement
@@ -394,23 +455,35 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 				'restore',
 				// `adjustGap` removes the adjustment only when that closes the difference it names.
 				'delete_transaction',
+				// The API refuses every row a statement covers, whatever is sent (`lockedBy`, api.db-smoke.ts).
+				'delete_transaction',
 				// These delete no transaction.
 				'delete_receipt',
 				'delete_bank_connection',
 				'delete_budget',
+				'delete_budget',
+				'delete_category',
 				'delete_category',
 				'delete_column_mapping',
 				'delete_nature_mapping',
 				'delete_nature_mapping',
 				'delete_net_worth_account',
+				'delete_net_worth_account',
+				'delete_receipt',
+				'delete_rule',
 				'delete_rule',
 				'delete_savings_goal',
+				'delete_savings_goal',
 				'delete_scheduled_transaction',
+				'delete_scheduled_transaction',
+				'delete_tag',
 				'delete_tag',
 				'forget_remembered_account',
 				'overrule_remembered_account',
 				'prune_bill_actions',
 				'prune_bill_actions',
+				'prune_tags',
+				'prune_tags',
 				'prune_tags',
 				'prune_tags',
 				'prune_tags',
