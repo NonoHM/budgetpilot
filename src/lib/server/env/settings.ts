@@ -413,6 +413,18 @@ export const SETTINGS = {
 			'What members can do through the API with access tokens: read and change their own account, or read it alone with read_only. off closes it, tokens already created included.',
 		page: 'configuration.md#the-api'
 	},
+	BP_API_ASSISTANT: {
+		kind: 'choice',
+		tier: 'advanced',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['on', 'read_only', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			"What an AI assistant can do through BudgetPilot's MCP server: what its token and BP_API allow, read alone with read_only, or nothing with off. Another program with the same token is not affected.",
+		page: 'configuration.md#the-api'
+	},
 	BP_API_TOKEN_MIN_DAYS: {
 		kind: 'integer',
 		tier: 'advanced',

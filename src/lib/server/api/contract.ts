@@ -512,7 +512,9 @@ export const API_ROUTES = {
 					scopes: z.array(z.string()).describe('What it was created with. New names can come.'),
 					changes: z
 						.boolean()
-						.describe('False while the server only lets the API read, whatever `scopes` holds.')
+						.describe(
+							'False while the server lets the caller only read, whatever `scopes` holds. An AI assistant has a setting of its own.'
+						)
 				})
 			})
 		}

@@ -33,6 +33,7 @@ const DEFAULTS: Record<string, string> = {
 	BP_ALERT_APPRISE: 'on',
 	BP_REQUIRE_TWO_FACTOR: 'off',
 	BP_API: 'on',
+	BP_API_ASSISTANT: 'on',
 	BP_API_TOKEN_MAX_DAYS: '365',
 	BP_API_TOKEN_MIN_DAYS: '1',
 	BP_API_TOKENS_PER_MEMBER: '20',
@@ -484,6 +485,19 @@ it('says nothing of the changes by token while the API only reads', async () => 
 	expect(list(m.admin_settings_api_writes()).elements()).toEqual([]);
 	expect(list(m.admin_settings_api_deletions()).elements()).toEqual([]);
 	expect(list(m.admin_settings_api_delay()).elements()).toEqual([]);
+});
+
+it('sets what AI assistants may do, right under the access by token (#1636)', async () => {
+	await show({ category: 'api' });
+	await list(m.admin_settings_assistant()).click();
+	const options = page.getByRole('option');
+	expect(options.elements().map((each) => each.textContent?.trim())).toEqual([
+		expect.stringContaining(m.admin_settings_enabled()),
+		m.admin_settings_api_read_only(),
+		m.admin_settings_disabled()
+	]);
+	await options.nth(1).click();
+	await expect.element(dialog()).toBeVisible();
 });
 
 it('keeps its first line alone while the API is closed', async () => {

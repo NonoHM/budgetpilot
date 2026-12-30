@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { ASSISTANT_CLIENT } from '$lib/domain/accessTokens';
+import { APP_VERSION } from '$lib/server/appVersion';
 import type { ApiMethod } from '$lib/server/api/contract';
 import type { Settings } from './settings';
 
@@ -47,6 +49,12 @@ const rightsAnswer = z.object({
 });
 const problemAnswer = z.object({ detail: z.string() });
 
+export interface Answered {
+	value: unknown;
+	/** An addition made while the outcome of the same one was not known: it can be that one. */
+	repeated: boolean;
+}
+
 /** The answer never came, so whether the request was carried out is not known. */
 interface Lost {
 	/** What stopped it, such as `ENOTFOUND` or a certificate, in brackets. Empty when not known. */
@@ -75,6 +83,12 @@ function codeOf(caught: unknown): string {
 export function createApi({ origin, token }: Settings, fetch: typeof globalThis.fetch) {
 	const NOT_BUDGETPILOT = `${origin} did not answer as BudgetPilot. Check the address.`;
 
+	/**
+	 * The key of each addition, from before it leaves until its outcome is known: asked again
+	 * meanwhile, it is still added once.
+	 */
+	const inDoubt = new Map<string, string>();
+
 	async function send(
 		{ method, path, query = {}, body }: ApiCall,
 		key: string
@@ -90,6 +104,7 @@ export function createApi({ origin, token }: Settings, fetch: typeof globalThis.
 				headers: {
 					accept: 'application/json',
 					authorization: `Bearer ${token}`,
+					'user-agent': `${ASSISTANT_CLIENT}/${APP_VERSION}`,
 					// A DELETE too: without it SvelteKit takes it for a form and refuses it before the API.
 					...(changes && { 'content-type': 'application/json' }),
 					...(method === 'POST' && { 'idempotency-key': key })
@@ -108,12 +123,19 @@ export function createApi({ origin, token }: Settings, fetch: typeof globalThis.
 		}
 	}
 
-	async function call(request: ApiCall): Promise<unknown> {
-		const key = randomUUID();
+	/** With `signal`, the call its asker can cancel: nobody then reads the answer. */
+	async function call(request: ApiCall, signal?: AbortSignal): Promise<Answered> {
 		const reads = request.method === 'GET';
+		const asked = JSON.stringify([request.path, request.body]);
+		const doubted = request.adds ? inDoubt.get(asked) : undefined;
+		const key = doubted ?? randomUUID();
+		const settle = () => {
+			if (!signal?.aborted) inDoubt.delete(asked);
+		};
+		if (request.adds) inDoubt.set(asked, key);
 		let answer = await send(request, key);
 		// Whatever the second try meets, such as a limit, it does not tell what the first one did.
-		let mayBeMade = '';
+		let mayBeMade = doubted ? ` ${MAY_BE_MADE}` : '';
 		if ('lost' in answer && request.adds) {
 			answer = await send(request, key);
 			mayBeMade = ` ${MAY_BE_MADE}`;
@@ -146,6 +168,8 @@ export function createApi({ origin, token }: Settings, fetch: typeof globalThis.
 		} catch {
 			throw new ApiFailure(reads ? NOT_BUDGETPILOT : `${NOT_BUDGETPILOT} ${MAY_BE_MADE}`);
 		}
+		// Its 409 is about what the key added before, or about something already there.
+		if (status === 201 || status === 409 || (status >= 400 && !mayBeMade)) settle();
 		if (status >= 400) {
 			throw new ApiFailure(
 				`BudgetPilot refused (${status}).${mayBeMade}`,
@@ -153,13 +177,13 @@ export function createApi({ origin, token }: Settings, fetch: typeof globalThis.
 				status
 			);
 		}
-		return value;
+		return { value, repeated: doubted !== undefined };
 	}
 
 	async function rights(): Promise<Rights> {
 		let answer: unknown;
 		try {
-			answer = await call({ method: 'GET', path: '/api/v1/token' });
+			({ value: answer } = await call({ method: 'GET', path: '/api/v1/token' }));
 		} catch (caught) {
 			if (!(caught instanceof ApiFailure) || !caught.detail) throw caught;
 			// The API answers 404 when it is turned off, and before 1.7, which had no such route.

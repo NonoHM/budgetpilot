@@ -24,7 +24,7 @@ interface Seen {
 	headers: Headers;
 	body: unknown;
 }
-type Answer = Response | Error;
+type Answer = Response | Error | Promise<Response>;
 const json = (value: unknown, status = 200) => Response.json(value, { status });
 
 const open: { close(): Promise<void> }[] = [];
@@ -233,6 +233,8 @@ describe('a call', () => {
 			expect(url.origin).toBe(ORIGIN);
 			expect(url.href).not.toContain(TOKEN);
 			expect(headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+			// By it, the instance holds assistants to their own setting.
+			expect(headers.get('user-agent')).toMatch(/^budgetpilot-mcp\/\d/);
 			// Without it, SvelteKit answers a DELETE itself, before the API.
 			if (method !== 'GET') expect(headers.get('content-type')).toBe('application/json');
 		}
@@ -358,6 +360,127 @@ describe('a call that fails', () => {
 		expect(keys).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/), keys[0]]);
 		await call('add_transaction', row);
 		expect(seen[2].headers.get('idempotency-key')).not.toBe(keys[0]);
+	});
+
+	it('adds once when the assistant asks again after two lost answers', async () => {
+		const refused = json({ detail: 'Too many requests.' }, 429);
+		const added = () => json({ data: { id: ID } }, 201);
+		const { call, seen } = await connect(API_SCOPES, {
+			answers: [down(), down(), refused, added(), added(), added()]
+		});
+		const other = { ...row, amount: '-5.00' };
+		for (const fails of [true, true, false, false])
+			expect((await call('add_transaction', row)).failed).toBe(fails);
+		await call('add_transaction', other);
+		const keys = seen.map(({ headers }) => headers.get('idempotency-key'));
+		// The doubt is over at the fourth: the same expense after it is another one.
+		expect(keys.slice(0, 4)).toEqual(Array(4).fill(keys[0]));
+		expect(new Set(keys.slice(3)).size).toBe(3);
+	});
+
+	it('says that an addition made after a doubt may be the earlier one, and only then', async () => {
+		const added = () => json({ data: { id: ID } }, 201);
+		const { call } = await connect(API_SCOPES, {
+			answers: [added(), down(), down(), added(), added()]
+		});
+		const texts: string[] = [];
+		for (let i = 0; i < 4; i++) texts.push((await call('add_transaction', row)).text);
+		expect(texts.map((each) => each.includes('may be the one sent before'))).toEqual([
+			false,
+			false,
+			true,
+			false
+		]);
+	});
+
+	it('takes a new key once the API says that what it added was deleted', async () => {
+		const { call, seen } = await connect(API_SCOPES, {
+			answers: [down(), down(), json({ detail: 'It was deleted.' }, 409), json({}, 201)]
+		});
+		for (let i = 0; i < 3; i++) await call('add_transaction', row);
+		const keys = seen.map(({ headers }) => headers.get('idempotency-key'));
+		expect(keys.slice(0, 3)).toEqual(Array(3).fill(keys[0]));
+		expect(keys[3]).not.toBe(keys[0]);
+	});
+
+	it.each([
+		['is not from BudgetPilot', () => new Response('<html>', { status: 200 })],
+		['is not from BudgetPilot, though 201', () => new Response('<html>', { status: 201 })],
+		['is too long', () => new Response('x'.repeat(400_001), { status: 201 })]
+	])('adds once when the answer %s and the assistant asks again', async (_, odd) => {
+		const { call, seen } = await connect(API_SCOPES, { answers: [odd(), json({}, 201)] });
+		expect((await call('add_transaction', row)).failed).toBe(true);
+		await call('add_transaction', row);
+		const keys = seen.map(({ headers }) => headers.get('idempotency-key'));
+		expect(keys).toEqual([keys[0], keys[0]]);
+	});
+
+	it('takes a new key after a plain refusal, which added nothing', async () => {
+		const { call, seen } = await connect(API_SCOPES, {
+			answers: [json({ detail: 'category: unknown.' }, 400), json({}, 201)]
+		});
+		expect((await call('add_transaction', row)).text).not.toContain('may have been made');
+		expect((await call('add_transaction', row)).text).not.toContain('may be the one sent before');
+		expect(seen[1].headers.get('idempotency-key')).not.toBe(seen[0].headers.get('idempotency-key'));
+	});
+
+	it('adds once when the assistant asks again before the first answer, or after cancelling', async () => {
+		const sent: string[] = [];
+		const waiting: (() => void)[] = [];
+		const api = createApi({ origin: ORIGIN, token: TOKEN }, async (_, init) => {
+			sent.push(new Headers(init?.headers).get('idempotency-key')!);
+			await new Promise<void>((resolve) => waiting.push(resolve));
+			return json({ data: { id: ID } }, 201);
+		});
+		const cancelled = new AbortController();
+		const add = (signal?: AbortSignal) =>
+			api.call(
+				{ method: 'POST', path: '/api/v1/tags', body: { name: 'Trip' }, adds: true },
+				signal
+			);
+		const first = add(cancelled.signal);
+		const second = add();
+		expect(sent).toEqual([sent[0], sent[0]]);
+
+		// Nobody reads the answer of a cancelled call, so it settles nothing.
+		cancelled.abort();
+		waiting[0]();
+		await first;
+		const third = add();
+		expect(sent[2]).toBe(sent[0]);
+
+		waiting[1]();
+		waiting[2]();
+		expect([(await second).repeated, (await third).repeated]).toEqual([true, true]);
+		const fourth = add();
+		expect(sent[3]).not.toBe(sent[0]);
+		waiting[3]();
+		expect((await fourth).repeated).toBe(false);
+	});
+
+	it('hears from the app that the member cancelled', async () => {
+		const { promise, resolve } = Promise.withResolvers<Response>();
+		const { client, call, seen } = await connect(API_SCOPES, { answers: [promise, json({}, 201)] });
+		const cancel = new AbortController();
+		const cancelled = client.callTool(
+			{ name: 'add_transaction', arguments: row },
+			{ signal: cancel.signal }
+		);
+		await vi.waitFor(() => expect(seen).toHaveLength(1));
+		cancel.abort();
+		await expect(cancelled).rejects.toThrow();
+		resolve(json({}, 201));
+		await call('add_transaction', row);
+		expect(seen).toHaveLength(2);
+		expect(new Set(seen.map(({ headers }) => headers.get('idempotency-key'))).size).toBe(1);
+	});
+
+	it('keeps the doubt of one addition apart from another', async () => {
+		const { call, seen } = await connect(API_SCOPES, { answers: [down(), down()] });
+		await call('add_transaction', row);
+		await call('add_transaction', { ...row, amount: '-5.00' });
+		const [first, , other] = seen.map(({ headers }) => headers.get('idempotency-key'));
+		expect(other).not.toBe(first);
 	});
 
 	it('says an addition may have been made once both answers are lost', async () => {

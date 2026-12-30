@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestHandler } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
-import { API_SCOPES, type ApiScope } from '$lib/domain/accessTokens';
+import { API_SCOPES, ASSISTANT_CLIENT, type ApiScope } from '$lib/domain/accessTokens';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { ROWS_PER_PAGE } from '$lib/domain/paging';
 import { createAccessToken, revokeAccessToken } from '$lib/server/auth/accessTokens';
@@ -387,6 +387,9 @@ interface Sent {
 	/** Runs once the gate has let the request in, before its handler. */
 	meanwhile?: () => Promise<unknown>;
 }
+
+/** How the MCP server names itself (#1636), at any version. */
+const ASSISTANT = { 'user-agent': `${ASSISTANT_CLIENT}/1.7.0` };
 
 /** One request through the gate, then the route's handler, as the server runs them. */
 async function send({
@@ -796,6 +799,18 @@ describe('what a token can do (#1636)', () => {
 		vi.stubEnv('BP_API', 'read_only');
 		try {
 			expect((await ask(a.token)).body.data.changes).toBe(false);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it('says to an assistant what it may change, and to a script what the API takes', async () => {
+		vi.stubEnv('BP_API_ASSISTANT', 'read_only');
+		try {
+			const headers = { ...bearer(a.token), ...ASSISTANT };
+			const answer = await send({ path: PATH, routeId: PATH, headers });
+			expect(answer.body.data.changes).toBe(false);
+			expect((await ask(a.token)).body.data.changes).toBe(true);
 		} finally {
 			vi.unstubAllEnvs();
 		}
@@ -4992,6 +5007,71 @@ describe('the gate', () => {
 			vi.unstubAllEnvs();
 		}
 		expect((await get(a, '/api/v1/accounts')).status).toBe(200);
+	});
+
+	it('holds an assistant to its own setting, and a script to none of it (#1636)', async () => {
+		const path = '/api/v1/tags';
+		const ask = (method: string, headers: Record<string, string>) =>
+			send({
+				path,
+				routeId: path,
+				method,
+				headers: {
+					...bearer(a.token),
+					'content-type': 'application/json',
+					'idempotency-key': randomUUID(),
+					...headers
+				},
+				body: method === 'GET' ? undefined : JSON.stringify({ name: `Tag ${randomUUID()}` })
+			});
+		const answers = async (setting: string, headers: Record<string, string>) => {
+			vi.stubEnv('BP_API_ASSISTANT', setting);
+			const [read, change] = [await ask('GET', headers), await ask('POST', headers)];
+			return [read.status, read.body.detail, change.status, change.body.detail];
+		};
+		try {
+			const off = 'AI assistants are turned off on this server.';
+			const readOnly = 'This server only lets AI assistants read: changes are turned off.';
+			expect(await answers('on', ASSISTANT)).toEqual([200, undefined, 201, undefined]);
+			expect(await answers('read_only', ASSISTANT)).toEqual([200, undefined, 403, readOnly]);
+			expect(await answers('off', ASSISTANT)).toEqual([403, off, 403, off]);
+			for (const setting of ['read_only', 'off']) {
+				for (const name of [undefined, 'curl/8.0', `x ${ASSISTANT_CLIENT}/1`]) {
+					const headers: Record<string, string> = name ? { 'user-agent': name } : {};
+					expect([name, ...(await answers(setting, headers))]).toEqual([
+						name,
+						200,
+						undefined,
+						201,
+						undefined
+					]);
+				}
+			}
+			// Before anything else is looked at: the route, its methods, the file it gives.
+			vi.stubEnv('BP_API_ASSISTANT', 'off');
+			const headers = { ...bearer(a.token), ...ASSISTANT };
+			for (const [route, method] of [
+				[null, 'GET'],
+				['/api/v1/tags', 'HEAD'],
+				['/api/v1/tags', 'PUT'],
+				['/api/v1/receipts/[id]', 'GET'],
+				['/api/v1/token', 'GET']
+			] as const) {
+				const { status } = await send({ path: '/api/v1/tags', routeId: route, method, headers });
+				expect([route, method, status]).toEqual([route, method, 403]);
+			}
+			// Every change of the API, by its method: a route added later is held too.
+			vi.stubEnv('BP_API_ASSISTANT', 'read_only');
+			for (const route of ALL_ROUTES) {
+				for (const method of API_METHODS) {
+					if (method === 'GET' || !operationOf(route, method)) continue;
+					const { status, body } = await send({ path: route, routeId: route, method, headers });
+					expect([method, route, status, body.detail]).toEqual([method, route, 403, readOnly]);
+				}
+			}
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	it('answers every read and refuses every change while the instance is read-only (#1738)', async () => {
