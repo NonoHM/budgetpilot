@@ -120,6 +120,41 @@ describe('TransactionReceipts.svelte', () => {
 		expect((sent[0].fields.receipt as File).name).toBe('b.png');
 	});
 
+	it('sends a heavy photo lighter, over the limit or not, and as taken once the setting says so', async () => {
+		const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 1200 });
+		const ink = canvas.getContext('2d')!;
+		const grain = ink.createImageData(1200, 1200);
+		let seed = 7;
+		for (let at = 0; at < grain.data.length; at += 4) {
+			seed = (seed * 16807) % 2147483647;
+			grain.data.fill(200 + (seed % 40), at, at + 3);
+			grain.data[at + 3] = 255;
+		}
+		ink.putImageData(grain, 0, 0);
+		const png = await new Promise<Blob>((done) =>
+			canvas.toBlob((blob) => done(blob!), 'image/png')
+		);
+		const photo = new File([png], 'ticket.png', { type: 'image/png' });
+		const screen = await render(TransactionReceipts, { ...props(), maxBytes: photo.size - 1 });
+
+		choose([photo]);
+		await vi.waitFor(() => expect(sent.length).toBe(1), 5000);
+		const [{ fields }] = sent;
+		expect((fields.receipt as File).name).toBe('ticket.png');
+		expect((fields.receipt as File).size).toBeLessThan(photo.size * 0.8);
+
+		document.cookie = 'bp-receipt-photos=as-taken; path=/';
+		try {
+			await screen.rerender({ ...props(), maxBytes: photo.size });
+			choose([photo]);
+			await vi.waitFor(() => expect(sent.length).toBe(2), 5000);
+			expect((sent[1].fields.receipt as File).size).toBe(photo.size);
+			await vi.waitFor(() => expect(invalidateAll).toHaveBeenCalledTimes(2));
+		} finally {
+			document.cookie = 'bp-receipt-photos=; path=/; max-age=0';
+		}
+	});
+
 	it('shows what the server answered, and a sentence of its own when nothing answered', async () => {
 		serve(() => refusal('Refusé.'));
 		await render(TransactionReceipts, props());
@@ -191,6 +226,17 @@ describe('TransactionReceipts.svelte', () => {
 			.element(page.getByRole('alert'))
 			.toHaveTextContent(line('a.txt', 'Un.') + line('c.txt', 'Trois.'));
 		await expect.element(page.getByRole('status')).toHaveTextContent(m.receipts_added_one());
+	});
+
+	it('goes on after a heavy file that can no longer be read', async () => {
+		serve(() => refusal('Perdu.'), ok);
+		await render(TransactionReceipts, { ...props(), maxBytes: 1_000_000 });
+		const gone = new DOMException('gone', 'NotReadableError');
+		const reading = vi.spyOn(Blob.prototype, 'arrayBuffer').mockRejectedValue(gone);
+		choose([file('a.jpg', 600_000), file('b.png')]);
+		await expect.element(page.getByRole('alert')).toHaveTextContent(line('a.jpg', 'Perdu.'));
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.receipts_added_one());
+		reading.mockRestore();
 	});
 
 	it('hands a refusal to the page once its panel is gone', async () => {

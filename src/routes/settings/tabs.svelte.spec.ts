@@ -57,6 +57,22 @@ describe('/settings — one tab at a time (#1295)', () => {
 			.toHaveAttribute('href', '/settings?view=data');
 	});
 
+	it('keeps in this browser whether the photos of receipts are made lighter (#1848)', async () => {
+		const preferences = { ...data('preferences'), lighterPhotos: true } as PageData;
+		await render(Page, { params: {}, data: preferences, form: null });
+		const lighter = page.getByRole('switch', { name: m.receipts_lighter() });
+		await expect.element(lighter).toBeChecked();
+		try {
+			await lighter.click();
+			await expect.element(lighter).not.toBeChecked();
+			expect(document.cookie).toContain('bp-receipt-photos=as-taken');
+			await lighter.click();
+			expect(document.cookie).toContain('bp-receipt-photos=lighter');
+		} finally {
+			document.cookie = 'bp-receipt-photos=; path=/; max-age=0';
+		}
+	});
+
 	it('shows language and appearance on preferences, and nothing from the other tabs', async () => {
 		await render(Page, { params: {}, data: data('preferences'), form: null });
 

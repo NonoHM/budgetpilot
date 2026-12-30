@@ -11,10 +11,11 @@
 	import ReceiptReturn from '$lib/components/ReceiptReturn.svelte';
 	import {
 		BACKUP_JSON_NAME,
-		isZip,
 		readBackupArchive,
 		type BackupArchive
 	} from '$lib/domain/receipts/archive';
+	import { photoWeightCookie } from '$lib/domain/receipts/photoFormats';
+	import { isZip } from '$lib/zip/read';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
@@ -28,6 +29,7 @@
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 	import Switch from '$lib/components/Switch.svelte';
+	import SwitchSetting from '$lib/components/ui/SwitchSetting.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import TagChips from '$lib/components/ui/TagChips.svelte';
@@ -102,6 +104,7 @@
 	let chosenLook = $derived(data.primaryLook);
 	let themeForm = $state<HTMLFormElement | null>(null);
 	let chosenTheme = $derived(data.theme);
+	let lighterPhotos = $derived(data.lighterPhotos);
 
 	type TagRow = PageProps['data']['tags'][number];
 
@@ -680,6 +683,19 @@
 						{m.nav_alerts()}
 						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
 					</a>
+					<!-- #1848: read by the browser that does the work, so it is kept there. -->
+					<div class="border-t border-zinc-100">
+						<SwitchSetting
+							id="lighter-photos"
+							label={m.receipts_lighter()}
+							info={m.receipts_lighter_info()}
+							checked={lighterPhotos}
+							onchange={(on) => {
+								lighterPhotos = on;
+								document.cookie = photoWeightCookie(on, location.protocol === 'https:');
+							}}
+						/>
+					</div>
 				</div>
 
 				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One

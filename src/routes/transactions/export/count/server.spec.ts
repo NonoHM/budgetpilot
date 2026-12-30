@@ -28,7 +28,7 @@ describe('GET /transactions/export/count', () => {
 		const response = await read('?from=2026-01-01&to=2026-12-31&account=account-1');
 		expect(await response.json()).toEqual({
 			count: 42,
-			receipts: { count: 0, bytes: 0 }
+			receipts: { count: 0, photos: 0, heic: 0, bytes: 0 }
 		});
 		const { where } = db.prisma.transaction.count.mock.calls[0][0];
 		expect([where.userId, where.accountId]).toEqual(['user-a', 'account-1']);
@@ -36,7 +36,10 @@ describe('GET /transactions/export/count', () => {
 
 	it('counts no row on a search, and reads only the rows with a receipt', async () => {
 		const response = await read('?q=epicerie');
-		expect(await response.json()).toEqual({ count: null, receipts: { count: 0, bytes: 0 } });
+		expect(await response.json()).toEqual({
+			count: null,
+			receipts: { count: 0, photos: 0, heic: 0, bytes: 0 }
+		});
 		expect(db.prisma.transaction.count).not.toHaveBeenCalled();
 		for (const [{ where }] of db.prisma.transaction.findMany.mock.calls)
 			expect(where.AND).toEqual([

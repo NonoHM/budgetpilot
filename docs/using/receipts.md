@@ -39,6 +39,27 @@ transaction in the list.
 The app reads the content of the file to know its format, so renaming a file
 does not make it accepted.
 
+### Heavy photos are made lighter
+
+A phone photo often weighs several megabytes. When you attach a JPEG or PNG
+photo over 500 kB, your browser makes it lighter before it sends it. The photo
+keeps its size in pixels, and its text stays sharp. In Safari it becomes a JPEG,
+in most other browsers a WebP. The size limit applies to the lighter photo.
+
+The photo stays as taken when:
+
+- it would hardly get lighter
+- it has more than 25 megapixels, or weighs more than 20 MB
+- a part of it is transparent
+- your browser can't make a faithful copy, for example because it blocks sites
+  from reading images
+
+Receipts you attached earlier don't change.
+
+To keep every photo as taken, open **Settings** > **Preferences** and turn off
+**Make receipt photos lighter**. The choice applies to the browser you make it
+in.
+
 ## Look at a receipt, download it, delete it
 
 Select a photo to see it, and select it again to enlarge it, which is what a
@@ -55,7 +76,10 @@ import, and for deleting your account.
 
 - **The place and the camera are removed from photos.** A phone writes where
   and when a photo was taken inside the file. The app removes that before it
-  stores the photo. The picture itself is unchanged.
+  stores the photo.
+- **A heavy photo is stored lighter.** The app doesn't keep the original, so
+  keep your own copy if you need it, or
+  [turn this off](#heavy-photos-are-made-lighter) first.
 - **A PDF is kept as you sent it**, with what its author wrote in it, such as
   a name or a program.
 - **Only you can open them.** Another member of the same server, administrators

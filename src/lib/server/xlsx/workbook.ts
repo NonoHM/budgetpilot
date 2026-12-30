@@ -2,7 +2,7 @@ import { Zip, ZipDeflate, strToU8 } from 'fflate';
 import { toDecimalString, type Money } from '$lib/domain/money';
 import { guardFormulaLead } from '$lib/server/csv/formulaGuard';
 import { escapeXml, withoutNonXml } from '$lib/server/xml/text';
-import { markSizesAfter } from '$lib/server/zip/stream';
+import { markSizesAfter } from '$lib/zip/stream';
 
 /**
  * One sheet of typed cells as an .xlsx (ECMA-376), written while it downloads.
