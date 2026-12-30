@@ -807,4 +807,5 @@ The answer says what is wrong, in `detail`. The most common ones:
 
 ---
 
-For every route, parameter and field, see the [API reference](../reference/api.md).
+To ask questions instead of writing a script, see
+[Ask an AI assistant about your accounts](./ai-assistant.md). For every route, parameter and field, see the [API reference](../reference/api.md).

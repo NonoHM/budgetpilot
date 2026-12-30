@@ -3,6 +3,8 @@ import {
 	assertApiConfigured,
 	assertApiTokenLifeConfigured,
 	apiTakesChanges,
+	assertApiAssistantConfigured,
+	assistantsAllowed,
 	isApiOn,
 	tokenLife
 } from './accessTokenPolicy';
@@ -33,6 +35,27 @@ describe('what the instance decides about the API', () => {
 			[true, false],
 			[false, false]
 		]);
+	});
+
+	it('gives an assistant what its own setting says, and never more than the API gives (#1636)', () => {
+		const rights = (api: string, assistant: string) => {
+			vi.stubEnv('BP_API', api);
+			vi.stubEnv('BP_API_ASSISTANT', assistant);
+			return [assistantsAllowed(), apiTakesChanges({ assistant: true }), apiTakesChanges()];
+		};
+		expect(rights('on', '')).toEqual([true, true, true]);
+		expect(rights('on', 'on')).toEqual([true, true, true]);
+		expect(rights('on', 'read_only')).toEqual([true, false, true]);
+		expect(rights('on', 'off')).toEqual([false, false, true]);
+		expect(rights('read_only', 'on')).toEqual([true, false, false]);
+	});
+
+	it('refuses a setting for assistants it cannot read', () => {
+		vi.stubEnv('BP_API_ASSISTANT', 'readonly');
+		expect(assertApiAssistantConfigured).toThrow(
+			'BP_API_ASSISTANT must be one of on, read_only, off'
+		);
+		expect(assistantsAllowed).toThrow();
 	});
 
 	it('refuses a shortest life above the longest, and takes them equal', () => {

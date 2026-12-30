@@ -1,5 +1,5 @@
 import { prisma } from '$lib/server/db';
-import { pageOf, ROWS_PER_PAGE } from '$lib/domain/paging';
+import { pageOf, ROWS_PER_PAGE, SUMMARY_ROWS } from '$lib/domain/paging';
 import {
 	pairRefusal,
 	proposeTransferPairs,
@@ -290,6 +290,27 @@ export async function loadTransferProposalView(
 		inLabel: labelOf.get(into.id) ?? ''
 	}));
 	return { pairs, total: proposed.length, ambiguousCount: ambiguous.length };
+}
+
+/** Above this many transactions the proposals take longer than the page should (#1917). */
+const PROPOSALS_WITH_PAGE_UP_TO = 100_000;
+
+/**
+ * The proposals for the page's own answer, or null for a very long history: matching 1,000,000 rows
+ * takes 1 to 2 s, so the page asks `/transactions/transfer-pairs` once it is on screen. Below that,
+ * they come with the page: no jump in the list, and no script needed.
+ */
+export async function loadProposalsWithPage(
+	userId: string,
+	upTo: number = PROPOSALS_WITH_PAGE_UP_TO
+): Promise<Awaited<ReturnType<typeof loadTransferProposalView>> | null> {
+	const counted = await prisma.transaction.count({
+		where: { userId },
+		// Without an order, Prisma sorts by id, and SQLite then walks every member's rows.
+		orderBy: { date: 'desc' },
+		take: upTo + 1
+	});
+	return counted > upTo ? null : loadTransferProposalView(userId, { perPage: SUMMARY_ROWS });
 }
 
 /**

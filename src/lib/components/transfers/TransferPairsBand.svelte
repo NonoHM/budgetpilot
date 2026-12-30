@@ -21,6 +21,7 @@
 		pairs,
 		total = pairs.length,
 		ambiguousCount,
+		waiting = false,
 		formatAmount,
 		formatDate
 	}: {
@@ -28,11 +29,13 @@
 		/** Every pair proposed, when the server sent only the first ones (#1900). */
 		total?: number;
 		ambiguousCount: number;
+		/** Fresher proposals are on their way: nothing is linked from these (#1917). */
+		waiting?: boolean;
 		formatAmount: (cents: number, denomination: Denomination) => string;
 		formatDate: (iso: string) => string;
 	} = $props();
 
-	const linking = pairLinking();
+	const linking = pairLinking(() => waiting);
 </script>
 
 {#if pairs.length > 0}

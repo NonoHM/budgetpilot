@@ -160,6 +160,10 @@ jobs:
       - name: Nothing is prerendered
         run: node scripts/assert-nothing-prerendered.mjs
 
+      # The two files a release carries (#1636); the script also starts the one it built.
+      - name: Build the MCP server
+        run: npm run build:mcp
+
       - name: E2E tests
         run: npm run test:e2e
 

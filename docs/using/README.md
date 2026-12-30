@@ -87,6 +87,8 @@ a new one at once.
   Settings: language, currency and theme, security, and your data.
 - **[Use your account from a script](./api-access.md)**: creating an access
   token, and examples to paste to fill a spreadsheet, add an expense or feed Home Assistant.
+- **[Ask an AI assistant about your accounts](./ai-assistant.md)**: what leaves your
+  computer, connecting Claude or another assistant, and what it can and cannot do.
 - **[The admin panel](./admin.md)**: for administrators only, covering the
   user table, password resets, and single-use invitation links.
 - **[What the security log records about you](./security-logging.md)**: what

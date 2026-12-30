@@ -730,6 +730,29 @@ const GROUPS = {
 			clipMinHeight: 200
 		},
 		{
+			file: 'dashboard/edit-layout-desktop.png',
+			url: '/',
+			// Never saved: the other images keep the default layout.
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Edit layout' }).click();
+				await page.getByRole('button', { name: 'Remove Savings goals' }).click();
+				await page.getByRole('button', { name: 'Add a block' }).click();
+				await page.getByRole('heading', { name: 'Edit layout' }).hover();
+				await page.waitForTimeout(600);
+			}
+		},
+		{
+			file: 'dashboard/edit-layout-mobile.png',
+			url: '/',
+			viewport: MOBILE,
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Edit layout' }).click();
+				await page.getByRole('button', { name: 'Hide Breakdown by type' }).click();
+				await page.getByRole('heading', { name: 'Edit layout' }).hover();
+				await page.waitForTimeout(400);
+			}
+		},
+		{
 			file: 'dashboard/custom-period-desktop.png',
 			// The two full months before this one, where the demo seed has data. A fixed range went
 			// out of the seed's window and photographed a whole empty dashboard (#1392).
@@ -748,7 +771,7 @@ const GROUPS = {
 			element: 'main > div:first-child',
 			elementPad: MARGIN,
 			assert: async (page) => {
-				const line = await page.locator('main h1 + p').innerText();
+				const line = await page.locator('main div:has(> h1) + p').innerText();
 				if (!/^From \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2} · [1-9]\d* transactions?$/.test(line)) {
 					throw new Error(`[docs] custom-period-desktop: the range line reads "${line}"`);
 				}
@@ -1484,6 +1507,23 @@ const GROUPS = {
 			before: async (page) => {
 				await page.keyboard.press('Control+k');
 				await page.getByRole('combobox', { name: 'Search' }).fill('tra');
+				await page.getByRole('option', { name: 'See all' }).waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]',
+			elementPad: MARGIN
+		},
+		{
+			file: 'search/phrase-desktop.png',
+			url: '/',
+			before: async (page) => {
+				const now = new Date();
+				const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+				const month = lastMonth.toLocaleString('en', { month: 'long', timeZone: 'UTC' });
+				await page.keyboard.press('Control+k');
+				await page
+					.getByRole('combobox', { name: 'Search' })
+					.fill(`groceries ${month.toLowerCase()}`);
 				await page.getByRole('option', { name: 'See all' }).waitFor();
 				await page.waitForTimeout(400);
 			},
