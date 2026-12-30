@@ -2,12 +2,11 @@ import { buildCashFlowSankey } from '$lib/domain/cashFlowSankey';
 import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
 import { leftOutOf } from '$lib/domain/leftOut';
 import { computeNetWorthTotal } from '$lib/domain/netWorth';
-import { money, toDecimalString, type Denomination } from '$lib/domain/money';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { isRuleDirection, isStoredRuleDirection } from '$lib/domain/ruleConditions';
 import { isFlowDirection, isScheduleCadence } from '$lib/domain/forecast';
 import { isTagColorToken } from '$lib/domain/tags';
-import { applyKindSign, getTransactionKind, STORABLE_YEARS } from '$lib/domain/transaction';
+import { STORABLE_YEARS } from '$lib/domain/transaction';
 import { readInbox } from '$lib/server/alerts/inbox';
 import { readAlertSettings } from '$lib/server/alerts/settings';
 import { consentState } from '$lib/domain/alerts';
@@ -18,7 +17,6 @@ import { receiptDownload } from '$lib/server/receipts/download';
 import { readReceipt } from '$lib/server/receipts/service';
 import { presentReceiptFiles } from '$lib/server/receipts/storage';
 import { isStatementAccount } from '$lib/domain/account';
-import { displayAccountName } from '$lib/server/accounts/projection';
 import type { ApiCaller } from '$lib/server/auth/accessTokens';
 import { readBudgetMonth } from '$lib/server/budget/month';
 import { isRuleTargetLive, readCategoryNameKeys } from '$lib/server/categories/references';
@@ -37,11 +35,7 @@ import { convertBalances } from '$lib/server/money/conversion';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { readNetWorthAccounts, readNetWorthSeries } from '$lib/server/net-worth/service';
 import { viewSavingsGoals } from '$lib/server/savings-goals/service';
-import {
-	anonymizeDetailText,
-	maskFileName,
-	maskGroupedNumbers
-} from '$lib/server/transactions/anonymize';
+import { maskFileName } from '$lib/server/transactions/anonymize';
 import {
 	getCurrentBillsMonth,
 	getOldestNavigableBillsMonth,
@@ -49,9 +43,6 @@ import {
 } from '$lib/server/upcoming-bills/service';
 import {
 	buildCategoryNatureMap,
-	EFFECTIVE_CATEGORY_SELECT,
-	mapTransactionAllocations,
-	mapTransactionWithNature,
 	readCategoryNatureMappings
 } from '$lib/server/transactions/nature';
 import { normalizeId } from '$lib/server/transactions/where';

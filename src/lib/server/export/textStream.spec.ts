@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { STALLED_AFTER_MS } from '$lib/server/api/heldBody';
 import { textStream } from './textStream';
+
+afterEach(() => void vi.useRealTimers());
 
 describe('textStream', () => {
 	it('gives back the whole text, accents included', async () => {
@@ -34,6 +37,25 @@ describe('textStream', () => {
 		expect(written).toBeLessThanOrEqual(52 * 64);
 		expect(turns).toBeGreaterThan(0);
 		await reader.cancel();
+		expect(closed).toBe(true);
+	});
+
+	it('lets go of the rows of a client that stops reading', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		let closed = false;
+		const rows = (function* () {
+			try {
+				for (;;) yield 'x'.repeat(100_000);
+			} finally {
+				closed = true;
+			}
+		})();
+		const reader = textStream(rows).getReader();
+		await reader.read();
+		vi.advanceTimersByTime(STALLED_AFTER_MS - 1);
+		expect(closed).toBe(false);
+		vi.advanceTimersByTime(1);
+		await expect(reader.read()).rejects.toThrow('stopped reading');
 		expect(closed).toBe(true);
 	});
 

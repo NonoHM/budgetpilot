@@ -1694,7 +1694,7 @@ const GROUPS = {
 				await dialog.getByRole('button', { name: 'Other formats' }).click();
 				await dialog.locator('label', { hasText: 'OFX' }).click();
 			},
-			assert: (page) => assertVisible(page, 'export-formats', ['One file per account']),
+			assert: (page) => assertVisible(page, 'export-formats', ['One file per account', 'JSON']),
 			element: '[role="dialog"]:visible'
 		},
 		{

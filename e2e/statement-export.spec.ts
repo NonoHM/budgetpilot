@@ -8,7 +8,7 @@ import { SEEDED_TRANSACTION_LABELS } from './seed';
 const EXPECTED = {
 	ofx: [`<NAME>${SEEDED_TRANSACTION_LABELS[0]}</NAME>`, '<TRNAMT>-42.90</TRNAMT>'],
 	qif: ['!Type:Bank', 'D05/06/2026', 'T-42.90', `P${SEEDED_TRANSACTION_LABELS[0]}`],
-	json: ['"date":"2026-05-06"', `"label":"${SEEDED_TRANSACTION_LABELS[0]}"`, '"amount":"-42.90"']
+	json: ['"date":"2026-06-05"', `"label":"${SEEDED_TRANSACTION_LABELS[0]}"`, '"amount":"-42.90"']
 };
 
 for (const width of [390, 1280]) {

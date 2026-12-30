@@ -436,8 +436,8 @@ a note, and would add it a second time.
 ### The JSON file
 
 This file is made for scripts. It gives each transaction the same fields as the
-[API](./api-access.md), so a script written for one can read the other. You don't
-need an access token to export it.
+[API](./api-access.md), so the part of a script that reads a transaction works for
+both. You don't need an access token to export it.
 
 | Field          | Holds                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------ |

@@ -94,7 +94,7 @@ export function transactionRow(
 		splits:
 			row.splits.length === 0
 				? []
-				: mapTransactionAllocations(row, natures).map((part) => ({
+				: mapTransactionAllocations(row, natures).map((part): TransactionRow['splits'][number] => ({
 						category: part.category,
 						amount: signed(part.amountCents),
 						nature: part.nature
