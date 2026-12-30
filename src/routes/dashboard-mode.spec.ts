@@ -101,8 +101,8 @@ describe('mode dashboard', () => {
 		const brandLink = readFileSync(resolve(root, 'src/lib/components/ui/BrandLink.svelte'), 'utf8');
 
 		// The name lives in BrandLink, which the header renders.
-		expect(header).toContain('<BrandLink />');
-		expect(brandLink).toMatch(/BudgetPilot\s*<\/a>/);
+		expect(header).toContain('<BrandLink shrinks />');
+		expect(brandLink).toMatch(/BudgetPilot\s*<\/span>\s*<\/a>/);
 		// Rendered at all; svelte-check holds the props, which are all required.
 		expect(header).toMatch(/<AppNav\b/);
 		expect(layout.match(/<AppHeader\b/g)).toHaveLength(2);

@@ -26,13 +26,14 @@ tab only.
 | Income        | Money in over the period, linked transfers aside  | yes        |
 | Expenses      | Money out over the period, linked transfers aside | yes        |
 | Balance       | Income minus expenses                             | yes        |
+| Savings rate  | The share of income not spent, if there is income | no         |
 | Transactions  | How many transactions the period holds            | no         |
-| Expense / day | Expenses spread over the days the period covers   | no         |
-| Savings rate  | The share of income not spent                     | no         |
+| Spent per day | Expenses spread over the days the period covers   | no         |
 
 The three comparisons appear only when the period is **This month** or
-**Last month**. They compare with the previous calendar month and name it,
-in the form `{change} vs {month}`. For any other period no comparison is
+**Last month**. They compare with the previous calendar month, which the
+balance names in the form `{change} vs {month}`; income and expenses show the
+change alone. For any other period no comparison is
 shown.
 
 **Linked transfers count in none of these figures**, nor in the spending
@@ -40,8 +41,8 @@ charts and tables below them. A linked transfer is two transactions, one
 leaving an account of yours and one arriving in another, that you joined with
 **Link** on the **Transactions** page. Each of the two leaves the period it is
 dated in, so when both fall in the period, income and expenses drop by the
-same amount and the balance stays the same. **Transactions** still counts
-both. A transfer you have not linked counts on both sides at full size,
+same amount and the balance stays the same. The number of transactions still
+counts both. A transfer you have not linked counts on both sides at full size,
 whatever its category. When the period holds a linked transfer, a line under
 the figures says so.
 

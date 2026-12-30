@@ -304,6 +304,64 @@ test('receipts are kept without a transaction, then linked from the details of o
 	await expect(receipts().getByRole('listitem')).toHaveCount(before);
 });
 
+test('a receipt finds its transaction by the amount, from its own page, and is let go again', async () => {
+	const twin = 'Papeterie Des Halles';
+	const same = { date: '2026-09-02', amount: '-23.80', category: 'Alimentation' };
+	await createTransaction(member, { ...same, label: twin });
+	await openTransaction();
+	const transactionId = new URL(page.url()).searchParams.get('selected')!;
+	const before = await receipts().getByRole('listitem').count();
+	const name = 'trouve.png';
+
+	await page.goto('/receipts');
+	await page
+		.locator('input[type="file"][multiple]')
+		.first()
+		.setInputFiles(await picture(name, 'image/png'));
+	const url = (await waiting().locator('img').first().getAttribute('src'))!;
+	const receiptId = url.split('/').pop()!;
+	await waiting()
+		.getByRole('button', { name: m.receipts_match_aria({ name }) })
+		.click();
+	const dialog = page.getByRole('dialog', { name: m.receipts_match_title() });
+	await dialog.getByRole('textbox', { name: m.receipts_match_amount() }).fill('23,80');
+	const found = dialog.getByTestId('receipt-matches').getByRole('button');
+	await expect(found).toHaveCount(2);
+	await expect(found.filter({ hasText: twin })).toBeVisible();
+	// Two of the same amount: still waiting until one is pressed.
+	expect(await (await context.request.get('/receipts')).text()).toContain(receiptId);
+	await found.filter({ hasText: LABEL }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByText(m.receipts_empty_title())).toBeVisible();
+	await expect(page.getByRole('main').getByText(LABEL)).toBeVisible();
+
+	// Another account neither asks about it nor lets it go.
+	for (const path of ['/receipts?/propose', '/transactions?/unlinkReceipt']) {
+		const stolen = await submitForm(admin, path, { receiptId, transactionId, amount: '23.80' });
+		expect([path, stolen.type, stolen.status]).toEqual([path, 'failure', 404]);
+	}
+
+	await openTransaction();
+	await expect(receipts().getByRole('listitem')).toHaveCount(before + 1);
+	const letGo = () =>
+		receipts()
+			.getByRole('button', { name: m.receipts_unlink_aria({ name }) })
+			.click();
+	await letGo();
+	await expect(receipts().getByRole('listitem')).toHaveCount(before);
+	await receipts().getByRole('button', { name: m.transactions_accepted_undo() }).click();
+	await expect(receipts().getByRole('listitem')).toHaveCount(before + 1);
+	await letGo();
+	await expect(receipts().getByRole('listitem')).toHaveCount(before);
+
+	await page.goto('/receipts');
+	await waiting()
+		.getByRole('button', { name: m.receipts_delete_aria({ name }) })
+		.click();
+	await page.getByRole('dialog').getByRole('button', { name: m.common_delete() }).click();
+	await expect(page.getByText(m.receipts_empty_title())).toBeVisible();
+});
+
 test('the phone offers the camera and a file, and opens a receipt over its sheet', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openTransaction();

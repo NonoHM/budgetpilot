@@ -349,6 +349,7 @@ export type SensitiveUpdateOperation =
 	| 'update_alert_settings'
 	| 'update_member_rate'
 	| 'link_receipt'
+	| 'unlink_receipt'
 	| 'ask_deletion'
 	| 'keep_deletion';
 

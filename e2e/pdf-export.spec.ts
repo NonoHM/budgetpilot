@@ -29,7 +29,8 @@ for (const width of [390, 1280]) {
 		expect([seeded?.[0], seeded?.at(-1)]).toEqual(['05/06/2026', '-42,90 €']);
 
 		const spent = text[text.indexOf(`P ${m.transactions_totals_expense_label()}`) + 1].slice(2);
-		const shown = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
-		expect(shown).toContain(spent);
+		// The page's card writes the expenses without a sign: their label and colour say it (#1877).
+		const shown = await page.getByTestId('filtered-totals').locator('dd').last().innerText();
+		expect(`-${shown.replace(/\s+/g, ' ')}`).toBe(spent);
 	});
 }

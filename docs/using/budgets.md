@@ -5,7 +5,7 @@ For anyone who wants a monthly limit per category.
 A budget is a monthly limit on one category. Set one, and the app tells you
 where you stand against it, every month, without you entering anything again.
 
-![The budgets page: a summary strip with Spent in these categories, Total budget and the percentage used, above one card per budget, each with its status badge](../screenshots/budgets/overview-desktop.png)
+![The budgets page: a dark card with Left to spend this month in large, then Spent in these categories, Total budget and the percentage used, above one card per budget, each led by what is left](../screenshots/budgets/overview-desktop.png)
 
 ## Set a budget
 
@@ -69,20 +69,24 @@ is 140, and the card says _Includes 40 carried over_.
   past months are not re-read at the new figure.
 - **Unticking it** stops the carry at once.
 
-## Read the three states
+## Read a budget
 
-Each card carries a badge:
+Each card leads with what is left to spend this month, or with how far over
+you are. Under the bar, it shows what you spent of the limit.
 
-| Badge          | Meaning                               |
-| -------------- | ------------------------------------- |
-| **OK**         | Under 80% of the limit                |
-| **Near limit** | 80% or more of the limit, still under |
-| **Over**       | Past the limit                        |
+The budgets that need a look come first:
 
-Under the badge, the card shows spent against limit and what that leaves.
-Once you are over, the last figure becomes how far over you are.
+| Order | The card shows                            | Meaning                               |
+| ----- | ----------------------------------------- | ------------------------------------- |
+| 1     | An amount **over**, in red, and a red bar | Past the limit                        |
+| 2     | A **Near limit** badge and an amber bar   | 80% of the limit or more, not past it |
+| 3     | An amount **left**, and no badge          | Under 80% of the limit                |
 
-The strip at the top, **Spent in these categories**, adds up **only the
+The dark card at the top does the same for all your budgets together: **Left to
+spend this month** is the sum of your limits minus what you spent. It goes below
+zero once you spent more than all of them.
+
+**Spent in these categories** adds up **only the
 categories you have budgeted**. It
 is not your total spending for the month, and it is not meant to be: it
 answers "how am I doing against the limits I set", so a month where you
@@ -106,7 +110,7 @@ later picks the same figures back up.
 
 ## On a phone
 
-![The budgets page on a phone: the summary strip, then one card per budget, each with its ⋮ menu](../screenshots/budgets/overview-mobile.png)
+![The budgets page on a phone: the dark card with what is left to spend, then one card per budget, each with its ⋮ menu](../screenshots/budgets/overview-mobile.png)
 
 The page is the same on a phone. **New budget** spans the width of the screen,
 under the title.
@@ -122,5 +126,5 @@ under the title.
 
 ---
 
-For the exact thresholds and what the summary strip counts, see the
+For the exact thresholds and what the card at the top counts, see the
 [budgets reference](../reference/budgets.md).
