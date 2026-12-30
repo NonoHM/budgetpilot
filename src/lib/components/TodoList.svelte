@@ -178,7 +178,7 @@
 			>
 				{#snippet badge()}
 					<span
-						class="flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 font-sans text-xs font-bold tracking-normal text-white tabular-nums {solid[
+						class="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 font-sans text-xs font-bold tracking-normal text-white tabular-nums {solid[
 							worst
 						]}"
 					>

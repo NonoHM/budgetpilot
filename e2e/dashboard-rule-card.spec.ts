@@ -92,7 +92,7 @@ test('the rule card shows its three findings for one synthetic month', async ({ 
 	await page.goto('/');
 	await page.waitForLoadState('networkidle');
 
-	// #1295: open on arrival, under a heading, no toggle.
+	// #1295: open on arrival.
 	const header = page.getByRole('heading', { level: 2, name: /^To do/ });
 	await expect(header).toBeVisible();
 	const content = page.locator('section').filter({ has: header });
@@ -104,6 +104,16 @@ test('the rule card shows its three findings for one synthetic month', async ({ 
 		/^\s*Leisure Probe\s+€60\.00 this month, usually €20\.00\s+View expenses\s*$/,
 		/^\s*1 transaction to classify\s+Classify\s*$/
 	]);
+	// Folded from its heading, it stays so after a reload, and opens again.
+	const fold = header.getByRole('button');
+	await fold.click();
+	await expect(content.getByRole('link')).toHaveCount(0);
+	await page.reload();
+	await expect(fold).toHaveAttribute('aria-expanded', 'false');
+	await expect(async () => {
+		await fold.click({ timeout: 500 });
+		await expect(fold).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 });
+	}).toPass();
 	// The action leads to the rows behind the figure.
 	await content.getByRole('link', { name: /^Groceries Probe/ }).click();
 	await page.waitForURL(/\/transactions\?category=Groceries(\+|%20)Probe&type=expense&from=/);

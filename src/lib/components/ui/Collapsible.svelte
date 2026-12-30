@@ -56,20 +56,14 @@
 		type="button"
 		aria-expanded={open}
 		aria-controls="{id}-content"
-		class="flex min-h-10 w-full items-center justify-between gap-2 text-left hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {section
+		class="flex min-h-10 w-full items-center gap-2 text-left hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none {section
 			? `${sectionTitle} text-zinc-900 focus-visible:ring-inset`
 			: 'rounded-lg px-2.5 text-xs font-medium text-muted hover:bg-zinc-50'} {transitionHover} {extraClass}"
 		onclick={ontoggle}
 	>
-		{#if badge}
-			<span class="flex min-w-0 items-center gap-2">
-				<span class="truncate">{label}</span>
-				{@render badge()}
-			</span>
-		{:else}
-			<span class="truncate">{label}</span>
-		{/if}
-		{@render chevron()}
+		<span class="truncate">{label}</span>
+		{@render badge?.()}
+		<span class="ml-auto flex">{@render chevron()}</span>
 	</button>
 {/snippet}
 
