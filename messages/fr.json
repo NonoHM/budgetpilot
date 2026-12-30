@@ -2606,7 +2606,7 @@
 	"admin_mail_text": "L'envoi d'e-mails fonctionne.\n\nTest demandé depuis la page d'administration de BudgetPilot.",
 	"admin_mail_reply": "Réponse {reply}.",
 	"admin_mail_error_unreachable": "Serveur injoignable. Vérifier BP_SMTP_HOST et BP_SMTP_PORT.",
-	"admin_mail_error_timeout": "Le serveur n'a pas répondu à temps. Le message peut encore arriver.",
+	"admin_mail_error_no_answer": "Le serveur n'a pas répondu jusqu'au bout. Le message peut encore arriver.",
 	"admin_mail_error_encryption": "Connexion chiffrée impossible. Vérifier BP_SMTP_PORT et BP_SMTP_SECURITY.",
 	"admin_mail_error_certificate": "Certificat du serveur refusé. Vérifier que BP_SMTP_HOST est le nom inscrit dessus.",
 	"admin_mail_error_login": "Connexion refusée. Vérifier BP_SMTP_USER et BP_SMTP_PASSWORD.",

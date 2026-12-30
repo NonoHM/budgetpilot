@@ -8,7 +8,7 @@ const SET = {
 };
 
 describe('the mail server of .env (#1735)', () => {
-	it('is off when no host is set, whatever else is', () => {
+	it('is off when no host is set, even with an account', () => {
 		expect(readMailServer({})).toBeNull();
 		expect(readMailServer({ ...SET, BP_SMTP_HOST: ' ' })).toBeNull();
 	});
@@ -39,6 +39,10 @@ describe('the mail server of .env (#1735)', () => {
 		expect(readMailServer({ ...relay, BP_SMTP_SECURITY: 'off' })?.encryption).toBe('off');
 	});
 
+	it('takes the name of a Compose service', () => {
+		expect(readMailServer({ ...SET, BP_SMTP_HOST: 'mail_relay' })?.host).toBe('mail_relay');
+	});
+
 	it('takes an address as the host', () => {
 		expect(readMailServer({ ...SET, BP_SMTP_HOST: '192.0.2.10' })?.host).toBe('192.0.2.10');
 		expect(readMailServer({ ...SET, BP_SMTP_HOST: '2001:db8::1' })?.host).toBe('2001:db8::1');
@@ -47,6 +51,8 @@ describe('the mail server of .env (#1735)', () => {
 	it.each([
 		['a port in the host', { BP_SMTP_HOST: 'smtp.example.test:587' }, /^BP_SMTP_HOST must be/],
 		['an address of a site', { BP_SMTP_HOST: 'smtp://example.test' }, /^BP_SMTP_HOST must be/],
+		['an empty label in the host', { BP_SMTP_HOST: 'smtp..example.test' }, /^BP_SMTP_HOST must be/],
+		['a doubled dot', { BP_SMTP_FROM: 'budget@example..test' }, /^BP_SMTP_FROM must be/],
 		['a user alone', { BP_SMTP_PASSWORD: '' }, /^BP_SMTP_USER is set without BP_SMTP_PASSWORD/],
 		['a password alone', { BP_SMTP_USER: '' }, /^BP_SMTP_PASSWORD is set without BP_SMTP_USER/],
 		['no sender to work out', { BP_SMTP_USER: 'apikey' }, /^BP_SMTP_FROM is required/],

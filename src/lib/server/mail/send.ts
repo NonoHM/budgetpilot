@@ -63,7 +63,10 @@ async function send(
 		secure: encryption === 'tls',
 		requireTLS: encryption === 'starttls',
 		ignoreTLS: encryption === 'off',
-		...(auth && { auth }),
+		// Signs in even where the server does not offer to: a password never tried must not read as right.
+		...(auth && { auth, forceAuth: true }),
+		// Said outright, so NODE_TLS_REJECT_UNAUTHORIZED=0, set for something else, does not reach it.
+		tls: { rejectUnauthorized: true },
 		dnsTimeout: stepMs,
 		connectionTimeout: stepMs,
 		greetingTimeout: stepMs,
@@ -75,10 +78,10 @@ async function send(
 	});
 	try {
 		await transport.sendMail({
-			// As objects, and the envelope apart, so no address goes through the library's parser.
+			// As objects: a string is read as a list, and `a,b@example.com` is one valid address.
 			from: { name: 'BudgetPilot', address: from },
 			to: { name: '', address: to },
-			envelope: { from, to: [to] },
+			envelope: { from: { name: '', address: from }, to: [{ name: '', address: to }] },
 			subject,
 			text,
 			headers: { 'Auto-Submitted': 'auto-generated' },
@@ -86,7 +89,7 @@ async function send(
 		});
 		return { outcome: 'sent' };
 	} catch (caught) {
-		if (signal.aborted) return { outcome: 'timeout' };
+		if (signal.aborted) return { outcome: 'no_answer' };
 		return readFailure(caught as SmtpFailure);
 	} finally {
 		transport.close();
@@ -98,26 +101,41 @@ type SmtpFailure = Error & {
 	/** What Node called it, before the library put its own code over it. */
 	originalCode?: string;
 	timeoutType?: string;
+	syscall?: string;
 	command?: string;
 	responseCode?: number;
 };
 
-function readFailure({
-	code,
-	originalCode = '',
-	timeoutType,
-	command,
-	responseCode: reply
-}: SmtpFailure): MailResult {
+function readFailure(failure: SmtpFailure): MailResult {
+	const { code, originalCode = '', timeoutType, syscall, command, responseCode = 0 } = failure;
+	// The library reads any run of digits, which could be anything the server chose to write.
+	const reply = responseCode >= 400 && responseCode <= 599 ? responseCode : undefined;
 	const as = (outcome: MailOutcome): MailResult =>
 		reply === undefined ? { outcome } : { outcome, reply };
-	// Before the server's first word nothing was handed over; after it, the message may have been.
-	if (timeoutType === 'SOCKET_TIMEOUT') return as('timeout');
+
+	if (code === 'EDNS' || syscall === 'connect' || timeoutType === 'CONNECT_TIMEOUT') {
+		return as('unreachable');
+	}
+	// Connected, and never a word: each side is waiting for the other to start, as port 465 does.
+	if (timeoutType === 'GREETING_TIMEOUT' || timeoutType === 'UPGRADE_TIMEOUT') {
+		return as('encryption');
+	}
 	if (code === 'ETLS' || /^(ERR_SSL_|EPROTO$)/.test(originalCode)) return as('encryption');
-	if (/CERT|^UNABLE_TO_|^INVALID_/.test(originalCode)) return as('certificate');
-	// 530: a server that wants a sign-in, where none is configured, says so at the sender (RFC 4954).
-	if (code === 'EAUTH' || reply === 530) return as('login');
-	if (command === 'MAIL FROM') return as('sender');
-	if (command === 'RCPT TO') return as('recipient');
-	return as(reply === undefined ? 'unreachable' : 'refused');
+	// What is left of the handshake is the certificate; a cut line has a system code, as ECONNRESET.
+	if (code === 'ESOCKET' && originalCode && !/^E[A-Z]+$/.test(originalCode)) {
+		return as('certificate');
+	}
+	// « Try again later » (4xx) says nothing of the account or of an address.
+	const forGood = responseCode < 400 || responseCode >= 500;
+	if (forGood) {
+		// 530: a server that wants a sign-in, where none is set, says so at the sender (RFC 4954).
+		if (code === 'EAUTH' || responseCode === 530) return as('login');
+		if (command === 'MAIL FROM') return as('sender');
+		// `API`: an address the library itself refuses. The sender was checked at start.
+		if (command === 'RCPT TO' || (code === 'EENVELOPE' && command === 'API')) {
+			return as('recipient');
+		}
+	}
+	// No reply and no better reason: the line was cut, maybe once the message was taken.
+	return as(reply === undefined ? 'no_answer' : 'refused');
 }

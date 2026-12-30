@@ -22,9 +22,10 @@ type Env = NodeJS.ProcessEnv;
 /** RFC 8314: the port on which TLS starts at once. */
 const IMPLICIT_TLS_PORT = 465;
 
-const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+/** `_` for a Compose service, whose name may hold one. */
+const HOST = /^(?=.{1,253}$)[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/;
 const ADDRESS =
-	/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+	/^(?=.{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?=.{1,253}$)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/;
 
 /** Throws an `OperatorFacingError` on a setting that cannot work, never quoting the password. */
 export function readMailServer(env: Env = process.env): MailServer | null {

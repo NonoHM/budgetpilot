@@ -126,7 +126,7 @@ export type MailPurpose = 'test';
 export type MailOutcome =
 	| 'sent'
 	| 'unreachable'
-	| 'timeout'
+	| 'no_answer'
 	| 'encryption'
 	| 'certificate'
 	| 'login'

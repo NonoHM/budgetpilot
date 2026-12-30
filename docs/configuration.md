@@ -1019,21 +1019,21 @@ password.
 
 ### Encryption
 
-The connection is always encrypted, and the server's certificate is checked.
-`auto` uses TLS from the start on port 465, and requires STARTTLS on any other
-port. If the server offers no encryption, nothing is sent.
+Unless you turn it off, the connection is encrypted and the server's
+certificate is checked. `auto` uses TLS from the start on port 465, and requires
+STARTTLS on any other port. If the server offers no encryption, nothing is sent.
 
 - **A server with a certificate from your own authority**: give Node.js that
   authority with `NODE_EXTRA_CA_CERTS=/path/to/ca.pem`. With Docker, mount the
-  file into the container. There is no setting that accepts any certificate.
+  file into the container. No setting makes mail accept any certificate.
 - **A relay on the same machine, without encryption**: set
   `BP_SMTP_SECURITY=off`. The messages then travel in the clear, and the app
   refuses to start if a password is set.
 
 ### If the test fails
 
-The page says which setting to look at, and the number the mail server answered
-with, which your provider's help explains.
+The page says what went wrong, with the number the mail server answered when it
+gave one. Your provider's help explains that number.
 
 | The page says                        | Look at                                                                                                     |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -1042,12 +1042,13 @@ with, which your provider's help explains.
 | The server's certificate was refused | `BP_SMTP_HOST` must be the name on the certificate, not an IP address                                       |
 | Sign-in refused                      | The user name, and whether the provider wants an app password                                               |
 | Sender address refused               | `BP_SMTP_FROM`: most providers accept only an address of the account                                        |
+| The server refused the message       | The number. One that starts with 4 is temporary: try again later                                            |
 | Accepted, but nothing arrives        | The spam folder, then the SPF and DKIM records of the sender's domain, which your provider's help describes |
 
-An administrator can send 5 tests every 15 minutes. Each message writes one
-`budgetpilot.mail.send` line to the [log](./logging.md), without the address or
-the text. A value that cannot work stops the server at start and names the
-variable.
+The app accepts 5 tests every 15 minutes from one administrator or one network.
+Each message writes one `budgetpilot.mail.send` line to the [log](./logging.md),
+without the address or the text. A setting written wrong stops the server at
+start and names the variable.
 
 ## Optional features
 

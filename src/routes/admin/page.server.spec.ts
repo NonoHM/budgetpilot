@@ -1347,7 +1347,7 @@ describe('/admin test mail (#1735)', () => {
 
 	it.each([
 		['unreachable', m.admin_mail_error_unreachable()],
-		['timeout', m.admin_mail_error_timeout()],
+		['no_answer', m.admin_mail_error_no_answer()],
 		['encryption', m.admin_mail_error_encryption()],
 		['certificate', m.admin_mail_error_certificate()],
 		['login', m.admin_mail_error_login()],

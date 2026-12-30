@@ -84,7 +84,7 @@ describe('the mail server on /admin (#1735)', () => {
 		await render(MailServer, { mail });
 		await button().click();
 		await kit.answer!({ type: 'error' });
-		await expect.element(page.getByRole('alert')).toHaveTextContent(m.admin_mail_error_timeout());
+		await expect.element(page.getByRole('alert')).toHaveTextContent(m.admin_mail_error_no_answer());
 	});
 
 	it('follows a session that ended to the sign-in page', async () => {

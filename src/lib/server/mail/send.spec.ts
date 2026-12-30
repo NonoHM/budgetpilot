@@ -106,6 +106,31 @@ describe('sending a mail (#1735)', () => {
 		}
 	);
 
+	it('checks the certificate even where Node was told not to', async () => {
+		vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '0');
+		try {
+			const { result } = await send({}, {}, { certificate: unknown });
+			expect(result).toEqual({ outcome: 'certificate' });
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it('signs in even where the server does not offer to, so a password is never left untried', async () => {
+		const { result } = await send({ offersAuth: false, answers: { AUTH: '503 no sign-in here' } });
+		expect(result).toEqual({ outcome: 'login', reply: 503 });
+	});
+
+	it('says the message may have left when the server hangs up on it', async () => {
+		const { result } = await send({ hangsUpAt: 'END' });
+		expect(result).toEqual({ outcome: 'no_answer' });
+	});
+
+	it('keeps no number that is not an SMTP reply', async () => {
+		const { result } = await send({ answers: { AUTH: '5351234567890123 no' } });
+		expect(result.reply).toBeUndefined();
+	});
+
 	it('refuses a trusted certificate that is for another name', async () => {
 		const { result } = await send({}, { host: '127.0.0.1' });
 		expect(result).toEqual({ outcome: 'certificate' });
@@ -118,6 +143,9 @@ describe('sending a mail (#1735)', () => {
 	});
 
 	it.each([
+		['AUTH', '454 later', { outcome: 'refused', reply: 454 }],
+		['MAIL', '451 later', { outcome: 'refused', reply: 451 }],
+		['RCPT', '450 greylisted', { outcome: 'refused', reply: 450 }],
 		['AUTH', '535 5.7.8 no', { outcome: 'login', reply: 535 }],
 		['MAIL', '530 sign in first', { outcome: 'login', reply: 530 }],
 		['MAIL', '550 not yours', { outcome: 'sender', reply: 550 }],
@@ -152,24 +180,29 @@ describe('sending a mail (#1735)', () => {
 		async (script) => {
 			const started = Date.now();
 			const { result, server } = await send(script, {}, { deadlineMs: 700 });
-			expect(result).toEqual({ outcome: 'timeout' });
+			expect(result).toEqual({ outcome: 'no_answer' });
 			expect(Date.now() - started).toBeLessThan(5_000);
 			await vi.waitFor(() => expect(server.open()).toBe(0));
 		}
 	);
 
-	it('tells a server that never answers from one that goes quiet once it has the message', async () => {
+	// What a port that expects TLS at once does with STARTTLS, too: it waits for the other side.
+	it('tells a server that never speaks from one that goes quiet once it has the message', async () => {
 		const silent = await send({ answers: { GREETING: '' } }, {}, { stepMs: 300 });
-		expect(silent.result).toEqual({ outcome: 'unreachable' });
+		expect(silent.result).toEqual({ outcome: 'encryption' });
 		await running?.close();
 		const quiet = await send({ answers: { END: '' } }, {}, { stepMs: 300 });
-		expect(quiet.result).toEqual({ outcome: 'timeout' });
+		expect(quiet.result).toEqual({ outcome: 'no_answer' });
 	});
 
-	it('gives an address no way to add a command, a header or a recipient', async () => {
+	// Both are addresses an account may be registered with, and both read as a list to a mail parser.
+	it.each([
+		'x<victim@corp.example.test>',
+		'x<victim@corp.example.test',
+		'victim,me@corp.example.test'
+	])('never writes to somebody else for an account whose address is %s', async (to) => {
 		running = await startSmtpServer(trusted);
-		const to = 'a@example.test>\r\nRCPT TO:<b@example.test';
-		await sendMail(
+		const result = await sendMail(
 			{
 				host: 'localhost',
 				port: running.port,
@@ -177,15 +210,55 @@ describe('sending a mail (#1735)', () => {
 				auth: null,
 				from: 'a@b.test'
 			},
-			{ to, subject: 'x\r\nBcc: b@example.test', text: '.\r\nQUIT\r\n' },
+			{ to, subject: 'x', text: 'x' },
 			'test'
 		);
-		const recipients = running.commands.filter(({ line }) => line.startsWith('RCPT'));
-		expect(recipients.length).toBeLessThanOrEqual(1);
-		expect(running.messages.join()).not.toMatch(/^Bcc:/m);
+		const recipients = running.commands
+			.map(({ line }) => line)
+			.filter((line) => line.startsWith('RCPT'));
+		if (result.outcome === 'sent') expect(recipients).toEqual([`RCPT TO:<${to}>`]);
+		else expect([result.outcome, recipients]).toEqual(['recipient', []]);
+	});
+
+	it.each([
+		['a@example.test>\r\nRCPT TO:<b@example.test', 'x', 'x', []],
+		['a@example.test', 'x\r\nBcc: b@example.test', 'one\r\n.\r\nQUIT', ['RCPT TO:<a@example.test>']]
+	])(
+		'gives %j, %j and %j no way to add a command, a header or a recipient',
+		async (to, subject, text, expected) => {
+			running = await startSmtpServer(trusted);
+			const { outcome } = await sendMail(
+				{
+					host: 'localhost',
+					port: running.port,
+					encryption: 'starttls',
+					auth: null,
+					from: 'a@b.test'
+				},
+				{ to, subject, text },
+				'test'
+			);
+			const lines = running.commands.map(({ line }) => line);
+			expect(lines.filter((line) => line.startsWith('RCPT'))).toEqual(expected);
+			expect(outcome).toBe(expected.length ? 'sent' : 'recipient');
+			expect(running.messages).toHaveLength(expected.length);
+			expect(running.messages.join()).not.toMatch(/^Bcc:/m);
+			// The dot is doubled, and what follows it is still text.
+			if (expected.length) expect(running.messages[0]).toMatch(/^\.\.\r\nQUIT/m);
+		}
+	);
+
+	it('gives a whole exchange under half a minute', async () => {
+		const deadline = vi.spyOn(AbortSignal, 'timeout');
+		await send();
+		expect(deadline).toHaveBeenCalledExactlyOnceWith(25_000);
+		deadline.mockRestore();
 	});
 
 	it('writes one line, with how it ended and nothing of the mail or the server', async () => {
+		const printed = (['log', 'info', 'debug', 'warn', 'error'] as const).map((level) =>
+			vi.spyOn(console, level).mockImplementation(() => {})
+		);
 		await send({ answers: { AUTH: '535 app@example.test letter-box refused' } });
 		expect(vi.mocked(log).mock.calls).toEqual([
 			[
@@ -199,6 +272,10 @@ describe('sending a mail (#1735)', () => {
 				}
 			]
 		]);
+		for (const spy of printed) {
+			expect(spy).not.toHaveBeenCalled();
+			spy.mockRestore();
+		}
 	});
 
 	it('answers with no trace of the password, whatever the server says', async () => {

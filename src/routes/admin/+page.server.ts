@@ -328,7 +328,7 @@ function describeMail(admin: AuthUser) {
 function mailError({ outcome, reply }: MailResult, to: string): string {
 	const text = {
 		unreachable: m.admin_mail_error_unreachable,
-		timeout: m.admin_mail_error_timeout,
+		no_answer: m.admin_mail_error_no_answer,
 		encryption: m.admin_mail_error_encryption,
 		certificate: m.admin_mail_error_certificate,
 		login: m.admin_mail_error_login,

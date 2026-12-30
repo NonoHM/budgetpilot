@@ -35,6 +35,10 @@ export interface SmtpScript {
 	implicit?: boolean;
 	/** False: a server, or somebody on the way, that does not offer STARTTLS. */
 	offersStartTls?: boolean;
+	/** False: a server that does not say it takes a sign-in. */
+	offersAuth?: boolean;
+	/** Hangs up in place of answering this command. */
+	hangsUpAt?: string;
 	/** The answer to a command, by its first word, in place of the accepting one. `''`: silence. */
 	answers?: Record<string, string>;
 	/** One byte now and then, for ever: never silent, and never done. */
@@ -54,7 +58,14 @@ export interface SmtpServer {
 
 export async function startSmtpServer(
 	tls: { key: string; cert: string },
-	{ implicit = false, offersStartTls = true, answers = {}, drips = false }: SmtpScript = {}
+	{
+		implicit = false,
+		offersStartTls = true,
+		offersAuth = true,
+		hangsUpAt,
+		answers = {},
+		drips = false
+	}: SmtpScript = {}
 ): Promise<SmtpServer> {
 	const commands: SmtpServer['commands'] = [];
 	const messages: string[] = [];
@@ -65,6 +76,7 @@ export async function startSmtpServer(
 		let message: string[] | null = null;
 		const say = (line: string) => socket.write(`${line}\r\n`);
 		const answer = (command: string, usual: string) => {
+			if (command === hangsUpAt) return void socket.destroy();
 			const line = answers[command] ?? usual;
 			if (line) say(line);
 		};
@@ -86,7 +98,12 @@ export async function startSmtpServer(
 				const command = line.split(' ')[0].toUpperCase();
 				if (command === 'EHLO') {
 					const starts = !encrypted && offersStartTls ? ['250-STARTTLS'] : [];
-					for (const part of ['250-localhost', ...starts, '250 AUTH PLAIN LOGIN']) say(part);
+					for (const part of [
+						'250-localhost',
+						...starts,
+						offersAuth ? '250 AUTH PLAIN LOGIN' : '250 8BITMIME'
+					])
+						say(part);
 				} else if (command === 'STARTTLS' && !answers.STARTTLS) {
 					say('220 go');
 					socket.removeListener('data', onData);

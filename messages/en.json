@@ -2606,7 +2606,7 @@
 	"admin_mail_text": "Sending email works.\n\nThis test was requested from the BudgetPilot administration page.",
 	"admin_mail_reply": "Reply {reply}.",
 	"admin_mail_error_unreachable": "The server cannot be reached. Check BP_SMTP_HOST and BP_SMTP_PORT.",
-	"admin_mail_error_timeout": "The server did not answer in time. The message may still arrive.",
+	"admin_mail_error_no_answer": "The server stopped answering. The message may still arrive.",
 	"admin_mail_error_encryption": "No encrypted connection was possible. Check BP_SMTP_PORT and BP_SMTP_SECURITY.",
 	"admin_mail_error_certificate": "The server's certificate was refused. Check that BP_SMTP_HOST is the name written on it.",
 	"admin_mail_error_login": "Sign-in refused. Check BP_SMTP_USER and BP_SMTP_PASSWORD.",

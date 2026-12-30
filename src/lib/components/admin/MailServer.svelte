@@ -64,7 +64,7 @@
 							sent.show();
 						} else if (result.type === 'failure') {
 							error = String(result.data?.mailError ?? m.error_generic_description());
-						} else if (result.type === 'error') error = m.admin_mail_error_timeout();
+						} else if (result.type === 'error') error = m.admin_mail_error_no_answer();
 						else await update();
 					};
 				}}
