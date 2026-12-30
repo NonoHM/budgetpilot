@@ -138,7 +138,7 @@ const operation = (
 			: {}),
 		...(method === 'DELETE' && {
 			409: refusal(
-				'It cannot be deleted by a token, or something still uses it. `detail` says why.'
+				'It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.'
 			)
 		}),
 		...(body && {

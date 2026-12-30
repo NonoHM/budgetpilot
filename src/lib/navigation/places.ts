@@ -19,6 +19,11 @@ export const TRAILS = {
 	'/settings/alerts': [SETTINGS],
 	'/settings/exchange-rates': [SETTINGS],
 	'/settings/api': [SETTINGS, { label: m.settings_view_account, href: '/settings?view=account' }],
+	'/settings/api/deletions': [
+		SETTINGS,
+		{ label: m.settings_view_account, href: '/settings?view=account' },
+		{ label: m.api_title, href: '/settings/api' }
+	],
 	'/settings/pdf': [SETTINGS, { label: m.settings_view_data, href: '/settings?view=data' }],
 	'/settings/accounts/[accountId]': [
 		SETTINGS,
@@ -48,6 +53,7 @@ const NAMES = new Map<string, () => string>([
 	['/settings/alerts', m.nav_alerts],
 	['/settings/exchange-rates', m.rates_heading],
 	['/settings/api', m.api_title],
+	['/settings/api/deletions', m.api_deletions_title],
 	['/settings/pdf', m.pdf_style_title],
 	['/admin/pdf', m.pdf_style_title]
 ]);

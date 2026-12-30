@@ -6,7 +6,7 @@ import {
 	parseAccessTokenScopes
 } from '$lib/domain/accessTokens';
 import * as m from '$lib/paraglide/messages';
-import { keepDeletions, listWaitingDeletions } from '$lib/server/api/deletions';
+import { waitingByToken } from '$lib/server/api/deletions';
 import { firstRouteOf } from '$lib/server/api/contract';
 import { commitWithRotatedToken, requireUser } from '$lib/server/auth';
 import { isApiOn, tokenLife } from '$lib/server/auth/accessTokenPolicy';
@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const [tokens, factor, deletions] = await Promise.all([
 		listAccessTokens(user.id),
 		readFactorState(user.id),
-		listWaitingDeletions(user.id)
+		waitingByToken(user.id)
 	]);
 	return { tokens, deletions, asksCode: factor !== 'disabled', life: tokenLife() };
 };
@@ -95,16 +95,5 @@ export const actions: Actions = {
 		}
 		logAccessTokensRevoked(user.id, 'member', 1);
 		return { revoked: true };
-	},
-	// Asks for nothing either: it only keeps what is there.
-	keepDeletions: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const form = await request.formData();
-		const [id, tokenId] = ['id', 'token'].map((name) => String(form.get(name) ?? ''));
-		if ((await keepDeletions(user.id, id ? { id } : { tokenId })) === 0) {
-			logReferenceRefused(user.id, 'api_deletion');
-			return fail(404, { keepError: m.api_error_keep() });
-		}
-		return { kept: true };
 	}
 };

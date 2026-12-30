@@ -2061,10 +2061,11 @@ const GROUPS = {
 		},
 		{
 			file: 'api/deletions-desktop.png',
-			url: '/settings/api',
+			url: '/settings/api/deletions',
 			before: async (page) => {
+				await page.goto(`${BASE_URL}/settings/api`);
 				await askToDeleteWithAToken(page);
-				await page.reload();
+				await page.goto(`${BASE_URL}/settings/api/deletions`);
 			},
 			assert: (page) => assertVisible(page, 'deletions', ['Deletions asked for', 'Keep all']),
 			contentClip: true

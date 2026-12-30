@@ -17,7 +17,7 @@ CREATE TABLE `ApiDeletion` (
     `seenAt` DATETIME(3) NULL,
 
     INDEX `ApiDeletion_tokenId_idx`(`tokenId`),
-    INDEX `ApiDeletion_dueAt_idx`(`dueAt`),
+    INDEX `ApiDeletion_dueAt_seenAt_idx`(`dueAt`, `seenAt`),
     UNIQUE INDEX `ApiDeletion_userId_kind_targetId_key`(`userId`, `kind`, `targetId`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

@@ -701,10 +701,13 @@ deleted this way, because the next sync or import could add it again.
 An [alert](./alerts.md) tells you when a token asks for a deletion.
 
 1. Select the alert, or open **Settings** > **Account and security** > **API access**.
-2. Under **Deletions asked for**, select **Keep** beside what should stay, or **Keep all** for everything one
-   token asked for.
+2. Under **Deletions asked for**, select the token.
+3. Select **Keep** beside what should stay, or the button above the list to keep all it shows.
 
-   ![The API access page: what a token asked to delete, the day each can go, and a Keep button](../screenshots/api/deletions-desktop.png)
+   ![What a token asked to delete, the day each can go, and a Keep button](../screenshots/api/deletions-desktop.png)
+
+With more than 10 deletions, search them by name. With several types or several tokens, filter by
+type or by token. The button above the list then keeps only what was found, on every page.
 
 Keeping one thing cancels its own deletion, until a script asks again. Another one that waits can still take
 it along, as in the app: a category goes with its budget, a transaction with its receipts, and the last rule

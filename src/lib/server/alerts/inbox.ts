@@ -20,7 +20,7 @@ import type { LeftOut } from '$lib/domain/leftOut';
 import { MAX_MANUAL_AMOUNT_MAJOR, maxMinorUnits, type Denomination } from '$lib/domain/money';
 import { MAX_NET_WORTH_BALANCE_MAJOR } from '$lib/domain/netWorth';
 import type { TransactionNature, TransactionSource } from '$lib/domain/transaction';
-import { isApiOn } from '$lib/server/auth/accessTokenPolicy';
+import { waitingByToken } from '$lib/server/api/deletions';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { readDashboardData, readDashboardDataForRange } from '$lib/server/budget/dashboard';
 import { rankAlertedBudgets } from '$lib/server/dashboard/insights';
@@ -77,31 +77,13 @@ export async function currentAlerts(
  * shows as new. What is already gone counts until the list on its page, or the next pass, drops it.
  */
 async function deletionsAlerts(userId: string): Promise<DeletionsAlert[]> {
-	if (!isApiOn()) return [];
-	const waiting = await prisma.apiDeletion.groupBy({
-		by: ['tokenId'],
-		where: { userId },
-		_count: true,
-		_max: { requestedAt: true },
-		_min: { dueAt: true }
-	});
-	if (waiting.length === 0) return [];
-	const tokens = await prisma.personalAccessToken.findMany({
-		where: { userId, id: { in: waiting.map(({ tokenId }) => tokenId) } },
-		select: { id: true, name: true }
-	});
-	const names = new Map(tokens.map(({ id, name }) => [id, name]));
-	return waiting.flatMap(({ tokenId, _count, _max, _min }) => {
-		const token = names.get(tokenId);
-		if (token === undefined || !_max.requestedAt || !_min.dueAt) return [];
-		return {
-			kind: 'deletions' as const,
-			key: `deletions:${tokenId}:${_max.requestedAt.toISOString()}`,
-			token,
-			count: _count,
-			from: isoDay(_min.dueAt)
-		};
-	});
+	return (await waitingByToken(userId)).map(({ tokenId, tokenName, count, from, newest }) => ({
+		kind: 'deletions',
+		key: `deletions:${tokenId}:${newest.toISOString()}`,
+		token: tokenName,
+		count,
+		from: isoDay(from)
+	}));
 }
 
 async function consentAlerts(userId: string, now: Date): Promise<ConsentAlert[]> {

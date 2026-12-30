@@ -289,7 +289,7 @@ model ApiDeletion {
 
   @@unique([userId, kind, targetId])
   @@index([tokenId])
-  @@index([dueAt])
+  @@index([dueAt, seenAt])
 }
 
 /// What an access token added (#1731), written in the same database transaction as the row itself.

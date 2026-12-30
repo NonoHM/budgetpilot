@@ -852,7 +852,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -1632,7 +1632,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -2229,7 +2229,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -2723,7 +2723,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -3353,7 +3353,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -3844,7 +3844,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -4486,7 +4486,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -5388,7 +5388,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -6302,7 +6302,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}
@@ -7424,7 +7424,7 @@
 						}
 					},
 					"409": {
-						"description": "It cannot be deleted by a token, or something still uses it. `detail` says why.",
+						"description": "It cannot be deleted by a token, something still uses it, or too many deletions wait already. `detail` says why.",
 						"content": {
 							"application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
 						}

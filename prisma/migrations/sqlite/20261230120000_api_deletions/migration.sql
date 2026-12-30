@@ -23,7 +23,7 @@ CREATE TABLE "ApiDeletion" (
 CREATE INDEX "ApiDeletion_tokenId_idx" ON "ApiDeletion"("tokenId");
 
 -- CreateIndex
-CREATE INDEX "ApiDeletion_dueAt_idx" ON "ApiDeletion"("dueAt");
+CREATE INDEX "ApiDeletion_dueAt_seenAt_idx" ON "ApiDeletion"("dueAt", "seenAt");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ApiDeletion_userId_kind_targetId_key" ON "ApiDeletion"("userId", "kind", "targetId");

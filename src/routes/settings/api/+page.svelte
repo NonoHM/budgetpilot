@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { getLocalTimeZone, parseDate, today } from '@internationalized/date';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import PermissionPicker from '$lib/components/api/PermissionPicker.svelte';
-	import { KIND_LABEL, permissionLines } from '$lib/components/api/permissionText';
-	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import { permissionLines } from '$lib/components/api/permissionText';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -23,23 +23,27 @@
 		defaultAccessTokenDays,
 		type ApiScope
 	} from '$lib/domain/accessTokens';
-	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { enhance } from '$lib/forms/enhance';
-	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
+	import { pressable } from '$lib/press';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
-	import { cardBase, inputBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
+	import {
+		cardBase,
+		inputBase,
+		pageShell,
+		pageTitle,
+		pressSurface,
+		pressTransition,
+		sectionTitle,
+		transitionHover
+	} from '$lib/styles';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const dayFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
-	/** A transaction's day is stored at midnight UTC. */
-	const transactionDay = new Intl.DateTimeFormat(getLocale(), {
-		dateStyle: 'medium',
-		timeZone: 'UTC'
-	});
+	const number = new Intl.NumberFormat(getLocale());
 	const fieldLabel = 'block text-[11px] font-medium tracking-wide text-zinc-500 uppercase';
 
 	let creating = $state(false);
@@ -83,10 +87,6 @@
 		scopes = [...DEFAULT_API_SCOPES];
 		creating = true;
 	}
-
-	type Deletion = PageProps['data']['deletions'][number]['deletions'][number];
-	const nameOf = ({ kind, label }: Deletion) =>
-		kind === 'categories' || kind === 'budgets' ? categoryDisplayName(label, getLocale()) : label;
 
 	type Token = PageProps['data']['tokens'][number];
 	/** From here the list says how long is left, in time to make a new token before a script stops. */
@@ -149,75 +149,41 @@
 			{/if}
 		</div>
 
-		{#if form?.keepError}<AlertBanner variant="error">{form.keepError}</AlertBanner>{/if}
 		{#if data.deletions.length > 0}
 			<section class="space-y-2" aria-labelledby="deletions-title">
 				<div class="flex items-center gap-1">
 					<h2 id="deletions-title" class={sectionTitle}>{m.api_deletions_title()}</h2>
 					<InfoTip text={m.api_deletions_info()} />
 				</div>
-				{#each data.deletions as { tokenId, tokenName, total, deletions } (tokenId)}
-					<form method="POST" action="?/keepDeletions" class={cardBase} use:enhance>
-						<div class="flex items-center gap-3 border-b border-zinc-100 px-5 py-3">
-							<p class="min-w-0 flex-1 text-sm break-words text-zinc-500">
-								{m.api_deletions_by({ token: tokenName })}
-							</p>
-							{#if total > 1}
-								<Button
-									type="submit"
-									name="token"
-									value={tokenId}
-									variant="secondary"
-									size="sm"
-									class="min-h-11 shrink-0 lg:min-h-0"
-									aria-label={m.api_keep_all_aria({ token: tokenName })}
-								>
-									{m.api_keep_all()}
-								</Button>
-							{/if}
-						</div>
-						<ul class="divide-y divide-zinc-100">
-							{#each deletions as deletion (deletion.id)}
-								<li class="flex items-center gap-3 px-5 py-3">
-									<div class="min-w-0 flex-1">
-										<p class="text-sm font-medium break-words text-zinc-900">{nameOf(deletion)}</p>
-										{#if deletion.transaction}
-											{@const { date, amountCents } = deletion.transaction}
-											<p class="mt-0.5 text-xs text-zinc-700 tabular-nums">
-												{m.api_deletion_transaction({
-													day: transactionDay.format(date),
-													amount: formatCents(amountCents, getLocale(), deletion.transaction)
-												})}
-											</p>
-										{/if}
-										<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
-											{m.api_deletion_line({
-												kind: KIND_LABEL[deletion.kind](),
-												day: dayFormatter.format(deletion.dueAt)
-											})}
-										</p>
-									</div>
-									<Button
-										type="submit"
-										name="id"
-										value={deletion.id}
-										variant="secondary"
-										size="sm"
-										class="min-h-11 shrink-0 lg:min-h-0"
-										aria-label={m.api_keep_aria({ name: nameOf(deletion) })}
-									>
-										{m.api_keep()}
-									</Button>
-								</li>
-							{/each}
-						</ul>
-						{#if total > deletions.length}
-							<p class="border-t border-zinc-100 px-5 py-3 text-sm text-zinc-500">
-								{m.api_deletions_more({ count: total - deletions.length })}
-							</p>
-						{/if}
-					</form>
-				{/each}
+				<ul class="{cardBase} divide-y divide-zinc-100 overflow-hidden">
+					{#each data.deletions as { tokenId, tokenName, count, from } (tokenId)}
+						<li>
+							<a
+								use:pressable
+								href="{resolve('/settings/api/deletions')}{data.deletions.length > 1
+									? `?token=${tokenId}`
+									: ''}"
+								class="flex min-h-14 items-center gap-3 px-5 py-3 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset {transitionHover} {pressTransition} {pressSurface}"
+							>
+								<span class="min-w-0 flex-1">
+									<span class="block text-sm font-medium break-words text-zinc-900">
+										{tokenName}
+									</span>
+									<span class="mt-0.5 block text-xs text-zinc-500 tabular-nums">
+										{m.alerts_deletions_line({
+											count: number.format(count),
+											day: dayFormatter.format(from)
+										})}
+									</span>
+								</span>
+								<Icon
+									name="chevron-right"
+									class="h-4 w-4 shrink-0 text-zinc-400 rtl:-scale-x-100"
+								/>
+							</a>
+						</li>
+					{/each}
+				</ul>
 			</section>
 		{/if}
 		{#if data.tokens.length === 0}

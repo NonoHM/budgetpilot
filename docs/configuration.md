@@ -812,7 +812,8 @@ them back to zero.
 leaked token from filling an account overnight. Raise it before moving a history
 from another app. This count is in the database, so a restart keeps it.
 
-50 deletions a day are few enough for a member to read the list. The wait gives
+50 deletions a day are few enough for a member to read the list. However high
+the limits, 10,000 at most wait for one member. The wait gives
 them time to see it, and after an absence they have a day at least from the first time they open the app. A member can
 create a token that skips the wait. It counts in the same limit.
 

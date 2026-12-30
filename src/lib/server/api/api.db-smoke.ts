@@ -7,6 +7,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { API_SCOPES, type ApiScope } from '$lib/domain/accessTokens';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { ROWS_PER_PAGE } from '$lib/domain/paging';
 import { createAccessToken, revokeAccessToken } from '$lib/server/auth/accessTokens';
 import { revokeAllAccessTokens } from '$lib/server/auth/endAccess';
 import { readSecurityActivity } from '$lib/server/auth/securityEvents';
@@ -45,9 +46,11 @@ import {
 } from './contract';
 import {
 	carryOutDeletions,
-	DELETIONS_SHOWN,
 	keepDeletions,
-	listWaitingDeletions
+	listWaitingDeletions,
+	MAX_WAITING,
+	waitingByToken,
+	waitingKinds
 } from './deletions';
 import { handleApi } from './gate';
 import { API_MAX_PATTERN_COST, API_MAX_RULES } from './ruleWriters';
@@ -4840,7 +4843,7 @@ describe('the page', () => {
 	});
 
 	it("keeps what is asked of the member's own deletions, and answers another member's like none", async () => {
-		const { actions, load } = await import('../../../routes/settings/api/+page.server');
+		const { actions, load } = await import('../../../routes/settings/api/deletions/+page.server');
 		const { id: tokenId } = await prisma.personalAccessToken.findFirstOrThrow({
 			where: { userId: b.id, revokedAt: null }
 		});
@@ -4858,28 +4861,35 @@ describe('the page', () => {
 				}
 			});
 		const [first] = [await note(1), await note(2), await note(3)];
-		const keep = async (userId: string, field: string, value: string) => {
+		const at = (query: string) => new URL(`http://localhost/settings/api/deletions${query}`);
+		const keep = async (userId: string, query: string, id?: string) => {
 			const body = new FormData();
-			body.set(field, value);
-			const request = new Request('http://localhost/settings/api', { method: 'POST', body });
-			const event = requestEvent({ request, locals: { user: { id: userId } } });
-			return actions.keepDeletions(event as Parameters<typeof actions.keepDeletions>[0]);
+			if (id) body.set('id', id);
+			const url = at(query);
+			const request = new Request(url, { method: 'POST', body });
+			const event = requestEvent({ request, url, locals: { user: { id: userId } } });
+			return actions.keep(event as Parameters<typeof actions.keep>[0]);
 		};
 		const left = () => prisma.apiDeletion.count({ where: { userId: b.id } });
 
-		const other = await keep(a.id, 'id', first.id);
+		const other = await keep(a.id, '', first.id);
 		expect(other).toMatchObject({ status: 404 });
-		expect(await keep(a.id, 'token', tokenId)).toEqual(other);
-		expect(await keep(b.id, 'neither', 'x')).toEqual(other);
+		expect(await keep(a.id, `?token=${tokenId}`)).toEqual(other);
+		expect(await keep(a.id, '')).toEqual(other);
+		expect(await keep(b.id, '?q=nothing')).toEqual(other);
 		expect(await left()).toBe(3);
-		const page = await load(
-			requestEvent({ locals: { user: { id: a.id } } }) as Parameters<typeof load>[0]
-		);
-		expect(page).toMatchObject({ deletions: [] });
+		for (const query of ['', `?token=${tokenId}`]) {
+			const page = await load(
+				requestEvent({ url: at(query), locals: { user: { id: a.id } } }) as Parameters<
+					typeof load
+				>[0]
+			);
+			expect(page).toMatchObject({ deletions: [], tokens: [], kinds: [] });
+		}
 
-		expect(await keep(b.id, 'id', first.id)).toEqual({ kept: true });
+		expect(await keep(b.id, '', first.id)).toEqual({ kept: true });
 		expect(await left()).toBe(2);
-		expect(await keep(b.id, 'token', tokenId)).toEqual({ kept: true });
+		expect(await keep(b.id, `?token=${tokenId}&kind=budgets`)).toEqual({ kept: true });
 		expect(await left()).toBe(0);
 	});
 });
@@ -5333,7 +5343,7 @@ describe('deleting', () => {
 			where: { id: e.ids[2] },
 			data: { amountCents: 12_34n, type: 'expense' }
 		});
-		const [{ deletions }] = await listWaitingDeletions(e.id);
+		const { deletions } = await listWaitingDeletions(e.id);
 		const of = (kind: string) => deletions.find((deletion) => deletion.kind === kind)!;
 		expect(of('tags')).toMatchObject({ label: 'Osage holiday' });
 		expect(of('tags')).not.toHaveProperty('transaction');
@@ -5385,13 +5395,17 @@ describe('deleting', () => {
 		await ask('/api/v1/budgets/[id]', e.ids[4], e.token);
 		await ask('/api/v1/goals/[id]', e.ids[6], e.token);
 		await ask('/api/v1/tags/[id]', e.ids[7], e.token);
-		const listed = await listWaitingDeletions(e.id);
-		expect(
-			listed.flatMap(({ deletions }) => deletions.map(({ label }) => label)).toSorted()
-		).toEqual(['Olive food', 'Olive holiday', 'Olive trip']);
-		const [{ tokenId, tokenName, deletions }] = listed;
-		expect(tokenName).toBe('script');
-		expect(await listWaitingDeletions(other.id)).toEqual([]);
+		const { deletions } = await listWaitingDeletions(e.id);
+		expect(deletions.map(({ label }) => label).toSorted()).toEqual([
+			'Olive food',
+			'Olive holiday',
+			'Olive trip'
+		]);
+		const [{ tokenId, tokenName, count }] = await waitingByToken(e.id);
+		expect([tokenName, count]).toEqual(['script', 3]);
+		expect((await listWaitingDeletions(other.id)).deletions).toEqual([]);
+		expect((await listWaitingDeletions(other.id, { tokenId })).deletions).toEqual([]);
+		expect(await waitingByToken(other.id)).toEqual([]);
 
 		expect(await keepDeletions(other.id, { id: deletions[0].id })).toBe(0);
 		expect(await keepDeletions(other.id, { tokenId })).toBe(0);
@@ -5408,39 +5422,119 @@ describe('deleting', () => {
 		await ask('/api/v1/budgets/[id]', e.ids[4], e.token);
 		await ask('/api/v1/goals/[id]', e.ids[6], e.token);
 		await prisma.monthlyBudget.delete({ where: { id: e.ids[4] } });
-		expect(await listWaitingDeletions(e.id)).toEqual([
-			expect.objectContaining({
-				total: 1,
-				deletions: [expect.objectContaining({ kind: 'goals', label: 'Peach trip' })]
-			})
-		]);
+		expect(await listWaitingDeletions(e.id)).toEqual({
+			paging: expect.objectContaining({ total: 1 }),
+			deletions: [expect.objectContaining({ kind: 'goals', label: 'Peach trip' })]
+		});
 		expect(await waiting(e.id)).toBe(1);
 	});
 
-	it('shows the first to go of a long list, says how many there are, and keeps them all at once', async () => {
-		const e = await member('Peony');
-		const { id: tokenId } = await mint(e.id);
-		const at = (n: number) => new Date(Date.now() + n * 1000);
-		for (let n = 0; n < DELETIONS_SHOWN + 3; n++) {
-			const { id: targetId } = await prisma.tag.create({
-				data: { userId: e.id, name: `Peony ${n}`, nameKey: `peony ${n}`, colorToken: 'azure' }
-			});
-			await prisma.apiDeletion.create({
-				data: {
-					userId: e.id,
-					tokenId,
-					kind: 'tags',
-					targetId,
-					label: `Peony ${n}`,
-					requestedAt: at(n),
-					dueAt: at(n)
-				}
+	/** So many waiting deletions of tags, in the order they go, with their tags or without. */
+	const fill = async (of: Member, tokenId: string, names: string[], { real = true } = {}) => {
+		const at = (n: number) => new Date(now.getTime() + n * 1000);
+		const id = (n: number) => `${tokenId}${n}`;
+		if (real) {
+			await prisma.tag.createMany({
+				data: names.map((name, n) => ({
+					id: id(n),
+					userId: of.id,
+					name,
+					nameKey: `${tokenId}${n}`,
+					colorToken: 'azure'
+				}))
 			});
 		}
-		const [{ total, deletions }] = await listWaitingDeletions(e.id);
-		expect([total, deletions.length]).toEqual([DELETIONS_SHOWN + 3, DELETIONS_SHOWN]);
-		expect(deletions[0].label).toBe('Peony 0');
-		expect(await keepDeletions(e.id, { tokenId })).toBe(DELETIONS_SHOWN + 3);
+		await prisma.apiDeletion.createMany({
+			data: names.map((label, n) => ({
+				userId: of.id,
+				tokenId,
+				kind: 'tags',
+				targetId: id(n),
+				label,
+				requestedAt: now,
+				dueAt: at(n)
+			}))
+		});
+	};
+	const numbered = (name: string, count: number) =>
+		Array.from({ length: count }, (_, n) => `${name} ${n}`);
+
+	it('shows a long list a page at a time, the first to go first', async () => {
+		const e = await member('Peony');
+		const { id: tokenId } = await mint(e.id);
+		await fill(e, tokenId, numbered('Peony', ROWS_PER_PAGE + 3));
+		const first = await listWaitingDeletions(e.id);
+		expect(first.deletions).toHaveLength(ROWS_PER_PAGE);
+		expect(first.deletions[0].label).toBe('Peony 0');
+		expect(first.paging).toMatchObject({ total: ROWS_PER_PAGE + 3, totalPages: 2, hasNext: true });
+		const second = await listWaitingDeletions(e.id, {}, '2');
+		expect(second.deletions.map(({ label }) => label)).toEqual(
+			[0, 1, 2].map((n) => `Peony ${ROWS_PER_PAGE + n}`)
+		);
+	});
+
+	it('finds by name, by kind and by token, and keeps only what was found', async () => {
+		const [e, other] = [await member('Pansy'), await member('Petunia')];
+		const { id: tokenId } = await mint(e.id);
+		await fill(e, tokenId, ['Été à la mer', 'Hiver', 'Un ete ailleurs', '100%', '100 euros']);
+		await ask('/api/v1/budgets/[id]', e.ids[4], e.token);
+		await fill(other, (await mint(other.id)).id, ['Été voisin']);
+		const found = async (filter: Parameters<typeof listWaitingDeletions>[1]) =>
+			(await listWaitingDeletions(e.id, filter)).deletions.map(({ label }) => label);
+		expect(await found({ search: ' ÉTÉ ' })).toEqual(['Été à la mer', 'Un ete ailleurs']);
+		expect(await found({ search: '%' })).toEqual(['100%']);
+		expect(await found({ search: 'nothing' })).toEqual([]);
+		expect(await found({ kind: 'budgets' })).toEqual(['Pansy food']);
+		expect(await found({ kind: 'budgets', tokenId })).toEqual([]);
+		expect(await found({ tokenId })).toHaveLength(5);
+		expect(await waitingKinds(e.id)).toEqual(['tags', 'budgets']);
+
+		expect(await keepDeletions(e.id, { search: 'été' })).toBe(2);
+		expect(await keepDeletions(e.id, { search: 'été' })).toBe(0);
+		expect(await found({ tokenId })).toEqual(['Hiver', '100%', '100 euros']);
+		expect(await keepDeletions(e.id, { tokenId })).toBe(3);
+		expect(await found({})).toEqual(['Pansy food']);
+		expect(await waiting(other.id)).toBe(1);
+	});
+
+	it('lets so many wait and no more, which costs nothing of the day, and keeps them all at once', async () => {
+		const e = await member('Phlox');
+		const { id: tokenId } = await mint(e.id);
+		await fill(e, tokenId, numbered('Phlox', MAX_WAITING - 1), { real: false });
+		expect((await ask('/api/v1/budgets/[id]', e.ids[4], e.token)).status).toBe(202);
+		const full = await ask('/api/v1/goals/[id]', e.ids[6], e.token);
+		expect([full.status, full.body.detail]).toEqual([409, expect.stringContaining('10000')]);
+		expect(await deletionsCounted(e.id)).toEqual([1]);
+		// Already noted, and at once, both need no more room.
+		expect((await ask('/api/v1/budgets/[id]', e.ids[4], e.token)).status).toBe(202);
+		expect((await ask('/api/v1/tags/[id]', e.ids[7], e.token, '?force=true')).status).toBe(200);
+		expect(await keepDeletions(e.id, { search: 'phlox' })).toBe(MAX_WAITING);
+		expect((await ask('/api/v1/goals/[id]', e.ids[6], e.token)).status).toBe(202);
+	});
+
+	it('goes through more than one batch, past what it cannot do', async () => {
+		const e = await member('Privet');
+		const { id: tokenId } = await mint(e.id);
+		await fill(e, tokenId, numbered('Privet', 1100), { real: false });
+		const seen = { userId: e.id };
+		await prisma.apiDeletion.updateMany({ where: seen, data: { dueAt: now, seenAt: now } });
+		// What a later version asked for: it stays, and hides nothing behind it.
+		const first = await prisma.apiDeletion.findMany({
+			where: seen,
+			orderBy: { id: 'asc' },
+			take: 600,
+			select: { id: true }
+		});
+		for (const half of [first.slice(0, 300), first.slice(300)]) {
+			await prisma.apiDeletion.updateMany({
+				where: { id: { in: half.map(({ id }) => id) } },
+				data: { kind: 'later' }
+			});
+		}
+		await ask('/api/v1/budgets/[id]', e.ids[4], e.token);
+		await afterTheWait(e.id);
+		expect(await waiting(e.id)).toBe(600);
+		expect(await prisma.monthlyBudget.count({ where: { userId: e.id } })).toBe(0);
 	});
 
 	it.each([
@@ -5455,7 +5549,7 @@ describe('deleting', () => {
 		const { id, token } = await mint(e.id);
 		await ask('/api/v1/budgets/[id]', e.ids[4], token);
 		await end(e, id);
-		expect(await listWaitingDeletions(e.id)).toEqual([]);
+		expect(await waitingByToken(e.id)).toEqual([]);
 		await afterTheWait(e.id);
 		expect(await rows(e.id)).toBe(before);
 		expect(await waiting(e.id)).toBe(0);
@@ -5478,7 +5572,7 @@ describe('deleting', () => {
 		await ask('/api/v1/budgets/[id]', e.ids[4], token);
 		await revokeAccessToken(e.id, id, null);
 		expect((await ask('/api/v1/budgets/[id]', e.ids[4], e.token)).status).toBe(202);
-		expect((await listWaitingDeletions(e.id))[0].deletions).toHaveLength(1);
+		expect((await listWaitingDeletions(e.id)).deletions).toHaveLength(1);
 		await afterTheWait(e.id);
 		expect(await prisma.monthlyBudget.count({ where: { userId: e.id } })).toBe(0);
 	});
@@ -5630,10 +5724,11 @@ describe('deleting', () => {
 		await visit(e.id, inDays(1));
 		await carryOutDeletions(inDays(2));
 		const read = prisma.apiDeletion.findMany.bind(prisma.apiDeletion);
-		const spy = vi.spyOn(prisma.apiDeletion, 'findMany').mockImplementationOnce((async (
-			args: never
+		const spy = vi.spyOn(prisma.apiDeletion, 'findMany').mockImplementation((async (
+			args: Parameters<typeof read>[0]
 		) => {
 			const due = await read(args);
+			if (!args?.where?.dueAt || due.length === 0) return due;
 			expect(due.map(({ userId }) => userId)).toContain(e.id);
 			await prisma.apiDeletion.deleteMany({ where: { userId: e.id } });
 			return due;
@@ -5675,7 +5770,7 @@ describe('deleting', () => {
 		expect(alerts.map(({ alert }) => alert)).toEqual([
 			expect.objectContaining({ kind: 'deletions', token: 'script', count: 2 })
 		]);
-		await keepDeletions(e.id, { tokenId: (await listWaitingDeletions(e.id))[0].tokenId });
+		await keepDeletions(e.id, { tokenId: (await waitingByToken(e.id))[0].tokenId });
 		expect((await readInbox(e.id)).alerts).toEqual([]);
 	});
 

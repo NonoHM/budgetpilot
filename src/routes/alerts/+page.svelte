@@ -55,7 +55,7 @@
 				return {
 					icon: 'delete',
 					line: m.alerts_deletions_line({ count: alert.count, day: day(alert.from) }),
-					href: resolve('/settings/api')
+					href: resolve('/settings/api/deletions')
 				};
 			case 'consent':
 				return {
