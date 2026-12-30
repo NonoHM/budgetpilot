@@ -266,6 +266,8 @@ describe('the general search', () => {
 				])
 			);
 			expect(phrasesAsked).toEqual([list.replace('/transactions', '')]);
+			// Two filters and no word left: no scan of every label first.
+			expect(asked).toEqual([]);
 			expect(
 				[...document.querySelectorAll('[role=option]')].map((line) => line.getAttribute('href'))
 			).toEqual([list, `${list}&selected=x1`, list]);
@@ -274,6 +276,17 @@ describe('the general search', () => {
 			expect(followed).toEqual([list]);
 			// What was typed is kept nowhere, so a phrase is not among the last lines opened.
 			expect(document.cookie).not.toMatch(/bp-recent=./);
+		});
+
+		it('asks once for a phrase, however long the window stays open', async () => {
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			await vi.waitFor(() => expect(phrasesAsked).toHaveLength(1));
+			await new Promise((resolve) => setTimeout(resolve, 700));
+			expect([asked, phrasesAsked]).toEqual([
+				['restauration juillet 2026'],
+				[expect.stringContaining('category=Restauration')]
+			]);
 		});
 
 		it('shows the words left as a text, and says when nothing matches', async () => {
@@ -295,7 +308,7 @@ describe('the general search', () => {
 				expect(filtered()).toEqual([
 					'Transactions filtrées',
 					'Restauration · juillet 2026 Catégorie · Aucune transaction',
-					'Restauration · juillet 2026 Étiquette'
+					'Restauration · juillet 2026 Étiquette · Aucune transaction'
 				])
 			);
 		});
@@ -316,6 +329,55 @@ describe('the general search', () => {
 			expect(shown()[0]).toEqual(['Pages', 'Rapports']);
 		});
 
+		it('gives a guess and the word itself, and lists what the word finds', async () => {
+			phraseAnswer = async () =>
+				Response.json({
+					rows: phrasesAsked.at(-1)!.includes('q=') ? [{ ...ROW, label: 'RESTAURANTS' }] : [],
+					more: false
+				});
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauratoin juillet 2026');
+			await vi.waitFor(() =>
+				expect(shown()).toEqual([
+					[
+						'Transactions filtrées',
+						'Restauration · juillet 2026 Aucune transaction',
+						'Juillet 2026 · « restauratoin »'
+					],
+					['Transactions', expect.stringMatching(/^RESTAURANTS/), 'Tout voir']
+				])
+			);
+		});
+
+		it('still tries the phrase when the search by label fails', async () => {
+			rowsAnswer = async () => new Response(null, { status: 500 });
+			phraseAnswer = async () => Response.json({ rows: [ROW], more: false });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('restauration juillet 2026');
+			await vi.waitFor(() =>
+				expect(shown().at(-1)).toEqual([
+					'Transactions',
+					expect.stringMatching(/^RESTAURANT LE ZINC/),
+					'Tout voir'
+				])
+			);
+		});
+
+		it('looks for a lone month in the labels first', async () => {
+			rowsAnswer = async () =>
+				Response.json({ rows: [{ ...ROW, label: 'LOYER MARS' }], more: false });
+			await render(SearchDialog, { isAdmin: false, open: true });
+			await field().fill('mars');
+			await vi.waitFor(() =>
+				expect(shown().at(-1)).toEqual([
+					'Transactions',
+					expect.stringMatching(/^LOYER MARS/),
+					'Tout voir'
+				])
+			);
+			expect(phrasesAsked).toEqual([]);
+		});
+
 		it('breaks a range after its dash only', async () => {
 			await render(SearchDialog, { isAdmin: false, open: true });
 			await field().fill('janvier à mars 2025');
@@ -330,7 +392,6 @@ describe('the general search', () => {
 			await field().fill('restaurant le zinc');
 			await vi.waitFor(() =>
 				expect(shown()).toEqual([
-					['Transactions filtrées', 'Restauration · « zinc »'],
 					['Transactions', expect.stringMatching(/^RESTAURANT LE ZINC/), 'Tout voir']
 				])
 			);

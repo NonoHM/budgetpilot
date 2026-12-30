@@ -41,6 +41,8 @@ export interface PhraseWords {
 	filler: string[];
 	since: string[];
 	until: string[];
+	/** « last november », « novembre dernier »: the month that a lone name already means. */
+	latest: string[];
 	types: Record<PhraseType, string[]>;
 	periods: Record<PhrasePeriod, string[]>;
 	/** January first, each with its name in every language. */
@@ -69,12 +71,13 @@ export interface PhraseFilters {
 export interface PhraseReading extends PhraseFilters {
 	/** The words that name no filter, as typed. */
 	text: string;
-	/** The least sure of its words: 0 a whole name, 1 a word of it, 2 its beginning, 4 a slip. */
+	/** The least sure of its words, on the scale below. */
 	rank: number;
 }
 
-/** A whole name, words of one or an everyday word, a beginning, a slip. The scale of `MatchRank`. */
+/** A whole name, an everyday word, a word of a name, a beginning, a slip. The scale of `MatchRank`. */
 const WHOLE = 0;
+const EVERYDAY = 0.5;
 const PART = 1;
 const BEGINNING = 2;
 export const SLIP = 4;
@@ -96,6 +99,7 @@ export interface PhraseVocabulary {
 	filler: Set<string>;
 	since: string[][];
 	until: string[][];
+	latest: Set<string>;
 	months: string[][];
 }
 
@@ -214,6 +218,7 @@ export function phraseVocabulary(names: PhraseNames, words: PhraseWords): Phrase
 		filler: new Set(words.filler.flatMap(wordsOf)),
 		since: words.since.map(wordsOf),
 		until: words.until.map(wordsOf),
+		latest: new Set(words.latest.flatMap(wordsOf)),
 		months: words.months.map((month) => month.flatMap(wordsOf))
 	};
 }
@@ -282,7 +287,7 @@ function termsAt(
 		}
 		const whole = place.at === 0 && length === tokens.length;
 		// A word of a name is enough; a fixed word of several has to be whole.
-		if (whole) push(place, length, source === 'everyday' ? PART : WHOLE, n);
+		if (whole) push(place, length, source === 'everyday' ? EVERYDAY : WHOLE, n);
 		else if (source === 'name') push(place, length, PART, n);
 		const next = words[from + length];
 		const wanted = tokens[place.at + length];
@@ -328,9 +333,14 @@ interface Months {
 	rank: number;
 }
 
-function monthsAt({ months }: PhraseVocabulary, words: string[], from: number): Months | null {
+function monthsAt(vocabulary: PhraseVocabulary, words: string[], from: number): Months | null {
+	const { months, latest } = vocabulary;
 	const word = words[from];
 	if (word === undefined) return null;
+	if (latest.has(word)) {
+		const next = latest.has(words[from + 1]) ? null : monthsAt(vocabulary, words, from + 1);
+		return next && { ...next, length: next.length + 1 };
+	}
 	const matches = (test: (name: string) => boolean) =>
 		months.flatMap((names, month) => (names.some(test) ? [month] : []));
 	const levels = [
@@ -342,12 +352,16 @@ function monthsAt({ months }: PhraseVocabulary, words: string[], from: number): 
 		const found = matches(test);
 		if (found.length === 0) continue;
 		const year = isYear(words[from + 1]) ? Number(words[from + 1]) : undefined;
-		return { months: found, year, length: year === undefined ? 1 : 2, rank };
+		const second = year !== undefined || latest.has(words[from + 1]);
+		return { months: found, year, length: second ? 2 : 1, rank };
 	}
 	return null;
 }
 
-/** « novembre », « nov 2025 », « 2025 », « janvier à mars », « depuis septembre ». */
+/**
+ * « novembre », « nov 2025 », « 2025 », « janvier à mars », « depuis septembre », « jusqu'à mars »
+ * from the start of that year.
+ */
 function periodsAt(
 	vocabulary: PhraseVocabulary,
 	words: string[],
@@ -360,37 +374,67 @@ function periodsAt(
 	const candidate = (period: PeriodRange, length: number, rank: number): Candidate[] =>
 		period.from <= period.to ? [{ filters: { period }, length, rank }] : [];
 
+	/** « hier », « le mois dernier »: the periods written in the word lists. */
+	const fixedAt = (at: number) =>
+		at < words.length
+			? termsAt(vocabulary, words, at, today).filter(({ filters }) => filters.period)
+			: [];
+
 	const since = lengthAt(vocabulary.since, words, from);
-	const at = from + since;
-	const first = monthsAt(vocabulary, words, at);
-	if (since > 0) {
-		if (isYear(words[at]))
-			return candidate({ from: `${words[at]}-01-01`, to: today }, since + 1, WHOLE);
-		return (first?.months ?? []).flatMap((month) =>
-			candidate(
-				{ from: monthRange(first!.year ?? latest(month), month).from, to: today },
-				since + first!.length,
-				first!.rank
-			)
+	// « à » and « to » begin no range by themselves, « jusqu'à » does.
+	const upTo = vocabulary.filler.has(words[from]) ? 0 : lengthAt(vocabulary.until, words, from);
+	if (since > 0 || upTo > 0) {
+		const at = from + (since || upTo);
+		return [...periodsAt(vocabulary, words, at, today), ...fixedAt(at)].flatMap(
+			({ filters: { period }, length, rank }) =>
+				candidate(
+					since > 0
+						? { from: period!.from, to: today }
+						: { from: `${period!.to.slice(0, 4)}-01-01`, to: period!.to },
+					at - from + length,
+					rank
+				)
 		);
 	}
-	if (isYear(words[at])) return candidate(yearRange(Number(words[at])), 1, WHOLE);
+	if (isYear(words[from])) {
+		const between = lengthAt(vocabulary.until, words, from + 1);
+		const end = words[from + 1 + between];
+		if (between > 0 && isYear(end) && end >= words[from])
+			return candidate({ from: `${words[from]}-01-01`, to: `${end}-12-31` }, 2 + between, WHOLE);
+		return candidate(yearRange(Number(words[from])), 1, WHOLE);
+	}
+	const first = monthsAt(vocabulary, words, from);
 	if (!first) return [];
 
-	const until = lengthAt(vocabulary.until, words, at + first.length);
-	const last = monthsAt(vocabulary, words, at + first.length + until);
+	const until = lengthAt(vocabulary.until, words, from + first.length);
+	if (until > 0) {
+		const [start] = first.months;
+		const ranges = fixedAt(from + first.length + until).flatMap(({ filters, length, rank }) =>
+			candidate(
+				{ from: monthRange(first.year ?? latest(start), start).from, to: filters.period!.to },
+				first.length + until + length,
+				Math.max(first.rank, rank)
+			)
+		);
+		if (ranges.length > 0) return ranges;
+	}
+	const last = monthsAt(vocabulary, words, from + first.length + until);
 	if (last) {
 		const [start] = first.months;
-		const [end] = last.months;
-		const endYear = last.year ?? first.year ?? latest(end);
-		// A range that crosses the new year starts the year before.
-		const startYear = first.year ?? (start <= end ? endYear : endYear - 1);
-		const range = candidate(
-			{ from: monthRange(startYear, start).from, to: monthRange(endYear, end).to },
-			first.length + until + last.length,
-			Math.max(first.rank, last.rank)
-		);
-		if (range.length > 0) return range;
+		const ranges = last.months.flatMap((end) => {
+			// A range that crosses the new year ends the year after it starts.
+			const crossed = start <= end ? 0 : 1;
+			const endYear = last.year ?? (first.year === undefined ? latest(end) : first.year + crossed);
+			return candidate(
+				{
+					from: monthRange(first.year ?? endYear - crossed, start).from,
+					to: monthRange(endYear, end).to
+				},
+				first.length + until + last.length,
+				Math.max(first.rank, last.rank)
+			);
+		});
+		if (ranges.length > 0) return ranges;
 	}
 	return first.months.flatMap((month) =>
 		candidate(monthRange(first.year ?? latest(month), month), first.length, first.rank)
@@ -404,24 +448,30 @@ function bestAt(
 	vocabulary: PhraseVocabulary,
 	words: string[],
 	from: number,
-	today: string
+	today: string,
+	guess: boolean
 ): Candidate[] {
 	const periods = periodsAt(vocabulary, words, from, today);
-	let found = [...termsAt(vocabulary, words, from, today), ...periods];
+	const terms = termsAt(vocabulary, words, from, today);
+	let found = [
+		...(guess ? terms : terms.filter(({ filters, rank }) => rank <= PART || filters.period)),
+		...periods
+	];
 	const filler = vocabulary.filler.has(words[from]);
 	if (filler) found = found.filter(({ length, rank }) => length > 1 || rank === WHOLE);
 	const pick = (some: Candidate[]) => {
 		const length = Math.max(...some.map((candidate) => candidate.length));
 		const longest = some.filter((candidate) => candidate.length === length);
-		const rank = Math.min(...longest.map((candidate) => candidate.rank));
-		return longest.filter((candidate) => candidate.rank === rank);
+		// An everyday word keeps its meaning beside a tag that has it for name.
+		const rank = Math.max(EVERYDAY, Math.min(...longest.map((candidate) => candidate.rank)));
+		return longest.filter((candidate) => candidate.rank <= rank);
 	};
 	const whole = found.filter(({ rank }) => rank <= PART);
 	if (whole.length > 0) return pick(whole);
 	const begun = found.filter(({ rank }) => rank === BEGINNING);
 	if (begun.length > 0) return pick(begun);
 	if (filler) return [];
-	const slipped = [...slipsAt(vocabulary, words[from], today), ...found];
+	const slipped = [...(guess ? slipsAt(vocabulary, words[from], today) : []), ...found];
 	return slipped.length > 0 ? pick(slipped) : [];
 }
 
@@ -455,7 +505,11 @@ function leftText(query: string, tokens: Token[], { left, used }: Draft): string
 	return runs.join(' ');
 }
 
-/** Every meaning of `query`, the surest first. Empty when no word of it names a filter. */
+/**
+ * Every meaning of `query`, the surest first. Empty when no word of it names a filter. A name half
+ * typed or with a slip is a guess, so the reading that takes it as a text comes too: « transfert »
+ * is one word away from « Transport ».
+ */
 export function readPhrase(
 	query: string,
 	vocabulary: PhraseVocabulary,
@@ -463,6 +517,23 @@ export function readPhrase(
 ): PhraseReading[] {
 	const tokens = tokenize(query);
 	if (tokens.length === 0 || tokens.length > MAX_PHRASE_WORDS) return [];
+	const guessed = readTokens(query, tokens, vocabulary, today, true);
+	if (guessed.every(({ rank }) => rank <= PART)) return guessed;
+	const known = new Set(guessed.map(phraseQuery));
+	const typed = readTokens(query, tokens, vocabulary, today, false);
+	return [
+		...guessed.slice(0, MAX_READINGS - 1),
+		...typed.filter((reading) => !known.has(phraseQuery(reading)))
+	].slice(0, MAX_READINGS);
+}
+
+function readTokens(
+	query: string,
+	tokens: Token[],
+	vocabulary: PhraseVocabulary,
+	today: string,
+	guess: boolean
+): PhraseReading[] {
 	const words = tokens.map(({ word }) => word);
 
 	/** Drafts by the word they have reached. */
@@ -474,9 +545,11 @@ export function readPhrase(
 	words.forEach((word, from) => {
 		const drafts = reached[from].slice(0, MAX_READINGS);
 		if (drafts.length === 0) return;
-		const distinct = new Map(
-			bestAt(vocabulary, words, from, today).map((one) => [JSON.stringify(one.filters), one])
-		);
+		const distinct = new Map<string, Candidate>();
+		for (const one of bestAt(vocabulary, words, from, today, guess)) {
+			const key = JSON.stringify(one.filters);
+			if (one.rank < (distinct.get(key)?.rank ?? Infinity)) distinct.set(key, one);
+		}
 		const candidates = [...distinct.values()].slice(0, MAX_READINGS);
 		for (const draft of drafts) {
 			if (candidates.length === 0) {

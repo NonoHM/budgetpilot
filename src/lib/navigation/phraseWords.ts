@@ -24,6 +24,7 @@ export function phraseWords(): PhraseWords {
 		filler: listed(m.phrase_words_filler),
 		since: listed(m.phrase_words_since),
 		until: listed(m.phrase_words_until),
+		latest: listed(m.phrase_words_latest),
 		types: {
 			expense: listed(m.phrase_words_expense),
 			income: listed(m.phrase_words_income),

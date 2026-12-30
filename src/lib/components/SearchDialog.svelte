@@ -43,6 +43,8 @@
 	const GROUP_LIMIT = 5;
 	/** The server's own floor (`searchTransactions`): under it, no answer is worth waiting for. */
 	const MIN_TRANSACTION_QUERY = 2;
+	/** Readings whose rows are looked for, one after the other, until one has some. */
+	const ASKED_READINGS = 2;
 	const TYPING_PAUSE_MS = 200;
 	const TIMEOUT_MS = 10_000;
 	/** How long the first view waits for the names its recent lines need. */
@@ -67,8 +69,12 @@
 		place?: string;
 		keywords?: string;
 		transaction?: FoundTransaction;
-		/** On as many lines as it takes: what was understood is never cut. */
-		whole?: boolean;
+	}
+	/** A phrase as read: its line takes the room it needs, what was understood is never cut. */
+	interface PhraseHit extends Hit {
+		whole: true;
+		best: number;
+		unsure: boolean;
 	}
 	interface Group {
 		title: string;
@@ -84,8 +90,10 @@
 	let recent = $state.raw<string[]>([]);
 	let answer = $state.raw<{
 		query: string;
-		/** The list the rows come from: the phrase's, when no label holds the whole text. */
+		/** The list the rows come from: a phrase's, when no label holds the whole text. */
 		href: string;
+		/** The lists asked before it, which hold nothing. */
+		empty: string[];
 		rows: FoundTransaction[];
 		more: boolean;
 		failed?: boolean;
@@ -147,7 +155,7 @@
 	$effect(() => {
 		const asked = typed;
 		const plain = transactionsHref;
-		const phrase = phrases[0]?.href;
+		const lists = askedHrefs.split(' ');
 		if (!open || normalizeForMatch(asked).length < MIN_TRANSACTION_QUERY) {
 			answer = undefined;
 			return;
@@ -155,23 +163,34 @@
 		// An overtaken question is dropped, and the server stops looking.
 		const controller = new AbortController();
 		const pause = setTimeout(() => {
-			const rowsOf = async (href: string) => ({
-				query: asked,
-				href,
-				...(await read<{ rows: FoundTransaction[]; more: boolean }>(
-					`/search${href as '/transactions?'}`,
-					controller.signal
-				))
-			});
-			rowsOf(plain)
-				.then((found) => (found.rows.length === 0 && phrase ? rowsOf(phrase) : found))
-				.then(
-					(found) => (answer = found),
-					() => {
-						if (!controller.signal.aborted)
-							answer = { query: asked, href: plain, rows: [], more: false, failed: true };
+			void (async () => {
+				const empty: string[] = [];
+				let failed: string | undefined;
+				for (const href of lists) {
+					try {
+						const found = await read<{ rows: FoundTransaction[]; more: boolean }>(
+							`/search${href as '/transactions?'}`,
+							controller.signal
+						);
+						if (found.rows.length > 0) {
+							answer = { query: asked, href, empty, ...found };
+							return;
+						}
+						empty.push(href);
+					} catch {
+						if (controller.signal.aborted) return;
+						failed ??= href;
 					}
-				);
+				}
+				answer = {
+					query: asked,
+					href: failed ?? plain,
+					empty,
+					rows: [],
+					more: false,
+					failed: failed !== undefined
+				};
+			})();
 		}, TYPING_PAUSE_MS);
 		return () => {
 			clearTimeout(pause);
@@ -251,6 +270,12 @@
 		const [first, ...others] = parts;
 		return [first.charAt(0).toLocaleUpperCase(getLocale()) + first.slice(1), ...others].join(' · ');
 	}
+	const hrefOf = (reading: PhraseReading) => `/transactions?${phraseQuery(reading)}`;
+	/** Words left as a text, or a slip: worth less than a label that holds what was typed. */
+	const isUnsure = ({ rank, text }: PhraseReading) => rank === SLIP || text !== '';
+	const isLone = ({ text, ...rest }: PhraseReading) =>
+		// Its rank and one filter.
+		text === '' && Object.keys(rest).length === 2;
 	/** What the words say as filters (#1883), a lone name aside: it already has its own line. */
 	const readings = $derived(
 		readPhrase(typed, vocabulary, new Date().toISOString().slice(0, 10)).filter(
@@ -263,19 +288,32 @@
 			}
 		)
 	);
-	const phrases = $derived.by((): Hit[] => {
+	/**
+	 * The lists to look into, in order, as one text: an array would ask again at every answer. Two
+	 * filters and no word left go first, an indexed read where the labels take a scan of every row.
+	 */
+	const askedHrefs = $derived.by(() => {
+		const asked = readings.slice(0, ASKED_READINGS);
+		const sure = asked.filter((reading) => !isUnsure(reading) && !isLone(reading));
+		const others = asked.filter((reading) => !sure.includes(reading));
+		return [...sure.map(hrefOf), transactionsHref, ...others.map(hrefOf)].join(' ');
+	});
+	const phrases = $derived.by((): PhraseHit[] => {
 		const labels = readings.map(phraseText);
 		return readings.map((reading, index) => {
-			const href = `/transactions?${phraseQuery(reading)}`;
+			const href = hrefOf(reading);
 			const twin = labels.filter((label) => label === labels[index]).length > 1;
 			const kind = (['category', 'account', 'tag'] as const).filter((each) => reading[each]);
-			const empty = answer?.query === typed && answer.href === href && answer.rows.length === 0;
+			const empty = answer?.query === typed && answer.empty.includes(href);
 			return {
 				key: `filter_${index}`,
 				label: labels[index],
 				href,
 				icon: 'filter',
 				whole: true,
+				// First, but a guess from a slip goes after what matches as typed.
+				best: reading.rank < SLIP && !isLone(reading) ? -1 : reading.rank,
+				unsure: isUnsure(reading),
 				place: [...(twin ? kind.map((each) => kinds[each]) : []), empty && m.search_phrase_empty()]
 					.filter(Boolean)
 					.join(' · ')
@@ -312,12 +350,12 @@
 			return {
 				title: m.nav_transactions(),
 				hits: [],
-				all: { href: transactionsHref, label: m.search_in_transactions() }
+				all: { href: answer.href, label: m.search_in_transactions() }
 			};
 		// One more letter typed: the rows that still hold it stay while the server looks again.
 		const wanted = normalizeForMatch(typed);
 		const { href } = answer;
-		const ofPhrase = href === phrases[0]?.href;
+		const ofPhrase = href !== transactionsHref && askedHrefs.split(' ').includes(href);
 		const rows = ofPhrase
 			? answer.rows
 			: answer.rows.filter(({ label }) => normalizeForMatch(label).includes(wanted));
@@ -336,11 +374,9 @@
 		};
 	});
 
-	/** A phrase goes first, but a guess from a slip goes after what matches as typed. */
-	const phraseRank = $derived.by(() => {
-		const [{ rank, text, ...filters }] = readings;
-		return rank < SLIP && (text || Object.keys(filters).length > 1) ? -1 : rank;
-	});
+	/** A label holds the whole text: it is a name, and no half-read phrase goes above it. */
+	const labelled = $derived(transactions?.all?.href === transactionsHref && !answer?.failed);
+	const shownPhrases = $derived(labelled ? phrases.filter(({ unsure }) => !unsure) : phrases);
 	const groups = $derived.by((): Group[] => {
 		if (typed === '') return start;
 		const found = (
@@ -357,8 +393,8 @@
 				return ranked ? [{ title, hits: ranked.items, best: ranked.best as number }] : [];
 			})
 			.concat(
-				phrases.length > 0
-					? [{ title: m.search_phrase_title(), hits: phrases, best: phraseRank }]
+				shownPhrases.length > 0
+					? [{ title: m.search_phrase_title(), hits: shownPhrases, best: shownPhrases[0].best }]
 					: []
 			)
 			.sort((a, b) => a.best - b.best);
@@ -441,15 +477,15 @@
 			{row.amountMinor > 0 ? '+' : '−'}{formatCents(Math.abs(row.amountMinor), getLocale(), row)}
 		</span>
 	{:else}
-		<span class="min-w-0 flex-1 {hit.whole ? 'wrap-anywhere' : 'truncate'}">
+		<span class="min-w-0 flex-1 {'whole' in hit ? 'wrap-anywhere' : 'truncate'}">
 			{@render label(hit)}
-			{#if hit.whole && hit.place}<span
+			{#if 'whole' in hit && hit.place}<span
 					class="block text-xs text-muted group-data-[selected]:text-zinc-600"
 				>
 					{hit.place}
 				</span>{/if}
 		</span>
-		{#if hit.place && !hit.whole}<span
+		{#if hit.place && !('whole' in hit)}<span
 				class="max-w-[45%] shrink-0 truncate text-xs text-muted group-data-[selected]:text-zinc-600"
 			>
 				{hit.place}

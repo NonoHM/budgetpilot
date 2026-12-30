@@ -90,7 +90,19 @@ describe('periods', () => {
 		['janvier-mars 2025', '2025-01-01', '2025-03-31'],
 		['from november to february', '2025-11-01', '2026-02-28'],
 		['depuis septembre', '2026-09-01', '2026-12-30'],
-		['since 2025', '2025-01-01', '2026-12-30']
+		['since 2025', '2025-01-01', '2026-12-30'],
+		['depuis hier', '2026-12-29', '2026-12-30'],
+		['since last month', '2026-11-01', '2026-12-30'],
+		["de septembre à aujourd'hui", '2026-09-01', '2026-12-30'],
+		["jusqu'à mars", '2026-01-01', '2026-03-31'],
+		['until march 2025', '2025-01-01', '2025-03-31'],
+		['à mars', '2026-03-01', '2026-03-31'],
+		['novembre dernier', '2026-11-01', '2026-11-30'],
+		['last november', '2026-11-01', '2026-11-30'],
+		['past month', '2026-11-01', '2026-11-30'],
+		['la dernière semaine', '2026-12-21', '2026-12-27'],
+		['novembre 2025 à février', '2025-11-01', '2026-02-28'],
+		['2024 à 2025', '2024-01-01', '2025-12-31']
 	])('%s', (query, from, to) => {
 		expect(readings(query)).toEqual([`from=${from}&to=${to}`]);
 	});
@@ -107,16 +119,27 @@ describe('periods', () => {
 
 describe('slips and words half typed', () => {
 	it.each([
-		['restauraton novembre', `category=Restauration&${NOVEMBER}`],
 		['restauration novmebre', `category=Restauration&${NOVEMBER}`],
-		['alimantation november', `category=Alimentation&${NOVEMBER}`],
-		['alimantatiom novembre', `category=Alimentation&${NOVEMBER}`],
-		['restau nov', `category=Restauration&${NOVEMBER}`],
 		// The small word belongs to the period it begins.
 		['restauration cette sem', 'category=Restauration&from=2026-12-28&to=2027-01-03'],
 		['restauration 30 j', 'category=Restauration&from=2026-12-01&to=2026-12-30']
 	])('%s', (query, expected) => {
 		expect(readings(query)).toEqual([expected]);
+	});
+
+	it.each([
+		['restauraton', 'Restauration'],
+		['alimantation', 'Alimentation'],
+		['alimantatiom', 'Alimentation'],
+		['restau', 'Restauration'],
+		// Real words, close to a name or an everyday word: only the second reading is right.
+		['restaurations', 'Restauration'],
+		['maisons', 'Logement']
+	])('%s is a guess, so it comes as a text too', (word, category) => {
+		expect(readings(`${word} nov`)).toEqual([
+			`category=${category}&${NOVEMBER}`,
+			`q=${word}&${NOVEMBER}`
+		]);
 	});
 
 	it.each([
@@ -147,6 +170,13 @@ describe('slips and words half typed', () => {
 		]);
 	});
 
+	it('ends a range at both of them', () => {
+		expect(readings('janvier à jui')).toEqual([
+			'from=2026-01-01&to=2026-06-30',
+			'from=2026-01-01&to=2026-07-31'
+		]);
+	});
+
 	it.each(['foyer', 'mar', 'abc', 'dep'])('does not guess from %s alone', (query) => {
 		expect(readings(query)).toEqual([]);
 	});
@@ -160,9 +190,12 @@ describe('an ambiguous word', () => {
 		]);
 	});
 
-	it('an exact name goes before an everyday word, a beginning and a slip', () => {
+	it('an exact name goes before an everyday word, and leaves out a beginning', () => {
 		const names = { ...NAMES, tags: named('Courses', 'Courses de Noël') };
-		expect(readings('courses novembre', TODAY, names)).toEqual([`${NOVEMBER}&tag=id-Courses`]);
+		expect(readings('courses novembre', TODAY, names)).toEqual([
+			`${NOVEMBER}&tag=id-Courses`,
+			`category=Alimentation&${NOVEMBER}`
+		]);
 	});
 
 	it('puts first the reading that uses the most words', () => {

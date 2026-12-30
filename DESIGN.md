@@ -254,9 +254,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   line under « Filtered transactions », the funnel and what was read (« Groceries · November 2026 »),
   above the rows it finds. The line says everything it understood and quotes the words it did not, so
   it wraps where the other lines are cut, and a range breaks around its dash, never inside a date. Two
-  meanings give two lines, with the kind under them when they read the same. A guess from a typing slip
-  goes below what matches as typed. A lone name keeps its own line and gets no second one. The field's
-  placeholder shows one example, the only explanation on the screen.
+  meanings give two lines, with the kind under them when they read the same. A guess (a slip, half a
+  name) comes with a second line that takes the word as typed, and goes below what matches as typed. A
+  label that holds the whole text typed takes the place of a half-read phrase. A lone name keeps its
+  own line and gets no second one. The field's placeholder shows one example, the only explanation on
+  the screen.
 - **The bell** (`AlertsLink`, #1458): the only count in the navigation. A row at the foot of the open
   column, above the account; the bell alone, the number on its corner, in the collapsed column and in
   the phone's header. The number is ink on the inverse ground, never rose: rose is money or an error.

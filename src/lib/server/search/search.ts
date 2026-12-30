@@ -57,12 +57,14 @@ export async function searchTransactions(
 ): Promise<{ rows: FoundTransaction[]; more: boolean }> {
 	const none = { rows: [], more: false };
 	const scope = await resolveTransactionScope(userId, url);
-	if (scope.kind === 'invalid') return none;
+	// A regular expression is slow to run on every row: this answers while the member types.
+	if (scope.kind === 'invalid' || scope.filters.qMode !== 'contains') return none;
+	const filtered = FILTERS.some((name) => url.searchParams.get(name));
 
 	const ids: string[] = [];
 	if (scope.kind === 'sql') {
 		// No filter at all is not a search.
-		if (!FILTERS.some((name) => url.searchParams.get(name))) return none;
+		if (!filtered) return none;
 		const found = await prisma.transaction.findMany({
 			where: scope.where,
 			orderBy: [{ date: 'desc' }, { id: 'desc' }],
@@ -72,7 +74,7 @@ export async function searchTransactions(
 		ids.push(...found.map(({ id }) => id));
 	} else {
 		const { query, qMode, whereBeforeQuery } = scope;
-		if (normalizeForMatch(query).length < MIN_QUERY_LENGTH) return none;
+		if (!filtered && normalizeForMatch(query).length < MIN_QUERY_LENGTH) return none;
 		await forEachTransactionBatch(whereBeforeQuery, { id: true, label: true }, async (batch) => {
 			// SQLite answers without leaving the current turn: without this pause no other request is
 			// served before the last row, and the reader's leaving is never heard.

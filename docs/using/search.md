@@ -42,19 +42,23 @@ how the search read it, and opens **Transactions** already filtered.
 
 A phrase can hold one of each, in any order, in English or in French:
 
-| You type                                    | It filters on               |
-| ------------------------------------------- | --------------------------- |
-| the name of a category, or an everyday word | the category                |
-| the name of an account or a tag             | the account or the tag      |
-| `expenses`, `income`, `to classify`         | the type                    |
-| `november`, `nov 2025`, `2025`              | the month or the year       |
-| `last month`, `yesterday`, `last 90 days`   | the period                  |
-| `since october`, `january to march`         | the period                  |
-| anything else, such as `lidl`               | the name of the transaction |
+| You type                                    | It filters on                        |
+| ------------------------------------------- | ------------------------------------ |
+| the name of a category, or an everyday word | the category                         |
+| the name of an account or a tag             | the account or the tag               |
+| `expenses`, `income`, `to classify`         | the type                             |
+| `november`, `nov 2025`, `2025`              | the month or the year                |
+| `last month`, `yesterday`, `last 90 days`   | the period                           |
+| `since october`, `until march`              | the period, to today or from January |
+| `january to march`                          | the period                           |
+| anything else, such as `lidl`               | the name of the transaction          |
 
 - A month without a year is the latest one that has started.
-- A small typing slip in a word of six letters or more is understood.
+- A small typing slip in a word of six letters or more is understood. A second
+  line then offers the word as you typed it.
 - A word that can mean two things gives two lines. Pick the right one.
+- When a transaction holds the whole text you typed, it is listed as before,
+  without a half-read phrase above it.
 - **No transactions** under a line means that nothing matches it.
 
 The search reads the phrase in your browser, with fixed word lists and the names

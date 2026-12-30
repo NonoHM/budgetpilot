@@ -117,6 +117,37 @@ describe('searchTransactions', () => {
 			expect(await labels({ account: mine.accountId }, theirs.id)).toEqual([]);
 			expect(await labels({})).toEqual([]);
 		});
+
+		it('takes a text of one letter beside a filter, and never a regular expression', async () => {
+			const day = { from: '2026-07-01', to: '2026-07-01' };
+			expect(await labels({ ...day, q: 'c' })).toEqual(['CAFÉ DU PORT 1']);
+			expect(await labels({ ...day, q: 'caf.', qMode: 'regex' })).toEqual([]);
+		});
+
+		it("finds nothing by another member's tag, row or import", async () => {
+			const row = await prisma.transaction.findFirstOrThrow({ where: { userId: mine.id } });
+			const tag = await prisma.tag.create({
+				data: {
+					userId: mine.id,
+					name: 'Voyage',
+					nameKey: computeNameKey('Voyage'),
+					colorToken: 'clay',
+					transactions: { create: { transactionId: row.id } }
+				}
+			});
+			const batch = await prisma.importBatch.create({
+				data: { userId: mine.id, rowCount: 1, transactions: { connect: { id: row.id } } }
+			});
+			for (const [name, id] of Object.entries({
+				tag: tag.id,
+				ids: row.id,
+				importBatch: batch.id
+			})) {
+				const params = { [name]: id, type: row.type! };
+				expect(await labels(params)).toEqual([row.label]);
+				expect(await labels(params, theirs.id)).toEqual([]);
+			}
+		});
 	});
 
 	it('lets other requests in during a long read, and stops there once the reader has gone', async () => {
