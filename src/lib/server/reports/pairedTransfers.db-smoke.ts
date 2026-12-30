@@ -1,3 +1,4 @@
+import type { Todo } from '$lib/domain/todo';
 import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -445,20 +446,18 @@ describe('the unusual-spending insight on the dashboard (pass 212-code-B R1)', (
 			'Divers',
 			'VIREMENT RECU'
 		);
-		type Insights = {
-			insights: { unusualSpending: { category: string; currentCents: number } | null };
+		const unusual = async () => {
+			const { todos } = (await dashboardLoad(event(s.userId, '/'))) as { todos: Todo[] };
+			return todos.filter((todo) => todo.kind === 'unusual-spending');
 		};
-		const before = (await dashboardLoad(event(s.userId, '/'))) as Insights;
+		const before = await unusual();
 
 		await confirmTransferPair(s.userId, out, into);
-		const after = (await dashboardLoad(event(s.userId, '/'))) as Insights;
+		const after = await unusual();
 
 		// Calibration: before the link the leg makes Divers ten times its usual month.
-		expect(before.insights.unusualSpending).toMatchObject({
-			category: 'Divers',
-			currentCents: PAIR_CENTS
-		});
-		expect(after.insights.unusualSpending).toBeNull();
+		expect(before).toMatchObject([{ category: 'Divers', currentCents: PAIR_CENTS }]);
+		expect(after).toEqual([]);
 	});
 });
 

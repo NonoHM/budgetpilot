@@ -124,7 +124,20 @@ describe('sending a mail (#1735)', () => {
 
 	it('says the message may have left when the server hangs up on it', async () => {
 		const { result } = await send({ hangsUpAt: 'END' });
-		expect(result).toEqual({ outcome: 'no_answer' });
+		expect(result).toEqual({ outcome: 'no_answer', mayHaveArrived: true });
+	});
+
+	it.each(['EHLO', 'AUTH', 'MAIL', 'RCPT', 'DATA'])(
+		'says the message did not leave when the server hangs up at %s',
+		async (command) => {
+			const { result } = await send({ hangsUpAt: command });
+			expect(result.mayHaveArrived).toBeUndefined();
+		}
+	);
+
+	it('says the message may have left when its last answer never comes', async () => {
+		const { result } = await send({ answers: { END: '' } }, {}, { deadlineMs: 700 });
+		expect(result).toEqual({ outcome: 'no_answer', mayHaveArrived: true });
 	});
 
 	it('keeps no number that is not an SMTP reply', async () => {
@@ -207,7 +220,7 @@ describe('sending a mail (#1735)', () => {
 		expect(silent.result).toEqual({ outcome: 'encryption' });
 		await running?.close();
 		const quiet = await send({ answers: { END: '' } }, {}, { stepMs: 300 });
-		expect(quiet.result).toEqual({ outcome: 'no_answer' });
+		expect(quiet.result).toEqual({ outcome: 'no_answer', mayHaveArrived: true });
 	});
 
 	// Both are addresses an account may be registered with, and both read as a list to a mail parser.

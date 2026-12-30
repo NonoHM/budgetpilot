@@ -99,7 +99,8 @@ describe('lighterPhoto', () => {
 		const lighter = await lighterPhoto(await picture('image/jpeg', 6000, 4000, 0.95));
 		expect(await formatOf(lighter)).toBe('webp');
 		expect(await sizeOf(lighter)).toEqual([6000, 4000]);
-	});
+		// 12 to 16 s on a GitHub runner (#1871): the claim is the size, not the speed.
+	}, 60_000);
 
 	it('keeps under the number of pixels a phone can draw', async () => {
 		const plain: Draw = (ink, width, height) => {

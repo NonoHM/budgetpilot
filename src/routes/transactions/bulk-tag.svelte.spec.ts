@@ -37,7 +37,8 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 			ids: '',
 			tag: '',
 			split: 'all',
-			account: ''
+			account: '',
+			sort: ''
 		},
 		filteredTotals: { incomeCents: 0, expenseCents: 0 },
 		converted: { count: 0, currencies: [] },
@@ -54,7 +55,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		},
 		uncategorizedCount: 0,
 		classifyStackIds: [],
-		transferProposals: { pairs: [], ambiguousCount: 0 },
+		transferProposals: { pairs: [], total: 0, ambiguousCount: 0 },
 		transferPartner: null,
 		...overrides
 	} as unknown as PageData;

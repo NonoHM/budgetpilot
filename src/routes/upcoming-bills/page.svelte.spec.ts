@@ -977,7 +977,7 @@ describe('/upcoming-bills page', () => {
 	// ─── Focus after a mutation lands in the COLLAPSED settled group ──────────
 	//
 	// Written red first. Both "ignorer" and "marquer payée" move the row into the settled group,
-	// which renders only its first SETTLED_COLLAPSED_ROWS rows — design plate B1's own month is
+	// which renders only its first SUMMARY_ROWS rows — design plate B1's own month is
 	// "Réglées ce mois · 5". Past that cut the focus target is never rendered, `getElementById`
 	// returns null and the optional call no-ops, so focus silently falls to <body>. The page now
 	// expands the group before moving focus; without that, both assertions below report BODY.

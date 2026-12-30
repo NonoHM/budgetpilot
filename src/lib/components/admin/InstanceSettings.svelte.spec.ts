@@ -8,11 +8,15 @@ import {
 } from '$lib/domain/instanceSettings';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
+import { ADMIN_SETTINGS, type AdminSettingsCategory } from '$lib/domain/adminSettings';
+import { createRawSnippet } from 'svelte';
 import InstanceSettings from './InstanceSettings.svelte';
 
+const at = vi.hoisted(() => ({ page: { url: new URL('http://localhost/admin/settings') } }));
+vi.mock('$app/state', () => at);
 vi.mock('$app/navigation', () => ({ invalidateAll: vi.fn(async () => {}) }));
 
-/** The settings tab of /admin (#1737): what each change asks before it is sent, and what is locked. */
+/** The settings of /admin (#1737), one page per category (#1878): what each change asks before it is sent, and what is locked. */
 const DEFAULTS: Record<string, string> = {
 	REGISTRATION_MODE: 'admin_only',
 	INVITATION_TTL_HOURS: '72',
@@ -55,6 +59,7 @@ type Changed = Partial<
 >;
 
 function show({
+	category = 'sign-up',
 	changed = {},
 	confirmed = false,
 	panelOff = false,
@@ -63,6 +68,7 @@ function show({
 	ntfyMembers = 0,
 	asksCode = false
 }: {
+	category?: AdminSettingsCategory;
 	changed?: Changed;
 	confirmed?: boolean;
 	panelOff?: boolean;
@@ -78,6 +84,8 @@ function show({
 		])
 	) as Record<InstanceSettingName, { value: string; fallback: string; fixed: boolean }>;
 	return render(InstanceSettings, {
+		category,
+		ai: createRawSnippet(() => ({ render: () => '<p>AI</p>' })),
 		rows,
 		losses: {
 			SESSION_TTL_DAYS: { '1': { sessions, own } },
@@ -91,6 +99,7 @@ function show({
 			BP_API_TOKEN_MAX_DAYS: { '30': 2, '90': 0 },
 			alertMembers: {
 				BP_ALERT_BROWSER: 2,
+				BP_ALERT_MAIL: 1,
 				BP_ALERT_NTFY: ntfyMembers,
 				BP_ALERT_GOTIFY: 0,
 				BP_ALERT_APPRISE: 0
@@ -119,11 +128,12 @@ const minutes = (n: number) => unit(n, 'minute');
 let posted: Array<Record<string, FormDataEntryValue>>;
 let answer: () => Promise<Response>;
 beforeEach(() => {
+	at.page.url = new URL('http://localhost/admin/settings');
 	posted = [];
 	answer = async () => Response.json({ type: 'success', status: 200, data: '[{}]' });
 	vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
 		// Not relative: a change that waited its turn may leave once another page is open.
-		expect(url).toBe('/admin?/saveInstanceSetting');
+		expect(url).toBe('/admin/settings?/saveInstanceSetting');
 		posted.push(Object.fromEntries((init.body as FormData).entries()));
 		return answer();
 	});
@@ -151,7 +161,7 @@ describe('a change', () => {
 	});
 
 	it('is sent at once while access is confirmed, and says it is saved', async () => {
-		await show({ confirmed: true });
+		await show({ category: 'exchange-rates', confirmed: true });
 
 		await page.getByRole('switch', { name: m.admin_settings_rates() }).click();
 
@@ -187,7 +197,7 @@ describe('a change', () => {
 		[4, true, true],
 		[0, false, false]
 	])('that ends %i sessions, own %s: says so %s', async (sessions, own, said) => {
-		await show({ sessions, own });
+		await show({ category: 'sign-in', sessions, own });
 
 		await choose(m.admin_settings_session(), day(1));
 
@@ -198,7 +208,7 @@ describe('a change', () => {
 	});
 
 	it('that stops the alerts of members says how many, even while access is confirmed', async () => {
-		await show({ confirmed: true, ntfyMembers: 3 });
+		await show({ category: 'alerts', confirmed: true, ntfyMembers: 3 });
 
 		await page.getByRole('switch', { name: 'Gotify' }).click();
 		await expect.element(page.getByRole('status')).toHaveTextContent(m.common_saved());
@@ -209,14 +219,14 @@ describe('a change', () => {
 	});
 
 	it('that closes browser notifications says how many members had them', async () => {
-		await show({ confirmed: true });
+		await show({ category: 'alerts', confirmed: true });
 
 		await page.getByRole('switch', { name: m.admin_settings_browser() }).click();
 		await expect.poll(() => text(dialog())).toContain(`${m.admin_settings_outcome_alerts()} 2`);
 	});
 
 	it('that stops access tokens says how many, and asks even while access is confirmed', async () => {
-		await show({ confirmed: true });
+		await show({ category: 'api', confirmed: true });
 
 		await choose(m.admin_settings_token_max(), day(90));
 		await expect.element(dialog()).toBeVisible();
@@ -238,7 +248,7 @@ describe('a change', () => {
 	});
 
 	it('that requires two-factor says how many must set it up and how many tokens stop', async () => {
-		await show({ confirmed: true, asksCode: true });
+		await show({ category: 'sign-in', confirmed: true, asksCode: true });
 
 		await choose(m.admin_settings_two_factor(), m.admin_settings_two_factor_everyone());
 
@@ -251,6 +261,7 @@ describe('a change', () => {
 	// Loosened, the accounts already held back are not this change's doing.
 	it('that asks two-factor of fewer accounts counts none of them', async () => {
 		await show({
+			category: 'sign-in',
 			changed: { BP_REQUIRE_TWO_FACTOR: { value: 'everyone' } },
 			confirmed: true,
 			asksCode: true
@@ -266,7 +277,7 @@ describe('a change', () => {
 	});
 
 	it('that requires two-factor is refused at once to an administrator without it, with the way there', async () => {
-		await show({ confirmed: true });
+		await show({ category: 'sign-in', confirmed: true });
 
 		await choose(m.admin_settings_two_factor(), m.admin_settings_two_factor_everyone());
 
@@ -283,15 +294,16 @@ describe('a change', () => {
 		expect(posted).toEqual([]);
 	});
 
-	it('waits for the save before it, dialog included, since each answer renews the session', async () => {
+	it('waits for the save before it, dialog included and from another page too', async () => {
 		let answerFirst = () => {};
 		answer = () =>
 			new Promise((resolve) => {
 				answerFirst = () => resolve(Response.json({ type: 'success', status: 200, data: '[{}]' }));
 			});
-		await show({ confirmed: true });
+		const { rerender } = await show({ category: 'alerts', confirmed: true });
 
 		await page.getByRole('switch', { name: 'ntfy' }).click();
+		await rerender({ category: 'sign-up' });
 		await choose(m.admin_settings_registration(), m.admin_settings_registration_open());
 		await expect.poll(() => posted.length).toBe(1);
 		expect(dialog().elements()).toEqual([]);
@@ -300,13 +312,33 @@ describe('a change', () => {
 		await expect.element(dialog()).toBeVisible();
 	});
 
+	// Separates « beside the title of its own page » from « of the page open when the answer came »
+	// and from « of every page ».
+	it('is said saved beside the title of its page, not of the one opened since', async () => {
+		let release = () => {};
+		const ok = answer;
+		answer = () => new Promise<void>((resolve) => (release = resolve)).then(ok);
+		const { container, rerender } = await show({ category: 'exchange-rates', confirmed: true });
+		const beside = () => container.querySelector('h1')!.parentElement!.textContent;
+
+		await page.getByRole('switch', { name: m.admin_settings_rates() }).click();
+		await expect.poll(() => posted.length).toBe(1);
+		await rerender({ category: 'sign-up' });
+		release();
+
+		await expect.element(page.getByRole('status')).toHaveTextContent(m.common_saved());
+		expect(beside()).not.toContain(m.common_saved());
+		await rerender({ category: 'exchange-rates' });
+		await expect.poll(beside).toContain(m.common_saved());
+	});
+
 	it('that takes a while turns a spinner beside it', async () => {
 		let finish = () => {};
 		answer = () =>
 			new Promise((resolve) => {
 				finish = () => resolve(Response.json({ type: 'success', status: 200, data: '[{}]' }));
 			});
-		const { container } = await show({ confirmed: true });
+		const { container } = await show({ category: 'alerts', confirmed: true });
 
 		await page.getByRole('switch', { name: 'ntfy' }).click();
 		await expect.poll(() => container.querySelectorAll('.spinner-icon').length).toBe(1);
@@ -318,7 +350,7 @@ describe('a change', () => {
 	it('refused puts the old value back and says why under it', async () => {
 		answer = async () =>
 			Response.json({ type: 'failure', status: 409, data: '[{"settingError":1},"Refused."]' });
-		await show({ confirmed: true });
+		await show({ category: 'exchange-rates', confirmed: true });
 
 		await page.getByRole('switch', { name: m.admin_settings_rates() }).click();
 
@@ -330,7 +362,7 @@ describe('a change', () => {
 
 	it('left without an answer offers to refresh, not to try again', async () => {
 		answer = () => Promise.reject(new TypeError('network'));
-		await show({ confirmed: true });
+		await show({ category: 'exchange-rates', confirmed: true });
 
 		await page.getByRole('switch', { name: m.admin_settings_rates() }).click();
 
@@ -343,7 +375,10 @@ describe('a change', () => {
 
 describe('what cannot be changed here', () => {
 	it('is plain text with where it is set, whatever its value', async () => {
-		await show({ changed: { SESSION_TTL_DAYS: { value: '45', fixed: true } } });
+		await show({
+			category: 'sign-in',
+			changed: { SESSION_TTL_DAYS: { value: '45', fixed: true } }
+		});
 
 		await expect.element(page.getByText(day(45))).toBeVisible();
 		await expect.element(page.getByText(m.admin_settings_locked())).toBeVisible();
@@ -351,14 +386,14 @@ describe('what cannot be changed here', () => {
 	});
 
 	it('names the missing server instead of a switch that would do nothing', async () => {
-		await show({ changed: { BP_ALERT_GOTIFY: { noServer: true } } });
+		await show({ category: 'alerts', changed: { BP_ALERT_GOTIFY: { noServer: true } } });
 
 		await expect.element(page.getByText(m.admin_settings_no_server())).toBeVisible();
 		expect(page.getByRole('switch', { name: 'Gotify' }).elements()).toEqual([]);
 	});
 
 	it('is said once when everything is, with no lock on each row', async () => {
-		await show({ panelOff: true });
+		await show({ category: 'alerts', panelOff: true });
 
 		await expect.element(page.getByText(m.admin_settings_panel_off())).toBeVisible();
 		expect(page.getByText(m.admin_settings_locked()).elements()).toEqual([]);
@@ -368,6 +403,7 @@ describe('what cannot be changed here', () => {
 
 it('offers no inactivity longer than the session', async () => {
 	await show({
+		category: 'sign-in',
 		changed: {
 			SESSION_TTL_DAYS: { value: '7' },
 			BP_SESSION_IDLE_TIMEOUT_HOURS: { value: '24' }
@@ -383,16 +419,17 @@ it('offers no inactivity longer than the session', async () => {
 });
 
 it('offers no backup larger than the requests this server takes', async () => {
-	await show({ changed: { BP_BACKUP_MAX_MB: { most: 30 } } });
-	await page.getByRole('button', { name: m.admin_settings_group_advanced() }).click();
+	await show({ category: 'imports', changed: { BP_BACKUP_MAX_MB: { most: 30 } } });
 	await list(m.admin_settings_backup()).click();
 	await expect.element(page.getByRole('option').first()).toBeVisible();
 	expect(page.getByRole('option').elements()).toHaveLength(2);
 });
 
 it('names the lower limit of the server where it decides the size of a backup', async () => {
-	await show({ changed: { BP_BACKUP_MAX_MB: { value: '9', fixed: true, capped: true } } });
-	await page.getByRole('button', { name: m.admin_settings_group_advanced() }).click();
+	await show({
+		category: 'imports',
+		changed: { BP_BACKUP_MAX_MB: { value: '9', fixed: true, capped: true } }
+	});
 	await expect.element(page.getByText(/^9\sMo/)).toBeVisible();
 	await expect
 		.element(page.getByRole('button', { name: m.admin_settings_capped_info() }))
@@ -407,12 +444,15 @@ it('offers no longest life of a token under the shortest, nor the other way roun
 			.elements()
 			.map((option) => option.textContent?.trim());
 	};
-	const { unmount } = await show({ changed: { BP_API_TOKEN_MIN_DAYS: { value: '60' } } });
+	const { unmount } = await show({
+		category: 'api',
+		changed: { BP_API_TOKEN_MIN_DAYS: { value: '60' } }
+	});
 	await list(m.admin_settings_token_max()).click();
 	expect(await labels()).not.toContain(day(30));
 	await unmount();
 
-	await show({ changed: { BP_API_TOKEN_MAX_DAYS: { value: '7' } } });
+	await show({ category: 'api', changed: { BP_API_TOKEN_MAX_DAYS: { value: '7' } } });
 	await list(m.admin_settings_token_min()).click();
 	expect(await labels()).not.toContain(day(30));
 });
@@ -438,27 +478,55 @@ it('sets the currency of a new member from the shared picker, and puts it back w
 });
 
 it('says nothing of the changes by token while the API only reads', async () => {
-	await show({ changed: { BP_API: { value: 'read_only' } } });
+	await show({ category: 'api', changed: { BP_API: { value: 'read_only' } } });
 
-	await expect.element(list(m.admin_settings_tokens())).toBeVisible();
+	await page.getByRole('button', { name: m.admin_settings_group_limits() }).click();
+	await expect.element(list(m.admin_settings_api_rate())).toBeVisible();
 	expect(list(m.admin_settings_api_writes()).elements()).toEqual([]);
+	expect(list(m.admin_settings_api_deletions()).elements()).toEqual([]);
+	expect(list(m.admin_settings_api_delay()).elements()).toEqual([]);
 });
 
 it('keeps its first line alone while the API is closed', async () => {
-	await show({ changed: { BP_API: { value: 'off' } } });
+	await show({ category: 'api', changed: { BP_API: { value: 'off' } } });
 
 	await expect.element(list(m.admin_settings_api())).toBeVisible();
 	expect(list(m.admin_settings_tokens()).elements()).toEqual([]);
 });
 
-it('says on the folded section that something in it was changed', async () => {
-	await show({ changed: { CSV_MAX_COLUMNS: { value: '1024' } } });
+describe('the limits, folded at the end of their page (#1878)', () => {
+	const limits = (name = m.admin_settings_group_limits()) => page.getByRole('button', { name });
 
-	await expect
-		.element(
-			page.getByRole('button', {
-				name: m.admin_settings_advanced_changed({ title: m.admin_settings_group_advanced() })
-			})
-		)
-		.toHaveAttribute('aria-expanded', 'false');
+	it('open on a press, and say while folded that something in them was changed', async () => {
+		await show({ category: 'api', changed: { BP_API_WRITES_PER_DAY: { value: '1000' } } });
+
+		const changed = m.admin_settings_advanced_changed({ title: m.admin_settings_group_limits() });
+		await expect.element(limits(changed)).toHaveAttribute('aria-expanded', 'false');
+		expect(list(m.admin_settings_api_writes()).elements()).toEqual([]);
+		await limits(changed).click();
+		await expect.element(list(m.admin_settings_api_writes())).toBeVisible();
+	});
+
+	it('open by themselves for an address that names one of them', async () => {
+		at.page.url = new URL('http://localhost/admin/settings/api#setting-BP_API_CONCURRENT_REQUESTS');
+		await show({ category: 'api' });
+
+		await expect.element(list(m.admin_settings_api_concurrent())).toBeInViewport();
+	});
+
+	it('are on no other page', async () => {
+		await show({ category: 'imports' });
+		await expect.element(list(m.admin_settings_rows())).toBeVisible();
+		expect(limits().elements()).toEqual([]);
+	});
+});
+
+// The general search opens a setting by its address, whether or not it can be changed there.
+it('gives a locked setting, and one with no server, the same address as the others', async () => {
+	const { container } = await show({
+		category: 'alerts',
+		changed: { BP_ALERT_NTFY: { fixed: true }, BP_ALERT_GOTIFY: { noServer: true } }
+	});
+	for (const name of ADMIN_SETTINGS.alerts)
+		expect(container.querySelectorAll(`#setting-${name}`), name).toHaveLength(1);
 });

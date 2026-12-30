@@ -290,16 +290,19 @@ COPY --from=builder /app/src/lib/server/transactions/categoryAuthorsReset.ts ./s
 
 # scripts/reset-password.mjs (#1792) and scripts/reset-two-factor.mjs (#155), the ways back in for a
 # forgotten password and a lost second factor, by the same rule and run by scripts/docker-smoke.sh. The files it adds to what is copied above and
-# below: the reset /admin shares, and what that ends.
+# below: the reset /admin shares, what that ends, and the retry of a transaction the engine aborted.
 COPY --from=builder /app/scripts/reset-password.mjs \
 	/app/scripts/reset-two-factor.mjs \
 	/app/scripts/server-account.mjs \
 	./scripts/
-COPY --from=builder /app/src/lib/server/auth/endAccess.ts \
+COPY --from=builder /app/src/lib/server/auth/alertAddresses.ts \
+	/app/src/lib/server/auth/endAccess.ts \
 	/app/src/lib/server/auth/temporaryPassword.ts \
 	/app/src/lib/server/auth/twoFactorReset.ts \
 	./src/lib/server/auth/
-COPY --from=builder /app/src/lib/server/database/lockMember.ts ./src/lib/server/database/lockMember.ts
+COPY --from=builder /app/src/lib/server/database/lockMember.ts \
+	/app/src/lib/server/database/upsert.ts \
+	./src/lib/server/database/
 
 # scripts/log-pseudonym.mjs (#942), the operator's way from a log pseudonym back to an account or
 # an address, by the same rule: source listed file by file, and run by scripts/docker-smoke.sh

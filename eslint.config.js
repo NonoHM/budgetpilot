@@ -118,6 +118,8 @@ const AMOUNT_BY_HAND = {
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
+	// Copied verbatim and pinned in skills-lock.json: its own repository checks it.
+	{ ignores: ['.claude/skills/ui-design/'] },
 	js.configs.recommended,
 	ts.configs.recommended,
 	svelte.configs.recommended,

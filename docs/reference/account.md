@@ -5,16 +5,17 @@ control does, see [your account and settings](../using/account.md).
 
 ## Password
 
-|                                  |                                                                                        |
-| -------------------------------- | -------------------------------------------------------------------------------------- |
-| Minimum length                   | **12 characters**, `BP_PASSWORD_MIN_LENGTH`                                            |
-| Maximum length                   | **72 bytes**                                                                           |
-| Refused                          | common passwords, and those built on the email address or on the app's name or address |
-| Requires the current one         | yes                                                                                    |
-| Attempts                         | **20 every 15 minutes** for one session, refused ones included                         |
-| Other sessions after a change    | **all revoked**                                                                        |
-| The session you are using        | kept, with a new cookie                                                                |
-| [Access tokens](./api.md#tokens) | **all revoked**                                                                        |
+|                                  |                                                                                         |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| Minimum length                   | **12 characters**, `BP_PASSWORD_MIN_LENGTH`                                             |
+| Maximum length                   | **72 bytes**                                                                            |
+| Refused                          | common passwords, and those built on the email address or on the app's name or address  |
+| Requires the current one         | yes                                                                                     |
+| Attempts                         | **20 every 15 minutes** for one session, refused ones included                          |
+| Other sessions after a change    | **all revoked**                                                                         |
+| The session you are using        | kept, with a new cookie                                                                 |
+| [Access tokens](./api.md#tokens) | **all revoked**                                                                         |
+| Alerts sent outside the app      | **stopped**, except to the account's own email address and to the browser you are using |
 
 No character-class rule: any mix of characters is accepted, and nothing asks for
 a periodic change. These rules apply when a password is chosen. A password set
@@ -196,6 +197,18 @@ the app and is not sent to another service.
 | Lifetime  | 1 year                                            |
 | Scope     | that browser, not the account                     |
 | Unchanged | exports, backups, API answers, alerts sent to you |
+
+## Rows per page
+
+|           |                               |
+| --------- | ----------------------------- |
+| Choices   | 25, 50, 100                   |
+| Default   | **25**                        |
+| Stored in | a cookie, `bp-rows`           |
+| Lifetime  | 1 year                        |
+| Scope     | that browser, not the account |
+
+The menu is under the list of [transactions](../using/transactions.md#show-more-transactions-per-page).
 
 ## Export format
 

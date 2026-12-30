@@ -22,7 +22,7 @@
 <Menu
 	triggerAriaLabel={label}
 	triggerClass="inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
-	contentClass="w-44"
+	contentClass="w-max max-w-64 min-w-44"
 >
 	{#snippet trigger()}
 		<Icon name="row-menu" class="h-5 w-5" />

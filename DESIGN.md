@@ -144,6 +144,13 @@ nothing the list does not, so it has no legend and is not read aloud. The list i
 group, by how soon a payment falls, with the group's subtotal above its amounts: a badge or a word that
 repeats the heading (« Paid », « fixed ») is left out.
 
+**The Main Figure First Rule** (#1877, owner 2026-12-30). A screen that answers « how much » leads
+with that amount in the ink card: what is left on Budgets, the balance on Reports, the difference on
+Transactions, where the card follows the filters. A figure that only explains another one goes small,
+as its `note` or on one line under the card. In a list, each row leads the same way (« 150,78 € left »,
+then the bar, then « spent of limit »), what needs a look comes first, and a badge is kept only for a
+state the figure does not say: « Near limit » stays, « OK » and « Over » are gone.
+
 A debt's card (#191) leads with what is left to repay, then a date in plain ink and the interest to
 come in rose: a figure that is not an amount takes no colour. The notes on how it was worked out
 stay outside the card, behind an « i ».
@@ -265,6 +272,12 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   It stops at « 9+ », and the link's name says the whole number. Opening the page clears it, and a
   dot keeps what was new for that visit. Patterns read on 2026-12-27: Visa's notification tray and
   Courier's in-app centre.
+- **Connection lost** (`ConnectionNotice`, #1881): the page stays as it is, never dimmed, never replaced
+  by a skeleton (`isOpening` says when to draw one), and one pill says that the app retries. Anything done on the page meanwhile keeps it:
+  nothing opens under the member's hands. It names the connection, never « offline », and shows only
+  once a page or its refresh could not be read: no alarm for a member who is reading. Patterns read on 2026-12-30:
+  Next.js's `useOffline` (the page change waits and is retried), web.dev's offline guidelines (words,
+  not color alone).
 - **Hidden amounts** (`AmountsToggle`, #1826): one press on the eye turns every amount into `●●●●`, on
   every page, first paint included. Always four dots, never one per digit, which would give the size
   away. The sign and its color, percentages, dates, bars and the shape of a chart stay; its scale goes
@@ -276,8 +289,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **Connecting something outside the app** (`AlertPushCard`, #1458): a « Set up » button, and a switch
   only once a test went through, so a switch never reads on before it is. The steps are numbered on the
   screen, not behind the « i ». What has to be copied elsewhere stays until « Done ».
-- **Several ways to one end** (`AlertDevices`, `AlertPushCard`, #1734): the one that needs nothing
-  installed comes first with the primary button, the others follow with a secondary one, all in one
+- **Several ways to one end** (`AlertDevices`, `AlertMailCard`, `AlertPushCard`, #1734, #1735): the one
+  that needs nothing installed comes first with the primary button, the others follow with a secondary one, all in one
   card and any of them at once. What holds for all is one line under them. Where the browser forbids
   the action, the reason and its way out take the button's place: no disabled button. Once
   another way is being set up, its button leads and the first one turns secondary: one primary per
@@ -297,6 +310,27 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   set aside: three of them leave no room for the names at 390. GitHub's fine-grained tokens and
   Stripe's restricted keys, read on 2026-12-30, give one level per resource too. The menu is a `quiet`
   `Select`: no border, at the end of its row.
+- **What the dashboard asks for** (`TodoList`, #1880): one list, never one card style per subject. A
+  line is an icon, what it is about, its state, and the action in words with a chevron; the whole line
+  is the link. A line enters only if the member can act on it, and only if no other card of the page
+  already says it (late payments stay on the bills card, and come here once that card is hidden). Rose
+  for what is over or ended, amber for what soon will be, grey for the rest; the order says the same, so
+  color is never alone. Three lines (`SUMMARY_ROWS`), then « See all » in place. The heading is a `Collapsible`
+  inside the card, folded per browser. It must catch the eye (same day): the heading's band and its
+  solid count take the tone of the worst line, so a folded list still says how urgent it is, and each
+  icon sits in a round tint. Unlike the bell's, this count may be rose: it counts what is over.
+  Nothing to do is said in one calm line, never by an empty place.
+- **A page the member arranges** (`BlockEditor`, #1882; owner 2026-12-30): the page itself, with its
+  real cards, never a drawing of it. A card pointed at grows a little and shows a hand; it is dragged
+  anywhere and pulled by its edges and corners, on a grid, so everything stays aligned and the
+  neighbours make room. What adds a block is a panel on the right (`SidePanel`), the counterpart of the
+  navigation: closed until asked for, it takes its place beside the page, which shrinks instead of
+  being covered. Its blocks sit under headings that fold like the navigation's, and keep their place
+  whether shown or not. A block is dragged from it, or back onto it. Dragging is a shortcut: each card
+  has a « … » with every move and size, and the keys do the same (WCAG 2.2, 2.5.7). Nothing is kept
+  before Save. In one column there is no width to choose, so the page is a list of titles with two
+  arrows and an eye. What leads the page (figures, to-do list) is not a block, and hiding a card never
+  hides something to act on: it moves to the to-do list. No motion for a move made with the keyboard.
 - **The line above a sub-page's title** (`PageTrail`, #1849): one line, never two. Opened from
   another screen, it is the way back to that screen, named by it and left as it was (filters,
   scroll, the export window with its choices); the browser's Back does the same. Opened from its
@@ -306,6 +340,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   sub-page adds its trail to `src/lib/navigation/places.ts`. Read on 2026-12-29: NN/g (a breadcrumb
   shows the hierarchy, never the session's history), GOV.UK (a back link and a breadcrumb never
   together; back to the page « in the state they last saw it »), Android (Up never leaves the app).
+- **Many settings** (`SettingsCategories`, #1878, owner 2026-12-30): one page per category, each with its
+  address. From `lg` the list stays beside the settings, so another category is one press away; on a
+  phone the list is a screen, and each line says what is in force. The list itself does not fold: eight
+  lines fit. A limit rarely changed folds at the end of its own category, never in a catch-all
+  « Advanced ». Past fifteen or so lines, group the list under small titles that stay visible. A
+  setting's address is its page and `#setting-<NAME>`, and opens the fold it is in. Read on 2026-12-30:
+  Android (subscreens from 15 settings, the value in force under each title), GitLab (folded sections
+  on one page leave people guessing where a setting is).
 - **Header actions at 390, one rule** (owner 2026-12-05): under the title, every action is a
   worded 44 px button, never bare text; the primary leads alone on its row and is the only filled
   one; secondaries are bordered and share rows by two at equal width. A label never takes two
@@ -318,11 +360,23 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   expenses and income. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
   chevrons with « 1 / 3 » between, the word as accessible name; « Filtres » carries a funnel
   beside its word. `Pager` is the only one.
+- **A table that sorts** (`DataTable`, #1879): a column title is a link, its arrow says the order, and
+  only the column in force carries `aria-sort`. A sort follows what the row shows, so none
+  on the label, a name the app works out of the bank's text. The label never gives way: where the table is
+  narrow, a page with no tag gives up its tags column, a page with some folds the date into the label. One row height, panel open or not, so a pressed row stays put.
+  Where a title cannot carry the order (phone, narrow table), one `Select` says it in words, as an order
+  (« Newest first », « Expenses first »: « Largest expenses » read as a filter), on the pager's row, never on a row of its own above the list. Day headings only while the rows follow the days.
+  Rows per page (`RowsPerPage`: 25, 50, 100, cookie `bp-rows`) sit under the list at the left, once there
+  are more than 25 rows.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
-  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary
-  that opens its own page. An action on everything found goes beside the count.
+  `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
+  three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
+  only when rows are left out. A fourth row is behind it too, never an exception. A list with a page of its own
+  opens it from a link across the foot of the card (typed exchange rates, #1910). An action on everything found
+  goes beside the count. An action on one row comes back to the same search and the same page (`actionHere`).
+  First use beside a table: `/admin` (#1878).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
@@ -406,8 +460,7 @@ decide, and say why: a choice the owner questions is argued, not conceded.
   chevron, close, add, overflow « ⋮ ». It carries an accessible name and the same word as a
   tooltip, and keeps a 44 px target.
 - An icon that is not universal keeps a short word beside it, and once one action of a row carries
-  a word, every action of that row does: the admin row reads « Password » and « Delete », each with
-  its icon, because a worded key beside a bare trash read as two styles.
+  a word, every action of that row does: a worded key beside a bare trash read as two styles.
 - A word that repeats what an icon or a control already says is cut from the screen and kept in
   the accessible name: the export control is the download icon alone.
 - A header over a column of icons is hidden visually and kept for screen readers.
@@ -419,7 +472,8 @@ decide, and say why: a choice the owner questions is argued, not conceded.
 « ⋮ » in a table hides two actions a mouse reaches in one click. A card, at any width, keeps one
 « ⋮ » (`RowMenu`), because a phone card has no room for a row of icons. At most two icons on a row (the
 frequent edit and the delete); a third action, and any rarer one, goes into a « ⋮ » after them, so
-the column never grows and the commonest actions stay one click away. The same threshold as
+the column never grows and the commonest actions stay one click away. **Three rare actions or more** and none of them frequent:
+the « ⋮ » alone, with no icon beside it (the members of `/admin`: open, reset the password, delete). The same threshold as
 [Carbon's data table](https://v10.carbondesignsystem.com/components/data-table/usage/) (fewer than
 three actions: inline icons) and
 [PatternFly's overflow menu](https://www.patternfly.org/components/overflow-menu/design-guidelines)
@@ -429,6 +483,13 @@ a Lucide one named once, in `Icon`, for what it means (#1693): ESLint refuses an
 import or a typed « × » anywhere else, and lists the drawings that are not icons (charts, spinner).
 A row's menu is « ⋮ » at every width, and an empty page wears its own navigation icon; a new screen
 reuses it, `IconButton`, `ListCard` and the other bricks in `src/lib/components/ui/` before drawing anything.
+
+**A row that opens its card** (owner, 2026-12-30, the members of `/admin`). A click anywhere on the
+row opens a `Modal` with all there is to know of that line, then its actions; the list behind keeps
+its page, its search and its scroll. It opens at once, on what the list has already read, so nothing
+loads inside it. The click on the row is for the mouse only: the row's name is a real button for the
+keyboard and screen readers, and the « ⋮ » starts with the same « View account ». An action asked
+from the card or the menu is sent without a reload, and its error shows in the dialog that asked.
 
 **A card that opens something says so.** A tappable card with no visible action ends in a chevron,
 so the member does not have to hover to discover it.

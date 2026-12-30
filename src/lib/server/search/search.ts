@@ -1,4 +1,3 @@
-import { setImmediate as nextTurn } from 'node:timers/promises';
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import { forEachTransactionBatch } from '$lib/server/transactions/batch';
@@ -75,10 +74,7 @@ export async function searchTransactions(
 	} else {
 		const { query, qMode, whereBeforeQuery } = scope;
 		if (!filtered && normalizeForMatch(query).length < MIN_QUERY_LENGTH) return none;
-		await forEachTransactionBatch(whereBeforeQuery, { id: true, label: true }, async (batch) => {
-			// SQLite answers without leaving the current turn: without this pause no other request is
-			// served before the last row, and the reader's leaving is never heard.
-			await nextTurn();
+		await forEachTransactionBatch(whereBeforeQuery, { id: true, label: true }, (batch) => {
 			if (signal?.aborted) return false;
 			for (const { id } of filterTransactionsByQuery(batch, query, qMode)) {
 				ids.push(id);

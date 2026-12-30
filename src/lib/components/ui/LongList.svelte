@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
 	import type { Paging } from '$lib/domain/paging';
+	import { listParams } from '$lib/navigation/listAddress';
 	import * as m from '$lib/paraglide/messages';
 	import Pager from './Pager.svelte';
 	import SearchBar from './SearchBar.svelte';
@@ -48,13 +49,11 @@
 
 	const chosen = (name: string) => page.url.searchParams.get(name) ?? '';
 	/** Any of them, also one whose control is no longer drawn: the way out is always there. */
-	const narrowed = $derived([...page.url.searchParams.keys()].some((name) => name !== 'page'));
+	const narrowed = $derived([...listParams(page.url).keys()].some((name) => name !== 'page'));
 
 	/** This address with some of it changed. Anything but another page starts again at the first. */
 	function hrefWith(changes: Record<string, string>): string {
-		// Built and dropped within this function, never reactive state.
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity
-		const params = new URLSearchParams(page.url.search);
+		const params = listParams(page.url);
 		params.delete('page');
 		for (const [name, value] of Object.entries(changes)) {
 			if (value) params.set(name, value);

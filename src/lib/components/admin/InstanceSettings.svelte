@@ -1,9 +1,16 @@
 <script lang="ts">
-	import { tick, type ComponentProps } from 'svelte';
+	import { tick, type ComponentProps, type Snippet } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import {
+		ADMIN_SETTINGS,
+		ADMIN_SETTINGS_CATEGORIES,
+		FOLDED_SETTINGS,
+		type AdminSettingsCategory
+	} from '$lib/domain/adminSettings';
 	import {
 		INSTANCE_SETTINGS,
 		SECURITY_SETTINGS,
@@ -13,10 +20,11 @@
 	import { createDelayedFlag } from '$lib/delayedFlag.svelte';
 	import { createFlash } from '$lib/flash.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import { getLocale } from '$lib/paraglide/runtime';
+	import { ADMIN_SETTINGS_LABELS } from '$lib/navigation/adminSettings';
 	import type { PanelSetting, SettingLosses } from '$lib/server/instance/settings';
 	import { easeIn, easeOut, MOTION, motionDuration } from '$lib/motion';
-	import { cardBase, sectionTitle } from '$lib/styles';
+	import { cardBase, pageTitle, sectionTitle } from '$lib/styles';
+	import { count, quantity, SETTING_ROWS, type SettingRowText } from './settingRows';
 	import MailServer from '$lib/components/admin/MailServer.svelte';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -38,7 +46,9 @@
 		access,
 		asksCode,
 		panelOff,
-		mail
+		mail,
+		category,
+		ai
 	}: {
 		rows: Record<InstanceSettingName, PanelSetting>;
 		losses: SettingLosses;
@@ -47,233 +57,23 @@
 		/** `BP_ADMIN_SETTINGS=off`: everything is read-only, said once instead of on each row. */
 		panelOff: boolean;
 		mail: ComponentProps<typeof MailServer>['mail'];
+		/** The page drawn. One instance draws them all, so a change under way outlives the move. */
+		category: AdminSettingsCategory;
+		/** The page about AI, whose stop is not one of these settings. */
+		ai: Snippet;
 	} = $props();
 
-	type Unit = 'day' | 'hour' | 'minute';
-	const quantity = (value: string, unit: Unit) =>
-		new Intl.NumberFormat(getLocale(), { style: 'unit', unit, unitDisplay: 'long' }).format(
-			Number(value)
-		);
-	const count = (value: string) => new Intl.NumberFormat(getLocale()).format(Number(value));
-	const days = (value: string) => quantity(value, 'day');
-	const size = (value: string) =>
-		new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'megabyte' }).format(Number(value));
-	const onOff = (value: string) =>
-		value === 'off' ? m.admin_settings_disabled() : m.admin_settings_enabled();
-	/** Whole days read as days: « 7 days » rather than « 168 hours ». */
-	const hours = (value: string) =>
-		Number(value) % 24 === 0 ? days(String(Number(value) / 24)) : quantity(value, 'hour');
-
-	type Row = {
-		name: InstanceSettingName;
-		label: string;
-		info?: string;
-		show: (value: string) => string;
-		/** Drawn as a switch: the value that is on, then the one that is off. */
-		toggle?: [on: string, off: string];
-		/** Searched for in the list of currencies, too long for a plain list. */
-		currency?: true;
-	};
-	type Group = { id: string; title: string; rows: Row[] };
-
-	const groups: Group[] = [
-		{
-			id: 'signup',
-			title: m.admin_settings_group_signup(),
-			rows: [
-				{
-					name: 'REGISTRATION_MODE',
-					label: m.admin_settings_registration(),
-					info: m.admin_settings_registration_info(),
-					show: (value) =>
-						value === 'open'
-							? m.admin_settings_registration_open()
-							: m.admin_settings_registration_invited()
-				},
-				{
-					name: 'INVITATION_TTL_HOURS',
-					label: m.admin_settings_invitation(),
-					show: hours
-				},
-				{
-					name: 'BP_DEFAULT_CURRENCY',
-					label: m.admin_settings_currency(),
-					info: m.admin_settings_currency_info(),
-					show: (value) => value,
-					currency: true
-				},
-				{
-					name: 'BP_PASSWORD_MIN_LENGTH',
-					label: m.admin_settings_password(),
-					show: (value) => m.admin_settings_characters({ count: value })
-				}
-			]
-		},
-		{
-			id: 'signin',
-			title: m.admin_settings_group_signin(),
-			rows: [
-				{
-					name: 'BP_REQUIRE_TWO_FACTOR',
-					label: m.admin_settings_two_factor(),
-					info: m.admin_settings_two_factor_info(),
-					show: (value) =>
-						value === 'everyone'
-							? m.admin_settings_two_factor_everyone()
-							: value === 'admins'
-								? m.admin_settings_two_factor_admins()
-								: m.admin_settings_two_factor_off()
-				},
-				{ name: 'SESSION_TTL_DAYS', label: m.admin_settings_session(), show: days },
-				{
-					name: 'BP_SESSION_IDLE_TIMEOUT_HOURS',
-					label: m.admin_settings_idle(),
-					info: m.admin_settings_idle_info(),
-					show: hours
-				},
-				{
-					name: 'BP_ACCESS_CONFIRMATION_MINUTES',
-					label: m.admin_settings_confirmation(),
-					info: m.admin_settings_confirmation_info(),
-					show: (value) => quantity(value, 'minute')
-				},
-				{
-					name: 'BP_SECURITY_EVENTS_RETENTION_DAYS',
-					label: m.admin_settings_activity(),
-					show: days
-				}
-			]
-		},
-		{
-			id: 'services',
-			title: m.admin_settings_group_services(),
-			rows: [
-				{
-					name: 'BP_EXCHANGE_RATES',
-					label: m.admin_settings_rates(),
-					info: m.admin_settings_rates_info(),
-					show: onOff,
-					toggle: ['ecb', 'off']
-				}
-			]
-		},
-		{
-			id: 'alerts',
-			title: m.admin_settings_group_alerts(),
-			rows: [
-				{
-					name: 'BP_ALERT_BROWSER',
-					label: m.admin_settings_browser(),
-					info: m.admin_settings_browser_info(),
-					show: onOff,
-					toggle: ['on', 'off']
-				},
-				{
-					name: 'BP_ALERT_NTFY',
-					label: 'ntfy',
-					info: m.admin_settings_ntfy_info(),
-					show: onOff,
-					toggle: ['on', 'off']
-				},
-				{
-					name: 'BP_ALERT_GOTIFY',
-					label: 'Gotify',
-					info: m.admin_settings_gotify_info(),
-					show: onOff,
-					toggle: ['on', 'off']
-				},
-				{
-					name: 'BP_ALERT_APPRISE',
-					label: 'Apprise',
-					info: m.admin_settings_apprise_info(),
-					show: onOff,
-					toggle: ['on', 'off']
-				}
-			]
-		},
-		{
-			id: 'api',
-			title: m.api_title(),
-			rows: [
-				{
-					name: 'BP_API',
-					label: m.admin_settings_api(),
-					info: m.api_info(),
-					show: (value) => (value === 'read_only' ? m.admin_settings_api_read_only() : onOff(value))
-				},
-				{ name: 'BP_API_TOKEN_MAX_DAYS', label: m.admin_settings_token_max(), show: days },
-				{ name: 'BP_API_TOKEN_MIN_DAYS', label: m.admin_settings_token_min(), show: days },
-				{ name: 'BP_API_TOKENS_PER_MEMBER', label: m.admin_settings_tokens(), show: count },
-				{
-					name: 'BP_API_WRITES_PER_DAY',
-					label: m.admin_settings_api_writes(),
-					info: m.admin_settings_api_writes_info(),
-					show: count
-				},
-				{
-					name: 'BP_API_DELETIONS_PER_DAY',
-					label: m.admin_settings_api_deletions(),
-					info: m.admin_settings_api_writes_info(),
-					show: count
-				},
-				{
-					name: 'BP_API_DELETE_DELAY_DAYS',
-					label: m.admin_settings_api_delay(),
-					info: m.admin_settings_api_delay_info(),
-					show: days
-				}
-			]
-		},
-		{
-			id: 'receipts',
-			title: m.receipts_heading(),
-			rows: [
-				{ name: 'BP_RECEIPT_MAX_MB', label: m.admin_settings_receipt_size(), show: size },
-				{
-					name: 'BP_RECEIPTS_MEMBER_QUOTA_MB',
-					label: m.admin_settings_receipt_room(),
-					info: m.admin_settings_receipt_room_info(),
-					show: size
-				}
-			]
-		}
-	];
-	const advanced: Group = {
-		id: 'advanced',
-		title: m.admin_settings_group_advanced(),
-		rows: [
-			{ name: 'IMPORT_RATE_LIMIT_MAX_ATTEMPTS', label: m.admin_settings_uploads(), show: count },
-			{ name: 'BP_EXPORTS_PER_15_MINUTES', label: m.admin_settings_exports(), show: count },
-			{
-				name: 'BP_IMPORT_MAX_ROWS',
-				label: m.admin_settings_rows(),
-				info: m.admin_settings_rows_info(),
-				show: count
-			},
-			{ name: 'CSV_MAX_COLUMNS', label: m.admin_settings_columns(), show: count },
-			{ name: 'COLUMN_MAPPINGS_PER_USER', label: m.admin_settings_mappings(), show: count },
-			{
-				name: 'BP_BACKUP_MAX_MB',
-				label: m.admin_settings_backup(),
-				info: m.admin_settings_backup_info(),
-				show: size
-			},
-			{
-				name: 'BP_TRANSFER_PAIR_WINDOW_DAYS',
-				label: m.admin_settings_transfer(),
-				info: m.admin_settings_transfer_info(),
-				show: days
-			},
-			{ name: 'BP_API_RATE_LIMIT_PER_MINUTE', label: m.admin_settings_api_rate(), show: count },
-			{ name: 'BP_API_CONCURRENT_REQUESTS', label: m.admin_settings_api_concurrent(), show: count }
-		]
-	};
+	type Row = SettingRowText & { name: InstanceSettingName };
 
 	/** What was just chosen and is not in force yet, shown at once and dropped when it is refused. */
 	let chosen = $state<Partial<Record<InstanceSettingName, string>>>({});
 	const shown = (name: InstanceSettingName) => chosen[name] ?? rows[name].value;
+	const categoryOf = (name: InstanceSettingName) =>
+		ADMIN_SETTINGS_CATEGORIES.find((id) =>
+			(ADMIN_SETTINGS[id] as readonly InstanceSettingName[]).includes(name)
+		)!;
 
-	let confirming = $state<{ row: Row; group: string; value: string } | null>(null);
+	let confirming = $state<{ row: Row; value: string } | null>(null);
 	let failure = $state<{
 		name: InstanceSettingName;
 		message: string;
@@ -290,18 +90,31 @@
 	$effect(() => () => slow.destroy());
 
 	const saved = createFlash();
-	let savedGroup = $state('');
-	let advancedOpen = $state(false);
-	const advancedChanged = $derived(
-		advanced.rows.some(({ name }) => rows[name].value !== rows[name].fallback)
-	);
+	let savedOn = $state<AdminSettingsCategory | null>(null);
 
+	const row = (name: InstanceSettingName): Row => ({ name, ...SETTING_ROWS[name] });
+	const TOKEN_CHANGES: readonly InstanceSettingName[] = [
+		'BP_API_WRITES_PER_DAY',
+		'BP_API_DELETIONS_PER_DAY',
+		'BP_API_DELETE_DELAY_DAYS'
+	];
 	/** With the API closed, what its tokens may do has nothing to say; read-only, nor how much they change. */
-	const openRows = (group: Group) => {
-		if (group.id !== 'api' || shown('BP_API') === 'on') return group.rows;
-		if (shown('BP_API') === 'off') return group.rows.slice(0, 1);
-		return group.rows.filter(({ name }) => name !== 'BP_API_WRITES_PER_DAY');
-	};
+	const drawn = $derived.by(() => {
+		const names: readonly InstanceSettingName[] = ADMIN_SETTINGS[category];
+		if (category !== 'api' || shown('BP_API') === 'on') return names;
+		if (shown('BP_API') === 'off') return names.slice(0, 1);
+		return names.filter((name) => !TOKEN_CHANGES.includes(name));
+	});
+	const folded = $derived(drawn.filter((name) => FOLDED_SETTINGS.includes(name)));
+	const foldedChanged = $derived(folded.some((name) => rows[name].value !== rows[name].fallback));
+	let limitsOpen = $state(false);
+	// An address that names a folded setting opens the fold, then lands on it.
+	$effect(() => {
+		const target = page.url.hash.slice(1);
+		if (!FOLDED_SETTINGS.some((name) => target === `setting-${name}`)) return;
+		limitsOpen = true;
+		void tick().then(() => document.getElementById(target)?.scrollIntoView({ block: 'center' }));
+	});
 
 	/** What the change ends or opens to others, which the administrator reads before making it. */
 	function outcomes(row: Row, value: string): { what: string; becomes: string }[] {
@@ -392,18 +205,18 @@
 	}
 
 	// The whole path: a change that waited its turn may leave after the page did.
-	const SAVE = `${resolve('/admin')}?/saveInstanceSetting`;
+	const SAVE = `${resolve('/admin/settings/[[category=adminSettings]]', {})}?/saveInstanceSetting`;
 	// One change at a time, its dialog included: each answer carries the cookie the next one presents.
 	let queue: Promise<void> = Promise.resolve();
 	let confirmed = () => {};
 
 	/** Opens the dialog, and ends when it closes. */
-	function confirm(row: Row, group: string, value: string): Promise<void> {
-		confirming = { row, group, value };
+	function confirm(row: Row, value: string): Promise<void> {
+		confirming = { row, value };
 		return new Promise((resolve) => (confirmed = resolve));
 	}
 
-	function change(row: Row, group: string, value: string): void {
+	function change(row: Row, value: string): void {
 		if (value === shown(row.name)) return;
 		failure = null;
 		// The server refuses it too: said at once, before a password is asked for nothing.
@@ -421,11 +234,11 @@
 				SECURITY_SETTINGS.includes(row.name) ||
 				!access.confirmed ||
 				outcomes(row, value).length > 0;
-			return asks ? confirm(row, group, value) : save(row, group, value);
+			return asks ? confirm(row, value) : save(row, value);
 		});
 	}
 
-	async function save(row: Row, group: string, value: string): Promise<void> {
+	async function save(row: Row, value: string): Promise<void> {
 		saving = row.name;
 		try {
 			const body = new FormData();
@@ -441,11 +254,11 @@
 			await invalidateAll();
 			// A session that ended, or the server's own error page: the value may be stored or not.
 			if (result.type === 'redirect' || result.type === 'error') throw new Error(result.type);
-			if (result.type === 'success') return done(group);
+			if (result.type === 'success') return done(row.name);
 			// The confirmation ended since the page was read: ask for it, on the same change.
 			if (!access.confirmed) {
 				saving = null;
-				return await confirm(row, group, value);
+				return await confirm(row, value);
 			}
 			const message = result.data?.settingError;
 			failure = {
@@ -462,8 +275,9 @@
 		}
 	}
 
-	function done(group: string): void {
-		savedGroup = group;
+	/** Said beside the title of the page the setting is on, which may no longer be the one open. */
+	function done(name: InstanceSettingName): void {
+		savedOn = categoryOf(name);
 		saved.show();
 	}
 
@@ -478,42 +292,25 @@
 	}
 </script>
 
-{#snippet title(group: Group)}
-	<div class="flex items-center gap-2">
-		<h2 class={sectionTitle}>{group.title}</h2>
-		{@render mark(group.id)}
-	</div>
-{/snippet}
-
-{#snippet mark(id: string)}
-	{#if saved.on && savedGroup === id}
-		<span
-			class="flex items-center gap-1 text-sm text-emerald-700"
-			aria-hidden="true"
-			out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
-		>
-			<Icon name="check" draw />{m.common_saved()}
-		</span>
-	{/if}
-{/snippet}
-
-{#snippet setting(row: Row, group: string)}
+{#snippet setting(row: Row)}
 	{@const { fixed, capped, noServer } = rows[row.name]}
 	<SettingRow
 		id={fixed || noServer ? undefined : `setting-${row.name}`}
-		label={row.label}
-		info={noServer ? undefined : row.info}
+		label={row.label()}
+		info={noServer ? undefined : row.info?.()}
 		{control}
 		{below}
 	/>
 	{#snippet control()}
 		{#if noServer}
-			<span class="flex shrink-0 items-center text-sm text-zinc-500">
-				{m.admin_settings_no_server()}
-				<span class="-mr-3"><InfoTip text={m.admin_settings_no_server_info()} /></span>
+			<span id="setting-{row.name}" class="flex shrink-0 items-center text-sm text-zinc-500">
+				{row.noServer?.says() ?? m.admin_settings_no_server()}
+				<span class="-mr-3">
+					<InfoTip text={row.noServer?.info() ?? m.admin_settings_no_server_info()} />
+				</span>
 			</span>
 		{:else if fixed}
-			<span class="flex shrink-0 items-center text-sm text-zinc-900">
+			<span id="setting-{row.name}" class="flex shrink-0 items-center text-sm text-zinc-900">
 				{row.show(shown(row.name))}
 				{#if !panelOff}
 					<span class="ml-3 inline-flex items-center gap-1 text-xs text-zinc-500">
@@ -536,16 +333,16 @@
 					<Switch
 						id="setting-{row.name}"
 						checked={shown(row.name) === on}
-						ariaLabel={row.label}
-						onchange={(next) => change(row, group, next ? on : off)}
+						ariaLabel={row.label()}
+						onchange={(next) => change(row, next ? on : off)}
 					/>
 				{:else if row.currency}
 					<CurrencyPicker
 						id="setting-{row.name}"
 						class="w-36 sm:w-48"
 						value={shown(row.name)}
-						ariaLabel={row.label}
-						onValueChange={(value) => change(row, group, value)}
+						ariaLabel={row.label()}
+						onValueChange={(value) => change(row, value)}
 					/>
 				{:else}
 					<Select
@@ -553,8 +350,8 @@
 						class="!w-36 sm:!w-48"
 						options={options(row)}
 						value={shown(row.name)}
-						ariaLabel="{row.label}, {row.show(shown(row.name))}"
-						onValueChange={(value) => change(row, group, value)}
+						ariaLabel="{row.label()}, {row.show(shown(row.name))}"
+						onValueChange={(value) => change(row, value)}
 					/>
 				{/if}
 			</span>
@@ -583,62 +380,70 @@
 
 <p role="status" class="sr-only">{saved.on ? m.common_saved() : ''}</p>
 
-<div class="max-w-3xl space-y-6">
-	{#if panelOff}
-		<p class="text-sm text-zinc-600">{m.admin_settings_panel_off()}</p>
-	{/if}
-
-	{#each groups as group (group.id)}
-		<section class="space-y-2">
-			{@render title(group)}
-			<div class="{cardBase} divide-y divide-zinc-100 px-5 py-1">
-				{#each openRows(group) as row (row.name)}
-					{@render setting(row, group.id)}
-				{/each}
-			</div>
-		</section>
-		{#if group.id === 'alerts'}<MailServer {mail} />{/if}
-	{/each}
-
-	<section class="space-y-2">
-		<h2 class={sectionTitle}>{m.settings_export_heading()}</h2>
-		<div class="{cardBase} px-5 py-1">
-			<SettingRow label={m.pdf_style_title()} info={m.pdf_style_everyone_info()}>
-				{#snippet control()}
-					<Button href={resolve('/admin/pdf')} variant="secondary" size="sm" class="max-lg:h-11">
-						{m.pdf_style_customize()}
-					</Button>
-				{/snippet}
-			</SettingRow>
-		</div>
-	</section>
-
-	<section class="relative">
-		<div class="pointer-events-none absolute top-0 right-8 flex h-11 items-center">
-			{@render mark(advanced.id)}
-		</div>
-		<Collapsible
-			label={advancedChanged
-				? m.admin_settings_advanced_changed({ title: advanced.title })
-				: advanced.title}
-			open={advancedOpen}
-			ontoggle={() => (advancedOpen = !advancedOpen)}
-			class="min-h-11 !px-0 !text-sm"
-		>
-			<div
-				in:fade|global={{ duration: motionDuration(MOTION.pageFadeMs), easing: easeOut }}
-				class="mt-2 {cardBase} divide-y divide-zinc-100 px-5 py-1"
+<div class="max-w-3xl space-y-2">
+	<div class="flex items-center gap-2 lg:min-h-11">
+		<!-- On a phone the category is the page; from `lg` it is a section beside the list. -->
+		<h1 class="{pageTitle} lg:hidden">{ADMIN_SETTINGS_LABELS[category].label()}</h1>
+		<h2 class="{sectionTitle} hidden lg:block">{ADMIN_SETTINGS_LABELS[category].label()}</h2>
+		{#if saved.on && savedOn === category}
+			<span
+				class="flex items-center gap-1 text-sm text-emerald-700"
+				aria-hidden="true"
+				out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
 			>
-				{#each advanced.rows as row (row.name)}
-					{@render setting(row, advanced.id)}
-				{/each}
-			</div>
-		</Collapsible>
-	</section>
+				<Icon name="check" draw />{m.common_saved()}
+			</span>
+		{/if}
+	</div>
+	{#if category === 'ai'}
+		{@render ai()}
+	{:else}
+		{#if panelOff}
+			<p class="text-sm text-zinc-600">{m.admin_settings_panel_off()}</p>
+		{/if}
+		<div class="{cardBase} divide-y divide-zinc-100 px-5 py-1">
+			{#each drawn as name (name)}
+				{#if !folded.includes(name)}{@render setting(row(name))}{/if}
+			{/each}
+			{#if category === 'receipts'}{@render pdfStyle()}{/if}
+		</div>
+		{#if category === 'alerts'}
+			<div class="pt-4"><MailServer {mail} /></div>
+		{/if}
+		{#if folded.length > 0}
+			<Collapsible
+				label={foldedChanged
+					? m.admin_settings_advanced_changed({ title: m.admin_settings_group_limits() })
+					: m.admin_settings_group_limits()}
+				open={limitsOpen}
+				ontoggle={() => (limitsOpen = !limitsOpen)}
+				class="min-h-11 !px-0 !text-sm"
+			>
+				<div
+					in:fade|global={{ duration: motionDuration(MOTION.pageFadeMs), easing: easeOut }}
+					class="mt-2 {cardBase} divide-y divide-zinc-100 px-5 py-1"
+				>
+					{#each folded as name (name)}
+						{@render setting(row(name))}
+					{/each}
+				</div>
+			</Collapsible>
+		{/if}
+	{/if}
 </div>
 
+{#snippet pdfStyle()}
+	<SettingRow label={m.pdf_style_title()} info={m.pdf_style_everyone_info()}>
+		{#snippet control()}
+			<Button href={resolve('/admin/pdf')} variant="secondary" size="sm" class="max-lg:h-11">
+				{m.pdf_style_customize()}
+			</Button>
+		{/snippet}
+	</SettingRow>
+{/snippet}
+
 {#if confirming}
-	{@const { row, group, value } = confirming}
+	{@const { row, value } = confirming}
 	{@const security = SECURITY_SETTINGS.includes(row.name)}
 	{@const consequences = outcomes(row, value)}
 	{#snippet details()}<OutcomeList rows={consequences} />{/snippet}
@@ -647,7 +452,7 @@
 		action={security ? '?/saveSecuritySetting' : '?/saveInstanceSetting'}
 		errorKey="settingError"
 		title={m.admin_settings_change_title({
-			label: row.label,
+			label: row.label(),
 			from: row.show(rows[row.name].value),
 			to: row.show(value)
 		})}
@@ -664,7 +469,7 @@
 		details={consequences.length > 0 ? details : undefined}
 		onSaved={async () => {
 			await invalidateAll();
-			done(group);
+			done(row.name);
 		}}
 		onClose={closed}
 	/>

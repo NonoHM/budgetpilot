@@ -120,7 +120,7 @@ export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates
 export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
 
 /** What a mail was for (#1735). */
-export type MailPurpose = 'test';
+export type MailPurpose = 'test' | 'code' | 'alert';
 
 /** How handing one mail to the operator's server ended (#1735). */
 export type MailOutcome =
@@ -600,6 +600,10 @@ export type LogEvent =
 			attributes: { [A.errorType]: string; [A.errorCode]?: string };
 	  }
 	| {
+			event: typeof E.plannerStatsFailed;
+			attributes: { [A.errorType]: string; [A.errorCode]?: string };
+	  }
+	| {
 			event: typeof E.updateCopyRemoveFailed;
 			attributes: { [A.errorType]: string; [A.errorCode]?: string };
 	  }
@@ -1043,7 +1047,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone, a test mail or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone, a code or a test by mail, or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],
@@ -1604,6 +1608,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		flood: false,
 		security: false,
 		attributes: { [A.updateCopyRemovalReason]: 'Operational' }
+	},
+	[E.plannerStatsFailed]: {
+		severity: 'WARN',
+		body: 'SQLite could not count its rows again to choose the fastest way to read them. Nothing is lost, but pages may open slowly with a long history. It is tried again within the hour.',
+		flood: false,
+		security: false,
+		attributes: { [A.errorType]: 'Operational', [A.errorCode]: 'Operational' }
 	},
 	[E.updateCopyRemoveFailed]: {
 		severity: 'WARN',

@@ -4,35 +4,63 @@ Only an administrator sees it, and only administrators can reach `/admin`.
 It manages the people on the instance, not the money in it. To open it,
 open the account menu and select **Administration**.
 
-![The admin panel, Members tab: a table of users with their role, creation date and transaction count, then the Invitations section with a pending invitation](../screenshots/admin/users-desktop.png)
+![The admin panel, Members tab: a table of users with their role, creation date and transaction count](../screenshots/admin/users-desktop.png)
 
 The first account created on an instance becomes the administrator. Who may
 create an account at all is a setting, in the **Settings** tab.
 
-The page has two tabs. **Members** holds the user table and the invitations.
-**Settings** holds the settings of the whole instance.
+The page has three tabs. **Members** lists the accounts, **Invitations** the
+sign-up links that nobody has used yet, and **Settings** holds the settings of
+the whole instance.
 
 ## The user table
 
-One row per account, oldest first, twenty to a page. Each shows the email,
+One row per account, oldest first, 50 to a page. Each shows the email,
 the role (**Admin** or **Member**), the date the account was created, and
 how many transactions it holds.
 
-Your own row carries **You** where the actions would be. You cannot delete
+Your own row carries **You** and has no menu. You cannot delete
 or reset yourself from here, which is what stops an instance losing its last
 administrator by accident.
 If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
 
-| Action         | What it does                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| Reset password | Issues a temporary password, signs that user out everywhere and revokes their access tokens |
-| Delete         | Removes the account and everything in it                                                    |
+### Finding an account
 
-On a computer, the two actions are buttons at the end of the row, reading
-**Password** and **Delete**. On a phone, they are in the menu at the top
-right of each card. Each one asks for confirmation first.
+Past ten accounts, a search and a filter show above the table.
 
-**Reset password** shows the temporary password once, on screen, for you to
+- To find an account, type a part of its email.
+- To see only the administrators or only the members, choose a role.
+
+The count beside the page numbers follows the search. It stops at **10,000+**,
+and so do the pages: to reach an account further down, search for it. The search
+is in the address of the page, so you can bookmark it.
+
+### Seeing the details of an account
+
+To open the details of an account, select its row. They show:
+
+- the role, and the date the account was created;
+- when the account was last used, and how many sessions are open;
+- whether two-factor authentication is on;
+- whether the password is a temporary one;
+- how many access tokens still work;
+- how many transactions, categories and budgets the account holds.
+
+An administrator sees these counts only, never the transactions themselves.
+**Unknown** as the last activity means that no session of this account is
+recorded.
+
+### Resetting a password or deleting an account
+
+| Action         | What it does                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Reset password | Issues a temporary password, signs that user out everywhere, revokes their access tokens and stops their alerts to another app or address |
+| Delete         | Removes the account and everything in it                                                                                                  |
+
+To find the two actions, open the **⋮** menu at the end of the row, or the
+details of the account. Each one asks for your password first.
+
+**Reset password** shows the temporary password once, in a window, for you to
 pass to the person yourself. It is never emailed. They are asked to choose a new one when they next sign in.
 
 It does **not** get somebody past two-factor authentication. If that is what
@@ -49,21 +77,24 @@ budgets, rules, net worth history, goals and tags with it.
 An invitation is a **single-use sign-up link** you create here and pass to
 the person yourself.
 
-![The Invitations section: an optional email field, a Create invitation button, and a table listing a pending invitation with its expiry and a Revoke action](../screenshots/admin/invitations-desktop.png)
+![The Invitations tab: an optional email field, a Create invitation button, and a table listing a pending invitation with its expiry and a Revoke action](../screenshots/admin/invitations-desktop.png)
 
-1. Optionally type the address the invitation is for. Leaving it empty makes
+1. Open the **Invitations** tab.
+2. Optionally type the address the invitation is for. Leaving it empty makes
    a **generic link** anyone holding it can use, once.
-2. Press **Create invitation**.
-3. **Copy the link now.** It is shown once and cannot be shown again after
+3. Press **Create invitation**.
+4. **Copy the link now.** It is shown once and cannot be shown again after
    you leave the page.
-4. Send it however you like. Nothing is emailed.
+5. Send it however you like. Nothing is emailed.
 
 If you named an address, the link only works for that address: signing up
 with a different one is refused.
 
-Pending invitations are listed with the date they expire, and **Revoke**
-ends one early. An invitation expires by itself after **3 days** by default.
-**Settings** > **Invitation validity** changes that for the next ones.
+Pending invitations are listed newest first, with the date they expire, and
+**Revoke** ends one early. One that has expired stays in the list, marked
+**Expired**, until you revoke it. Past ten invitations, you can search by email
+and show only the valid ones or only the expired ones. An invitation expires by itself after **3 days** by default.
+**Settings** > **Sign-up** > **Invitation validity** changes that for the next ones.
 
 ## Creating an account directly
 
@@ -80,18 +111,18 @@ when they should not, or cannot.
 The **Settings** tab holds who can create an account, how long a session
 lasts, whether exchange rates are downloaded, which services members may use
 for their alerts, whether they can read their account through the API, and how
-much room their receipts take. The import and API request limits are under
-**Advanced**.
+much room their receipts take. The settings are in categories. Each one has a page of its own.
 
-1. Open the **Settings** tab.
+1. Open the **Settings** tab, and select a category. The API request limits are
+   under **Limits**, at the end of **API access**.
 2. Choose a value, or use the switch. A list marks the default.
 3. Type your password, and your two-factor code if the page asks for one.
 4. Press **Apply**.
 
-![The Settings tab of the admin panel: its groups, starting with Sign-up and Sign-in, one line per setting](../screenshots/admin/settings-desktop.png)
+![The Settings tab of the admin panel: the list of categories, and beside it the settings of Sign-up, one line each](../screenshots/admin/settings-desktop.png)
 
 The change applies at once, or within a minute on a second server that shares
-the database, and **Saved** shows beside the title of its group. When a change ends sessions or deletes activity, the
+the database, and **Saved** shows beside the title of its category. When a change ends sessions or deletes activity, the
 confirmation says how many before you apply it. After a first confirmation,
 the everyday settings are saved without asking again for 15 minutes. The ones
 that decide who gets in, and for how long, ask every time.
@@ -103,7 +134,7 @@ that decide who gets in, and for how long, ask every time.
 
 1. Turn [two-factor authentication](./two-factor.md#turn-it-on) on for your own
    account. The page asks for it first, so that you cannot lock yourself out.
-2. In the **Settings** tab, under **Sign-in**, set **Two-factor
+2. In the **Settings** tab, select **Sign-in**, and set **Two-factor
    authentication** to **Administrators** or **Everyone**.
 3. Read how many accounts have to set it up, then confirm with your password and
    a code.
@@ -120,7 +151,7 @@ The mail server is set in `.env`, by whoever runs the instance:
 [configuration](../configuration.md#mail) has the lines to paste. Until then,
 **Mail server** says **Not set up**.
 
-1. In the **Settings** tab, go to **Email**.
+1. In the **Settings** tab, select **Alerts and email**, then go to **Email**.
 2. Press **Send a test**. The message goes to the address of your own account.
 3. Look for it in your mailbox, then in the spam folder.
 
@@ -128,11 +159,15 @@ The mail server is set in `.env`, by whoever runs the instance:
 
 When the test fails, the page names the setting to check.
 
+Once the server is set, members can ask for
+[their alerts by email](./alerts.md#get-alerts-by-email). To close that, turn off
+the **Email** switch at the top of the same page.
+
 ## Choosing the PDF style everyone starts from
 
 The PDF export can carry your organization's or your household's logo, font and colors.
 
-1. Open the **Settings** tab, and select **Customize** under **Export**.
+1. In the **Settings** tab, select **Receipts and exports**, then **Customize**.
 2. Make the same choices as for
    [your own style](./transactions.md#changing-how-it-looks). Each is saved at once.
 
@@ -146,8 +181,8 @@ server log, without the logo or the font.
 
 ## Halting AI for everyone
 
-The **AI** section of the **Settings** tab says whether AI can run on this
-instance. It comes first when AI is turned on, and last when it is not. **Enabled** means it is turned on. **Off** means it is turned
+**AI**, the last category of the **Settings** tab, says whether AI can run on this
+instance. **Enabled** means it is turned on. **Off** means it is turned
 off in the instance's configuration. **Halted** means every request to the AI
 model is refused, for every member, until an administrator resumes it.
 

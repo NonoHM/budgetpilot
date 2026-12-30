@@ -31,7 +31,8 @@ const SHOWS_NONE_HERE = [
 	'/settings/alerts',
 	'/settings/api',
 	'/settings/api/deletions',
-	'/settings/exchange-rates'
+	'/settings/exchange-rates',
+	'/settings/exchange-rates/typed'
 ];
 const NOT_VISITED: Record<string, string> = {
 	'/force-password-change': 'before the app',
@@ -41,6 +42,8 @@ const NOT_VISITED: Record<string, string> = {
 	'/setup/origin-mismatch': 'before the app',
 	'/two-factor-setup': 'before the app',
 	'/admin': 'no amount, and closed to a member',
+	'/admin/invitations': 'no amount, and closed to a member',
+	'/admin/settings/[[category=adminSettings]]': 'no amount, and closed to a member',
 	'/admin/pdf': 'made-up amounts, to show the look of a file',
 	'/settings/pdf': 'made-up amounts, to show the look of a file',
 	'/import/columns': 'shows cells of the file, which the member reads to answer',

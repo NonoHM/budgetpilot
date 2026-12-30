@@ -653,7 +653,7 @@ async function chooseCurrency(page, scope, code) {
 
 /** Whether the exchange rates page lists a rate in force for USD. */
 async function rateInForce(page) {
-	return (await page.getByText(/^1 EUR = [0-9.]+ USD$/).count()) > 0;
+	return (await page.getByText(/^\s*1 EUR = [0-9.]+\s+USD\s*$/).count()) > 0;
 }
 
 /** The exchange rates image is of rates in force, never of the « no rate yet » line. */
@@ -710,9 +710,9 @@ const GROUPS = {
 		{
 			file: 'dashboard/insights-desktop.png',
 			url: '/',
-			// No longer a collapsible panel: the dashboard draws its alerts as a « To review » band
-			// under the figures, always open, and the heading walk frames the band with its cards.
-			clipAround: 'To review',
+			// No longer a collapsible panel: the dashboard draws a « To do » list
+			// under the figures, and the heading walk frames it with its lines.
+			clipAround: 'To do',
 			clipMinHeight: 200
 		},
 		{
@@ -728,6 +728,29 @@ const GROUPS = {
 			},
 			clipAround: 'Breakdown by type',
 			clipMinHeight: 200
+		},
+		{
+			file: 'dashboard/edit-layout-desktop.png',
+			url: '/',
+			// Never saved: the other images keep the default layout.
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Edit layout' }).click();
+				await page.getByRole('button', { name: 'Remove Savings goals' }).click();
+				await page.getByRole('button', { name: 'Add a block' }).click();
+				await page.getByRole('heading', { name: 'Edit layout' }).hover();
+				await page.waitForTimeout(600);
+			}
+		},
+		{
+			file: 'dashboard/edit-layout-mobile.png',
+			url: '/',
+			viewport: MOBILE,
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Edit layout' }).click();
+				await page.getByRole('button', { name: 'Hide Breakdown by type' }).click();
+				await page.getByRole('heading', { name: 'Edit layout' }).hover();
+				await page.waitForTimeout(400);
+			}
 		},
 		{
 			file: 'dashboard/custom-period-desktop.png',
@@ -748,7 +771,7 @@ const GROUPS = {
 			element: 'main > div:first-child',
 			elementPad: MARGIN,
 			assert: async (page) => {
-				const line = await page.locator('main h1 + p').innerText();
+				const line = await page.locator('main div:has(> h1) + p').innerText();
 				if (!/^From \d{4}-\d{2}-\d{2} to \d{4}-\d{2}-\d{2} · [1-9]\d* transactions?$/.test(line)) {
 					throw new Error(`[docs] custom-period-desktop: the range line reads "${line}"`);
 				}
@@ -1400,7 +1423,7 @@ const GROUPS = {
 	'two-factor-require': [
 		{
 			file: 'admin/require-two-factor-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/sign-in',
 			before: async (page) => {
 				await page.getByRole('combobox', { name: /^Two-factor authentication,/ }).click();
 				await page.getByRole('option', { name: 'Everyone' }).click();
@@ -1884,7 +1907,11 @@ const GROUPS = {
 		{
 			file: 'transactions/detail-desktop.png',
 			url: '/transactions',
-			before: (page) => openTransaction(page, 'Trainline'),
+			// Down to the panel: the totals card above it leaves Manual category under the frame.
+			before: async (page) => {
+				await openTransaction(page, 'Trainline');
+				await showInPanel(page, page.getByRole('combobox', { name: 'Manual category' }));
+			},
 			assert: (page) => assertVisible(page, 'detail', ['Manual category', 'Manual nature'])
 		},
 		{
@@ -2109,6 +2136,20 @@ const GROUPS = {
 			clipMinHeight: 200
 		},
 		{
+			file: 'alerts/mail-code-desktop.png',
+			url: '/settings/alerts',
+			allowNotifications: true,
+			before: async (page) => {
+				await pretendCodeSent(page);
+				const row = page.locator('form[action="?/mailCode"]');
+				await row.getByRole('button', { name: 'Turn on' }).click();
+				await page.getByLabel('Code received').waitFor();
+			},
+			assert: (page) => assertVisible(page, 'mail-code', ['Code received', 'Confirm']),
+			clipAround: 'Notifications',
+			clipMinHeight: 200
+		},
+		{
 			// Before the list is opened by a later shot: opening it is what clears « New ».
 			file: 'alerts/list-desktop.png',
 			url: '/alerts',
@@ -2190,12 +2231,12 @@ const GROUPS = {
 		},
 		{
 			file: 'admin/settings-desktop.png',
-			url: '/admin?view=settings',
-			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Session length'])
+			url: '/admin/settings',
+			assert: (page) => assertVisible(page, 'settings', ['Account creation', 'Sign-in'])
 		},
 		{
 			file: 'admin/mail-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/alerts',
 			assert: (page) => assertVisible(page, 'mail', ['smtp.example.com:587', 'Send a test']),
 			clipAround: 'Email'
 		},
@@ -2206,10 +2247,9 @@ const GROUPS = {
 		},
 		{
 			file: 'admin/invitations-desktop.png',
-			url: '/admin',
-			// The card is under 300px tall, so a 300 minimum climbed past it to the whole page.
-			clipAround: 'Invitations',
-			clipMinHeight: 250
+			url: '/admin/invitations',
+			assert: (page) => assertVisible(page, 'invitations', ['Create invitation', 'Revoke']),
+			contentClip: true
 		}
 	],
 	// The two images of docs/logging-tutorial.md and docs/logging-collectors.md. The premise lives in
@@ -2378,7 +2418,7 @@ async function ensureFreshMember() {
 		storageState: await signIn(ADMIN_EMAIL, ADMIN_PASSWORD)
 	});
 	try {
-		const res = await admin.post('/admin?/createInvitation', {
+		const res = await admin.post('/admin/invitations?/createInvitation', {
 			form: { email: FRESH_EMAIL },
 			maxRedirects: 0
 		});
@@ -2615,7 +2655,7 @@ const ARRANGE = {
 		await page.goto(`${BASE_URL}/admin`);
 		await page.waitForLoadState('networkidle');
 		const invite = async (email) => {
-			const res = await page.request.post(`${BASE_URL}/admin?/createInvitation`, {
+			const res = await page.request.post(`${BASE_URL}/admin/invitations?/createInvitation`, {
 				form: { email },
 				headers: { Origin: BASE_URL },
 				maxRedirects: 0
@@ -2650,7 +2690,7 @@ const ARRANGE = {
 			}
 		}
 		const pending = 'sam.durand@example.invalid';
-		await page.reload();
+		await page.goto(`${BASE_URL}/admin/invitations`);
 		await page.waitForLoadState('networkidle');
 		if ((await page.getByText(pending, { exact: true }).count()) === 0) {
 			pendingInvite = await invite(pending);
@@ -2819,6 +2859,27 @@ ARRANGE.tags = async (page) => {
 	]);
 	await page.waitForTimeout(500);
 };
+
+/**
+ * The code step of alerts by mail, with no mail: the demo instance's server is `smtp.example.com`,
+ * which exists nowhere. The answer and the page data are what a server that took the mail gives.
+ */
+async function pretendCodeSent(page) {
+	await page.route('**/settings/alerts?/mailCode', (route) =>
+		route.fulfill({ json: { type: 'success', status: 204 } })
+	);
+	await page.route('**/settings/alerts/__data.json*', async (route) => {
+		// One JSON value per line: the page data, then what the page waits for.
+		const [first, ...later] = (await (await route.fetch()).text()).split('\n');
+		const answer = JSON.parse(first);
+		for (const { data } of answer.nodes.filter((node) => node?.data)) {
+			// Each value is written once and named by its place in the list.
+			const mail = data.find((value) => value && Object.hasOwn(value, 'pending'));
+			if (mail) mail.pending = data.push('paul.mercier@example.com') - 1;
+		}
+		await route.fulfill({ body: [JSON.stringify(answer), ...later].join('\n') });
+	});
+}
 
 /** The three alerts that start off, turned on, with the amounts the app proposes. */
 ARRANGE.alerts = async (page) => {

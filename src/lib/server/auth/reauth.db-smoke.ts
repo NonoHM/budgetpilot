@@ -494,7 +494,7 @@ describe('an unreadable second factor: disabled with a recovery code, nothing el
 			factor: await factor(user.id),
 			recoveryCodes: await recoveryCodeCount(user.id)
 		}).toEqual({
-			answer: { totpDisableSuccess: m.settings_mfa_success_disabled() },
+			answer: { totpDisableSuccess: m.settings_mfa_success_disabled(), alertAddressErased: false },
 			factor: { totpEnabled: false, totpSecretEncrypted: null },
 			recoveryCodes: 0
 		});

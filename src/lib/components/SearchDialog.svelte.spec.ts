@@ -231,7 +231,10 @@ describe('the general search', () => {
 		await view.rerender({ isAdmin: true, open: true });
 		await vi.waitFor(() => expect(shown()[0]?.[1]).toBe('Membres Administration'));
 		await field().fill('jeton');
-		await expect.element(dialog().getByText('Aucun résultat pour « jeton »').first()).toBeVisible();
+		// The page of the instance's API settings, and not the member's own, which is closed.
+		await vi.waitFor(() =>
+			expect(shown().map((hit) => hit[1])).toEqual(['Accès API Administration'])
+		);
 		await view.unmount();
 		namesAnswer = async () => Response.json({ ...NAMES, api: true });
 		await render(SearchDialog, { isAdmin: false, open: true });

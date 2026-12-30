@@ -15,7 +15,7 @@ once, so the seed creates one budget of each:
 
 | Category   | Limit  | Spent this month | State      |
 | ---------- | ------ | ---------------- | ---------- |
-| Groceries  | 300.00 | 149.22           | OK         |
+| Groceries  | 300.00 | 149.22           | Under      |
 | Dining out | 80.00  | 115.50           | Over       |
 | Transport  | 62.00  | 50.10            | Near limit |
 

@@ -25,4 +25,30 @@ describe('SettingRow.svelte', () => {
 		const element = bubble.element();
 		expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
 	});
+
+	// #1874: at 320 px a long word ran under the control. Separates « the control goes to the next
+	// line » from « the word runs into it », and « it stays beside a name that fits » from « every
+	// control goes down ».
+	it.each([
+		{ label: 'Two-factor authentication', beside: false },
+		{ label: 'Session length', beside: true }
+	])('never lets a name meet its control on a narrow phone: $label', async ({ label, beside }) => {
+		await page.viewport(320, 700);
+		const { container } = await render(SettingRow, {
+			label,
+			info: INFO,
+			control: createRawSnippet(() => ({
+				render: () => '<button type="button" style="width: 144px; height: 44px">x</button>'
+			}))
+		});
+		container.style.width = '246px';
+		const help = page.getByRole('button', { name: INFO }).element().getBoundingClientRect();
+		const control = page
+			.getByRole('button', { name: 'x', exact: true })
+			.element()
+			.getBoundingClientRect();
+		if (beside) expect(control.left).toBeGreaterThanOrEqual(help.right);
+		else expect(control.top).toBeGreaterThanOrEqual(help.top + help.height / 2);
+		expect(control.right).toBeLessThanOrEqual(246 + container.getBoundingClientRect().left);
+	});
 });

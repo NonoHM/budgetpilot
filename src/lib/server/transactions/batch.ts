@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { prisma } from '$lib/server/db';
 import type { Prisma, TransactionPayload } from '../database/types.ts';
 
@@ -29,6 +30,9 @@ export interface ForEachTransactionBatchOptions {
 	/** Direction for BOTH orderBy keys (date, then id). Default 'desc' matches every pre-existing
 	 *  caller of this function; pass 'asc' only when a caller's own contract requires it. */
 	order?: 'asc' | 'desc';
+	/** `false` for a scan whose result is WRITTEN with nothing read again: on SQLite the pause would let
+	 *  a change in between it and its write. The scan then holds the server to its end there. */
+	pauseBetween?: boolean;
 }
 
 /**
@@ -41,7 +45,8 @@ export interface ForEachTransactionBatchOptions {
  * queries, not one snapshot: a row whose date changes during the scan can be read twice, or not at
  * all.
  *
- * `onBatch` is called once per batch; return `false` from it to stop early.
+ * `onBatch` is called once per batch; return `false` from it to stop early. Other requests are served
+ * between two batches, on every engine, so never call this inside a transaction.
  *
  * The batch size is also the bound described at DEFAULT_BATCH_SIZE above: every caller of this
  * function shares that cap, whether or not its own `select` currently carries `splits`, so a
@@ -64,8 +69,13 @@ export async function forEachTransactionBatch<Select extends Prisma.TransactionS
 	onBatch: (rows: Array<TransactionPayload<Select>>) => void | false | Promise<void | false>,
 	options: number | ForEachTransactionBatchOptions = {}
 ): Promise<void> {
-	const { batchSize = DEFAULT_BATCH_SIZE, order = 'desc' } =
-		typeof options === 'number' ? { batchSize: options, order: undefined } : options;
+	const {
+		batchSize = DEFAULT_BATCH_SIZE,
+		order = 'desc',
+		pauseBetween = true
+	}: ForEachTransactionBatchOptions = typeof options === 'number'
+		? { batchSize: options }
+		: options;
 	const read = (from: Pick<Prisma.TransactionFindManyArgs, 'where' | 'cursor' | 'skip'>) =>
 		prisma.transaction.findMany({
 			...from,
@@ -76,11 +86,13 @@ export async function forEachTransactionBatch<Select extends Prisma.TransactionS
 	let last: Position | undefined;
 
 	for (;;) {
-		let rows = await read(last ? { where, cursor: { id: last.id }, skip: 1 } : { where });
+		const from: Prisma.TransactionWhereInput =
+			last && order === 'desc' ? { AND: [where, startingAround(last)] } : where;
+		let rows = await read(last ? { where: from, cursor: { id: last.id }, skip: 1 } : { where });
 		// Asked after the read, so that a change just before it is seen.
 		if (last && !(await isStillAt(where, last))) {
 			// AND, never a spread: the caller's own `date` or `OR` must hold in every batch.
-			rows = await read({ where: { AND: [where, afterPosition(last, order)] } });
+			rows = await read({ where: { AND: [from, afterPosition(last, order)] } });
 		}
 
 		if (rows.length === 0) return;
@@ -92,6 +104,9 @@ export async function forEachTransactionBatch<Select extends Prisma.TransactionS
 		if (result === false) return;
 
 		if (rows.length < batchSize) return;
+		// SQLite's driver answers without leaving the current turn: without this pause no other
+		// request is served before the last batch (#1876).
+		if (pauseBetween) await nextTurn();
 	}
 }
 
@@ -128,6 +143,22 @@ function afterPosition(
 ): Prisma.TransactionWhereInput {
 	const beyond = order === 'desc' ? 'lt' : 'gt';
 	return { OR: [{ date: { [beyond]: date } }, { date, id: { [beyond]: id } }] };
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * Where a descending batch starts, for the index only: the cursor alone decides which rows come.
+ * Prisma compares a cursor with a subquery, and SQLite then walks the index from its first row, which
+ * made each batch slower than the one before (184 s for a million rows).
+ *
+ * One day wide, since SQLite compares dates as text and one instant can be written in two ways.
+ * Nothing at the two ends of the calendar, where the text of a year sorts differently or no date can
+ * be built. Not for an ascending scan: a year MariaDB reads back as a later one would skip rows.
+ */
+function startingAround({ date }: Position): Prisma.TransactionWhereInput {
+	const year = date.getUTCFullYear();
+	return year >= 1 && year < 9999 ? { date: { lte: new Date(date.getTime() + DAY_MS) } } : {};
 }
 
 /**

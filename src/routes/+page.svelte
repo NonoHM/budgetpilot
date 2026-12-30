@@ -5,18 +5,33 @@
 	import type { TransactionNature } from '$lib/domain/transaction';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { navigating } from '$app/state';
+	import { isOpening } from '$lib/navigation/isOpening';
 	import { enhance } from '$lib/forms/enhance';
 	import Modal from '$lib/components/Modal.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
-	import DashboardInsights from '$lib/components/DashboardInsights.svelte';
+	import type { BlockDescriptions } from '$lib/components/blocks/BlockCatalogue.svelte';
+	import BlockGrid, {
+		BESIDE_ONLY_HIDDEN,
+		measureBlocks
+	} from '$lib/components/blocks/BlockGrid.svelte';
+	import BlockEditor from '$lib/components/blocks/BlockEditor.svelte';
+	import TodoList from '$lib/components/TodoList.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
+	import IconButton from '$lib/components/ui/IconButton.svelte';
+	import Tooltip from '$lib/components/ui/Tooltip.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
+	import { rowsThatFit } from '$lib/domain/blockLayout';
+	import {
+		dashboardBlocks,
+		type DashboardBlock,
+		type DashboardLayout
+	} from '$lib/domain/dashboardLayout';
+	import { withLateBills } from '$lib/domain/todo';
 	import { getInitials } from '$lib/domain/initials';
 	import { cardBase, inputBase, sectionTitle } from '$lib/styles';
 	import Combobox from '$lib/components/ui/Combobox.svelte';
@@ -164,7 +179,7 @@
 	const period = $derived(data.period);
 	// Perceptible-delay site: the dashboard's own `load()` re-runs on every period-selector
 	// change (client-side `goto('?period=...')`), same technique as /transactions' Skeleton.
-	const isNavigatingDashboard = $derived(navigating.to?.url.pathname === '/');
+	const isNavigatingDashboard = $derived(isOpening('/'));
 	const natureAnalysis = $derived(data.natureAnalysis);
 	const budgetSummaries = $derived(data.summary.categorySummaries.slice(0, 6));
 
@@ -181,6 +196,44 @@
 			category: categoryDisplayName(part.category),
 			amountCents: part.amountCents
 		}));
+	}
+
+	// Saved from this page since it was loaded: no figure depends on it, so nothing is read again.
+	let savedLayout = $state.raw<DashboardLayout>();
+	const layout = $derived(savedLayout ?? data.dashboardLayout);
+	// The bills card carries the late payments, so once it is hidden the to-do list says them (#1882).
+	const todos = $derived(
+		layout.hidden.includes('bills')
+			? withLateBills(data.todos, data.upcomingBills.overdueCount)
+			: data.todos
+	);
+	const GROUPS = {
+		activity: m.dashboard_group_activity(),
+		budgets: m.dashboard_group_budgets(),
+		upcoming: m.dashboard_group_upcoming()
+	};
+	const BLOCKS: BlockDescriptions<DashboardBlock> = {
+		transactions: {
+			label: m.dashboard_recent_transactions_heading(),
+			icon: 'transactions',
+			group: GROUPS.activity
+		},
+		analysis: { label: m.dashboard_analysis_heading(), icon: 'pie', group: GROUPS.activity },
+		budgets: { label: m.reports_budget_tracking_title(), icon: 'budgets', group: GROUPS.budgets },
+		goals: { label: m.savings_goals_title(), icon: 'net-worth', group: GROUPS.budgets },
+		bills: { label: m.dashboard_upcoming_title(), icon: 'upcoming-bills', group: GROUPS.upcoming },
+		forecast: { label: m.dashboard_forecast_title(), icon: 'trending-up', group: GROUPS.upcoming }
+	};
+	let editor = $state<ReturnType<typeof measureBlocks>>();
+	function openLayoutEditor() {
+		const { stacked, rows } = measureBlocks();
+		// Only the default page draws the default heights, and not while it draws placeholders.
+		editor = { stacked, rows: layout.grid || isNavigatingDashboard ? {} : rows };
+	}
+	let returnsFromLayout = false;
+	function closeLayoutEditor() {
+		returnsFromLayout = true;
+		editor = undefined;
 	}
 
 	let showManualModal = $state(false);
@@ -252,10 +305,60 @@
 </svelte:head>
 
 <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+	{#if editor}
+		<BlockEditor
+			page={dashboardBlocks}
+			{layout}
+			blocks={BLOCKS}
+			{...editor}
+			{lead}
+			{block}
+			onsaved={(saved) => {
+				savedLayout = saved;
+				closeLayoutEditor();
+			}}
+			oncancel={closeLayoutEditor}
+		/>
+	{:else}
+		{@render dashboard()}
+	{/if}
+</main>
+
+{#snippet lead()}
+	<HeroFigures
+		lead={{ label: m.dashboard_kpi_balance_period(), cents: summary.balanceCents }}
+		figures={[
+			{ label: m.reports_kpi_income(), cents: summary.incomeCents, tone: 'in' },
+			{ label: m.reports_kpi_expense(), cents: summary.expenseCents, tone: 'out' }
+		]}
+	/>
+	<TodoList {todos} todayIso={data.todayIso} folded />
+{/snippet}
+
+{#snippet dashboard()}
 	<!-- Header + period selector -->
 	<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
 		<div>
-			<h1 class="text-xl font-bold">{m.nav_dashboard()}</h1>
+			<div class="flex items-center justify-between gap-1 lg:justify-start">
+				<h1 class="text-xl font-bold">{m.nav_dashboard()}</h1>
+				{#if showDashboardBody}
+					<!-- Negative margins: 44 px beside a title half as tall would move what is under it. -->
+					<div
+						class="-my-2 -mr-3"
+						{@attach (node) => {
+							if (!returnsFromLayout) return;
+							returnsFromLayout = false;
+							node.querySelector('button')?.focus();
+						}}
+					>
+						<Tooltip label={m.layout_edit()} side="below">
+							<IconButton label={m.layout_edit()} onclick={openLayoutEditor}>
+								<Icon name="edit" class="h-4.5 w-4.5" />
+							</IconButton>
+						</Tooltip>
+					</div>
+				{/if}
+			</div>
 			<p class="mt-1 text-sm text-zinc-500">
 				{#if hasDashboardData}
 					{data.transactions.length !== 1
@@ -363,7 +466,7 @@
 		<div aria-hidden="true" class="skeleton-pulse mt-6 h-47 rounded-3xl bg-zinc-200 lg:h-33"></div>
 	{/if}
 	{#if isNavigatingDashboard}
-		<DashboardSkeleton />
+		<DashboardSkeleton {layout} />
 	{:else}
 		<!-- #1423: zeros on an empty period are not figures; the empty state below leads instead. -->
 		{#if leadWithLeftOut}
@@ -383,7 +486,10 @@
 			<LeftOutNotice leftOut={data.leftOut} converted={data.converted} class="mt-2" />
 		{/if}
 
-		<DashboardInsights insights={data.insights} />
+		<!-- « Nothing to do » is only said of an account that holds something. -->
+		{#if todos.length > 0 || showDashboardBody || hasAccountHistory}
+			<TodoList {todos} todayIso={data.todayIso} folded={data.todoFolded} />
+		{/if}
 
 		{#if !showDashboardBody}
 			{#snippet emptyIcon()}
@@ -436,341 +542,338 @@
 			{/if}
 		{:else}
 			<!-- STATE WITH DATA -->
-			<!-- Explicit two-column flex layout, wrapped — never CSS grid auto-placement (the root
-		     cause of the historical Objectifs mispositioning bug). The side column naturally
-		     wraps below the main column once it no longer fits (~900px, tablet zone), still
-		     without any dedicated tablet-only styling. -->
-			<div class="mt-6 flex flex-wrap items-start gap-6 lg:mt-8 lg:gap-8">
-				<!-- Main column -->
-				<div
-					class="flex min-w-full flex-1 flex-col gap-6 lg:min-w-[480px] lg:basis-[560px] lg:gap-8"
-				>
-					<!-- Recent transactions -->
-					<div class="{cardBase} p-5">
-						<div class="flex items-baseline justify-between">
-							<h2 class="{sectionTitle} text-zinc-900">
-								{m.dashboard_recent_transactions_heading()}
-							</h2>
-							<a
-								class="text-sm font-medium text-zinc-500 hover:text-zinc-700"
-								href={resolve('/transactions')}
-							>
-								{m.dashboard_view_all()}
-							</a>
-						</div>
-
-						{#if recentTransactions.length > 0}
-							<div class="mt-3 divide-y divide-zinc-100">
-								{#each recentTransactions as tx, i (tx.id)}
-									{@const kind = getTransactionKind(tx)}
-									{@const neutral = isNeutralNature(tx.nature)}
-									{@const tag = getNatureTag(tx.nature)}
-									<div
-										class="{i >= 5 ? 'hidden lg:flex' : 'flex'} items-center gap-4 py-3.5 lg:py-3"
-									>
-										<Avatar initials={getInitials(tx.label)} size={32} />
-										<div class="min-w-0 flex-1">
-											<div class="flex items-center gap-2">
-												<span class="truncate text-sm font-medium text-zinc-900">{tx.label}</span>
-												{#if tag}
-													<span class="shrink-0">
-														<Badge tone="neutral" bordered shape="rounded">{tag}</Badge>
-													</span>
-												{/if}
-											</div>
-											<!-- min-h-6 RESERVES the badge's own height on this line for every row, split or
-											     not — a minimum, never a fixed height (see CLAUDE.md: a fixed one absorbs
-											     an overflow invisibly, a minimum lets it grow and stay visible).
-											     24px, NOT the 22 the two inert surfaces reserve, and the difference is the
-											     whole point: this is the one surface here whose badge is INTERACTIVE, and
-											     an interactive badge is a `h-6` button. Reserving 22 measured a real
-											     +2px delta between a split row and a plain one — the reservation was
-											     undersized by exactly the button's extra height, so the content pushed the
-											     row, which is the thing a reservation exists to stop. The 2px is paid by
-											     every row equally instead. -->
-											<!-- A linked leg wraps its badge under the date rather than truncating the date
-											     away at 390 (#1226). A linked leg is never split, so the reservation above
-											     is untouched for split rows. -->
-											<div
-												class="flex min-h-6 min-w-0 items-center gap-x-1.5 gap-y-1 text-xs text-zinc-400"
-												class:flex-wrap={tx.linkedAccount !== null}
-											>
-												<span class="min-w-0 truncate">
-													{formatDateShort(tx.date)} · {categoryDisplayName(tx.category)}
-												</span>
-												{#if tx.splitIndicator}
-													<SplitBadge
-														parts={badgeParts(tx.splitIndicator)}
-														otherCategoryCount={tx.splitIndicator.otherCategoryCount}
-														dominantCategory={categoryDisplayName(
-															tx.splitIndicator.dominantCategory
-														)}
-														denomination={baseUnit}
-														interactive
-													/>
-												{/if}
-												{#if tx.linkedAccount}
-													<Badge tone="neutral" bordered shape="rounded" class="shrink-0">
-														{m.transfer_pairs_badge({ account: tx.linkedAccount })}
-													</Badge>
-												{/if}
-											</div>
-										</div>
-										<div
-											class="shrink-0 text-sm font-semibold tabular-nums"
-											class:text-rose-600={!neutral && kind === 'expense'}
-											class:text-emerald-600={!neutral && kind === 'income'}
-											class:text-zinc-500={neutral}
-										>
-											{kind === 'expense' ? '−' : '+'}{formatCents(
-												Math.abs(tx.amountCents),
-												getLocale(),
-												baseUnit
-											)}
-										</div>
-									</div>
-								{/each}
-							</div>
-						{:else}
-							<div class="mt-4">
-								<p class="text-sm text-zinc-500">{m.dashboard_no_transactions_period()}</p>
-								<a
-									class="mt-2 inline-block text-sm font-medium text-zinc-500 hover:text-zinc-700"
-									href={resolve('/transactions')}
-								>
-									{m.dashboard_view_all_transactions()}
-								</a>
-							</div>
-						{/if}
-					</div>
-
-					<!-- Real analysis (collapsed by default) -->
-					<div class={cardBase}>
-						<button
-							class="flex w-full items-center justify-between px-5 py-4 text-left lg:px-4 lg:py-3"
-							onclick={() => (analysisOpen = !analysisOpen)}
-							aria-expanded={analysisOpen}
-						>
-							<span class="text-sm font-semibold text-zinc-900">
-								{m.dashboard_analysis_heading()}
-							</span>
-							<Icon
-								name="chevron-down"
-								class="h-4 w-4 text-zinc-400 transition-transform duration-150 {analysisOpen
-									? 'rotate-180'
-									: ''}"
-							/>
-						</button>
-
-						{#if analysisOpen}
-							<div class="grid gap-2.5 border-t border-zinc-100 px-5 py-5 text-sm lg:px-4 lg:py-4">
-								<div class="flex items-center justify-between gap-3">
-									<span class="text-zinc-600">{m.dashboard_nature_spending()}</span>
-									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.spendingCents, getLocale(), baseUnit)}
-									</span>
-								</div>
-								<div class="flex items-center justify-between gap-3">
-									<span class="text-zinc-600">{m.dashboard_nature_investment()}</span>
-									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.investmentCents, getLocale(), baseUnit)}
-									</span>
-								</div>
-								<div class="flex items-center justify-between gap-3">
-									<span class="text-zinc-600">{m.dashboard_nature_transfer()}</span>
-									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.transferCents, getLocale(), baseUnit)}
-									</span>
-								</div>
-								<div class="flex items-center justify-between gap-3">
-									<span class="text-zinc-600">{m.dashboard_nature_refund()}</span>
-									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.refundCents, getLocale(), baseUnit)}
-									</span>
-								</div>
-								<div class="flex items-center justify-between gap-3">
-									<span class="text-zinc-600">{m.dashboard_nature_fee()}</span>
-									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.feeCents, getLocale(), baseUnit)}
-									</span>
-								</div>
-								<div class="flex items-center justify-between gap-3">
-									<span class="text-zinc-600">{m.dashboard_nature_uncategorized()}</span>
-									<span class="font-semibold text-zinc-900 tabular-nums">
-										{formatCents(natureAnalysis.uncategorizedCents, getLocale(), baseUnit)}
-									</span>
-								</div>
-							</div>
-						{/if}
-					</div>
-				</div>
-
-				<!-- Side column -->
-				<div
-					class="flex min-w-full flex-1 flex-col gap-6 lg:min-w-[300px] lg:basis-[320px] lg:gap-8"
-				>
-					<!-- Budget tracking -->
-					<div class="{cardBase} p-5">
-						<div class="flex items-baseline justify-between">
-							<h2 class="{sectionTitle} text-zinc-900">
-								{m.reports_budget_tracking_title()}
-							</h2>
-							<a
-								class="text-sm font-medium text-zinc-500 hover:text-zinc-700"
-								href={resolve('/budgets')}
-							>
-								{m.dashboard_budget_manage()}
-							</a>
-						</div>
-
-						{#if !data.budgetSummaryAvailable}
-							<p class="mt-3 text-sm text-zinc-400">
-								{m.dashboard_budget_unavailable()}
-							</p>
-						{:else if budgetSummaries.length > 0}
-							<div class="mt-3 space-y-3">
-								{#each budgetSummaries as cat (cat.category)}
-									<BudgetStatusCard
-										variant="plain"
-										categoryLabel={categoryDisplayName(cat.category)}
-										spentCents={cat.spentCents}
-										limitCents={cat.limitCents}
-										denomination={baseUnit}
-										carriedCents={cat.carriedCents}
-									/>
-								{/each}
-							</div>
-						{:else}
-							<EmptyState
-								class="mt-3"
-								card={false}
-								title={m.dashboard_no_budget()}
-								ctaLabel={m.dashboard_create_budget_link()}
-								ctaVariant="secondary"
-								ctaHref="/budgets"
-							/>
-						{/if}
-					</div>
-
-					<!-- Savings goals -->
-					<div class="{cardBase} p-5">
-						<div class="flex items-baseline justify-between">
-							<h2 class="{sectionTitle} text-zinc-900">
-								{m.savings_goals_title()}
-							</h2>
-							{#if data.savingsGoals.length > 0 && data.savingsGoalsOverflowCount > 0}
-								<TapLink href="/net-worth">{m.savings_goals_see_all()}</TapLink>
-							{/if}
-						</div>
-						{#if data.savingsGoals.length > 0}
-							<div class="mt-3 space-y-3">
-								{#each data.savingsGoals as goal (goal.id)}
-									<GoalStatusCard
-										variant="plain"
-										name={goal.name}
-										currentAmountCents={goal.currentAmountCents}
-										targetAmountCents={goal.targetAmountCents}
-										progressPercent={goal.progressPercent}
-										status={goal.status}
-										denomination={goal}
-									/>
-								{/each}
-							</div>
-						{:else}
-							{#snippet goalsEmptyIcon()}
-								<Icon name="imports" class="h-4 w-4 text-zinc-400" />
-							{/snippet}
-							<EmptyState
-								class="mt-3"
-								card={false}
-								icon={goalsEmptyIcon}
-								title={m.dashboard_goals_empty_title()}
-								description={m.dashboard_goals_empty_description()}
-								ctaLabel={m.dashboard_goals_empty_cta()}
-								ctaVariant="secondary"
-								ctaHref="/net-worth"
-							/>
-						{/if}
-					</div>
-
-					<!-- Reachable here even when `hasDashboardData` is false — see `showDashboardBody`
-					     above (Task 3, B5a). The card itself already renders a dedicated empty state
-					     when `!hasStreams`, so no separate gate is needed at this call site. -->
-					<UpcomingBillsCard widget={data.upcomingBills} />
-
-					<div class="{cardBase} p-5">
-						<div class="flex items-center">
-							<h2 class="{sectionTitle} text-zinc-900">
-								{m.dashboard_forecast_title()}
-							</h2>
-							{#if forecastRangeNote && data.cashFlowForecast.emptyState === null}
-								<span class="-my-3 flex"><InfoTip text={forecastRangeNote} /></span>
-							{/if}
-						</div>
-						{#if data.cashFlowForecast.emptyState === null}
-							<!-- #1295: the balance leads, the change from today follows. A red change in
-							     the headline read as an overdraft while the balance itself stayed positive. -->
-							<p class="mt-2 text-xs text-zinc-500">
-								{m.dashboard_forecast_kpi_balance_label({ date: forecastEndDateFormatted })}
-							</p>
-							<div class="@container">
-								<p
-									class="text-2xl font-semibold tabular-nums {forecastIsNegative
-										? 'text-rose-600'
-										: 'text-zinc-900'}"
-									style:font-size={fitFontSize(1.5, [forecastHeadline])}
-								>
-									{forecastHeadline}
-								</p>
-							</div>
-							<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
-								{#if forecastRange?.state === 'range'}
-									{m.dashboard_forecast_expected({
-										balance: forecastEndFormatted,
-										change: forecastDeltaFormatted
-									})}
-								{:else}
-									{m.dashboard_forecast_change_from_today({ amount: forecastDeltaFormatted })}
-								{/if}
-							</p>
-							<div class="mt-3">
-								<CashFlowForecastChart
-									days={data.cashFlowForecast.days}
-									todayIndex={data.cashFlowForecast.todayIndex}
-									hasBalanceAnchor={data.cashFlowForecast.hasBalanceAnchor}
-									range={forecastRange?.state === 'range' ? forecastRange : null}
-								/>
-							</div>
-						{:else}
-							<!-- NO ACTION on either empty state, and that is the fix rather than an omission
-							     (#202). See the twin comment in `src/routes/reports/+page.svelte`: both used to
-							     offer `/reports#annexe-recurrences`, which renders behind
-							     `{#if report.recurringPayments.length > 0}` on that page, from a list
-							     anti-correlated with the state offering the link. The one action an empty state
-							     offered did nothing, and giving the anchor a stable target would move the dead
-							     end rather than remove it. The copy carries it instead. -->
-							{#if data.cashFlowForecast.emptyState === 'all-stale'}
-								<EmptyState
-									class="mt-3"
-									card={false}
-									title={m.dashboard_forecast_stale_title()}
-									description={m.dashboard_forecast_stale_description()}
-								/>
-							{:else}
-								<EmptyState
-									class="mt-3"
-									card={false}
-									title={m.dashboard_forecast_empty_title()}
-									description={m.dashboard_forecast_empty_description()}
-								/>
-							{/if}
-						{/if}
-					</div>
-				</div>
-			</div>
+			{#if layout.hidden.length === dashboardBlocks.names.length}
+				<p data-blocks class="mt-6 text-sm text-zinc-500">{m.layout_all_hidden()}</p>
+			{:else}
+				<BlockGrid class="mt-6 lg:mt-8" page={dashboardBlocks} {layout} {block} />
+			{/if}
 		{/if}
 	{/if}
-</main>
+{/snippet}
+
+<!-- `rows`: the height the member gave it, which decides how much of a list it shows beside other
+     cards. Undefined on the default page, where a card is as tall as what it holds. -->
+{#snippet block(name: DashboardBlock, rows?: number)}
+	{#if name === 'transactions'}
+		<!-- Recent transactions -->
+		<div class="{cardBase} p-5">
+			<div class="flex items-baseline justify-between">
+				<h2 class="{sectionTitle} text-zinc-900">
+					{m.dashboard_recent_transactions_heading()}
+				</h2>
+				<a
+					class="text-sm font-medium text-zinc-500 hover:text-zinc-700"
+					href={resolve('/transactions')}
+				>
+					{m.dashboard_view_all()}
+				</a>
+			</div>
+
+			{#if recentTransactions.length > 0}
+				<div class="mt-3 divide-y divide-zinc-100">
+					{#each recentTransactions as tx, i (tx.id)}
+						{@const kind = getTransactionKind(tx)}
+						{@const neutral = isNeutralNature(tx.nature)}
+						{@const tag = getNatureTag(tx.nature)}
+						<div
+							class="{i >= 5 ? 'hidden lg:flex' : 'flex'} {i >= rowsThatFit(rows, 72, 68)
+								? BESIDE_ONLY_HIDDEN
+								: ''} items-center gap-4 py-3.5 lg:py-3"
+						>
+							<Avatar initials={getInitials(tx.label)} size={32} />
+							<div class="min-w-0 flex-1">
+								<div class="flex items-center gap-2">
+									<span class="truncate text-sm font-medium text-zinc-900">{tx.label}</span>
+									{#if tag}
+										<span class="shrink-0">
+											<Badge tone="neutral" bordered shape="rounded">{tag}</Badge>
+										</span>
+									{/if}
+								</div>
+								<!-- min-h-6 RESERVES the badge's own height on this line for every row, split or
+								     not — a minimum, never a fixed height (see CLAUDE.md: a fixed one absorbs
+								     an overflow invisibly, a minimum lets it grow and stay visible).
+								     24px, NOT the 22 the two inert surfaces reserve, and the difference is the
+								     whole point: this is the one surface here whose badge is INTERACTIVE, and
+								     an interactive badge is a `h-6` button. Reserving 22 measured a real
+								     +2px delta between a split row and a plain one — the reservation was
+								     undersized by exactly the button's extra height, so the content pushed the
+								     row, which is the thing a reservation exists to stop. The 2px is paid by
+								     every row equally instead. -->
+								<!-- A linked leg wraps its badge under the date rather than truncating the date
+								     away at 390 (#1226). A linked leg is never split, so the reservation above
+								     is untouched for split rows. -->
+								<div
+									class="flex min-h-6 min-w-0 items-center gap-x-1.5 gap-y-1 text-xs text-zinc-400"
+									class:flex-wrap={tx.linkedAccount !== null}
+								>
+									<span class="min-w-0 truncate">
+										{formatDateShort(tx.date)} · {categoryDisplayName(tx.category)}
+									</span>
+									{#if tx.splitIndicator}
+										<SplitBadge
+											parts={badgeParts(tx.splitIndicator)}
+											otherCategoryCount={tx.splitIndicator.otherCategoryCount}
+											dominantCategory={categoryDisplayName(tx.splitIndicator.dominantCategory)}
+											denomination={baseUnit}
+											interactive
+										/>
+									{/if}
+									{#if tx.linkedAccount}
+										<Badge tone="neutral" bordered shape="rounded" class="shrink-0">
+											{m.transfer_pairs_badge({ account: tx.linkedAccount })}
+										</Badge>
+									{/if}
+								</div>
+							</div>
+							<div
+								class="shrink-0 text-sm font-semibold tabular-nums"
+								class:text-rose-600={!neutral && kind === 'expense'}
+								class:text-emerald-600={!neutral && kind === 'income'}
+								class:text-zinc-500={neutral}
+							>
+								{kind === 'expense' ? '−' : '+'}{formatCents(
+									Math.abs(tx.amountCents),
+									getLocale(),
+									baseUnit
+								)}
+							</div>
+						</div>
+					{/each}
+				</div>
+			{:else}
+				<div class="mt-4">
+					<p class="text-sm text-zinc-500">{m.dashboard_no_transactions_period()}</p>
+					<a
+						class="mt-2 inline-block text-sm font-medium text-zinc-500 hover:text-zinc-700"
+						href={resolve('/transactions')}
+					>
+						{m.dashboard_view_all_transactions()}
+					</a>
+				</div>
+			{/if}
+		</div>
+	{:else if name === 'analysis'}
+		<!-- Real analysis (collapsed by default) -->
+		<div class={cardBase}>
+			<button
+				class="flex w-full items-center justify-between px-5 py-4 text-left lg:px-4 lg:py-3"
+				onclick={() => (analysisOpen = !analysisOpen)}
+				aria-expanded={analysisOpen}
+			>
+				<span class="text-sm font-semibold text-zinc-900">
+					{m.dashboard_analysis_heading()}
+				</span>
+				<Icon
+					name="chevron-down"
+					class="h-4 w-4 text-zinc-400 transition-transform duration-150 {analysisOpen
+						? 'rotate-180'
+						: ''}"
+				/>
+			</button>
+
+			{#if analysisOpen}
+				<div class="grid gap-2.5 border-t border-zinc-100 px-5 py-5 text-sm lg:px-4 lg:py-4">
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-zinc-600">{m.dashboard_nature_spending()}</span>
+						<span class="font-semibold text-zinc-900 tabular-nums">
+							{formatCents(natureAnalysis.spendingCents, getLocale(), baseUnit)}
+						</span>
+					</div>
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-zinc-600">{m.dashboard_nature_investment()}</span>
+						<span class="font-semibold text-zinc-900 tabular-nums">
+							{formatCents(natureAnalysis.investmentCents, getLocale(), baseUnit)}
+						</span>
+					</div>
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-zinc-600">{m.dashboard_nature_transfer()}</span>
+						<span class="font-semibold text-zinc-900 tabular-nums">
+							{formatCents(natureAnalysis.transferCents, getLocale(), baseUnit)}
+						</span>
+					</div>
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-zinc-600">{m.dashboard_nature_refund()}</span>
+						<span class="font-semibold text-zinc-900 tabular-nums">
+							{formatCents(natureAnalysis.refundCents, getLocale(), baseUnit)}
+						</span>
+					</div>
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-zinc-600">{m.dashboard_nature_fee()}</span>
+						<span class="font-semibold text-zinc-900 tabular-nums">
+							{formatCents(natureAnalysis.feeCents, getLocale(), baseUnit)}
+						</span>
+					</div>
+					<div class="flex items-center justify-between gap-3">
+						<span class="text-zinc-600">{m.dashboard_nature_uncategorized()}</span>
+						<span class="font-semibold text-zinc-900 tabular-nums">
+							{formatCents(natureAnalysis.uncategorizedCents, getLocale(), baseUnit)}
+						</span>
+					</div>
+				</div>
+			{/if}
+		</div>
+	{:else if name === 'budgets'}
+		<!-- Budget tracking -->
+		<div class="{cardBase} p-5">
+			<div class="flex items-baseline justify-between">
+				<h2 class="{sectionTitle} text-zinc-900">
+					{m.reports_budget_tracking_title()}
+				</h2>
+				<a class="text-sm font-medium text-zinc-500 hover:text-zinc-700" href={resolve('/budgets')}>
+					{m.dashboard_budget_manage()}
+				</a>
+			</div>
+
+			{#if !data.budgetSummaryAvailable}
+				<p class="mt-3 text-sm text-zinc-400">
+					{m.dashboard_budget_unavailable()}
+				</p>
+			{:else if budgetSummaries.length > 0}
+				<div class="mt-3 space-y-3">
+					{#each budgetSummaries as cat, i (cat.category)}
+						<div class={i >= rowsThatFit(rows, 72, 72) ? BESIDE_ONLY_HIDDEN : ''}>
+							<BudgetStatusCard
+								variant="plain"
+								categoryLabel={categoryDisplayName(cat.category)}
+								spentCents={cat.spentCents}
+								limitCents={cat.limitCents}
+								denomination={baseUnit}
+								carriedCents={cat.carriedCents}
+							/>
+						</div>
+					{/each}
+				</div>
+			{:else}
+				<EmptyState
+					class="mt-3"
+					card={false}
+					title={m.dashboard_no_budget()}
+					ctaLabel={m.dashboard_create_budget_link()}
+					ctaVariant="secondary"
+					ctaHref="/budgets"
+				/>
+			{/if}
+		</div>
+	{:else if name === 'goals'}
+		<!-- Savings goals -->
+		<div class="{cardBase} p-5">
+			<div class="flex items-baseline justify-between">
+				<h2 class="{sectionTitle} text-zinc-900">
+					{m.savings_goals_title()}
+				</h2>
+				{#if data.savingsGoals.length > 0 && data.savingsGoalsOverflowCount > 0}
+					<TapLink href="/net-worth">{m.savings_goals_see_all()}</TapLink>
+				{/if}
+			</div>
+			{#if data.savingsGoals.length > 0}
+				<div class="mt-3 space-y-3">
+					{#each data.savingsGoals as goal, i (goal.id)}
+						<div class={i >= rowsThatFit(rows, 72, 92) ? BESIDE_ONLY_HIDDEN : ''}>
+							<GoalStatusCard
+								variant="plain"
+								name={goal.name}
+								currentAmountCents={goal.currentAmountCents}
+								targetAmountCents={goal.targetAmountCents}
+								progressPercent={goal.progressPercent}
+								status={goal.status}
+								denomination={goal}
+							/>
+						</div>
+					{/each}
+				</div>
+			{:else}
+				{#snippet goalsEmptyIcon()}
+					<Icon name="imports" class="h-4 w-4 text-zinc-400" />
+				{/snippet}
+				<EmptyState
+					class="mt-3"
+					card={false}
+					icon={goalsEmptyIcon}
+					title={m.dashboard_goals_empty_title()}
+					description={m.dashboard_goals_empty_description()}
+					ctaLabel={m.dashboard_goals_empty_cta()}
+					ctaVariant="secondary"
+					ctaHref="/net-worth"
+				/>
+			{/if}
+		</div>
+	{:else if name === 'bills'}
+		<!-- Reachable here even when `hasDashboardData` is false — see `showDashboardBody`
+		     above (Task 3, B5a). The card itself already renders a dedicated empty state
+		     when `!hasStreams`, so no separate gate is needed at this call site. -->
+		<UpcomingBillsCard widget={data.upcomingBills} {rows} />
+	{:else if name === 'forecast'}
+		<div class="{cardBase} p-5">
+			<div class="flex items-center">
+				<h2 class="{sectionTitle} text-zinc-900">
+					{m.dashboard_forecast_title()}
+				</h2>
+				{#if forecastRangeNote && data.cashFlowForecast.emptyState === null}
+					<span class="-my-3 flex"><InfoTip text={forecastRangeNote} /></span>
+				{/if}
+			</div>
+			{#if data.cashFlowForecast.emptyState === null}
+				<!-- #1295: the balance leads, the change from today follows. A red change in
+				     the headline read as an overdraft while the balance itself stayed positive. -->
+				<p class="mt-2 text-xs text-zinc-500">
+					{m.dashboard_forecast_kpi_balance_label({ date: forecastEndDateFormatted })}
+				</p>
+				<div class="@container">
+					<p
+						class="text-2xl font-semibold tabular-nums {forecastIsNegative
+							? 'text-rose-600'
+							: 'text-zinc-900'}"
+						style:font-size={fitFontSize(1.5, [forecastHeadline])}
+					>
+						{forecastHeadline}
+					</p>
+				</div>
+				<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
+					{#if forecastRange?.state === 'range'}
+						{m.dashboard_forecast_expected({
+							balance: forecastEndFormatted,
+							change: forecastDeltaFormatted
+						})}
+					{:else}
+						{m.dashboard_forecast_change_from_today({ amount: forecastDeltaFormatted })}
+					{/if}
+				</p>
+				<div class="mt-3">
+					<CashFlowForecastChart
+						days={data.cashFlowForecast.days}
+						todayIndex={data.cashFlowForecast.todayIndex}
+						hasBalanceAnchor={data.cashFlowForecast.hasBalanceAnchor}
+						range={forecastRange?.state === 'range' ? forecastRange : null}
+					/>
+				</div>
+			{:else}
+				<!-- NO ACTION on either empty state, and that is the fix rather than an omission
+				     (#202). See the twin comment in `src/routes/reports/+page.svelte`: both used to
+				     offer `/reports#annexe-recurrences`, which renders behind
+				     `{#if report.recurringPayments.length > 0}` on that page, from a list
+				     anti-correlated with the state offering the link. The one action an empty state
+				     offered did nothing, and giving the anchor a stable target would move the dead
+				     end rather than remove it. The copy carries it instead. -->
+				{#if data.cashFlowForecast.emptyState === 'all-stale'}
+					<EmptyState
+						class="mt-3"
+						card={false}
+						title={m.dashboard_forecast_stale_title()}
+						description={m.dashboard_forecast_stale_description()}
+					/>
+				{:else}
+					<EmptyState
+						class="mt-3"
+						card={false}
+						title={m.dashboard_forecast_empty_title()}
+						description={m.dashboard_forecast_empty_description()}
+					/>
+				{/if}
+			{/if}
+		</div>
+	{/if}
+{/snippet}
 
 <!-- Modal: manual entry -->
 <Modal

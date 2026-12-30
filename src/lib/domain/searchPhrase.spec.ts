@@ -233,6 +233,7 @@ it('spells the address as Transactions does', () => {
 	);
 	const filters = {
 		q: 'lidl',
+		sort: '',
 		qMode: 'contains',
 		type: 'expense',
 		category: 'Restauration',
