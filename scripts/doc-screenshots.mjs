@@ -2116,7 +2116,7 @@ const GROUPS = {
 		},
 		{
 			file: 'admin/mail-desktop.png',
-			url: '/admin?view=settings',
+			url: '/admin/settings/alerts',
 			assert: (page) => assertVisible(page, 'mail', ['smtp.example.com:587', 'Send a test']),
 			clipAround: 'Email'
 		},
