@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { prisma } from '$lib/server/db';
+import { underlyingClient } from '$lib/server/database/plainRows';
 import { createNetWorthAccount } from '$lib/server/net-worth/service';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { load } from './+page.server';
@@ -70,17 +71,19 @@ it('opens without reading a transaction, and sends no hint with the page', async
 	const read = (['findMany', 'findFirst', 'count', 'aggregate', 'groupBy'] as const).map((method) =>
 		vi.spyOn(prisma.transaction, method)
 	);
+	// A batched read goes through the client under the money extension.
+	read.push(vi.spyOn(underlyingClient(prisma).transaction, 'findMany') as never);
 	const raw = vi.spyOn(prisma, '$queryRaw');
 	const data = await load(requestEvent({ locals: { user } }) as never);
 	// A read not awaited starts after the page: it would be seen here.
 	await new Promise((done) => setTimeout(done, 200));
-	expect(read.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0, 0, 0]);
+	expect(read.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0, 0, 0, 0]);
 	expect(raw).not.toHaveBeenCalled();
 	expect(data).not.toHaveProperty('detectedLoan');
 
 	// The same spies see the request that does read them.
 	await offered(user);
-	expect(read[0].mock.calls.length + raw.mock.calls.length).toBeGreaterThan(0);
+	expect(read[5].mock.calls.length).toBeGreaterThan(0);
 });
 
 it('offers the payment to its own member, until a debt follows it', async () => {
