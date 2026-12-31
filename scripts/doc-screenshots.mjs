@@ -1685,12 +1685,11 @@ const GROUPS = {
 		},
 		{
 			// The accounts a statement can be filed into, managed here and created only by importing.
-			// Its premise is asserted rather than assumed: see `assertDepictsAccountsSection`.
+			// Its premise is asserted rather than assumed: see `assertDepictsAccounts`.
 			file: 'account/accounts-desktop.png',
-			url: '/settings?view=data',
-			assert: assertDepictsAccountsSection,
-			clipAround: 'Accounts',
-			clipMinHeight: 220
+			url: '/settings/accounts',
+			assert: assertDepictsAccounts,
+			contentClip: true
 		},
 		{
 			// The theme choice (System, Light, Dark) and the main button's look, on the Preferences tab.
@@ -2032,9 +2031,12 @@ const GROUPS = {
 		},
 		{
 			file: 'account/check-statement-desktop.png',
-			url: '/settings?view=data',
+			url: '/settings/accounts',
 			before: async (page) => {
-				await page.getByRole('link', { name: 'Check a statement for Current account' }).click();
+				await page
+					.getByRole('table')
+					.getByRole('link', { name: /^Current account/ })
+					.click();
 				await page.getByRole('heading', { name: 'Check a statement' }).waitFor();
 				await page
 					.locator('input[name="balance"], input[inputmode="decimal"]')
@@ -2180,10 +2182,9 @@ const GROUPS = {
 		},
 		{
 			file: 'tags/manage-desktop.png',
-			url: '/settings?view=data',
+			url: '/settings/tags',
 			assert: (page) => assertVisible(page, 'manage', ['Portugal 2026']),
-			clipAround: 'Tags',
-			clipMinHeight: 160
+			contentClip: true
 		}
 	],
 	alerts: [
@@ -2783,15 +2784,19 @@ const ARRANGE = {
 async function arrangeStatements(page) {
 	await importOnce(page, 'current-account.csv', currentAccountRows());
 
-	await page.goto(`${BASE_URL}/settings?view=data`);
+	await page.goto(`${BASE_URL}/settings/accounts`);
 	await page.waitForLoadState('networkidle');
-	const rename = page.getByRole('button', { name: 'Rename CSV import', exact: true });
-	if ((await rename.count()) > 0) {
-		await rename.click();
+	const menu = page.getByRole('button', { name: 'Actions for CSV import', exact: true });
+	if ((await menu.count()) > 0) {
+		await menu.locator('visible=true').click();
+		await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByRole('textbox').first().fill('Current account');
 		await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-		await page.getByRole('button', { name: 'Rename Current account', exact: true }).waitFor();
+		await page
+			.getByRole('button', { name: 'Actions for Current account', exact: true })
+			.locator('visible=true')
+			.waitFor();
 	}
 
 	await page.goto(`${BASE_URL}/imports`);
@@ -2914,7 +2919,7 @@ ARRANGE.receipts = async (page) => {
 
 /** One tag on one transaction, created the way the page describes. */
 ARRANGE.tags = async (page) => {
-	await page.goto(`${BASE_URL}/settings?view=data`);
+	await page.goto(`${BASE_URL}/settings/tags`);
 	await page.waitForLoadState('networkidle');
 	if ((await page.getByText('Portugal 2026', { exact: true }).count()) > 0) return;
 	await page.goto(`${BASE_URL}/transactions?q=AIRBNB`);
@@ -2972,31 +2977,12 @@ ARRANGE.alerts = async (page) => {
 };
 
 /**
- * The Accounts section's premise, checked before the file is written.
- *
- * The section renders its heading whether or not the user holds an account, and the EMPTY state is
- * a different picture with a different sentence. A capture taken on an instance whose demo user has
- * never imported would photograph that empty state under a caption describing rows, and nothing
- * downstream could tell the two apart. So the assert names the state the image is documenting: at
- * least one Rename control whose accessible name is an ACCOUNT's.
- *
- * Scoped through `accounts_rename_aria`'s own shape rather than through a bare `/^Rename /`. The
- * tags list on this same page carries a rename control too, and its accessible name is the bare
- * verb today only because `tags_rename_aria` is declared and not yet wired: the day somebody wires
- * it, an unscoped matcher starts passing on a page with no accounts at all, which is the exact
- * state this assert exists to refuse.
+ * The premise of the accounts image, checked before the file is written: a user who never imported
+ * gets the page's EMPTY state, under a caption describing rows.
  */
-async function assertDepictsAccountsSection(page) {
-	// `#comptes` and not a `section` element: the card is a `<div id="comptes">` (the settings page
-	// draws every card the same way), so a role or element locator would find nothing here and the
-	// capture would fail for the wrong reason.
-	const card = page.locator('#comptes');
-	const renames = await card.getByRole('button', { name: /^Rename ./ }).count();
-	if (renames < 1) {
-		throw new Error(
-			`[docs] accounts-desktop: expected at least one account row with a Rename control, found ${renames}`
-		);
-	}
+async function assertDepictsAccounts(page) {
+	const rows = await page.getByRole('table').locator('tbody tr').count();
+	if (rows < 1) throw new Error('[docs] accounts-desktop: no account row on /settings/accounts');
 }
 
 const TOTP_PERIOD_MS = 30_000;

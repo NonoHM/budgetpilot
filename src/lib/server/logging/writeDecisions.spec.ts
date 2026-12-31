@@ -533,7 +533,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: budgetpilot.rates.fetch']
 	},
 	'src/lib/server/tags/service.ts': {
-		sites: 10,
+		sites: 11,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, a tag created by tagging, renamed, recoloured or relinked'
@@ -670,7 +670,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(401);
+		).toBe(402);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

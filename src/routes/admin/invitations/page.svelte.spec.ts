@@ -68,7 +68,7 @@ describe('/admin/invitations (#1878)', () => {
 		await open({ query: '?q=nobody', counted: 0 });
 		expect(page.getByText(m.admin_invitations_empty()).query()).toBeNull();
 		await expect
-			.element(page.getByRole('link', { name: m.common_filters_clear() }))
+			.element(page.getByRole('link', { name: m.common_search_clear_aria() }))
 			.toHaveAttribute('href', '/admin/invitations');
 	});
 

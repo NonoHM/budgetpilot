@@ -61,16 +61,10 @@ async function resolveTransactionId(context: APIRequestContext, label: string): 
 	return match[1];
 }
 
-/** The tag's own id, read off /settings: the delete button's aria-label names the tag and sits
- *  ahead of the recolour form's `<input name="id">` inside the same `<li>` (see settings/+page.svelte
- *  around the "Étiquettes" section), so a bounded slice starting at the aria-label finds the right
- *  id even with several tags on the page. */
+/** The tag's own id, read off the page data of `/settings/tags`, which names it beside the tag. */
 async function resolveTagId(context: APIRequestContext, tagName: string): Promise<string> {
-	const html = await (await context.get('/settings?view=data')).text();
-	const marker = m.tags_delete_aria({ name: tagName });
-	const idx = html.indexOf(marker);
-	if (idx === -1) throw new Error(`tag "${tagName}" not found on /settings`);
-	const match = html.slice(idx).match(/name="id" value="([A-Za-z0-9_-]+)"/);
+	const html = await (await context.get('/settings/tags')).text();
+	const match = html.match(new RegExp(`id:"([A-Za-z0-9_-]+)",name:${JSON.stringify(tagName)}`));
 	if (!match) throw new Error(`could not resolve an id for tag "${tagName}"`);
 	return match[1];
 }
