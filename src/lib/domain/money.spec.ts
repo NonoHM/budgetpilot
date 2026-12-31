@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import {
 	DEFAULT_CURRENCY,
@@ -391,5 +391,31 @@ describe('withoutFractionZeros (#1568)', () => {
 		const started = performance.now();
 		expect(withoutFractionZeros(`1.${'0'.repeat(255_000)}1`)).toHaveLength(255_003);
 		expect(performance.now() - started).toBeLessThan(200);
+	});
+});
+
+describe('one formatter per shape of amount (#1907)', () => {
+	it('builds it once, and never hands one shape the formatter of another', () => {
+		const build = vi.spyOn(Intl, 'NumberFormat');
+		try {
+			// A locale no other test asks for, so nothing is kept from before.
+			const locale = 'pt-BR';
+			const shapes = () => [
+				formatMoney(money(-123_456, 'EUR', 2), { locale }),
+				formatMoney(money(-123_456, 'EUR', 3), { locale }),
+				formatMoney(money(-123_456, 'USD', 2), { locale }),
+				formatMoney(money(123_456, 'EUR', 2), { locale, signDisplay: 'always' }),
+				formatMoney(money(-123_456, 'EUR', 2), { locale, maximumFractionDigits: 0 }),
+				formatMoney(money(-123_456, 'EUR', 2), { locale, compact: true }),
+				formatMoney(money(-123_456, 'EUR', 2), { locale: 'de-CH' })
+			];
+			const first = shapes();
+			expect(new Set(first).size).toBe(first.length);
+			expect(build).toHaveBeenCalledTimes(first.length);
+			expect(shapes()).toEqual(first);
+			expect(build).toHaveBeenCalledTimes(first.length);
+		} finally {
+			build.mockRestore();
+		}
 	});
 });

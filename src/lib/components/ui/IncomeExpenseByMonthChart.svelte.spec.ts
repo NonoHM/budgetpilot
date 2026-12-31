@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { formatCents } from '$lib/domain/budget';
 import type { CategoryAllocation } from '$lib/domain/allocation';
-import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
+import { reportMonths } from '$lib/domain/incomeExpenseByMonth';
+import { buildIncomeExpenseByMonth } from '$lib/testing/incomeExpenseByMonth';
 import IncomeExpenseByMonthChart from './IncomeExpenseByMonthChart.svelte';
 
 // #418. Tests run in `fr` (vitest.client.setup.ts pins the cookie).

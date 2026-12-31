@@ -352,19 +352,29 @@ export interface FormatMoneyOptions {
 	compact?: boolean;
 }
 
+/** Building a formatter costs far more than using it, and a page writes thousands of amounts in a
+ *  few shapes: one each, kept (#1907). A member's currencies and locales are a short list. */
+const humanFormatters = new Map<string, Intl.NumberFormat>();
+
 function humanFormatter(amount: Money, options: FormatMoneyOptions): Intl.NumberFormat {
-	const { locale, signDisplay = 'auto', maximumFractionDigits, compact } = options;
-	return new Intl.NumberFormat(locale, {
+	const { locale, signDisplay = 'auto', maximumFractionDigits, compact = false } = options;
+	const { currency, exponent } = amount;
+	const shape = [locale, currency, exponent, signDisplay, maximumFractionDigits, compact].join('|');
+	const known = humanFormatters.get(shape);
+	if (known) return known;
+	const formatter = new Intl.NumberFormat(locale, {
 		style: 'currency',
-		currency: amount.currency,
+		currency,
 		signDisplay,
 		...(compact ? { notation: 'compact' as const } : {}),
 		// An explicit override wins, and it travels ALONE: a minimum of 2 beside a maximum of 0 is a
 		// RangeError, not a rounded number, so the minimum is left to ICU to derive in that case.
 		...(maximumFractionDigits === undefined
-			? { minimumFractionDigits: amount.exponent, maximumFractionDigits: amount.exponent }
+			? { minimumFractionDigits: exponent, maximumFractionDigits: exponent }
 			: { maximumFractionDigits })
 	});
+	humanFormatters.set(shape, formatter);
+	return formatter;
 }
 
 /**

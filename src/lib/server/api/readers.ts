@@ -1,5 +1,5 @@
 import { buildCashFlowSankey } from '$lib/domain/cashFlowSankey';
-import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
+import { reportMonths } from '$lib/domain/incomeExpenseByMonth';
 import { leftOutOf } from '$lib/domain/leftOut';
 import { computeNetWorthTotal } from '$lib/domain/netWorth';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
@@ -23,12 +23,11 @@ import { isRuleTargetLive, readCategoryNameKeys } from '$lib/server/categories/r
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { exclusiveEndOf, parseDateRange } from '$lib/server/date-range';
 import { DEFAULT_FORECAST_DAYS } from '$lib/domain/lookAhead';
-import { loadCashFlowForecast } from '$lib/server/forecast';
 import { buildPeriodReport } from '$lib/server/reports/monthly';
 import {
-	countViewCoverage,
-	readTransactionsForRange,
-	reportMonthsRange
+	readForecastWithCoverage,
+	readIncomeExpenseByMonth,
+	readTransactionsForRange
 } from '$lib/server/reports/read';
 import { prisma } from '$lib/server/db';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -650,10 +649,11 @@ export async function readReport(
 	}
 	const period = reportPeriod(from, to);
 	const base = await totalsCurrency(userId);
-	const [{ transactions, allocations }, coverage] = await Promise.all([
-		readTransactionsForRange(userId, period.from, period.to),
-		countViewCoverage(userId, base, 'period', { period: [period], monthly: [] })
-	]);
+	const { transactions, allocations, coverage } = await readTransactionsForRange(
+		userId,
+		period.from,
+		period.to
+	);
 	const report = buildPeriodReport(transactions, allocations, period.fromDate);
 	const { income, expenses } = buildCashFlowSankey(allocations, Infinity);
 	const shares = (side: typeof income) =>
@@ -694,17 +694,15 @@ function reportPeriod(from: string | undefined, to: string | undefined) {
 export async function readMonthlyReport({
 	userId
 }: ApiCaller): Promise<ApiAnswer<'/api/v1/reports/monthly'>> {
-	const months = reportMonths(new Date().toISOString().slice(0, 10));
-	const range = reportMonthsRange(months);
 	const base = await totalsCurrency(userId);
-	const [{ allocations }, coverage] = await Promise.all([
-		readTransactionsForRange(userId, range.from, range.to),
-		countViewCoverage(userId, base, 'monthly', { period: [], monthly: [range] })
-	]);
+	const { months, coverage } = await readIncomeExpenseByMonth(
+		userId,
+		reportMonths(new Date().toISOString().slice(0, 10))
+	);
 	return {
 		data: {
 			currency: base.currency,
-			months: buildIncomeExpenseByMonth(allocations, months).map((each) => ({
+			months: months.map((each) => ({
 				month: each.month,
 				income: decimal(each.incomeCents, base),
 				expense: decimal(each.expenseCents, base),
@@ -719,10 +717,12 @@ export async function readForecast({
 	userId
 }: ApiCaller): Promise<ApiAnswer<'/api/v1/reports/forecast'>> {
 	const base = await totalsCurrency(userId);
-	const [{ ledger, hasBalanceAnchor }, coverage] = await Promise.all([
-		loadCashFlowForecast(userId, DEFAULT_FORECAST_DAYS),
-		countViewCoverage(userId, base, 'forecast', { period: [], monthly: [] })
-	]);
+	const { forecast, coverage } = await readForecastWithCoverage(
+		userId,
+		base,
+		DEFAULT_FORECAST_DAYS
+	);
+	const { ledger, hasBalanceAnchor } = forecast;
 	return {
 		data: {
 			currency: base.currency,
