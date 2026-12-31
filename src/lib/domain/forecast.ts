@@ -191,8 +191,18 @@ function classifyCadence(medianIntervalDays: number): FlowCadence | null {
 	return match?.cadence ?? null;
 }
 
+/** Days already worked out: a year of a hundred thousand rows holds 365 of them (#1902). Emptied
+ *  when full, so what a member's dates can add to it is bounded. */
+const epochDays = new Map<string, number>();
+const MAX_KNOWN_DAYS = 10_000;
+
 export function toEpochDay(iso: string): number {
-	return Math.floor(new Date(`${iso}T00:00:00.000Z`).getTime() / 86_400_000);
+	const known = epochDays.get(iso);
+	if (known !== undefined) return known;
+	const day = Math.floor(new Date(`${iso}T00:00:00.000Z`).getTime() / 86_400_000);
+	if (epochDays.size >= MAX_KNOWN_DAYS) epochDays.clear();
+	epochDays.set(iso, day);
+	return day;
 }
 
 /** Whole days elapsed from `dateIso` to `todayIso`; positive when `dateIso` is in the past. */
@@ -350,8 +360,21 @@ export function groupTransactionsForRecurrence(
 export function detectRecurringFlows(
 	transactions: readonly ForecastInputTransaction[]
 ): RecurringFlow[] {
+	return detectRecurrence(transactions).flows;
+}
+
+/** The flows, and the groups they were found in, for a caller that goes on to read both. */
+export interface Recurrence {
+	flows: RecurringFlow[];
+	groups: Map<string, ForecastInputTransaction[]>;
+	/** Every transaction a flow holds, by id. */
+	claimed: ReadonlySet<string>;
+}
+
+export function detectRecurrence(transactions: readonly ForecastInputTransaction[]): Recurrence {
 	const groups = groupTransactionsForRecurrence(transactions);
 	const flows: RecurringFlow[] = [];
+	const claimed = new Set<string>();
 
 	for (const [key, groupTransactions] of groups) {
 		const direction = key.startsWith('income:') ? 'income' : 'expense';
@@ -374,6 +397,7 @@ export function detectRecurringFlows(
 			const concentration = dayOfMonthConcentration(dates);
 			const magnitudes = group.map((t) => Math.abs(t.amountCents));
 
+			for (const transaction of sorted) claimed.add(transaction.id);
 			flows.push({
 				key,
 				label: sorted[sorted.length - 1].label,
@@ -400,7 +424,7 @@ export function detectRecurringFlows(
 		}
 	}
 
-	return flows;
+	return { flows, groups, claimed };
 }
 
 // ─── Projection / ledger ────────────────────────────────────────────────────

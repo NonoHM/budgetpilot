@@ -35,13 +35,16 @@ export function dragHandle({
 	start,
 	move,
 	end,
-	mouseOnly = false
+	mouseOnly = false,
+	takesClick = false
 }: {
 	start: () => void;
 	move: (dx: number, dy: number, at: PointerEvent) => void;
 	end: (cancelled: boolean) => void;
 	/** For a surface as large as a card: a finger on it scrolls the page, and drags by a grip. */
 	mouseOnly?: boolean;
+	/** Any drag, however short, takes the place of what a click does on the handle. */
+	takesClick?: boolean;
 }): Attachment<HTMLElement> {
 	return (node) => {
 		let stop: (() => void) | undefined;
@@ -62,7 +65,7 @@ export function dragHandle({
 				gesture.abort();
 				stop = undefined;
 				if (!dragging) return;
-				if (cancelled || strayed) swallowClick();
+				if (cancelled || strayed || takesClick) swallowClick();
 				end(cancelled);
 			};
 			stop = () => finish(true);

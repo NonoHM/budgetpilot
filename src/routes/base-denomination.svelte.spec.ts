@@ -26,7 +26,7 @@ const data = {
 		budgetMonth: '2026-07'
 	},
 	budgetSummaryAvailable: true,
-	transactions: [],
+	transactionCount: 0,
 	budgets: [],
 	summary: {
 		month: '2026-07',
@@ -54,7 +54,6 @@ const data = {
 		hasBalanceAnchor: false,
 		days: [],
 		todayIndex: 0,
-		flows: [],
 		emptyState: 'none-detected'
 	},
 	upcomingBills: {

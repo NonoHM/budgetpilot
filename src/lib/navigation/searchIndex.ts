@@ -40,6 +40,14 @@ export const SEARCH_PAGES: readonly SearchEntry[] = [
 		words: m.search_words_transactions
 	},
 	{
+		key: 'transfers',
+		label: m.transfers_title,
+		href: '/transactions/transfers',
+		icon: 'transactions',
+		place: m.nav_transactions,
+		words: m.search_words_transfers
+	},
+	{
 		key: 'budgets',
 		label: m.nav_budgets,
 		href: '/budgets',
@@ -183,6 +191,13 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 		PREFERENCES,
 		m.settings_appearance_heading,
 		m.search_words_appearance
+	),
+	setting(
+		'profile',
+		'/settings?view=account#profile',
+		ACCOUNT,
+		m.profile_title,
+		m.search_words_profile
 	),
 	setting(
 		'password',

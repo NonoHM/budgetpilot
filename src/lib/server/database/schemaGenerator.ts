@@ -42,6 +42,7 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	'Transaction.label': { mysql: '@db.Text' },
 	'Transaction.labelFolded': { mysql: '@db.Text' },
 	'Transaction.notes': { mysql: '@db.Text' },
+	'Transaction.memberNote': { mysql: '@db.Text' },
 	// Unbounded, and safe to widen now that its unique constraint sits on `dedupeKeyHash`
 	// instead. While the constraint was still on the raw key this had to stay varchar(191),
 	// because MySQL cannot unique-index `text` without a prefix length, and a prefix index

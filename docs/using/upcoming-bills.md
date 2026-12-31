@@ -102,7 +102,8 @@ month it is due and in the cash-flow forecast. Nothing is counted before you
 press **Add**.
 
 An unticked expense is no longer detected, at any rhythm. To change your mind, open
-**Detection turned off** at the bottom of the page and press **Restore**.
+**Detection turned off** at the bottom of the page and press **Restore**. It shows
+three names at first, and **See all** shows the others.
 
 Below the list, **Yearly expenses** then shows what they cost **a month**: the
 amount to set aside so the money is there when they fall due. Open it to see
@@ -127,6 +128,9 @@ paid** shortcut, and its **⋯** menu holds every action.
 | **Stop detecting this flow** | It is not a bill at all, or it has ended for good    |
 
 On a row you declared, the last action reads **Delete this recurring payment**.
+
+Marked the wrong payment as paid? Find it under **Settled this month** and press
+**Mark unpaid**. On an ignored one, press **Restore**.
 
 **Ignore this occurrence** and **Stop detecting this flow** are the pair to
 keep straight: the first is about one month, the second is about the flow

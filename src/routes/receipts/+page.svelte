@@ -8,23 +8,28 @@
 
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ReceiptAdd from '$lib/components/receipts/ReceiptAdd.svelte';
+	import RefusedFiles from '$lib/components/receipts/RefusedFiles.svelte';
 	import ReceiptMatcher from '$lib/components/receipts/ReceiptMatcher.svelte';
 	import ReceiptRows from '$lib/components/receipts/ReceiptRows.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
+	import LongList from '$lib/components/ui/LongList.svelte';
 	import UndoButton from '$lib/components/ui/UndoButton.svelte';
+	import { WORTH_SEARCHING } from '$lib/domain/paging';
+	import { listParams } from '$lib/navigation/listAddress';
 	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { postReceipt } from '$lib/receipts/post';
 	import type { ProposedTransaction } from '$lib/server/receipts/proposals';
-	import { cardBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
+	import { cardBase, pageShell, pageTitle } from '$lib/styles';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -38,6 +43,19 @@
 	// Whole, not `?/keep`: files still on their way go on being sent from the next page.
 	const onReceipts = (name: string) => `${resolve('/receipts')}?/${name}`;
 	const onTransaction = (name: string) => `${resolve('/transactions')}?/${name}`;
+
+	const total = $derived(data.waiting.paging.total);
+	const countLine = $derived(m.receipts_waiting_heading({ count: total }));
+	const narrowed = $derived(Boolean(page.url.searchParams.get('q')));
+	/** Once there, it stays: clearing the field must not take it away. */
+	const field = { shown: false };
+	const searchable = $derived((field.shown ||= total > WORTH_SEARCHING || narrowed));
+
+	/** The newest come first: what was just added is on the first page, whatever was searched for. */
+	function showNewest() {
+		if (listParams(page.url).size > 0)
+			void goto(resolve('/receipts'), { reset: false, replace: true });
+	}
 
 	/** The receipt whose transaction is being chosen. */
 	let matching = $state<(typeof data.waiting.receipts)[number] | null>(null);
@@ -128,19 +146,14 @@
 			<InfoTip text={m.receipts_info({ max: data.receiptMaxBytes / 1_000_000 })} />
 		</div>
 
-		{#if late.length > 0}
-			<AlertBanner variant="error" onDismiss={() => (late = [])}>
-				{#each late as line, index (index)}
-					<span class="block wrap-anywhere">{line}</span>
-				{/each}
-			</AlertBanner>
-		{/if}
+		<RefusedFiles bind:lines={late} />
 
 		<ReceiptAdd
 			action={onReceipts('keep')}
 			maxBytes={data.receiptMaxBytes}
 			dropArea={mainEl}
 			roomy
+			onAdded={showNewest}
 			onLateRefusal={(line) => late.push(line)}
 		/>
 
@@ -169,7 +182,7 @@
 			{/key}
 		{/if}
 
-		{#if data.waiting.total === 0}
+		{#if total === 0 && !narrowed}
 			{#snippet emptyIcon()}
 				<Icon name="receipts" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
@@ -179,50 +192,41 @@
 				description={m.receipts_empty_description()}
 			/>
 		{:else}
-			<section aria-labelledby="receipts-waiting">
-				<h2
-					id="receipts-waiting"
-					bind:this={listEl}
-					tabindex="-1"
-					class="{sectionTitle} focus:outline-none"
+			<section
+				id="receipts-waiting"
+				bind:this={listEl}
+				tabindex="-1"
+				aria-label={countLine}
+				class="focus:outline-none"
+			>
+				<LongList
+					paging={data.waiting.paging}
+					count={countLine}
+					search={searchable ? m.receipts_search() : undefined}
 				>
-					{m.receipts_waiting_heading({ count: data.waiting.total })}
-				</h2>
-				<div class="{cardBase} mt-2 px-4 py-2" data-testid="receipts-waiting">
-					<ReceiptRows
-						receipts={data.waiting.receipts}
-						deleteAction={onReceipts('delete')}
-						onDeleted={() => headingEl?.focus()}
-						dealtWith={outcome && 'id' in outcome ? outcome.id : ''}
-					>
-						{#snippet action(receipt)}
-							<Button
-								variant="secondary"
-								size="field"
-								class="shrink-0"
-								disabled={undoing}
-								aria-label={m.receipts_match_aria({ name: receipt.fileName })}
-								onclick={() =>
-									(matching = data.waiting.receipts.find(({ id }) => id === receipt.id)!)}
-							>
-								{m.receipts_link()}
-							</Button>
-						{/snippet}
-					</ReceiptRows>
-				</div>
-				{#if data.waiting.total > data.waiting.receipts.length}
-					<div class="mt-3 flex justify-center">
-						<Button
-							href="?show={data.next}"
-							variant="secondary"
-							data-sveltekit-noscroll
-							data-sveltekit-replacestate
-							data-sveltekit-keepfocus
+					<div class="{cardBase} px-4 py-2" data-testid="receipts-waiting">
+						<ReceiptRows
+							receipts={data.waiting.receipts}
+							deleteAction={onReceipts('delete')}
+							onDeleted={() => headingEl?.focus()}
+							dealtWith={outcome && 'id' in outcome ? outcome.id : ''}
 						>
-							{m.receipts_show_more()}
-						</Button>
+							{#snippet action(receipt)}
+								<Button
+									variant="secondary"
+									size="field"
+									class="shrink-0"
+									disabled={undoing}
+									aria-label={m.receipts_match_aria({ name: receipt.fileName })}
+									onclick={() =>
+										(matching = data.waiting.receipts.find(({ id }) => id === receipt.id)!)}
+								>
+									{m.receipts_link()}
+								</Button>
+							{/snippet}
+						</ReceiptRows>
 					</div>
-				{/if}
+				</LongList>
 			</section>
 		{/if}
 	</section>

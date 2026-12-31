@@ -187,16 +187,28 @@ Pages an account cannot open are left out: the administration for a member, the
 API page where the instance turned the API off. What is typed is not logged by
 the app and is not sent to another service.
 
-## Hidden amounts
+## Name and date of birth
 
-|           |                                                   |
-| --------- | ------------------------------------------------- |
-| Choices   | **Hide amounts**, **Show amounts**                |
-| Default   | shown                                             |
-| Stored in | a cookie, `bp-amounts`                            |
-| Lifetime  | 1 year                                            |
-| Scope     | that browser, not the account                     |
-| Unchanged | exports, backups, API answers, alerts sent to you |
+|               |                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------ |
+| Required      | no, each of the three on its own                                                     |
+| Given         | at sign-up, or later in **Settings**, **Account and security**                       |
+| Name          | up to **100 characters** a part, with at least one letter, no control character      |
+| Date of birth | a real day, not in the future                                                        |
+| Read by       | you and the administrators; a backup holds them, the export of transactions does not |
+| Logs          | never written there                                                                  |
+
+## Discreet mode
+
+|           |                                                     |
+| --------- | --------------------------------------------------- |
+| Choices   | on, off                                             |
+| Default   | off                                                 |
+| Stored in | a cookie, `bp-amounts`                              |
+| Lifetime  | 1 year                                              |
+| Scope     | that browser, not the account                       |
+| Covers    | amounts, and your own name, email and date of birth |
+| Unchanged | exports, backups, API answers, alerts sent to you   |
 
 ## Rows per page
 
@@ -209,6 +221,18 @@ the app and is not sent to another service.
 | Scope     | that browser, not the account |
 
 The menu is under the list of [transactions](../using/transactions.md#show-more-transactions-per-page).
+
+## Columns
+
+|              |                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------- |
+| Table        | [transactions](../using/transactions.md#choose-and-move-the-columns), on wide screens |
+| Default      | Date, Label, Category, Tags, Amount                                                   |
+| Can be added | Account, Nature, Note                                                                 |
+| Cannot leave | Label, Amount                                                                         |
+| Stored in    | a cookie, `bp-columns-transactions`                                                   |
+| Lifetime     | 1 year                                                                                |
+| Scope        | that browser, not the account                                                         |
 
 ## Export format
 

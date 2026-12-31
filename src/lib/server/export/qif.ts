@@ -1,8 +1,8 @@
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { money, toDecimalString } from '$lib/domain/money';
 import type { Locale } from '$lib/paraglide/runtime';
-import { anonymizeDetailText, maskGroupedNumbers } from '$lib/server/transactions/anonymize';
 import { exportLinesOf } from '$lib/server/transactions/exportLines';
+import { noteTexts } from '$lib/server/transactions/note';
 import { signedCents, statementWriter, type Statement } from './statements';
 
 /**
@@ -26,9 +26,8 @@ function qif({ rows }: Statement, locale: Locale): string {
 		lines.push(`D${monthFirst ? `${month}/${day}` : `${day}/${month}`}/${year}`);
 		lines.push(`T${amount(signedCents(row))}`);
 		add('P', row.label);
-		// As in the Excel file: masked, and left out where an import repeated the label there.
-		if (row.notes !== row.label)
-			add('M', anonymizeDetailText(maskGroupedNumbers(row.notes ?? ''), Infinity));
+		const { own, bank } = noteTexts(row);
+		add('M', [own, bank].filter(Boolean).join(' '));
 		add('L', category(parts[0].allocation.category));
 		if (parts.length > 1)
 			for (const { allocation, amountCents, index } of parts) {

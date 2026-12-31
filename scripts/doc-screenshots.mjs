@@ -1597,7 +1597,7 @@ const GROUPS = {
 			file: 'account/amounts-hidden-desktop.png',
 			url: '/',
 			before: async (page) => {
-				await page.getByRole('button', { name: 'Hide amounts' }).click();
+				await page.getByRole('button', { name: 'Discreet mode' }).click();
 			},
 			assert: async (page) => {
 				if (/[€$£]\s?\d/.test(await page.locator('main').innerText())) {
@@ -1606,7 +1606,19 @@ const GROUPS = {
 			},
 			// The choice is a cookie: left on, every later shot would show dots.
 			after: async (page) => {
-				await page.getByRole('button', { name: 'Show amounts' }).click();
+				await page.getByRole('button', { name: 'Discreet mode' }).click();
+			}
+		},
+		{
+			// Filled in and not saved: the other shots keep the email at the foot of the column.
+			file: 'account/profile-desktop.png',
+			url: '/settings?view=account',
+			before: async (page) => {
+				await page.getByRole('button', { name: 'Edit profile' }).click();
+				await page.getByLabel('First name').fill('Paul');
+				await page.getByLabel('Last name').fill('Mercier');
+				await page.getByRole('textbox', { name: 'Date of birth' }).fill('12/03/1985');
+				await page.waitForTimeout(400);
 			}
 		},
 		{
@@ -1860,6 +1872,19 @@ const GROUPS = {
 			}
 		},
 		{
+			file: 'transactions/columns-desktop.png',
+			url: '/transactions',
+			// Down to the table, which the menu covers in part.
+			before: async (page) => {
+				await page
+					.getByTestId('summary-band')
+					.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top - 40));
+				await page.getByRole('button', { name: 'Columns', exact: true }).click();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'columns', ['Category', 'Account', 'Note'])
+		},
+		{
 			file: 'transactions/transfers-desktop.png',
 			url: '/transactions',
 			assert: (page) => assertVisible(page, 'transfers', ['1 transfer between your accounts']),
@@ -1891,6 +1916,18 @@ const GROUPS = {
 			},
 			// `:visible`: the phone's sheet of the same transaction is in the page too, hidden.
 			element: '[role="dialog"]:visible'
+		},
+		{
+			file: 'transactions/note-desktop.png',
+			url: '/transactions?q=DECATHLON',
+			before: async (page) => {
+				await openTransaction(page, 'Decathlon');
+				const field = page.getByRole('textbox', { name: 'Note' }).locator('visible=true').first();
+				await field.fill('Running shoes, two years of warranty.');
+				await showInPanel(page, field);
+			},
+			element: 'role=group[name="Note"] >> visible=true',
+			elementPad: MARGIN
 		},
 		{
 			file: 'transactions/export-formats-desktop.png',

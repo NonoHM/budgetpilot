@@ -188,6 +188,20 @@ describe('findChangedRecurringCharge (#1021 candidate 2)', () => {
 		}
 	});
 
+	it('still shows a change when the payment marked is another one of the same label (#1841)', () => {
+		const other = ['2026-08-03', '2026-09-03', '2026-10-03'].map((date) => tx(date, -4999));
+		const paidOther: StreamActionInput = {
+			id: 'action-other',
+			kind: 'paid',
+			direction: 'expense',
+			normalizedLabel: normalizeStoredRecurringLabel('NETFLIX.COM'),
+			anchorTransactionIds: other.map((transaction) => transaction.id),
+			dueDate: '2026-11-03'
+		};
+		const rows = [...usualStream(), tx('2026-11-05', -1599), ...other];
+		expect(find(rows, [paidOther])?.amountCents).toBe(1599);
+	});
+
 	it('reads a paid action with the window Upcoming bills binds it with, not the cadence tolerance', () => {
 		// Expected 2026-11-04; a due date of 2026-11-13 is 9 days off: past the 5-day monthly
 		// tolerance, inside occurrenceActionWindowDays (half the interval), so Upcoming bills shows

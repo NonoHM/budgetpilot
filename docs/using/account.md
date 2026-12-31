@@ -12,14 +12,33 @@ computer and at the top right on a phone, then choose **Settings**.
 
 Settings has three tabs.
 
-| Tab                      | Sections                                                                                                                                                                                            |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                                                                  |
-| **Account and security** | **Account** (your email and role), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, [**API access**](./api-access.md), **Danger zone** |
-| **Data**                 | [**Export**](./transactions.md#export), [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                         |
+| Tab                      | Sections                                                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                                                                                       |
+| **Account and security** | **Account** (your name, email, role and date of birth), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, [**API access**](./api-access.md), **Danger zone** |
+| **Data**                 | [**Export**](./transactions.md#export), [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                                              |
 
 Your email cannot be changed from here, and your role is shown rather than
 chosen: only an administrator changes who is one.
+
+## Add your name
+
+![The Name and date of birth window, with a first name, a last name and a date of birth filled in](../screenshots/account/profile-desktop.png)
+
+You can give it when you sign up, or at any time after:
+
+1. On the **Account and security** tab, click **Edit profile**.
+2. Fill in what you want: a first name, a last name, a date of birth. All three
+   are optional.
+3. Click **Save**.
+
+Your name then replaces your email at the bottom of the left column. Your email
+is still in the menu that opens from the circle beside it. To remove a part, empty its field and
+save.
+
+The administrators of the instance see these three in
+[the details of your account](./admin.md#seeing-the-details-of-an-account), and no other member does.
+BudgetPilot works nothing out from your date of birth.
 
 ## Change your language
 
@@ -57,29 +76,32 @@ On the **Preferences** tab, under **Appearance**:
 Each choice applies as soon as you pick it, and only to **this browser**, so
 another device keeps its own.
 
-## Hide the amounts
+## Use discreet mode
 
-![The dashboard with every amount replaced by four dots, and Show amounts at the foot of the left column](../screenshots/account/amounts-hidden-desktop.png)
+![The dashboard with every amount and the account's name replaced by four dots, and Discreet mode with its crossed eye at the foot of the left column](../screenshots/account/amounts-hidden-desktop.png)
 
 Before sharing your screen, or opening the app on a train:
 
-1. Click **Hide amounts**: the eye at the bottom of the left column on a
+1. Click **Discreet mode**: the eye at the bottom of the left column on a
    computer, or beside the bell on a phone.
-2. Every amount turns into four dots, on every page. Dates, percentages and the
-   shape of the charts stay.
-3. Click **Show amounts** to bring them back.
+2. Every amount turns into four dots, on every page, except in the places listed
+   below. So do your name, your email and your date of birth in the left column,
+   the account menu and the settings.
+   Other dates, percentages and the shape of the charts stay.
+3. Click **Discreet mode** again to bring them back. The eye is crossed out while it is on.
 
-Pages open already hidden until you show the amounts again. The choice applies
+Pages open already hidden until you show them again. The choice applies
 only to **this browser**.
 
 **It hides from someone looking at your screen, and from nobody else.** Exports,
 backups, [API access](./api-access.md) and the alerts sent to your phone or your
 mail keep the real amounts, and anyone using your open session can show them.
 
-Three things stay readable:
+These stay readable:
 
-- the amount field you are typing in;
-- an amount written in a label, such as a transaction's name;
+- the field you are typing in;
+- the names and emails on the administration pages, and the address that alerts are sent to;
+- an amount or a name written in a label, such as a transaction's;
 - the cells of your file, on the screen that asks which column is which, on the
   one that shows how a past import was read, and in the question about a file
   without a minus sign.
@@ -260,8 +282,9 @@ statement is compared, with one of two results:
 - **The transactions add up to this statement.** The statement is recorded and
   becomes the last one.
 - **Statement not recorded.** The screen shows both balances, the
-  difference, and the transactions since the last statement. Select one to
-  open it, correct it, then compare again. Nothing is recorded until the
+  difference, and the three latest transactions since the last statement.
+  **See all** opens the whole period on the **Transactions** page. Select one
+  to open it, correct it, then compare again. Nothing is recorded until the
   difference is zero.
 
 ### Close a difference you cannot explain

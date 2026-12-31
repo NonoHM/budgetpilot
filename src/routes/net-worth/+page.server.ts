@@ -200,7 +200,7 @@ export const actions: Actions = {
 		const formData = await request.formData();
 
 		try {
-			await dismissReachedBanner(user.id, getFormValue(formData, 'id'));
+			await dismissReachedBanner(user.id, formData.getAll('id').map(String));
 		} catch (caught) {
 			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
 		}

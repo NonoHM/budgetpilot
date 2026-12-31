@@ -66,6 +66,39 @@ with no rate for its date goes last. The order stays while you filter, search,
 or turn pages. **Reset filters** brings back the newest first. The **To classify**
 list keeps its own order.
 
+## Choose and move the columns
+
+The columns can change on a computer or a wide tablet. On a phone, each
+transaction is a card and stays as it is.
+
+To choose the columns, follow these steps:
+
+1. Above the list, select **Columns**.
+2. Select a column to show it or to hide it. **Label** and **Amount** always show.
+   **Account**, **Nature**, and **Note** are hidden at first.
+3. To change the order, select the up or the down arrow beside a column.
+4. Press Escape, or select anywhere else, to close the menu.
+
+![The Columns menu open over the list: each column shown has a check and two arrows, and the hidden columns follow](../screenshots/transactions/columns-desktop.png)
+
+You can also drag the title of a column. A line shows where the column lands.
+To cancel, press Escape before you let go.
+
+To bring back the first columns and their order, open **Columns**, and then
+select **Restore columns**.
+
+This browser keeps your choice, so another computer can have its own. Good to know:
+
+- If you hide **Date**, the menu above the list still sorts by date.
+- With many columns, the table scrolls sideways.
+- **Not enough room** under the name of a column means that it is chosen but has no place on
+  this screen. Widen the window, or close the details.
+- While the details of a transaction are open beside the list, the columns you added
+  step aside: the details already hold what they say.
+- **Note** shows the start of [your own note](#write-a-note). What your bank wrote is in the
+  details, under **Bank details**.
+- The columns change neither the search nor the export.
+
 ## Show more transactions per page
 
 Under the list, open the menu that says **25 per page**, and then select 25, 50, or 100.
@@ -197,17 +230,37 @@ The details hold:
   for this transaction, and it keeps overriding it for every part if you
   later split it.
 - **Tags**: see [tags](./tags.md).
+- **Note**: see [write a note](#write-a-note).
 - **Receipts**: see [receipts](./receipts.md).
 - **Split across several categories**: see
   [splitting a transaction](./split-transactions.md), and the
   [rules and limits](../reference/split-transactions.md). It is not
   offered on a transaction that has no category yet, because a split needs
   a category to fall back to.
-- **Bank details**: the account, and what else the bank's file said about it.
+- **Bank details**: the account, and what else the bank's file said about it. **Text from
+  the bank** is what it wrote beside the label, with account and card numbers shortened.
 - **Traceability**: the import that brought it in, and when it was created and
   last changed. Select the name of the import to see everything it added.
-- **Notes**: the note that came with the transaction, from the bank or from a
-  script. You can read it here, not change it.
+
+## Write a note
+
+To write, change, or remove the note of a transaction, follow these steps:
+
+1. Select the transaction to open its details.
+2. Under **Note**, type up to 500 characters. To remove the note, empty the field.
+3. Select **Save**.
+
+![The Note field of the details, with a note typed and the Save button under it](../screenshots/transactions/note-desktop.png)
+
+You can also add a note when you
+[add a transaction by hand](./dashboard.md): select **Add a note** in the form.
+
+A note stays when the bank sends the transaction again or when you import the same
+file again. The text from the bank is kept apart, under **Bank details**. If you
+delete the transaction or its import, its note goes with it.
+
+The search doesn't look in notes. The Excel, QIF, and JSON exports and the backup
+include them.
 
 ## Linking a transfer between your accounts
 
@@ -215,7 +268,8 @@ When you move money from one of your accounts to another, it shows up
 twice: once leaving the first account and once arriving in the second.
 When the app finds two such transactions with the same amount, a few days
 apart, it lists them at the top of the screen under **transfers between
-your accounts**.
+your accounts**. The three most recent are there. To see the others, select
+**See all**.
 
 If the two accounts use different currencies, the amounts need to match
 within 5% at that day's exchange rate, to allow for bank fees. The line
@@ -228,9 +282,10 @@ To link one pair, follow these steps:
 1. Check the two accounts, the dates and the amount on the line.
 2. Select **Link** on that line.
 
-To link every line at once, select **Link all**, which states how many
-lines it links. To take a link back
-right away, select **Undo** in the message that appears.
+To link several lines at once, select **See all**, then the button above the
+list. It links the lines of the page you're on, and says how many. When there
+are two or three transfers in all, **Link all** is under them. To take a link back right away, select **Undo** in the message
+that appears.
 
 A linked transaction shows **Linked to** and the other account in the
 list. To remove a link later, open either transaction and select
@@ -346,7 +401,7 @@ sorting and sums work as they are. The titles stay in view and carry a filter.
 | **Nature**   | What the money was for: income, actual spending, transfer and so on |
 | **Account**  | The account of the transaction                                      |
 | **Tags**     | Its tags, separated by commas                                       |
-| **Notes**    | The note of the part, then the note of the transaction              |
+| **Notes**    | The note of the part, your note, then the text from the bank        |
 | **Part**     | `1/2` and `2/2` for a split transaction, otherwise empty            |
 
 A file holds up to 50,000 transactions. For more, shorten the period or choose
@@ -432,15 +487,15 @@ currency, and gives each transaction an identifier, so an app that uses it does 
 the same transaction twice when you export again. Restoring a backup changes the
 identifiers.
 
-|                     | OFX                        | QIF                                 |
-| ------------------- | -------------------------- | ----------------------------------- |
-| Date, label, amount | Yes                        | Yes                                 |
-| Currency            | Yes                        | No, choose it in the other app      |
-| Category            | No                         | Yes                                 |
-| Parts of a split    | No                         | Yes, with their notes               |
-| Note                | No                         | Yes, references and cards shortened |
-| Tags and natures    | No                         | No                                  |
-| Balance             | The last one the app knows | No                                  |
+|                     | OFX                        | QIF                                       |
+| ------------------- | -------------------------- | ----------------------------------------- |
+| Date, label, amount | Yes                        | Yes                                       |
+| Currency            | Yes                        | No, choose it in the other app            |
+| Category            | No                         | Yes                                       |
+| Parts of a split    | No                         | Yes, with their notes                     |
+| Note                | No                         | Yours, then the bank's, numbers shortened |
+| Tags and natures    | No                         | No                                        |
+| Balance             | The last one the app knows | No                                        |
 
 **One file per account.** These formats describe one bank account at a time.
 With several accounts, the download is a ZIP with one file for each, named after
@@ -495,8 +550,8 @@ transaction is the `transactionId` of its note.
 - **Transactions stay whole.** When you filter on a category, a split transaction
   that has one part in it leaves with all its parts, under `splits`. The total can
   then differ from the list, and the window says so.
-- **Card numbers and long references in an imported note are shortened**, as in the
-  API. The labels are whole.
+- **Card numbers and long references in the bank's text are shortened**, as in the
+  API. Your own notes, in `ownNote`, and the labels are whole.
 - **New fields can be added.** Have your script ignore a field it doesn't know.
 
 For example, this command lists the date, the label and the amount of each

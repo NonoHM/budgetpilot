@@ -13,7 +13,10 @@ import {
 	isStorableYear,
 	TRANSACTION_NATURES
 } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH } from '$lib/domain/transactionNote';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
+import { parseBirthDate } from '$lib/domain/birthDate';
+import { parsePersonName } from '$lib/domain/personName';
 import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { MAX_LOAN_RATE_PPM } from '$lib/domain/loan';
 import { canHoldPlan } from '$lib/domain/payoffPlan';
@@ -76,6 +79,7 @@ export const isoDateString = z
  */
 export const RESTORE_DATE_KINDS = [
 	'exportedAt',
+	'profile',
 	'accounts',
 	'bankConnections',
 	'importBatches',
@@ -677,6 +681,8 @@ const backupTransactionSchema = requireDenominationPair(
 			type: transactionKind.nullable(),
 			source: z.string().min(1).max(MAX_PORTABLE_STRING),
 			notes: z.string().max(10_000).nullable(),
+			// Optional so a file written before the column parses.
+			memberNote: z.string().max(MAX_NOTE_LENGTH).nullable().optional(),
 			bankOperationType: z.string().max(500).nullable(),
 			manualCategory: z.string().max(MAX_PORTABLE_STRING).nullable(),
 			// Optional so a file written before #1013 parses, and reads unknown. A closed list: the
@@ -907,6 +913,15 @@ const backupScheduledTransactionSchema = requireDenominationPair(
 		)
 );
 
+/** A name as `saveProfile` stores it: what it would refuse or write otherwise is refused here. */
+const storedPersonName = z.string().refine((name) => parsePersonName(name) === name);
+
+/** A date of birth as `saveProfile` stores it: midnight UTC of a day that has come. */
+const isBirthDate = (value: string) => {
+	const day = parseBirthDate(value.slice(0, 10), new Date());
+	return !!day && day.toISOString() === value;
+};
+
 /** A code the ISO 4217 table lists, spelled as `denominationOf` stores it (upper case). */
 const listedCurrencyCode = z.string().refine((code) => denominationOf(code)?.currency === code);
 
@@ -1031,6 +1046,16 @@ export const backupExportSchema = z
 		// The member's base currency (#1483). Optional, so a file written before it restores and
 		// leaves the base as it was. Held to `setBaseCurrency`'s own rule: a listed code only.
 		baseCurrency: listedCurrencyCode.optional(),
+		// What the member says about themselves (#1905). Optional, so an older file leaves it as it is.
+		profile: z
+			.object({
+				firstName: storedPersonName.nullable(),
+				lastName: storedPersonName.nullable(),
+				birthDate: isoDateString.nullable()
+			})
+			.strict()
+			.refine(({ birthDate }) => birthDate === null || isBirthDate(birthDate))
+			.optional(),
 		// Which blocks the dashboard shows and where (#1882). Optional like `baseCurrency`; null is the
 		// default layout. The names are read by `dashboardBlocks` at the restore, which drops one
 		// this version does not know, so a file from a later version still restores.

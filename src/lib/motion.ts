@@ -30,7 +30,7 @@ export const MOTION = {
 export const easeIn = cubicIn;
 export const easeOut = cubicOut;
 /** For what is already on screen and moves from one place to another. */
-const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
+export const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
 export function prefersReducedMotion(): boolean {
 	return (

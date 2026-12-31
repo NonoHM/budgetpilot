@@ -546,6 +546,7 @@ export async function restoreBackup(
 			type: transaction.type,
 			source: transaction.source,
 			notes: transaction.notes,
+			memberNote: transaction.memberNote ?? null,
 			bankOperationType: transaction.bankOperationType,
 			// The author is the file's claim (#1013), absent on a file written before it existed,
 			// which reads unknown. A member's own file: what it can claim is bounded by the schema.
@@ -879,6 +880,14 @@ export async function restoreBackup(
 			await tx.user.updateMany({
 				where: { id: userId, baseCurrency: newMemberCurrency() },
 				data: { baseCurrency: DEFAULT_CURRENCY }
+			});
+		}
+
+		if (payload.profile) {
+			const { firstName, lastName, birthDate } = payload.profile;
+			await tx.user.update({
+				where: { id: userId },
+				data: { firstName, lastName, birthDate: birthDate ? new Date(birthDate) : null }
 			});
 		}
 

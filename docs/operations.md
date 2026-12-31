@@ -1205,12 +1205,13 @@ backup does not contain it. Back it up separately, in a password manager or
 wherever you keep your other secrets, and keep it out of the same archive as
 the database copy.
 
-That key encrypts four things at rest:
+That key encrypts five things at rest:
 
 - two-factor (TOTP) secrets,
 - bank connection credentials, for connectors that store any,
 - the address a member's alerts are sent to,
-- the browsers a member's alerts are shown in.
+- the browsers a member's alerts are shown in,
+- the mail address a member asked to use for alerts, until its code comes back.
 
 Restoring a database next to the wrong key plays out like this:
 
