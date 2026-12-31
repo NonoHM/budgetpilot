@@ -46,7 +46,7 @@ export const ADMIN_SETTINGS = {
 		'BP_TRANSFER_PAIR_WINDOW_DAYS'
 	],
 	receipts: ['BP_RECEIPT_MAX_MB', 'BP_RECEIPTS_MEMBER_QUOTA_MB', 'BP_EXPORTS_PER_15_MINUTES'],
-	'exchange-rates': ['BP_EXCHANGE_RATES'],
+	'exchange-rates': ['BP_EXCHANGE_RATES', 'BP_SECURITY_PRICES'],
 	ai: []
 } as const satisfies Record<string, readonly InstanceSettingName[]>;
 

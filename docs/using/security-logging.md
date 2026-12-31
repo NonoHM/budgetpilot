@@ -14,6 +14,8 @@ The log records how the server is running. For example:
 - a page that could not be found;
 - each request for exchange rates to the European Central Bank, with how many rates it stored or
   why it failed, never a rate;
+- each reading of investment prices, with how many codes got one or why it stopped, never a code
+  or a price;
 - an error the server did not expect, with the reference the error page showed you;
 - a step of your own work that failed, such as an import that could not be saved or a bank balance
   that could not be fetched;

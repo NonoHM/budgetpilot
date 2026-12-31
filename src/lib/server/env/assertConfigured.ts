@@ -58,6 +58,7 @@ import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
 import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
 import { assertNewMemberCurrencyConfigured } from '$lib/server/money/newMemberCurrency';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
+import { assertSecurityPricesConfigured } from '$lib/server/prices/sources';
 import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
 import { assertAlertMailConfigured } from '$lib/server/alerts/mail';
 import { assertMailServerConfigured } from '$lib/server/mail/server';
@@ -194,6 +195,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_DEFAULT_CURRENCY', assertNewMemberCurrencyConfigured],
 	['BP_ADMIN_SETTINGS', assertAdminSettingsConfigured],
 	['BP_EXCHANGE_RATES', assertExchangeRatesConfigured],
+	['BP_SECURITY_PRICES', assertSecurityPricesConfigured],
 	['BP_ALERT_PUSH_ORIGINS', assertAlertPushOriginsConfigured],
 	['BP_ALERT_BROWSER', assertAlertBrowserConfigured],
 	['BP_ALERT_BROWSER_ORIGINS', assertAlertBrowserOriginsConfigured],

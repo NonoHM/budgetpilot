@@ -25,6 +25,7 @@ import { log } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { readMailServer } from '$lib/server/mail/server';
 import { requestReferenceRefresh } from '$lib/server/money/referenceRates';
+import { eodhdKey } from '$lib/server/prices/sources';
 
 /**
  * The settings an administrator changed on /admin (#1737): the `InstanceSetting` table, and what has
@@ -144,6 +145,8 @@ export type PanelSetting = {
 	noServer?: boolean;
 	/** What this server can hold to, when it is less than the screen offers. */
 	most?: number;
+	/** A value offered to nobody until `.env` holds its key. */
+	missingKey?: string;
 	/** `BODY_SIZE_LIMIT` decides instead, because it is lower. */
 	capped?: boolean;
 };
@@ -179,6 +182,7 @@ export function readPanelSettings(): Record<InstanceSettingName, PanelSetting> {
 					fixed: isFixedInEnv(name),
 					noServer:
 						name === 'BP_ALERT_MAIL' ? !readMailServer() : service && !hasServerFor(service),
+					...(name === 'BP_SECURITY_PRICES' && !eodhdKey() && { missingKey: 'eodhd' }),
 					...(name === 'BP_BACKUP_MAX_MB' && backupSizeShown(value))
 				}
 			];

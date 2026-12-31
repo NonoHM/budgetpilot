@@ -1421,15 +1421,17 @@ better served by the volume or by `docker compose logs`.
 | Ollama models (if AI on) | `ollama_data` volume                                         | wherever Ollama installed them |
 
 Nothing else leaves the machine: no telemetry, no phone-home, no account on
-anyone's server. The server makes three kinds of outbound request: it downloads
+anyone's server. The server makes four kinds of outbound request: it downloads
 the European Central Bank reference rates once a currency other than EUR is in
 use, unless `BP_EXCHANGE_RATES=off`
-([exchange rates](./configuration.md#exchange-rates)); it calls the bank
+([exchange rates](./configuration.md#exchange-rates)); it asks for the prices of
+investments once an administrator picked a source
+([prices of investments](./configuration.md#prices-of-investments)); it calls the bank
 provider when bank sync is on; and it sends alerts to the browsers or the
 push service of each member who asked for it
 ([alerts in the browser](./configuration.md#alerts-in-the-browser),
 [through another app](./configuration.md#alerts-sent-through-another-app)). The
-rates request sends no member data, and an alert says only how many are new unless
+rates request sends no member data, a price request only the code of a security, and an alert says only how many are new unless
 the member adds their details.
 
 ### Two database files

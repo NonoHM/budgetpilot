@@ -2,6 +2,7 @@ import { prisma } from '$lib/server/db';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
 import { readChoiceSetting } from '$lib/server/env/readSetting';
 import { logReferenceRatesFetch } from '$lib/server/logging/rates';
+import { readBounded } from '$lib/server/net/boundedBody';
 import { fetchWithRedirectGuard } from '$lib/server/net/redirectGuard';
 import {
 	ANCHOR_CURRENCY,
@@ -96,24 +97,6 @@ export async function readNeed(): Promise<Date | null> {
 const utcDay = (date: Date) =>
 	new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
 
-async function readBounded(response: Response): Promise<Buffer | null> {
-	if (!response.body) return Buffer.alloc(0);
-	const reader = response.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		size += value.byteLength;
-		if (size > MAX_BYTES) {
-			await reader.cancel();
-			return null;
-		}
-		chunks.push(value);
-	}
-	return Buffer.concat(chunks);
-}
-
 /**
  * Rows that appear twice in one file with two different rates are contradictory: both are dropped
  * and counted, never one picked by whichever engine inserted first (1452-note-1, F4).
@@ -170,7 +153,7 @@ async function fetchAndStore(
 			await response.body?.cancel();
 			return failed('status');
 		}
-		body = await readBounded(response);
+		body = await readBounded(response, MAX_BYTES);
 	} catch {
 		return failed('network');
 	}

@@ -31,6 +31,10 @@ const WINDOW_MS = 15 * 60 * 1000;
 // holding a copy of the session's cookie can keep it tripped, which logging out ends.
 const REAUTH_WINDOW_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+/** A search and its price are two: enough to enter a whole portfolio, too few for one member to get
+ * the server's address refused by the source. It does not guard EODHD's free plan, whose day is
+ * twenty requests: a fixed cap that low would hold back the paid ones, so the documentation says it. */
+const PRICE_LOOKUPS = 40;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAIL_CODES_PER_DAY = 10;
 /**
@@ -166,6 +170,7 @@ type AttemptKind =
 	| 'ALERT_PUSH'
 	| 'MAIL_TEST'
 	| 'MAIL_CODE'
+	| 'PRICE_LOOKUP'
 	| 'EXPORT';
 
 function windowMsForKind(kind: AttemptKind): number {
@@ -177,6 +182,7 @@ function maxAttemptsForKind(kind: AttemptKind): number {
 	if (kind === 'IMPORT') return resolveImportMaxAttempts();
 	if (kind === 'EXPORT') return readIntegerSetting('BP_EXPORTS_PER_15_MINUTES');
 	if (kind === 'MAIL_CODE') return MAIL_CODES_PER_DAY;
+	if (kind === 'PRICE_LOOKUP') return PRICE_LOOKUPS;
 	return kind === 'PASSWORD_CHANGE' ? PASSWORD_CHANGE_MAX_ATTEMPTS : MAX_ATTEMPTS;
 }
 
@@ -406,7 +412,16 @@ export async function claimMailCode(
 	return null;
 }
 
-async function claimOutboundTest(kind: 'ALERT_PUSH' | 'MAIL_TEST', userId: string, ip: string) {
+/** A code looked for in a price source (#1955): it is asked from the server, for every member. */
+export async function claimPriceLookup(userId: string, ip: string): Promise<RateLimitTrip | null> {
+	return claimOutboundTest('PRICE_LOOKUP', userId, ip);
+}
+
+async function claimOutboundTest(
+	kind: 'ALERT_PUSH' | 'MAIL_TEST' | 'PRICE_LOOKUP',
+	userId: string,
+	ip: string
+) {
 	const claimed = await claimAttempt(kind, { ip, subject: userId });
 	if ('trip' in claimed) return claimed.trip;
 	await settleAttempt(claimed.claim, true);

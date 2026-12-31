@@ -27,6 +27,7 @@ const DEFAULTS: Record<string, string> = {
 	BP_ACCESS_CONFIRMATION_MINUTES: '15',
 	BP_SECURITY_EVENTS_RETENTION_DAYS: '180',
 	BP_EXCHANGE_RATES: 'ecb',
+	BP_SECURITY_PRICES: 'off',
 	BP_ALERT_BROWSER: 'on',
 	BP_ALERT_NTFY: 'on',
 	BP_ALERT_GOTIFY: 'on',
@@ -55,7 +56,14 @@ const DEFAULTS: Record<string, string> = {
 type Changed = Partial<
 	Record<
 		InstanceSettingName,
-		{ value?: string; fixed?: boolean; noServer?: boolean; most?: number; capped?: boolean }
+		{
+			value?: string;
+			fixed?: boolean;
+			noServer?: boolean;
+			missingKey?: string;
+			most?: number;
+			capped?: boolean;
+		}
 	>
 >;
 
@@ -169,6 +177,22 @@ describe('a change', () => {
 		await expect.element(page.getByRole('status')).toHaveTextContent(m.common_saved());
 		expect(posted).toEqual([{ name: 'BP_EXCHANGE_RATES', value: 'off' }]);
 		expect(dialog().elements()).toEqual([]);
+	});
+
+	it('that sends codes to a price source says so first, with its terms, access confirmed or not', async () => {
+		await show({ category: 'exchange-rates', confirmed: true });
+		await choose(m.admin_settings_prices(), 'Yahoo Finance');
+		await expect.poll(() => text(dialog())).toContain(m.admin_settings_prices_yahoo());
+		expect(text(dialog())).toContain(m.admin_settings_prices_sent_what());
+		expect(posted).toEqual([]);
+	});
+
+	it('to a price source whose key is missing is not offered', async () => {
+		const missing = { value: 'off', missingKey: 'eodhd' };
+		await show({ category: 'exchange-rates', changed: { BP_SECURITY_PRICES: missing } });
+		await list(m.admin_settings_prices()).click();
+		await expect.element(page.getByRole('option', { name: 'Yahoo Finance' })).toBeVisible();
+		expect(page.getByRole('option', { name: 'EODHD' }).elements()).toEqual([]);
 	});
 
 	it('of who gets in asks every time, and says who can', async () => {

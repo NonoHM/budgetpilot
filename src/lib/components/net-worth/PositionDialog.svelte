@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import { denominationOf } from '$lib/domain/currencies';
+	import type { PriceSource, Quote } from '$lib/domain/priceSources';
 	import { toInputValue, money, type Denomination } from '$lib/domain/money';
 	import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 	import {
@@ -28,6 +30,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { hiddenField, inputBase } from '$lib/styles';
+	import AutoPrice, { type FindPrice } from './AutoPrice.svelte';
 	import PositionWindow from './PositionWindow.svelte';
 
 	/** One position, new or edited, and what is left in cash beside it. */
@@ -38,10 +41,22 @@
 		seen,
 		denomination,
 		exchanges,
+		priceSource,
 		findExchange,
+		findPrice,
 		onClose
 	}: {
-		position: (Holding & { id: string; name: string; paidCents: number | null }) | null;
+		position:
+			| (Holding & {
+					id: string;
+					name: string;
+					paidCents: number | null;
+					pricedOn: string;
+					priceSource?: string | null;
+					priceCode?: string | null;
+					priceIssue?: string | null;
+			  })
+			| null;
 		/** What the other positions are worth. */
 		otherCents: number;
 		cashCents: number;
@@ -51,6 +66,9 @@
 		exchanges: Record<string, Exchange>;
 		/** Those of another currency, or the one that has none. Null when they could not be asked. */
 		findExchange: (currency: string) => Promise<FoundExchange | null>;
+		/** Where a price can be read from, when an administrator turned it on. */
+		priceSource: PriceSource | null;
+		findPrice: FindPrice;
 		onClose: () => void;
 	} = $props();
 
@@ -64,6 +82,23 @@
 	let quantity = $state(opened.position ? toTypedDecimal(opened.position.quantity, locale) : '');
 	const account = untrack(() => denomination);
 	const shown = opened.position && shownPrice(opened.position, account);
+	const source = untrack(() => priceSource);
+	/** The code its price is read by. A code of another source is left as it is. */
+	const openedCode =
+		source && opened.position?.priceSource === source ? opened.position.priceCode : null;
+	let auto = $state(
+		openedCode && opened.position
+			? {
+					code: openedCode,
+					day: opened.position.pricedOn,
+					issue: opened.position.priceIssue,
+					/** Read in this window: only then is it sent, or a save would clear a warning. */
+					read: false
+				}
+			: null
+	);
+	let finding = $state(false);
+	const autoId = $props.id();
 	let price = $state(shown ? toTypedDecimal(shown.price, locale, shown.denomination.exponent) : '');
 	let currency = $state<string>(shown?.denomination.currency ?? account.currency);
 	/** The choice of a currency, out of the way of those who need none. */
@@ -92,6 +127,24 @@
 		if (asked === account.currency || isExchange(found[asked])) return;
 		delete found[asked];
 		found[asked] = await findExchange(asked);
+	}
+	function take(code: string, quote: Quote) {
+		const unit = denominationOf(quote.currency) ?? account;
+		price = toTypedDecimal(quote.price, locale, unit.exponent);
+		auto = { code, day: quote.day, issue: null, read: true };
+		// Its day goes with the rate of today, the price unchanged or not.
+		reprice = true;
+		finding = false;
+		void look(quote.currency);
+	}
+	let prices = $state<HTMLElement>();
+	async function typeIt() {
+		auto = null;
+		reprice = false;
+		finding = false;
+		abroad = currency !== account.currency;
+		await tick();
+		prices?.querySelector<HTMLInputElement>('input[name="price"]')?.focus();
 	}
 	// The one it was typed in may have no rate any more.
 	untrack(() => void look(currency));
@@ -138,6 +191,37 @@
 	const label = 'text-xs font-medium text-zinc-600';
 </script>
 
+{#snippet rateLine()}
+	<div class="mt-1 flex min-h-5 flex-wrap items-center gap-x-3 font-normal" aria-live="polite">
+		{#if rate}
+			<span class="text-zinc-500 tabular-nums">
+				{m.positions_rate({ from: currency, rate, to: account.currency })}
+			</span>
+			{#if !auto && kept && today && asRate(today) !== rate}
+				<TapLink class="-my-3" onclick={() => (reprice = true)}>
+					{m.positions_rate_apply()}
+				</TapLink>
+			{/if}
+		{:else if answer === null}
+			<span class="text-rose-600">{m.positions_error_rate_unread()}</span>
+			<TapLink class="-my-3" onclick={() => void look(currency)}>{m.common_retry()}</TapLink>
+		{:else if answer && 'missing' in answer}
+			<span class="text-rose-600">
+				{m.positions_error_rate({ currency: answer.missing })}
+			</span>
+			<TapLink class="-my-3" href="{resolve('/settings/exchange-rates')}?currency={answer.missing}">
+				{m.positions_rate_type()}
+			</TapLink>
+		{:else}
+			<span class="text-zinc-400">{m.positions_rate_loading()}</span>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet autoLink()}
+	<TapLink onclick={() => (finding = true)}>{m.price_auto()}</TapLink>
+{/snippet}
+
 <PositionWindow
 	action="?/savePosition"
 	title={position ? m.positions_edit_title() : m.positions_new_title()}
@@ -163,7 +247,7 @@
 			required
 		/>
 	</label>
-	<div class="grid grid-cols-2 gap-3">
+	<div bind:this={prices} class="grid grid-cols-2 gap-3">
 		<label class="block min-w-0 {label}">
 			{m.positions_quantity()}
 			<input
@@ -185,9 +269,33 @@
 			wrapperClass="min-w-0"
 			bind:value={price}
 			{currency}
+			softDisabled={auto !== null}
+			aria-describedby={auto ? autoId : undefined}
 		/>
 	</div>
-	{#if abroad}
+	{#if auto?.read}
+		<input type="hidden" name="code" value={auto.code} />
+		<input type="hidden" name="source" value={source} />
+		<input type="hidden" name="day" value={auto.day} />
+	{:else if openedCode && !auto}
+		<input type="hidden" name="code" value="" />
+	{/if}
+	{#if auto}<input type="hidden" name="currency" value={currency} />{/if}
+	{#if source && (auto || finding)}
+		<AutoPrice
+			id={autoId}
+			{source}
+			code={auto?.code ?? null}
+			day={auto?.day ?? null}
+			issue={auto?.issue ?? null}
+			ask={findPrice}
+			onquote={take}
+			onstop={typeIt}
+		/>
+	{/if}
+	{#if auto}
+		{#if currency !== account.currency}<div class={label}>{@render rateLine()}</div>{/if}
+	{:else if abroad}
 		<div class={label}>
 			<p class="mb-1.5">{m.positions_currency()}</p>
 			<CurrencyPicker
@@ -196,41 +304,15 @@
 				ariaLabel={m.positions_currency()}
 				onValueChange={look}
 			/>
-			{#if currency !== account.currency}
-				<div
-					class="mt-1 flex min-h-5 flex-wrap items-center gap-x-3 font-normal"
-					aria-live="polite"
-				>
-					{#if rate}
-						<span class="text-zinc-500 tabular-nums">
-							{m.positions_rate({ from: currency, rate, to: account.currency })}
-						</span>
-						{#if kept && today && asRate(today) !== rate}
-							<TapLink class="-my-3" onclick={() => (reprice = true)}>
-								{m.positions_rate_apply()}
-							</TapLink>
-						{/if}
-					{:else if answer === null}
-						<span class="text-rose-600">{m.positions_error_rate_unread()}</span>
-					{:else if answer && 'missing' in answer}
-						<span class="text-rose-600">
-							{m.positions_error_rate({ currency: answer.missing })}
-						</span>
-						<TapLink
-							class="-my-3"
-							href="{resolve('/settings/exchange-rates')}?currency={answer.missing}"
-						>
-							{m.positions_rate_type()}
-						</TapLink>
-					{:else}
-						<span class="text-zinc-400">{m.positions_rate_loading()}</span>
-					{/if}
-				</div>
-			{/if}
+			{#if currency !== account.currency}{@render rateLine()}{/if}
+			{#if source && !finding}{@render autoLink()}{/if}
 		</div>
 	{:else}
-		<div class="-mt-2 flex justify-end">
-			<TapLink onclick={() => (abroad = true)}>{m.positions_other_currency()}</TapLink>
+		<div class="-mt-2 flex flex-wrap justify-end gap-x-4">
+			{#if source && !finding}{@render autoLink()}{/if}
+			{#if !finding}
+				<TapLink onclick={() => (abroad = true)}>{m.positions_other_currency()}</TapLink>
+			{/if}
 		</div>
 	{/if}
 	<MoneyInput

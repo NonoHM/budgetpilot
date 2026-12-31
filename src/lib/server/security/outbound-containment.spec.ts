@@ -35,9 +35,9 @@ import {
  */
 
 /**
- * The complete outbound surface: the guard, and the four clients that use it.
+ * The complete outbound surface: the guard, and the five clients that use it.
  *
- * A closed list, so a fifth client is a decision. Any other server module naming `fetch` is a new
+ * A closed list, so a sixth client is a decision. Any other server module naming `fetch` is a new
  * outbound path and this list is where its review starts.
  */
 const OUTBOUND_SURFACE = [
@@ -46,6 +46,8 @@ const OUTBOUND_SURFACE = [
 	join('src', 'lib', 'server', 'insights', 'local-llm.ts'),
 	// #1452: the ECB reference rates, one fixed public host, default on and switchable.
 	join('src', 'lib', 'server', 'money', 'referenceRates.ts'),
+	// #1955: the prices of positions, two fixed public hosts, off until an administrator picks one.
+	join('src', 'lib', 'server', 'prices', 'sources.ts'),
 	// #1458: a member's own push address, only at an origin the operator listed.
 	join('src', 'lib', 'server', 'alerts', 'pushSend.ts')
 ];

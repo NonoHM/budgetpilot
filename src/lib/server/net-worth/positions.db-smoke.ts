@@ -720,3 +720,68 @@ describe('a price typed in another currency', () => {
 		expect(refused({ quotedPrice: '1e3' })).toBe(true);
 	});
 });
+
+describe('the code a price is read by', () => {
+	const cw8 = { source: 'yahoo', code: 'CW8.PA', day: '2026-01-05' } as const;
+	const held = () =>
+		prisma.investmentPosition.findFirstOrThrow({
+			where: { accountId },
+			select: { priceSource: true, priceCode: true, priceIssue: true, pricedOn: true, price: true }
+		});
+	const id = async () => (await readPositions(userId, accountId)).positions[0].id;
+
+	it('is stored with the day the price was traded', async () => {
+		await change(add({ found: cw8 }));
+		expect({ ...(await held()) }).toMatchObject({
+			priceSource: 'yahoo',
+			priceCode: 'CW8.PA',
+			priceIssue: null,
+			pricedOn: '2026-01-05',
+			price: '50'
+		});
+	});
+
+	it('is never dated later than today', async () => {
+		await change(add({ found: { ...cw8, day: '2999-01-01' } }));
+		expect((await held()).pricedOn).toBe(new Date().toISOString().slice(0, 10));
+	});
+
+	it('is given alone to a position typed before, and taken back alone', async () => {
+		await change(add());
+		const position = await id();
+		await change(add({ id: position, found: cw8 }));
+		expect(await held()).toMatchObject({ priceCode: 'CW8.PA', price: '50' });
+		await change(add({ id: position, found: 'none' }));
+		expect(await held()).toMatchObject({ priceSource: null, priceCode: null, price: '50' });
+	});
+
+	it('stays when a form says nothing of it, and its warning goes with a price taken again', async () => {
+		await change(add({ found: cw8 }));
+		await prisma.investmentPosition.updateMany({
+			where: { accountId },
+			data: { priceIssue: 'jump' }
+		});
+		const position = await id();
+		await change(add({ id: position, name: 'World' }));
+		expect(await held()).toMatchObject({ priceCode: 'CW8.PA', priceIssue: 'jump' });
+		await change(add({ id: position, name: 'World', price: '90', found: cw8 }));
+		expect(await held()).toMatchObject({ priceCode: 'CW8.PA', priceIssue: null, price: '90' });
+	});
+
+	it('sent twice, makes one position', async () => {
+		const seen = await seenNow();
+		await change(add({ found: cw8 }), '500', seen);
+		await change(add({ found: cw8 }), '500', seen);
+		expect((await stored()).positions).toBe(1);
+	});
+
+	it.each([
+		{ ...cw8, code: 'my savings' },
+		{ ...cw8, code: 'FR7630006000011234567890189' },
+		{ ...cw8, day: 'yesterday' },
+		{ ...cw8, source: 'other' as 'yahoo' }
+	])('refuses %o', async (found) => {
+		expect(await refusal(change(add({ found })))).toBe(400);
+		expect((await stored()).positions).toBe(0);
+	});
+});

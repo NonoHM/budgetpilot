@@ -235,6 +235,7 @@ const { assertSecretFilesSafe } = await import('./secretFiles');
 const { assertSecretSourcesConfigured } = await import('./secretSources');
 const { assertLlmModelDigestConfigured } = await import('$lib/server/insights/modelHostConfig');
 const { assertExchangeRatesConfigured } = await import('$lib/server/money/referenceRates');
+const { assertSecurityPricesConfigured } = await import('$lib/server/prices/sources');
 const { assertAdminSettingsConfigured, assertUpdateCopyConfigured } = await import('./readSetting');
 const { assertAlertChannelsConfigured } = await import('$lib/server/alerts/channels');
 const { assertAlertMailConfigured } = await import('$lib/server/alerts/mail');
@@ -258,6 +259,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertSecretSourcesConfigured, 'file paths, read before the server starts'],
 	[assertLlmModelDigestConfigured, 'a model digest, compared exactly'],
 	[assertExchangeRatesConfigured, 'a closed set of words, ecb or off'],
+	[assertSecurityPricesConfigured, 'a closed set of words, off, yahoo or eodhd'],
 	[assertAdminSettingsConfigured, 'a switch, on or off'],
 	[assertUpdateCopyConfigured, 'a switch, on or off'],
 	[assertAlertChannelsConfigured, 'three switches, on or off'],

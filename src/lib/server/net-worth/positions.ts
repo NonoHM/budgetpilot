@@ -13,12 +13,23 @@ import {
 	positionsBalanceCents,
 	QUANTITY,
 	readTypedDecimal,
+	shownPrice,
 	UNIT_PRICE,
 	isExchange,
 	type Exchange,
 	type FoundExchange,
 	type Gain
 } from '$lib/domain/positions';
+import {
+	asPriceCode,
+	isPriceCode,
+	isPriceSource,
+	isUnlikelyMove,
+	type PriceIssue,
+	type PriceSource,
+	type Quote
+} from '$lib/domain/priceSources';
+import { isStorableIsoDate } from '$lib/domain/transaction';
 import * as m from '$lib/paraglide/messages';
 import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
@@ -46,6 +57,8 @@ export type PositionChange =
 			reprice?: boolean;
 			/** Empty: not known. Null when the form has no such field: as it was. */
 			paid: string | null;
+			/** The code the price was read by, and its day. Empty: typed. Null or absent: as it was. */
+			found?: { source: PriceSource; code: string; day: string } | 'none' | null;
 	  }
 	/** None for the cash alone. Each price is in the currency its position shows it in. */
 	| { kind: 'prices'; prices: { id: string; price: string }[] }
@@ -70,6 +83,10 @@ interface Position {
 	quotedPrice: string | null;
 	quotedCurrency: string | null;
 	paidCents: number | null;
+	/** Where the price is read from without being typed (#1955). Both or neither. */
+	priceSource: string | null;
+	priceCode: string | null;
+	priceIssue: string | null;
 }
 
 export interface AccountPositions {
@@ -93,7 +110,10 @@ const POSITION = {
 	pricedOn: true,
 	quotedPrice: true,
 	quotedCurrency: true,
-	paidCents: true
+	paidCents: true,
+	priceSource: true,
+	priceCode: true,
+	priceIssue: true
 } as const;
 
 export async function readPositions(userId: string, accountId: string): Promise<AccountPositions> {
@@ -108,6 +128,9 @@ export async function readPositions(userId: string, accountId: string): Promise<
 		quotedPrice: position.quotedPrice,
 		quotedCurrency: position.quotedCurrency,
 		paidCents: position.paidCents,
+		priceSource: position.priceSource,
+		priceCode: position.priceCode,
+		priceIssue: position.priceIssue,
 		// Never null for a stored one: both writers refuse a value past the bound.
 		valueCents: positionValueCents(position, account) ?? 0
 	}));
@@ -269,6 +292,8 @@ interface Changing {
 	exchanges: ReadonlyMap<string, FoundExchange>;
 }
 
+const NO_SOURCE = { priceSource: null, priceCode: null, priceIssue: null } as const;
+
 const currenciesOf = (positions: readonly Position[]) =>
 	positions.flatMap(({ quotedCurrency }) => quotedCurrency ?? []);
 
@@ -343,6 +368,14 @@ function changed(
 				throw error(400, m.positions_error_paid());
 			}
 
+			const { found } = change;
+			if (
+				found &&
+				found !== 'none' &&
+				!(isPriceSource(found.source) && isPriceCode(found.code) && isStorableIsoDate(found.day))
+			) {
+				throw error(400, m.price_error_code());
+			}
 			const nameKey = computeNameKey(name);
 			const namesake = account.positions.find(
 				(held) => held.id !== before?.id && computeNameKey(held.name) === nameKey
@@ -357,7 +390,16 @@ function changed(
 					before ?? namesake,
 					// Sent again, the one it made is there: at that day's rate already.
 					change.reprice && before !== undefined
-				)
+				),
+				...(found === 'none' && NO_SOURCE),
+				...(found &&
+					found !== 'none' && {
+						priceSource: found.source,
+						priceCode: asPriceCode(found.code),
+						priceIssue: null,
+						// The day it was traded, which today is not on a Sunday.
+						pricedOn: found.day < today ? found.day : today
+					})
 			};
 			if (namesake) {
 				// From a window that already shows it, it is a second one, whose value left the cash.
@@ -368,15 +410,119 @@ function changed(
 					namesake.quantity === quantity &&
 					namesake.price === saved.price &&
 					namesake.quotedCurrency === saved.quotedCurrency &&
-					namesake.paidCents === paidCents;
+					namesake.paidCents === paidCents &&
+					(!('priceCode' in saved) || namesake.priceCode === saved.priceCode);
 				if (!same) throw error(400, m.positions_error_duplicate_name());
 				return account.positions;
 			}
 			return before
 				? account.positions.map((held) => (held.id === before.id ? { ...held, ...saved } : held))
-				: [...account.positions, { id: null, ...saved }];
+				: [...account.positions, { id: null, ...NO_SOURCE, ...saved }];
 		}
 	}
+}
+
+/** What a source said of a code: its last price, or why there is none. */
+export type PriceAnswer = { quote: Quote } | { issue: PriceIssue };
+export const priceKey = (source: string, code: string) => `${source}:${code}`;
+
+/**
+ * The prices read for one account (#1955), written at once: one point of its curve a day, however
+ * many positions it holds. The balance moves by what the values moved, so whatever else it counts
+ * stays. Written again with the same answers, it changes nothing.
+ *
+ * Read again under the member's lock: a position that has another code by then, or an account closed
+ * or no longer an investment, is left as it is. Answers whether anything was written.
+ */
+export async function applyPrices(
+	userId: string,
+	accountId: string,
+	answers: ReadonlyMap<string, PriceAnswer>,
+	now = new Date()
+): Promise<boolean> {
+	const live = { id: accountId, userId, deletedAt: null, type: 'investment' } as const;
+	const unit = await prisma.netWorthAccount.findFirst({
+		where: live,
+		select: { currency: true, exponent: true }
+	});
+	if (!unit) return false;
+	// Before the lock, as `changePositions` does: these reads would wait on it.
+	const exchanges = await readExchanges(
+		userId,
+		[...answers.values()].flatMap((answer) => ('quote' in answer ? answer.quote.currency : [])),
+		unit
+	);
+	return prisma.$transaction(async (tx) => {
+		await lockMember(tx, userId);
+		const account = await tx.netWorthAccount.findFirst({
+			where: live,
+			select: {
+				id: true,
+				balanceCents: true,
+				currency: true,
+				exponent: true,
+				positions: { where: { userId }, select: POSITION }
+			}
+		});
+		if (!account || account.currency !== unit.currency) return false;
+		const today = now.toISOString().slice(0, 10);
+		const { positions } = account;
+		const next = positions.map((held) => {
+			const answer =
+				held.priceSource && held.priceCode
+					? answers.get(priceKey(held.priceSource, held.priceCode))
+					: undefined;
+			return answer ? repriced(held, answer, account, exchanges, today) : held;
+		});
+		const worth = (held: readonly Position[]) => positionsBalanceCents(held, 0, account);
+		const [before, after] = [worth(positions), worth(next)];
+		if (before === null || after === null) return false;
+		const balanceCents = positionsBalanceCents([], account.balanceCents + after - before, account);
+		if (balanceCents === null) return false;
+		const changes = next.some((position, i) => position !== positions[i]);
+		if (changes) await writePositions(tx, userId, account.id, positions, next);
+		if (after !== before) {
+			await recordBalanceWithin(tx, userId, account, {
+				type: 'investment',
+				balanceCents,
+				fromPositions: true
+			});
+		}
+		return changes;
+	});
+}
+
+/** The position with the price read, or with why it was not taken: its last one and its day stay. */
+function repriced(
+	held: Position,
+	answer: PriceAnswer,
+	account: Denomination,
+	exchanges: ReadonlyMap<string, FoundExchange>,
+	today: string
+): Position {
+	const kept = (issue: PriceIssue | null) =>
+		held.priceIssue === issue ? held : { ...held, priceIssue: issue };
+	if ('issue' in answer) return kept(answer.issue);
+	const { price: said, currency, day } = answer.quote;
+	const last = shownPrice(held, account);
+	if (currency !== last.denomination.currency) return kept('currency');
+	const pricedOn = day < today ? day : today;
+	if (pricedOn < held.pricedOn || (pricedOn === held.pricedOn && said === last.price)) {
+		return kept(null);
+	}
+	if (isUnlikelyMove(last.price, said)) return kept('jump');
+	const found = exchanges.get(currency);
+	const price = accountPrice({ price: said, currency }, account, isExchange(found) ? found : null);
+	if (price === null) return kept('rate');
+	const next = {
+		...held,
+		price,
+		pricedOn,
+		quotedPrice: held.quotedCurrency ? said : null,
+		priceIssue: null
+	};
+	// Past what a position holds: a price nobody can check is not one to write.
+	return positionValueCents(next, account) === null ? kept('jump') : next;
 }
 
 async function writePositions(
@@ -421,7 +567,10 @@ function stateOf({
 		position.pricedOn,
 		position.quotedPrice,
 		position.quotedCurrency,
-		position.paidCents
+		position.paidCents,
+		position.priceSource,
+		position.priceCode,
+		position.priceIssue
 	]);
 	return createHash('sha256')
 		.update(JSON.stringify([balanceCents, cashCents, rows]))

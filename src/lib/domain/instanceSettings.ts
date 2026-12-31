@@ -24,6 +24,7 @@ export const INSTANCE_SETTINGS = {
 	BP_ACCESS_CONFIRMATION_MINUTES: ['5', '15', '30', '60'],
 	BP_SECURITY_EVENTS_RETENTION_DAYS: ['180', '365'],
 	BP_EXCHANGE_RATES: ['ecb', 'off'],
+	BP_SECURITY_PRICES: ['off', 'yahoo', 'eodhd'],
 	BP_ALERT_BROWSER: ['on', 'off'],
 	BP_ALERT_MAIL: ['on', 'off'],
 	BP_ALERT_NTFY: ['on', 'off'],

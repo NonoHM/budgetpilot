@@ -106,6 +106,7 @@ export type WorkAttemptKind =
 	| 'BANK_SYNC'
 	| 'ALERT_PUSH'
 	| 'MAIL_TEST'
+	| 'PRICE_LOOKUP'
 	| 'API'
 	| 'RECEIPT'
 	| 'EXPORT';
@@ -114,7 +115,8 @@ export type WorkAttemptKind =
 export type RedirectRefusal = 'target_not_allowed' | 'unresolvable_location' | 'too_many_redirects';
 
 /** Which outbound path the guard was protecting. */
-export type RedirectUpstream = 'bank_provider' | 'model_host' | 'reference_rates' | 'alert_push';
+export type RedirectUpstream =
+	'bank_provider' | 'model_host' | 'reference_rates' | 'price_source' | 'alert_push';
 
 /** How sending one message to a member's push service ended (#1458). */
 export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
@@ -133,6 +135,9 @@ export type MailOutcome =
 	| 'sender'
 	| 'recipient'
 	| 'refused';
+
+/** How asking the price source for what was due ended (#1955). */
+export type PricesFetchOutcome = 'done' | 'network' | 'status' | 'limit' | 'refused' | 'unreadable';
 
 /** How one ECB reference-rate request ended (#1452). */
 export type RatesFetchOutcome =
@@ -789,6 +794,15 @@ export type LogEvent =
 			};
 	  }
 	| {
+			event: typeof E.pricesFetch;
+			attributes: NoClientFields & {
+				[A.pricesSource]: 'yahoo' | 'eodhd';
+				[A.pricesOutcome]: PricesFetchOutcome;
+				[A.pricesTaken]: number;
+				[A.pricesRefused]: number;
+			};
+	  }
+	| {
 			event: typeof E.receiptStorageFailed;
 			attributes: ErrorFields & { [A.receiptOperation]: ReceiptOperation };
 	  }
@@ -1094,7 +1108,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.rateLimitExceeded]: {
 		severity: 'WARN',
-		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone, a code or a test by mail, or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
+		body: 'An attempt was refused because it came too often. The kind says which: a sign-in step, a password change, an import, a bank connection, a bank sync, a receipt, an export, a test of alerts sent to a phone, a code or a test by mail, a search for a price, or the API. The counter says whether the client, or the account, challenge, session or connection it aimed at, was full.',
 		flood: true,
 		security: true,
 		floodBy: [A.rateLimitKind, A.rateLimitCounter, A.userPseudonym],
@@ -1352,6 +1366,19 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.ratesStored]: 'Operational',
 			[A.ratesRefused]: 'Operational',
 			[A.ratesSkipped]: 'Operational'
+		}
+	},
+	// At most one an hour by construction (`startPriceReading`), so no flood control.
+	[E.pricesFetch]: {
+		severity: 'INFO',
+		body: 'The app asked the price source for the investment positions that were due. The outcome says how the run ended; refused counts the codes whose answer had no usable price.',
+		flood: false,
+		security: false,
+		attributes: {
+			[A.pricesSource]: 'Operational',
+			[A.pricesOutcome]: 'Operational',
+			[A.pricesTaken]: 'Operational',
+			[A.pricesRefused]: 'Operational'
 		}
 	},
 	// Summarised: a full or unmounted disk fails every upload the same way.
