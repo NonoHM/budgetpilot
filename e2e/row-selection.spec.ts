@@ -87,4 +87,20 @@ for (const [name, width, height] of [
 		await expect(undo).toBeInViewport();
 		await undo.click();
 		await expect(undo).toHaveCount(0);
+
+		// A refusal keeps the ticks and the focus, and is brought into view.
+		await page.route('**/transactions?/fileSelected', (route) =>
+			route.fulfill({
+				json: { type: 'failure', status: 400, data: '[{"filingError":1},"Refused here"]' }
+			})
+		);
+		await button(m.select_start()).click();
+		await button(m.select_all({ count: 3 })).click();
+		await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+		await button(m.select_file()).click();
+		await search.fill('loisi');
+		await search.press('Enter');
+		await expect(page.getByText('Refused here').filter({ visible: true })).toBeInViewport();
+		await expect(bar).toBeFocused();
+		await expect(bar).toContainText(m.select_count_many({ count: 3 }));
 	});

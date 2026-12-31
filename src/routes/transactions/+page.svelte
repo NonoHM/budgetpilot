@@ -2336,7 +2336,9 @@
 {#snippet bulkTagBanner()}
 	{#if form?.filingError}
 		{#key form}
-			<AlertBanner variant="error">{form.filingError}</AlertBanner>
+			<div data-filing-error>
+				<AlertBanner variant="error">{form.filingError}</AlertBanner>
+			</div>
 		{/key}
 	{/if}
 	<!-- Placement is load-bearing, not cosmetic. The design declines to move focus after a bulk
@@ -3558,7 +3560,12 @@
 				return async ({ result, update }) => {
 					await update({ reset: false });
 					filingBusy = false;
-					if (result.type !== 'success' || !result.data?.filing) return;
+					if (result.type !== 'success' || !result.data?.filing) {
+						await focusShown('[data-selection]');
+						const refusal = [...document.querySelectorAll<HTMLElement>('[data-filing-error]')];
+						refusal.find((el) => el.offsetParent !== null)?.scrollIntoView({ block: 'center' });
+						return;
+					}
 					filed = { filing: result.data.filing as Filing };
 					selection.stop();
 					await focusShown('[data-filing-undo]', '[data-selection-start]');
