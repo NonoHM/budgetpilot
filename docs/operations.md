@@ -795,7 +795,7 @@ may fail:
 ```bash
 docker compose stop ollama
 docker volume ls    # the volume whose name ends in _ollama_data
-docker run --rm -v <that volume>:/v --entrypoint chown ollama/ollama:0.32.5 -R 65532:65532 /v
+docker run --rm -v <that volume>:/v --entrypoint chown ollama/ollama:0.40.26 -R 65532:65532 /v
 docker compose up -d
 ```
 

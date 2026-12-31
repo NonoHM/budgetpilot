@@ -60,12 +60,14 @@ to know the field ignores it without an error.
 
 ## The default model
 
-| Model            | Licence | Digest (first 12) | Ollama | Qualified on |
-| ---------------- | ------- | ----------------- | ------ | ------------ |
-| `phi4-mini:3.8b` | MIT     | `78fad5d182a7`    | 0.32.5 | 2026-10-10   |
+| Model            | Licence | Digest (first 12) | Ollama  | Checked on |
+| ---------------- | ------- | ----------------- | ------- | ---------- |
+| `phi4-mini:3.8b` | MIT     | `78fad5d182a7`    | 0.40.26 | 2026-12-31 |
 
-It was qualified for the dashboard advice that 1.3 removed
-([#971](https://github.com/NonoHM/budgetpilot/issues/971)). The pin stays
+It was qualified on 2026-10-10, on Ollama 0.32.5, for the dashboard advice that
+1.3 removed ([#971](https://github.com/NonoHM/budgetpilot/issues/971)). On
+0.40.26 the check is smaller: the app's own connection asks the model for one
+answer under a JSON schema, and gets it from the build of that digest. The pin stays
 because `npm run setup:llm` pulls it and the Compose overlay names it as the
 default, and because the next caller starts from a known build rather than from
 a tag. The full digest
@@ -91,11 +93,8 @@ ways:
 - With the AI overlay, from the directory holding `.env`:
 
   ```bash
-  docker compose exec ollama sha256sum /var/lib/ollama/.ollama/models/manifests/registry.ollama.ai/library/phi4-mini/3.8b
+  docker compose exec budgetpilot /nodejs/bin/node -e 'fetch("http://ollama:11434/api/tags").then((r) => r.json()).then((l) => l.models.forEach((m) => console.log(m.digest, m.name)))'
   ```
-
-  Replace `phi4-mini/3.8b` with your model's name and tag, separated by `/`.
-  The first word printed is the digest.
 
 - With Ollama on the same machine as the app:
 
@@ -103,8 +102,10 @@ ways:
   curl -s http://127.0.0.1:11434/api/tags | jq -r '.models[] | "\(.digest) \(.name)"'
   ```
 
-Both print the same value: on Ollama 0.32.5 the digest `/api/tags` lists is the
-SHA-256 of the model's manifest file. Write it in `.env` as
+Each prints one line per model, the digest first. Do not take the SHA-256 of the
+model's manifest file on the volume instead: Ollama 0.40.26 writes that file
+differently from the one it downloaded, so the two no longer match, and the app
+would refuse every generation. Write the digest in `.env` as
 `BP_LLM_MODEL_DIGEST=<digest>`, then run `docker compose up -d`, because
 `docker compose restart` does not read an edited `.env`.
 

@@ -72,12 +72,12 @@ services:
       LLM_HTTP_PERMITTED_HOSTS: ${LLM_HTTP_PERMITTED_HOSTS:-},ollama
 
   ollama:
-    image: ollama/ollama:0.32.5
+    image: ollama/ollama:0.40.26
     container_name: budgetpilot_ollama
     # The sandbox (#821, AISVS 1.0 C4.1.1). The image declares no USER, so it ran as root with
     # the default capability set and a writable root filesystem. Ollama needs none of that: it
-    # writes only its volume and /tmp. Measured on 0.32.5 on the CPU, on a volume the previous
-    # overlay wrote: the model it held is listed and answers, a new model pulls, CapEff is zero,
+    # writes only its volume and /tmp. Measured on 0.40.26 on the CPU, on a volume 0.32.5
+    # wrote: the model it held is listed and answers, a new model pulls, CapEff is zero,
     # NoNewPrivs is 1. The GPU overlay was not measured (#821's pull request says why).
     user: '65532:65532'
     depends_on:
@@ -111,7 +111,7 @@ services:
       # The image's user has no home; this one puts HOME/.ollama on the volume below, which is
       # where the server keeps its key pair and, by default, its models.
       HOME: /var/lib/ollama
-      # Without this, 0.32.5 calls ollama.com at start-up and again on a timer of a few
+      # Without this, 0.40.26 calls ollama.com at start-up and again on a timer of a few
       # minutes (the model catalogue and a recommendations list), which no setting of ours
       # asked for: AGENTS.md promises no mandatory external calls. Measured on a network
       # with no egress: 2 failed fetches to ollama.com in the first seconds by default,
@@ -127,7 +127,7 @@ services:
       # asked for it, through `ollama_egress` below; see docs/reference/ai-model.md.
       OLLAMA_NO_CLOUD: '1'
       # Pinned rather than left to the image: a debug log carries prompts, and a prompt carries a
-      # member's figures. The other three restate 0.32.5's defaults except the queue (512), so an
+      # member's figures. The other three restate 0.40.26's defaults except the queue (512), so an
       # upstream change of default does not change this service: one generation at a time, and
       # a short queue refused rather than held.
       OLLAMA_DEBUG: 'false'
@@ -164,7 +164,7 @@ services:
   # it, find stops there). No network. `-h` changes a symbolic link, never what it points to.
   ollama-volume-owner:
     # The same image as ollama, so nothing else is pulled; the compose check asserts they match.
-    image: ollama/ollama:0.32.5
+    image: ollama/ollama:0.40.26
     entrypoint:
       - sh
       - -c
