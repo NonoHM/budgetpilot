@@ -4,6 +4,7 @@ import {
 	DEFAULT_CURRENCY,
 	DEFAULT_EXPONENT,
 	formatMoney,
+	MAX_FORMATTERS,
 	formatMoneyToParts,
 	formatMoneyWithoutSymbol,
 	money,
@@ -414,6 +415,22 @@ describe('one formatter per shape of amount (#1907)', () => {
 			expect(build).toHaveBeenCalledTimes(first.length);
 			expect(shapes()).toEqual(first);
 			expect(build).toHaveBeenCalledTimes(first.length);
+		} finally {
+			build.mockRestore();
+		}
+	});
+
+	it('keeps a bounded number of them, whatever currencies a restored file names', () => {
+		const locale = 'pt-PT';
+		formatMoney(money(1, 'EUR', 2), { locale });
+		for (let index = 0; index < MAX_FORMATTERS; index += 1) {
+			const letters = [index / 26, index % 26].map((at) => String.fromCharCode(65 + at));
+			formatMoney(money(1, `X${letters.join('')}`, 2), { locale });
+		}
+		const build = vi.spyOn(Intl, 'NumberFormat');
+		try {
+			formatMoney(money(1, 'EUR', 2), { locale });
+			expect(build).toHaveBeenCalledOnce();
 		} finally {
 			build.mockRestore();
 		}

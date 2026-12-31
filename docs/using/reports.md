@@ -34,7 +34,7 @@ each of the three also says how much it changed from the month before. While a
 month is not over, it is compared with the same days of the month before: on
 August 3, with July 1 to 3. The days it is compared with are named under the
 balance. Transactions dated later in the month count in the figures, not in
-the change.
+the change. Nothing is compared when those days hold no transaction.
 
 Three more figures have no comparison:
 

@@ -25,7 +25,6 @@ const data = {
 	todayIso: '2026-06-17',
 	view: 'period',
 	user: { email: 'user@example.com', role: 'USER' },
-	month: PERIOD.budgetMonth,
 	period: PERIOD,
 	categoryColors: {},
 	periodQuery: 'period=this-month',
@@ -53,7 +52,6 @@ const data = {
 		},
 		takeaways: []
 	},
-	categories: [],
 	incomeExpenseByMonth: [],
 	cashFlow: { income: [], expenses: [], totalCents: 0, leftOverCents: 0, beyondIncomeCents: 0 },
 	cashFlowForecast: {

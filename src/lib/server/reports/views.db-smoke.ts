@@ -221,12 +221,26 @@ describe('the months the database adds up', () => {
 		await add('2026-03-10', 1_000, USD);
 		await add('2026-03-11', -9_000, { ...USD, natureManual: 'transfer' });
 		await add('2026-03-12', -5_000, JPY);
+		await add('2026-09-01', -5_000, JPY);
 
 		const { figures, coverage } = await added(userId);
 		expect(figures).toEqual({ '2026-03': [500, 1_606] });
 		expect(coverage).toEqual({
 			converted: { count: 4, currencies: ['USD'] },
 			leftOut: { count: 1, currencies: ['JPY'] }
+		});
+	});
+
+	it('count a transfer in another currency when it is the only foreign row', async () => {
+		const { userId, add } = await member();
+		await add('2026-03-12', -5_000, { ...JPY, natureManual: 'transfer' });
+
+		expect(await added(userId)).toEqual({
+			figures: {},
+			coverage: {
+				converted: { count: 0, currencies: [] },
+				leftOut: { count: 1, currencies: ['JPY'] }
+			}
 		});
 	});
 });
@@ -265,5 +279,28 @@ describe('a month in progress (#435)', () => {
 	it('is not compared with days that hold nothing', async () => {
 		setToday('2026-08-01');
 		expect((await open(userId)).report.previousMonth).toBeUndefined();
+	});
+
+	it.each([
+		['a rate for both', 'USD', 'USD', { compared: true, converted: 2, leftOut: 0 }],
+		['none for the days before', 'JPY', 'EUR', { compared: false, converted: 0, leftOut: 0 }],
+		['none for the days so far', 'EUR', 'JPY', { compared: false, converted: 0, leftOut: 1 }]
+	])('is compared only when no row was left out: %s', async (_name, before, now, expected) => {
+		const mine = await member();
+		await prisma.memberRate.create({
+			data: { userId: mine.userId, currency: 'USD', date: at('2026-07-01'), rate: '2.00' }
+		});
+		const kinds = { EUR, USD, JPY } as Record<string, typeof EUR>;
+		await mine.add('2026-07-01', -300);
+		await mine.add('2026-08-01', -500);
+		await mine.add('2026-07-02', -100, kinds[before]);
+		await mine.add('2026-08-02', -200, kinds[now]);
+
+		const { report, converted, leftOut } = await open(mine.userId);
+		expect({
+			compared: report.previousMonth !== undefined,
+			converted: converted.count,
+			leftOut: leftOut.count
+		}).toEqual(expected);
 	});
 });

@@ -353,8 +353,9 @@ export interface FormatMoneyOptions {
 }
 
 /** Building a formatter costs far more than using it, and a page writes thousands of amounts in a
- *  few shapes: one each, kept (#1907). A member's currencies and locales are a short list. */
+ *  few shapes: one each, kept (#1907). Capped, since a restored file may name any currency. */
 const humanFormatters = new Map<string, Intl.NumberFormat>();
+export const MAX_FORMATTERS = 200;
 
 function humanFormatter(amount: Money, options: FormatMoneyOptions): Intl.NumberFormat {
 	const { locale, signDisplay = 'auto', maximumFractionDigits, compact = false } = options;
@@ -373,6 +374,7 @@ function humanFormatter(amount: Money, options: FormatMoneyOptions): Intl.Number
 			? { minimumFractionDigits: exponent, maximumFractionDigits: exponent }
 			: { maximumFractionDigits })
 	});
+	if (humanFormatters.size >= MAX_FORMATTERS) humanFormatters.clear();
 	humanFormatters.set(shape, formatter);
 	return formatter;
 }
