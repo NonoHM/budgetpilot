@@ -29,12 +29,12 @@ transaction in the list.
 
 ![A transaction with a receipt attached: the file under Receipts, and a paperclip on its row in the list](../screenshots/receipts/attached-desktop.png)
 
-| Limit             | Value                                             |
-| ----------------- | ------------------------------------------------- |
-| Formats           | JPEG, PNG, WebP, HEIC and PDF                     |
-| Size of a file    | 10 MB, unless whoever runs the server set another |
-| Per transaction   | 10 receipts                                       |
-| All your receipts | 1 GB, unless whoever runs the server set another  |
+| Limit             | Value                                                             |
+| ----------------- | ----------------------------------------------------------------- |
+| Formats           | JPEG, PNG, WebP, HEIC and PDF                                     |
+| Size of a file    | 10 MB, unless whoever runs the server set another                 |
+| Per transaction   | 10 receipts                                                       |
+| All your receipts | 1 GB, unless whoever runs the server set another, and 5,000 files |
 
 The app reads the content of the file to know its format, so renaming a file
 does not make it accepted.
@@ -62,7 +62,7 @@ When the transaction is there, link the receipt to it:
    the transactions of exactly that amount, whatever their date.
 3. Select the transaction.
 
-![The window that links a receipt: its photo, the amount read on it, and the transactions of that amount](../screenshots/receipts/match-desktop.png)
+![The window that links a receipt: its photo, the amount you typed, and the transactions of that amount](../screenshots/receipts/match-desktop.png)
 
 The receipt is linked at once. **Undo** puts it back. The app reads nothing on
 the photo and never links a receipt by itself: when two transactions have the

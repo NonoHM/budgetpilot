@@ -7,9 +7,10 @@ it, go to [getting started](../getting-started.md) first.
 
 1. Open the link the administrator sent you. It works once, and expires after 3
    days unless the administrator chose another duration.
-2. Enter your email, unless it is already filled in, and choose a password.
-3. To be shown by your name instead of your email, select **Name and birth
-   date (optional)**. You can also [add it later](./account.md#add-your-name).
+2. To be shown by your name instead of your email, fill in **First name** and **Last name**. They
+   are optional, and so is **Date of birth** at the end of the form. You can also
+   [add them later](./account.md#add-your-name).
+3. Enter your email, unless it is already filled in, and choose a password.
 4. Select **Create account**. You are signed in, and your account is empty until
    you [import a statement](./imports.md#import-a-file).
 
@@ -92,7 +93,7 @@ a new one at once.
 - **[Ask an AI assistant about your accounts](./ai-assistant.md)**: what leaves your
   computer, connecting Claude or another assistant, and what it can and cannot do.
 - **[The admin panel](./admin.md)**: for administrators only, covering the
-  user table, password resets, and single-use invitation links.
+  user table, password resets, invitation links, and the settings of the instance.
 - **[What the security log records about you](./security-logging.md)**: what
   goes in, what never does, and how long it is kept.
 

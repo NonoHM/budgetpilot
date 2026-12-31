@@ -50,7 +50,8 @@ leaving an account of yours and one arriving in another, that you joined with
 dated in, so when both fall in the period, income and expenses drop by the
 same amount and the balance stays the same. The number of transactions still
 counts both. A transfer you have not linked counts on both sides at full size,
-whatever its category. When the period holds a linked transfer, a line under
+whatever its category, unless you set the nature of its transactions to
+**Transfer**. When the period holds a linked transfer, a line under
 the figures says so.
 
 Budgets, the totals on the **Transactions** page, the projected balance, the
@@ -111,8 +112,8 @@ page holds the mapping.
 
 ## Top categories
 
-One row per category with spending in the period: the category, how many
-transactions, and its share. Same figures as the donut.
+The **five** categories with the most spending in the period: the category, how
+many transactions, and its share. Same figures as the donut.
 
 ## Largest expenses
 
@@ -148,7 +149,7 @@ expected to agree.
 
 ### Detected flows
 
-What the projection is built from, with the rule stated above the table:
+What the projection is built from. The **i** beside the title states the rule:
 
 - **at least three occurrences**, and
 - **high or medium confidence**, where confidence measures how regular the

@@ -4,7 +4,7 @@ For every member. **Upcoming** in the navigation lists what is due, month by
 month. Most rows build themselves from repeating payments the app finds in your
 own transactions; you can also add a recurring payment yourself.
 
-![The upcoming bills page: a card with what is still to pay this month, the next payment, what is to receive and a line of the month with a bar per payment day, then the payments grouped by how soon they fall, each group with its subtotal](../screenshots/upcoming-bills/overview-desktop.png)
+![The upcoming bills page: a card with what is still to pay this month, the next payment and a line of the month with a bar per payment day, then the payments grouped by how soon they fall, each group with its subtotal](../screenshots/upcoming-bills/overview-desktop.png)
 
 ## Read a row
 
@@ -54,7 +54,7 @@ because the bills happen to fall inside both.
 
 The arrows either side of the month name move back and forth, and the
 address bar carries the month, so a particular month can be bookmarked. A
-badge marks the current one.
+badge marks the current one, and **Back to this month** returns to it.
 
 ## Add a recurring payment
 
@@ -115,8 +115,9 @@ Add it by hand with **Add recurring payment** and the **Yearly** cadence.
 
 ## Correct what the app got wrong
 
-Each detected row, and each declared row with a linked payment, has a **Mark
-paid** shortcut, and its **⋯** menu holds every action.
+On a computer, each detected row, and each declared row with a linked payment, has
+a **Mark paid** shortcut, and its **⋯** menu holds every action. On a phone, tap the
+row to open the same actions.
 
 ![The row menu: Mark as paid, Ignore this occurrence, View linked transactions, Stop detecting this flow](../screenshots/upcoming-bills/row-actions-desktop.png)
 
@@ -126,6 +127,8 @@ paid** shortcut, and its **⋯** menu holds every action.
 | **Ignore this occurrence**   | This one month is not happening. The flow stays      |
 | **View linked transactions** | You want to see what the app based this on           |
 | **Stop detecting this flow** | It is not a bill at all, or it has ended for good    |
+
+![The same actions on a phone, in a sheet that opens from the bottom after a tap on the row](../screenshots/upcoming-bills/row-actions-mobile.png)
 
 On a row you declared, the last action reads **Delete this recurring payment**.
 
@@ -139,6 +142,11 @@ for good.
 **View linked transactions** is the one to reach for first when a row looks
 wrong. It shows the payments the app grouped together, which is usually
 enough to see why it guessed what it guessed.
+
+To cancel an action right away, select **Undo** in the message that appears. Deleting a recurring payment has no **Undo**.
+
+A payment you declared can't be edited on this page. To change its amount or its date, delete it,
+then add it again.
 
 ## Nothing here?
 

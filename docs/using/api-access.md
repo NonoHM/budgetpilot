@@ -22,7 +22,7 @@ it off.
 2. Select **Create a token**. Name it after what will use it.
 3. Under **Permissions**, keep only what the script needs. Open a group, then
    choose **Nothing**, **Read**, **Change**, **Read and change** or **Read, change and
-   delete** on each line. Some lines offer fewer choices. The net worth sensor below only needs **Net worth** set to **Read**.
+   delete** on each line. Some lines offer fewer choices. **Delete without waiting** appears once a line allows deletion. The net worth sensor below only needs **Net worth** set to **Read**.
 4. Check the four groups. **Accounts**, **Transactions**, **Budgets** and **Net
    worth** start on **Read**, and everything else on **Nothing**. Closed, a group
    says what is chosen in it.

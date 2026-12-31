@@ -84,8 +84,8 @@ parts of a **split transaction** cannot be deleted, because that money would
 have nowhere to go. See
 [splitting a transaction](./split-transactions.md).
 
-**Uncategorized** itself carries a **System** badge and cannot be renamed or
-deleted.
+**Uncategorized** itself cannot be renamed or deleted. On a phone, it carries a
+**System** badge.
 
 ## Start over
 

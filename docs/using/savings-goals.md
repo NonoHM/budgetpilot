@@ -44,7 +44,7 @@ rather than drawing an empty chart.
 ## Add a deadline
 
 Optional, behind **+ Add a deadline**. A deadline changes what the goal
-tells you. With a deadline the detail shows the **pace** needed to arrive on time:
+tells you. Until the deadline, the detail shows the **pace** needed to arrive on time:
 
 > Pace to hit the deadline
 > **€32.99 / month**
@@ -56,14 +56,29 @@ with a date is a monthly amount.
 ## Watch progress
 
 Each card shows the amount saved against the target, what remains, and a
-status. Open one for the percentage, the pace if it has a deadline, and the
+status. The page shows three goals, and **See all** opens the others. Open one for the percentage, the pace if it has a deadline, and the
 history if it is linked.
+
+| Status          | Meaning                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **In progress** | You are saving fast enough, the goal has no deadline, or it is less than a month old                                                                                                        |
+| **Behind**      | You save less a month, on average since you created the goal, than the deadline needs. Also when the deadline has passed. The card then says **Insufficient pace** in place of what remains |
+| **Reached**     | The amount saved is at least the target                                                                                                                                                     |
 
 A goal's amounts are in the base currency you had when you created it. See
 [currencies](./currencies.md).
 
 Up to **two** goals also appear on the dashboard, so a goal stays in view
 without going looking for it. See [the dashboard](./dashboard.md).
+
+## Update a manual goal
+
+After you put money aside:
+
+1. On the **Net worth** page, select the goal.
+2. Select **Edit**.
+3. In **Already saved**, enter the new total, not only what you added.
+4. Select **Save**.
 
 ## Change or remove one
 

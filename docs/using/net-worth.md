@@ -36,12 +36,13 @@ Three fields are worth explaining:
   it in to record a balance from the past, which is how you give the curve
   some history on the first day.
 - **Connected to my transactions** links the account to transactions you
-  enter by hand.
+  enter by hand. It is offered for a checking, savings or investment account and
+  for a debt.
 
 ## Update a balance
 
 1. On the account's card, open the menu and select **Edit**.
-2. Enter the new **Balance**.
+2. Enter the new **Balance**. On a debt, the field is **Left to repay**.
 3. Optional: to record a balance from the past, enter its day in **Value as of**.
 4. Select **Update**.
 
@@ -91,6 +92,10 @@ the day of the oldest price.
 With a total price paid, the position, the account and its card show the gain or
 the loss at the last prices. It leaves out past sales and dividends.
 
+When only the cash changed, edit the **Cash and other** line. To record what the
+account was worth on a past day, select **Edit** in the menu of its card, then **Add a
+past balance**.
+
 After you buy or sell, edit the position to change its quantity. Correct the price
 paid and the cash under **Cash and price paid**. When you delete a position, its value goes to
 the cash.
@@ -101,7 +106,7 @@ To go back to a single balance, delete every position.
 
 If your administrator turned on
 [a source of prices](../configuration.md#prices-of-investments), the app can read the
-price of a listed share or fund, or of a cryptocurrency, every day.
+price of a listed share or fund every day, and that of a cryptocurrency twice a day.
 
 1. In the position's window, select **Automatic price**.
 2. In **Code or ISIN**, enter the code your bank or broker shows, such as
@@ -115,6 +120,8 @@ without a price.
 
 For a cryptocurrency, select **Crypto** if the window asks, then enter its symbol, such as
 `BTC`, or its name in one word. Several coins can share a symbol: check the name.
+
+![The Automatic price window after a search for BTC: two coins with the same symbol, each with its name and code](../screenshots/net-worth/automatic-price-desktop.png)
 
 Only what you enter there is sent to the source, never the quantity, an amount or the
 position's name. To enter the price yourself again, edit the position and select **Type it**.
@@ -151,7 +158,7 @@ you to enter what is left.
    in your transactions, select **Use** to fill it in, then take the insurance off
    if it is included.
 3. Choose what you know: the **End date** or the **Rate**. Enter it, and the app
-   works out the other.
+   works out the other. With the rate, also enter the date of the **Next payment**.
 4. Compare the result with your contract, then select **Update**, or **Save** for a
    new debt.
 

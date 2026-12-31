@@ -46,7 +46,8 @@ To find a payment, for example a restaurant from last month, follow these steps:
    On a phone, select **Filters** first, then **Period**, and finish with
    **Apply the period**.
 4. Select the transaction to open its details.
-5. To see the whole list again, select **Reset filters**.
+5. To see the whole list again, select **Reset filters**. The link is there while
+   a search, a category, a tag, an account or a period is set.
 
 ## Sort the list
 
@@ -54,7 +55,8 @@ On a computer, select the title of a column, **Date** or **Amount**. The arrow b
 title shows the order. To reverse it, select the title again. The first
 selection of **Amount** puts your largest expenses at the top.
 
-On a phone, or where the **Date** column has no room, use the menu above the list:
+On a phone, or where the **Date** column has no room, use the menu above the list. A phone
+shows it from eleven transactions on:
 
 | Choice             | First in the list   |
 | ------------------ | ------------------- |
@@ -112,14 +114,14 @@ transactions match, and not in the **To classify** list.
 The search box matches the bank's **label** only, not amounts, not categories,
 not notes.
 
-**Contains** is the default and is forgiving: it ignores case and
+By default, the search is forgiving: it ignores case and
 accents, so `cafe` finds `Café Crème`. It matches anywhere in the label,
 so `market` finds `CARREFOUR MARKET`.
 
-**Regex** is the other mode, behind the toggle next to the box. It runs a
-regular expression against the label, case-insensitive. Unlike Contains,
-it does **not** ignore accents, so `cafe` will not find `Café`. Use it
-for things Contains cannot express:
+To search with a regular expression, select **.\*** in the box. On a phone, it appears
+when you select the box. This mode ignores
+case but **not** accents, so `cafe` will not find `Café`. Use it for what a
+plain search cannot express:
 
 | Pattern             | Finds                        |
 | ------------------- | ---------------------------- |
@@ -132,8 +134,8 @@ matching nothing. A search is at most 120 characters in either mode.
 
 ## Filters
 
-The filter bar sits under the search box. Each filter you set shows its
-value on its own button, with a × to remove just that one.
+On a computer, the filters are on the left of the search box. Each filter you set shows
+its value on its own button, with a × to remove just that one.
 
 On a phone, every filter is behind the **Filters** button beside the search box.
 Only the filters you set show under it, each with its ×.
@@ -198,21 +200,22 @@ been given its categories, so it is not waiting for one.
 phone or after a large import.
 
 1. In the **Transactions to classify** band, select **Focus mode**. On a phone,
-   the button is there before you select **Classify**. The counter says where you are, such as `3 / 7`.
+   first select the line that says how many are waiting. The counter says where you are,
+   such as `3 / 7`.
 2. Check the category under **Suggestion**, and choose another one if it is wrong.
 3. Select **Accept**. The next transaction opens.
 4. To leave, select the × at the top. What you accepted is already saved.
 
 ![Focus mode: one transaction, the category proposed for it, and the Accept, Ignore, Create a rule, Previous and Skip buttons](../screenshots/transactions/focus-mode-desktop.png)
 
-| To do this                                | Select            | Key   | On a phone  |
-| ----------------------------------------- | ----------------- | ----- | ----------- |
-| File the transaction                      | **Accept**        | Enter | Swipe right |
-| Hide it until you reload the page         | **Ignore**        | I     | Swipe left  |
-| File it, and create a rule from its label | **Create a rule** | R     |             |
-| Go to the next one without deciding       | **Skip**          | →     |             |
-| Go back to the one before                 | **Previous**      | ←     |             |
-| Leave                                     | ×                 | Esc   |             |
+| To do this                                                                     | Select            | Key   | On a phone  |
+| ------------------------------------------------------------------------------ | ----------------- | ----- | ----------- |
+| File the transaction                                                           | **Accept**        | Enter | Swipe right |
+| Hide it until you reload the page                                              | **Ignore**        | I     | Swipe left  |
+| File it, and create a rule from its label. The others that match are filed too | **Create a rule** | R     |             |
+| Go to the next one without deciding                                            | **Skip**          | →     |             |
+| Go back to the one before                                                      | **Previous**      | ←     |             |
+| Leave                                                                          | ×                 | Esc   |             |
 
 ## Change several transactions at once
 
@@ -226,6 +229,10 @@ To file or tag several transactions in one go, follow these steps:
    a name, and then select **Apply**. On a phone, both buttons are at the bottom of the screen.
 
 ![The Transactions screen with three transactions ticked: the bar above the list says how many and how much, with the buttons Categorize and Tag](../screenshots/transactions/select-desktop.png)
+
+On a phone, the same screen looks like this:
+
+![Three transactions ticked on a phone, with Categorize and Tag at the bottom of the screen](../screenshots/transactions/select-mobile.png)
 
 A message says how many transactions changed. To put them all back, select **Undo**:
 each one gets its own former category.
@@ -264,7 +271,7 @@ To change the category of a transaction, follow these steps:
 The details hold:
 
 - **Manual category**: a category you set by hand is never overwritten later by an
-  import or by a rule. The app can then offer to
+  import or by a rule. To give it up, select **Reset** beside it. The app can then offer to
   [make a rule of it](./rules.md#let-the-app-write-the-rule).
 - **Manual nature**: how this money behaves. Actual spending, income, transfer,
   investment, refund, fees, or unclassified. Most of the time this follows
@@ -283,6 +290,18 @@ The details hold:
   the bank** is what it wrote beside the label, with account and card numbers shortened.
 - **Traceability**: the import that brought it in, and when it was created and
   last changed. Select the name of the import to see everything it added.
+
+## Delete a transaction
+
+1. Select the transaction to open its details.
+2. Select **Delete**.
+3. Check the amount in the window, then select **Delete** again. There is no undo.
+
+Its note and its [receipts](./receipts.md) go with it. If you checked this period
+against a statement, the button is **Unlock and delete**: see
+[delete a transaction you already checked](./account.md#delete-a-transaction-you-already-checked).
+
+To remove everything a file brought in, [delete the import](./imports.md#undo-an-import) instead.
 
 ## Write a note
 
@@ -324,6 +343,8 @@ To link one pair, follow these steps:
 
 1. Check the two accounts, the dates and the amount on the line.
 2. Select **Link** on that line.
+
+![The page of every proposed transfer: one line per pair, with its dates, its two accounts, its amount and a Link button](../screenshots/transactions/transfers-page-desktop.png)
 
 To link several lines at once, select **See all**, then the button above the
 list. It links the lines of the page you're on, and says how many. When there

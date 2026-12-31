@@ -31,6 +31,27 @@ const LINUX_FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 
 const IPHONE_SAFARI =
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
+/** A card statement that writes every amount without a sign, which only the member can settle. */
+async function uploadUnsignedStatement(page) {
+	const form = page.locator('form[method="POST"]:visible').first();
+	await form.locator('input[name="csvFile"]').setInputFiles({
+		name: 'card-statement.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(
+			[
+				'date,label,amount',
+				'2026-09-24,CORNER BAKERY,6.40',
+				'2026-09-25,CITY PARKING,12.00',
+				'2026-09-28,GARDEN CENTRE,38.90'
+			].join('\n'),
+			'utf-8'
+		)
+	});
+	await form.getByRole('button', { name: 'Import' }).click();
+	await page.getByText('Money out or money in?').locator('visible=true').first().waitFor();
+	await page.waitForTimeout(500);
+}
+
 /**
  * A statement no profile recognises, uploaded through the real form.
  *
@@ -353,6 +374,7 @@ async function openPositions(page) {
 		await dialog.locator('input[name=name]').fill(name);
 		await dialog.locator('input[name=quantity]').fill(quantity);
 		await dialog.locator('input[name=price]').fill(price);
+		await dialog.getByRole('button', { name: 'Cash and price paid' }).click();
 		await dialog.locator('input[name=paid]').fill(paid);
 		await dialog.getByRole('button', { name: 'Save' }).click();
 		await dialog.waitFor({ state: 'hidden' });
@@ -659,7 +681,15 @@ async function importOnce(page, name, rows) {
 		)
 	});
 	await form.getByRole('button', { name: 'Import' }).click();
-	await page.getByTestId('import-summary-figures').locator('visible=true').first().waitFor();
+	const figures = page.getByTestId('import-summary-figures').locator('visible=true').first();
+	// With two accounts, a file that names none asks which one it belongs to.
+	const account = page
+		.getByRole('option', { name: /^Current account/ })
+		.locator('visible=true')
+		.first();
+	await figures.or(account).first().waitFor();
+	if (await account.isVisible()) await account.click();
+	await figures.waitFor();
 }
 
 /** The empty-state images are of one sentence; the card must say it, and nothing else. */
@@ -884,6 +914,12 @@ const GROUPS = {
 			clipAround: 'Spending by category'
 		},
 		{
+			file: 'reports/months-desktop.png',
+			url: '/reports?view=monthly',
+			assert: (page) => assertVisible(page, 'months', ['in progress']),
+			contentClip: true
+		},
+		{
 			file: 'reports/detected-flows-desktop.png',
 			// The forecast is its own tab of the page since the reports split into views.
 			url: '/reports?view=forecast',
@@ -1035,6 +1071,17 @@ const GROUPS = {
 			element: '[role="menu"]'
 		},
 		{
+			file: 'upcoming-bills/row-actions-mobile.png',
+			url: '/upcoming-bills',
+			viewport: MOBILE,
+			before: async (page) => {
+				// By its text: the mark of the same payment in the month strip only has a name.
+				await page.locator('button', { hasText: /Rent/ }).locator('visible=true').first().click();
+				await page.waitForTimeout(500);
+			},
+			assert: (page) => assertVisible(page, 'row-actions-mobile', ['Ignore this occurrence'])
+		},
+		{
 			// The form a member declares a recurring payment with (#189), filled the way the docs
 			// describe it so the dialog reads as an example rather than as empty fields.
 			file: 'upcoming-bills/recurring-payment-desktop.png',
@@ -1077,6 +1124,38 @@ const GROUPS = {
 			assert: (page) =>
 				assertVisible(page, 'yearly-expenses', ['Homecover', 'Sailing Club', 'Add (3)']),
 			element: '[role="dialog"]'
+		}
+	],
+	// Records a statement, which locks the transactions up to its date: after every other group that
+	// changes one.
+	'statement-difference': [
+		{
+			file: 'account/statement-difference-desktop.png',
+			url: '/settings/accounts',
+			before: async (page) => {
+				await page
+					.getByRole('table')
+					.getByRole('link', { name: /^Current account/ })
+					.click();
+				await page.getByRole('heading', { name: 'Check a statement' }).waitFor();
+				for (const [balance, action] of [
+					['1240.00', 'Save'],
+					['1227.10', 'Compare']
+				]) {
+					await page.locator('input[name="balance"]:visible').fill(balance);
+					await Promise.all([
+						page.waitForResponse((response) => response.request().method() === 'POST'),
+						page.getByRole('button', { name: action, exact: true }).click()
+					]);
+					await page.waitForTimeout(800);
+				}
+			},
+			assert: (page) =>
+				assertVisible(page, 'statement-difference', [
+					'Statement not recorded',
+					/^Add an adjustment of/
+				]),
+			contentClip: true
 		}
 	],
 	// Expects at least one import in the history — see docs/screenshots/imports/README.md.
@@ -1141,6 +1220,22 @@ const GROUPS = {
 	// The file is uploaded live rather than seeded, because the whole point of the screen is a file
 	// no profile recognises, and a seeded import is by definition one that was recognised.
 	'import-columns': [
+		{
+			file: 'imports/money-direction-desktop.png',
+			url: '/import',
+			before: uploadUnsignedStatement,
+			assert: (page) =>
+				assertVisible(page, 'money-direction', ['Money out or money in?', 'Some out, some in']),
+			// The question fills the window whatever its length, so `contentClip` would keep the blank.
+			clip: async (page) => {
+				const last = await page
+					.getByText('Some out, some in')
+					.locator('visible=true')
+					.first()
+					.boundingBox();
+				return { x: 224, y: 0, width: 1056, height: last.y + last.height + 2 * MARGIN };
+			}
+		},
 		{
 			file: 'imports/columns-offer-desktop.png',
 			url: '/import',
@@ -1247,6 +1342,54 @@ const GROUPS = {
 			assert: (page) =>
 				assertVisible(page, 'positions', ['World fund', 'Cash and other', 'Price paid']),
 			contentClip: true
+		},
+		{
+			// The answer of the source is made up here: a capture asks nothing of CoinGecko.
+			file: 'net-worth/automatic-price-desktop.png',
+			url: '/net-worth',
+			before: async (page) => {
+				await page.route('**/net-worth/*/price', (route) =>
+					route.fulfill({
+						json: {
+							listings: [
+								{ code: 'bitcoin', name: 'Bitcoin', exchange: 'BTC' },
+								{ code: 'example-coin', name: 'Example coin', exchange: 'BTC' }
+							]
+						}
+					})
+				);
+				await page.getByRole('link', { name: 'Positions', exact: true }).click();
+				await page.getByRole('button', { name: 'Add', exact: true }).click();
+				const dialog = page.getByRole('dialog');
+				await dialog.getByRole('button', { name: 'Automatic price' }).click();
+				await dialog.getByRole('textbox', { name: 'Symbol or name' }).fill('BTC');
+				await dialog.getByRole('button', { name: 'Find' }).click();
+				await dialog.getByText('Example coin').waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]'
+		}
+	],
+	// Turned on for the group above, which needs a source to look in. No position has a code, so the
+	// instance asks nothing of it.
+	'admin-prices': [
+		{
+			file: 'admin/crypto-prices-desktop.png',
+			url: '/admin/settings/exchange-rates',
+			before: async (page) => {
+				await page.getByRole('switch', { name: /^Prices of crypto/ }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'crypto-prices', ['Sent to CoinGecko']),
+			element: '[role="dialog"]',
+			after: async (page) => {
+				const dialog = page.getByRole('dialog');
+				const password = dialog.locator('input[type="password"]');
+				if (await password.count()) await password.fill(ADMIN_PASSWORD);
+				await dialog.getByRole('button', { name: 'Apply' }).click();
+				await dialog.waitFor({ state: 'hidden' });
+			}
 		}
 	],
 	'net-worth-loan': [
@@ -1686,6 +1829,17 @@ const GROUPS = {
 			clipMinHeight: 200
 		},
 		{
+			file: 'account/security-activity-desktop.png',
+			url: '/settings/security-activity',
+			before: async (page) => {
+				await page.locator('main details summary').first().click();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'security-activity', ['Device', 'IP address']),
+			contentClip: true
+		},
+
+		{
 			// The accounts a statement can be filed into, managed here and created only by importing.
 			// Its premise is asserted rather than assumed: see `assertDepictsAccounts`.
 			file: 'account/accounts-desktop.png',
@@ -1930,6 +2084,35 @@ const GROUPS = {
 				await page.waitForTimeout(400);
 			},
 			assert: (page) => assertVisible(page, 'select', ['3 selected', 'Categorize', 'Tag'])
+		},
+		{
+			file: 'transactions/select-mobile.png',
+			url: '/transactions',
+			viewport: MOBILE,
+			before: async (page) => {
+				await page
+					.getByRole('button', { name: 'Select', exact: true })
+					.locator('visible=true')
+					.click();
+				const rows = page.getByRole('checkbox').locator('visible=true');
+				// The box itself is off screen, under its round mark, so it is ticked from the keyboard.
+				for (const row of [0, 2, 3]) await rows.nth(row).press('Space');
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'select-mobile', ['3 selected', 'Categorize'])
+		},
+		{
+			file: 'transactions/transfers-page-desktop.png',
+			url: '/transactions/transfers',
+			contentClip: true
+		},
+		{
+			// `arrangeStatements` files the greengrocer twice by hand, which is what earns a suggestion.
+			file: 'rules/suggested-desktop.png',
+			url: '/rules',
+			assert: (page) => assertVisible(page, 'suggested', ['From your corrections', 'Create rule']),
+			clipAround: 'From your corrections',
+			clipMinHeight: 100
 		},
 		{
 			file: 'transactions/transfers-desktop.png',
@@ -2262,6 +2445,23 @@ const GROUPS = {
 			element: '[role="dialog"]'
 		},
 		{
+			// The token docs/using/ai-assistant.md asks for: read only, with **Reports** added.
+			file: 'api/assistant-token-desktop.png',
+			url: '/settings/api',
+			before: async (page) => {
+				await openTokenForm(page, 'Claude');
+				await page
+					.getByRole('dialog')
+					.getByRole('button', { name: /^Budgets and tracking/ })
+					.click();
+				await page.getByRole('combobox', { name: 'Reports' }).click();
+				await page.getByRole('option', { name: 'Read', exact: true }).click();
+				await page.waitForTimeout(500);
+			},
+			assert: (page) => assertVisible(page, 'assistant-token', ['Reports', 'Expires']),
+			element: '[role="dialog"]'
+		},
+		{
 			file: 'api/token-created-desktop.png',
 			url: '/settings/api',
 			before: async (page) => {
@@ -2324,7 +2524,14 @@ const GROUPS = {
 			file: 'admin/mail-desktop.png',
 			url: '/admin/settings/alerts',
 			assert: (page) => assertVisible(page, 'mail', ['smtp.example.com:587', 'Send a test']),
-			clipAround: 'Email'
+			// By its heading: a switch above is named « Email » too.
+			clip: async (page) => {
+				const box = await page
+					.getByRole('heading', { name: 'Email', exact: true })
+					.locator('..')
+					.boundingBox();
+				return { x: box.x - 6, y: box.y - 6, width: box.width + 12, height: box.height + 12 };
+			}
 		},
 		{
 			file: 'admin/users-desktop.png',
@@ -2392,9 +2599,9 @@ const GROUPS = {
 };
 
 /** Opens the token form with its name filled in. */
-async function openTokenForm(page) {
+async function openTokenForm(page, name = 'Home Assistant') {
 	await page.getByRole('button', { name: 'Create a token' }).first().click();
-	await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Home Assistant');
+	await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill(name);
 }
 
 /**
@@ -2453,8 +2660,10 @@ const OPT_IN_GROUPS = new Set(['logging']);
  */
 const LAST_GROUPS = [
 	'net-worth-loan',
+	'admin-prices',
 	'net-worth-positions',
 	'yearly-expenses',
+	'statement-difference',
 	'two-factor',
 	'two-factor-verify',
 	'two-factor-on',
@@ -2464,7 +2673,7 @@ const LAST_GROUPS = [
 ];
 
 /** Groups captured as the instance's administrator rather than as the demo user. */
-const ADMIN_GROUPS = new Set(['admin', 'two-factor-require']);
+const ADMIN_GROUPS = new Set(['admin', 'admin-prices', 'two-factor-require']);
 /** The administrator's own key, which requiring two-factor asks for first. */
 let adminTotpSecret = null;
 

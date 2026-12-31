@@ -100,7 +100,7 @@ Two states replace the curve, and they mean different things.
 conditions above. A new account is here, and so is an account whose spending
 is genuinely irregular.
 
-![The forecast card reading "Not enough recurring flows: at least 3 confirmed recurring flows (high or medium confidence) are needed to project a balance"](../screenshots/forecast/empty-not-enough-desktop.png)
+![The forecast card reading "Not enough recurring flows: one regular payment or income is needed, seen at least 3 times, or added in Upcoming bills"](../screenshots/forecast/empty-not-enough-desktop.png)
 
 **Dormant recurring flows**: flows were confirmed, and none of them has
 recurred recently enough to be trusted. This is what an old database looks

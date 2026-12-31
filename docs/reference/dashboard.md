@@ -7,16 +7,15 @@ what to do with the screen, see [the dashboard](../using/dashboard.md).
 
 | Choice         | Range                               | In the address bar         |
 | -------------- | ----------------------------------- | -------------------------- |
-| This month     | 1st of the current month to today   | `?period=this-month`       |
+| This month     | The whole current month             | `?period=this-month`       |
 | Last month     | The whole previous calendar month   | `?period=last-month`       |
 | Last 30 days   | Rolling, ending today               | `?period=last-30-days`     |
 | Last 90 days   | Rolling, ending today               | `?period=last-90-days`     |
-| All time       | Every transaction                   | `?period=all-time`         |
+| All time       | Every transaction up to today       | `?period=all-time`         |
 | Specific dates | Two dates you choose, both included | `?period=custom&from=&to=` |
 
 The period governs the three figures, **Recent transactions**, **Breakdown
-by type** and **Budget tracking**. It does **not** govern **To do**,
-which always covers the current month, nor **Upcoming bills** and the
+by type** and **Budget tracking**. It does **not** govern [**To do**](#to-do), nor **Upcoming bills** and the
 **Cash-flow forecast**, which are described at the bottom of this page.
 
 ## The three figures
@@ -27,15 +26,15 @@ which always covers the current month, nor **Upcoming bills** and the
 | Expenses       | Every outgoing amount in the period except linked transfers, added up |
 | Period balance | Income minus expenses                                                 |
 
-Income and Expenses leave out **linked transfers**, as on
+Income and Expenses leave out **linked transfers** and transactions whose own
+nature is set to **Transfer**, as on
 [reports](./reports.md#the-six-figures), and so do the **Breakdown by type**
 panel and the unusual-spending line; a line under the three figures says so
 when the period holds one. Budget progress and budget alerts still count
 them.
 
 Both totals are positive numbers, and the balance is their difference, so a
-month where you took in more than you spent shows a positive balance in
-green.
+month where you spent more than you took in shows a negative balance in red.
 
 **Splits count as their parts.** A transaction split three ways contributes
 its three amounts, which add up to the transaction, so no total changes by
@@ -71,9 +70,9 @@ The lines come in this order:
 | Unusual spending          | A category is well above its own usual level                     | View expenses |
 | Transactions to classify  | At least one transaction has the Unclassified nature             | Classify      |
 
-The list covers the **current month**, whatever period is selected. It
-shows the first four lines, or all five when there are five; **See all**
-shows the others in place. Select the **To do** heading to fold the list; the
+The budget and spending lines cover the **current month**, whatever period is
+selected. The list shows the first three lines; **See all** shows the others in
+place. Select the **To do** heading to fold the list; the
 browser remembers it. The number beside the heading counts every line. It is
 red when a line is over its limit, too low or ended, amber when one soon will
 be, and grey otherwise. When the list holds nothing, it says **Nothing to do**.
@@ -221,6 +220,6 @@ projected day and the flow that moves the line.
 - [Splitting a transaction](../using/split-transactions.md), and why a split
   changes no total.
 - [The transactions screen](../using/transactions.md), which every **View
-  category** and **View all** link opens.
+  expenses** and **View all** link opens.
 - [The cash-flow forecast](./cash-flow-forecast.md), for what feeds the
   projection.

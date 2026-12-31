@@ -9,7 +9,8 @@ where you stand against it, every month, without you entering anything again.
 
 ## Set a budget
 
-1. Go to **Budgets** and press **New budget**.
+1. Go to **Budgets** and press **New budget**, or **Create my first budget** if you
+   have none yet.
 2. Pick a **Category**.
 3. Type a **Monthly amount**.
 4. Optional: tick **Carry unspent to next month** (see below).
@@ -35,10 +36,10 @@ The app can propose a limit for every category, from what you really spent.
 1. On **Budgets**, select **Fill from history**. If you have no budget yet, the
    proposal is already on the page, as soon as there is something to propose.
 2. Check the months used, named above the list. With more than three full months
-   of history, you can also average a longer period, up to six months.
+   of history, choose a longer period in **Average over**, up to six months.
 3. Clear the rows you do not want. **Changes** lists the budgets you already
    have, with their current limit. **New budgets** lists the others.
-4. Select **Save**.
+4. Select **Save**, which says how many budgets it saves.
 
 ![The proposal made from history: the budgets that change, then the new ones, each with a box and an amount](../screenshots/budgets/fill-from-history-desktop.png)
 
@@ -118,7 +119,7 @@ under the title.
 ## Where else budgets show up
 
 - **The dashboard** carries a Budget tracking card with up to six of them,
-  and raises an insight when one is over or near its limit. See
+  and a line in its **To do** list when one is over or near its limit. See
   [the dashboard](./dashboard.md).
 - **Split transactions** count per part, so splitting an 80.00 € shop
   between Groceries and Shopping charges each budget its own share. See

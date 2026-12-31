@@ -7,8 +7,7 @@ also lists what needs your attention this month.
 ![The dashboard, showing income, expenses and period balance across the top, the To do list under them, recent transactions on the left, and budget tracking, savings goals, upcoming bills and a cash-flow forecast down the right](../screenshots/dashboard/overview-desktop.png)
 
 The period selector at the top right sets what most of the screen covers.
-**To do** always covers the current month, and the two cards about the
-future do not follow the period at all. Both exceptions are explained below.
+**To do** and the two cards about the future do not follow it. Both exceptions are explained below.
 
 On a computer, the column on the left leads to every other page. It
 [collapses to its icons](./account.md#make-room-on-a-computer) when you want
@@ -18,13 +17,13 @@ more room.
 
 The selector opens a panel. Pick one of its five shortcuts:
 
-| Choice       | What it covers                           |
-| ------------ | ---------------------------------------- |
-| This month   | The 1st of the current month until today |
-| Last month   | The whole of the previous calendar month |
-| Last 30 days | A rolling window ending today            |
-| Last 90 days | A rolling window ending today            |
-| All time     | Every transaction you have               |
+| Choice       | What it covers                                                   |
+| ------------ | ---------------------------------------------------------------- |
+| This month   | The whole current month, transactions dated later in it included |
+| Last month   | The whole of the previous calendar month                         |
+| Last 30 days | A rolling window ending today                                    |
+| Last 90 days | A rolling window ending today                                    |
+| All time     | Every transaction up to today                                    |
 
 For any other range, click its first day and then its last day in the
 calendar, or type them in **From** and **To** under **Specific dates**, as
@@ -34,17 +33,20 @@ A shortcut or a range only fills the panel. Select **Apply** (**Apply the
 period** on a phone), and the line under the title states the range you
 chose. **All periods** at the top of the panel goes back to the default.
 
-![The dashboard header with a custom period active, reading "From 2026-10-01 to 2026-11-30 · 22 transactions", with the period control showing the two dates](../screenshots/dashboard/custom-period-desktop.png)
+![The dashboard header with a custom period active, reading "From 2026-10-01 to 2026-11-30 · 23 transactions", with the period control showing the two dates](../screenshots/dashboard/custom-period-desktop.png)
 
 The chosen period is in the address bar, so you can bookmark a period you
 look at often. A custom range looks like
 `/?period=custom&from=2026-06-01&to=2026-07-31`.
 
+If the page says **Your data is in another period**, for example after you
+imported an old statement, select **Show the full period**.
+
 ## Read the three figures
 
 **Income** and **Expenses** are the money in and the money out over the
-period. **Period balance** is the difference: income minus expenses, green
-when you took in more than you spent.
+period. **Period balance** is the difference: income minus expenses. It
+turns red when you spent more than you took in.
 
 Every figure is in your base currency. A transaction in another currency is
 converted at the exchange rate of its own date, and a line under the figures
@@ -52,8 +54,8 @@ says how many were converted. A transaction with no rate for its date is
 left out, and the line under the figures counts it and links to
 **Exchange rates**. See [read a converted total](./currencies.md#read-a-converted-total).
 
-A transfer you linked between two of your accounts counts in none of the
-three figures. See
+A transfer you linked between two of your accounts, or a transaction whose own
+nature you set to **Transfer**, counts in none of the three figures. See
 [linking a transfer between your accounts](./transactions.md#linking-a-transfer-between-your-accounts).
 
 The line under the title says how many transactions the period holds,
@@ -91,8 +93,9 @@ It can hold these lines:
 - **Transactions to classify**, the number of transactions that still have
   no category.
 
-The list covers the current month, whatever period you chose. When nothing
-is waiting, it says **Nothing to do**.
+The budget and spending lines cover the current month, whatever period you
+chose. **Transactions to classify** counts every date. When nothing is waiting,
+the list says **Nothing to do**.
 
 ## See where the money really went
 
