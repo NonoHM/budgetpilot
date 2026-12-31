@@ -30,8 +30,11 @@ the report for that range.
 
 The dark card leads with **Balance**, what came in minus what went out, then
 shows **Income** and **Expenses**. When the period is this month or last month,
-each of the three also says how much it changed from the month before. That month
-is named under the balance.
+each of the three also says how much it changed from the month before. While a
+month is not over, it is compared with the same days of the month before: on
+August 3, with July 1 to 3. The days it is compared with are named under the
+balance. Transactions dated later in the month count in the figures, not in
+the change. Nothing is compared when those days hold no transaction.
 
 Three more figures have no comparison:
 
@@ -58,7 +61,8 @@ a transfer, see
 
 Up to four sentences under the figures, in plain language: whether the period
 is in surplus, which category took the largest share, and, when the period
-is this month or last month, whether spending is rising or not.
+is this month or last month, whether spending is rising or not, over the same
+days as the figures above.
 
 ![Key takeaways, three sentences: the period is in surplus, Groceries is the top spending category, expenses are decreasing or stable](../screenshots/reports/takeaways-desktop.png)
 

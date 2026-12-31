@@ -152,7 +152,12 @@ export function buildPeriodReport(
 	allocations: CategoryAllocation[],
 	period: string,
 	previousPeriod?: Pick<MonthlyReport, 'month' | 'incomeCents' | 'expenseCents' | 'balanceCents'>,
-	options: { dayCount?: number } = {}
+	options: {
+		dayCount?: number;
+		/** The last day `previousPeriod` has a counterpart for: a row dated later, a salary typed in
+		 *  ahead, is in the figures and not in the change (#435). */
+		comparedThrough?: string;
+	} = {}
 ): MonthlyReport {
 	const counted = countedInIncomeAndExpense(allocations);
 	const countedIds = new Set(counted.map((allocation) => allocation.transactionId));
@@ -169,12 +174,7 @@ export function buildPeriodReport(
 	const recurringPayments = getRecurringPayments(expenses);
 	const natureAnalysis = analyzeTransactionNatures(counted);
 	const previousMonth = previousPeriod
-		? {
-				month: previousPeriod.month,
-				incomeDeltaCents: incomeCents - previousPeriod.incomeCents,
-				expenseDeltaCents: expenseCents - previousPeriod.expenseCents,
-				balanceDeltaCents: balanceCents - previousPeriod.balanceCents
-			}
+		? changeSince(previousPeriod, allocations, options.comparedThrough)
 		: undefined;
 
 	return {
@@ -201,6 +201,22 @@ export function buildPeriodReport(
 			previousMonth
 		}),
 		previousMonth
+	};
+}
+
+function changeSince(
+	previous: Pick<MonthlyReport, 'month' | 'incomeCents' | 'expenseCents' | 'balanceCents'>,
+	allocations: CategoryAllocation[],
+	through: string | undefined
+): MonthlyReportComparison {
+	const { incomeCents, expenseCents } = sumIncomeAndExpense(
+		through === undefined ? allocations : allocations.filter(({ date }) => date <= through)
+	);
+	return {
+		month: previous.month,
+		incomeDeltaCents: incomeCents - previous.incomeCents,
+		expenseDeltaCents: expenseCents - previous.expenseCents,
+		balanceDeltaCents: incomeCents - expenseCents - previous.balanceCents
 	};
 }
 
