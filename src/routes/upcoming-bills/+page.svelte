@@ -633,14 +633,17 @@
 	}
 
 	/**
-	 * Closes the sheet BEFORE opening a dialog (design C2/C3). The `tick()` is not cosmetic: both
-	 * BottomSheet and Modal restore focus through `$lib/focus`, and without letting the sheet's
+	 * Closes the sheet BEFORE the action runs (design C2/C3), and hands it the row: once `sheetRow`
+	 * is null, anything the sheet's markup derives from it is null too. The `tick()` is not cosmetic:
+	 * both BottomSheet and Modal restore focus through `$lib/focus`, and without letting the sheet's
 	 * teardown flush first its restore would fire after the dialog had already taken focus.
 	 */
-	async function fromSheet(open: () => void) {
+	async function fromSheet(act: (row: UpcomingBillRowView) => void) {
+		const row = sheetRow;
+		if (!row) return;
 		sheetRow = null;
 		await tick();
-		open();
+		act(row);
 	}
 </script>
 
@@ -1382,7 +1385,6 @@
      `lg:hidden` and owns its own focus trap and restore-on-close. -->
 {#if sheetRow}
 	{@const row = sheetRow}
-	{@const domKey = toBillRowDomKey(row.rowKey)}
 	<BottomSheet open ariaLabel={row.label} onClose={() => (sheetRow = null)}>
 		{#snippet header()}
 			<div>
@@ -1395,17 +1397,14 @@
 				<button
 					type="button"
 					class="{SHEET_ITEM_CLASS} text-zinc-700"
-					onclick={() => {
-						sheetRow = null;
-						submitMarkPaid(domKey);
-					}}
+					onclick={() => fromSheet((chosen) => submitMarkPaid(toBillRowDomKey(chosen.rowKey)))}
 				>
 					{m.bills_action_mark_paid()}
 				</button>
 				<button
 					type="button"
 					class="{SHEET_ITEM_CLASS} text-zinc-700"
-					onclick={() => fromSheet(() => openIgnore(row))}
+					onclick={() => fromSheet(openIgnore)}
 				>
 					{m.bills_action_ignore()}
 				</button>
@@ -1417,7 +1416,7 @@
 			<button
 				type="button"
 				class="{SHEET_ITEM_CLASS} text-rose-600"
-				onclick={() => fromSheet(() => openExclude(row))}
+				onclick={() => fromSheet(openExclude)}
 			>
 				{removeLabel(row)}
 			</button>
