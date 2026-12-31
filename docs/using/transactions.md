@@ -19,7 +19,7 @@ On a phone, the rows are grouped under a heading for each day, so a row
 carries no date of its own unless you [sort by amount](#sort-the-list). The page arrows appear both above and under the
 list, so you can turn the page without scrolling back up.
 
-![The list on a phone: one card per transaction, under a heading for each day](../screenshots/transactions/overview-mobile.png)
+![Transactions on a phone: the totals, one line for what is waiting, the search and the Filters button, then the first transaction under its day](../screenshots/transactions/overview-mobile.png)
 
 Each row shows its amount in the currency of its account. The totals at the
 top are in your base currency: a transaction in another currency is

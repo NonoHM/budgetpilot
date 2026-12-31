@@ -129,7 +129,8 @@ test.describe('without the button', () => {
 			const card = (label: string) =>
 				page.locator('[data-testid="mobile-list"] [data-pick-row]', { hasText: label });
 			await expect(card(LABELS[1])).toBeVisible();
-			await card(LABELS[1]).scrollIntoViewIfNeeded();
+			// In view is not enough: the navigation bar floats over the bottom of the screen.
+			await card(LABELS[1]).evaluate((el) => el.scrollIntoView({ block: 'center' }));
 			const box = (await card(LABELS[1]).boundingBox())!;
 			const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
 			const cdp = await page.context().newCDPSession(page);
