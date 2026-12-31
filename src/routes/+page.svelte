@@ -42,6 +42,7 @@
 	import Select from '$lib/components/ui/Select.svelte';
 	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import NoteField from '$lib/components/ui/NoteField.svelte';
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
@@ -70,7 +71,7 @@
 	// accounts, with no transaction imported yet, must still see their goals widget instead of
 	// the generic "import your first statement" empty state.
 	const hasDashboardData = $derived(
-		data.transactions.length > 0 || data.budgets.length > 0 || data.savingsGoals.length > 0
+		data.transactionCount > 0 || data.budgets.length > 0 || data.savingsGoals.length > 0
 	);
 	// `hasDashboardData` keys on the CURRENT PERIOD's transactions, so a user with detected
 	// recurring streams but no activity this period would otherwise land in the onboarding empty
@@ -96,12 +97,15 @@
 	// Rendering the first-run copy over the second case is what made a user who had just imported 56
 	// transactions conclude the import had failed (blind session, finding A7). `accountSpan` is the
 	// only account-level fact on this payload, and it narrows the onboarding branch rather than
-	// replacing it: on a genuinely empty account `count` is 0 and the copy below is untouched.
-	const hasAccountHistory = $derived(data.accountSpan.count > 0);
+	// replacing it: on a genuinely empty account `count` is 0 and the copy below is untouched. It is
+	// read only when the period is empty: a period with transactions already answers.
+	const hasAccountHistory = $derived(
+		data.transactionCount > 0 || (data.accountSpan?.count ?? 0) > 0
+	);
 	// #1481: the tiles add only the period's rows in the base (converted ones included), so with
 	// none and some left out, their zeros say nothing about the period.
 	const leadWithLeftOut = $derived(
-		showDashboardBody && data.transactions.length === 0 && data.leftOut.count > 0
+		showDashboardBody && data.transactionCount === 0 && data.leftOut.count > 0
 	);
 	// `formatShortDate` decides the year PER DATE against the current year, which is what keeps this
 	// unambiguous across a year boundary at no extra cost: two dates that both omit the year are
@@ -110,6 +114,7 @@
 	// asymmetry is exactly what carries the information. Kept rather than forcing the year on both
 	// sides, which would only add noise to the common single-year case.
 	const accountSpanDescription = $derived.by(() => {
+		if (!data.accountSpan) return '';
 		const { count, firstDate, lastDate } = data.accountSpan;
 		if (!firstDate || !lastDate) return '';
 		const locale = getLocale();
@@ -239,6 +244,8 @@
 	let showManualModal = $state(false);
 	let manualTransactionCategory = $state('');
 	let manualDirection = $state('expense');
+	let manualNote = $state('');
+	let manualNoteOpen = $state(false);
 	let createTransactionSubmitting = $state(false);
 	let analysisOpen = $state(false);
 	$effect(() => {
@@ -259,6 +266,8 @@
 		if (showManualModal) return;
 		manualTransactionCategory = '';
 		manualDirection = 'expense';
+		manualNote = '';
+		manualNoteOpen = false;
 	});
 
 	/**
@@ -361,14 +370,14 @@
 			</div>
 			<p class="mt-1 text-sm text-zinc-500">
 				{#if hasDashboardData}
-					{data.transactions.length !== 1
+					{data.transactionCount !== 1
 						? m.dashboard_transaction_count_many({
 								period: period.label,
-								count: data.transactions.length
+								count: data.transactionCount
 							})
 						: m.dashboard_transaction_count_one({
 								period: period.label,
-								count: data.transactions.length
+								count: data.transactionCount
 							})}
 				{:else}
 					{period.label}
@@ -957,6 +966,23 @@
 				required
 			/>
 		</label>
+		<!-- Behind a button: the form stays as short as what a transaction needs. -->
+		{#if manualNoteOpen}
+			<label class="grid gap-1 text-sm font-medium">
+				{m.transactions_notes_heading()}
+				<NoteField
+					name="note"
+					bind:value={manualNote}
+					class="!bg-zinc-50 font-normal lg:!bg-white"
+					{@attach (node: HTMLElement) => node.focus()}
+				/>
+			</label>
+		{:else}
+			<TapLink class="gap-1.5 justify-self-start" onclick={() => (manualNoteOpen = true)}>
+				<Icon name="add" class="h-4 w-4" />
+				{m.transactions_note_add()}
+			</TapLink>
+		{/if}
 		{#if form?.createTransactionError}
 			<!-- `AlertBanner variant="error"` rather than a red paragraph, because a refused save that
 			     only changes colour is not perceivable to a screen-reader user: the banner carries

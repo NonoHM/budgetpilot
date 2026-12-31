@@ -71,7 +71,7 @@ test('an amount typed without a sign on the dashboard is stored as an expense', 
 	await categoryInput.pressSequentially(SEEDED_BUDGET_CATEGORY, { delay: 20 });
 	await page.getByRole('option', { name: SEEDED_BUDGET_CATEGORY, exact: true }).click();
 
-	await dialog.getByRole('button', { name: m.dashboard_submit_add() }).click();
+	await dialog.getByRole('button', { name: m.dashboard_submit_add(), exact: true }).click();
 	await expect(page.getByText('E2E MoneyInput dashboard')).toBeVisible();
 
 	await page.goto('/transactions?q=E2E+MoneyInput+dashboard');

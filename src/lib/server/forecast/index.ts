@@ -1,7 +1,6 @@
 import {
 	buildRealizedLedgerDays,
 	detectionEndExclusive,
-	detectRecurringFlows,
 	feedsCashFlowProjection,
 	isReliableConfirmedFlow,
 	type CashFlowLedgerDay,
@@ -17,15 +16,21 @@ import {
 	forecastLookbackStart,
 	projectKnownHistory,
 	rangeLookbackStart,
+	rangeNeedsOlderPast,
 	type MonthEndRange
 } from '$lib/domain/forecastRange';
-import { getCurrentMonth, readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import {
+	getCurrentMonth,
+	readDashboardDataForRange,
+	type ReadDashboardRange
+} from '$lib/server/budget/dashboard';
 import { readNetWorthAccounts } from '$lib/server/net-worth/service';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { convertBalances } from '$lib/server/money/conversion';
 import { anonymizeLabel } from '$lib/server/reports/monthly';
 import { listScheduledTransactions, withMemberDeclaredFlows } from '$lib/server/scheduled/service';
 import { balanceBehindSince } from './balanceBehind';
+import { recurrenceOf } from './recurrence';
 
 export { FORECAST_LOOKBACK_MONTHS };
 
@@ -56,29 +61,37 @@ export interface CashFlowForecast {
 export async function loadCashFlowForecast(
 	userId: string,
 	horizonDays: number,
-	/** Reads a second year, to replay the past months: only where `horizonDays` ends the month. */
-	{ withMonthEndRange = false }: { withMonthEndRange?: boolean } = {}
+	{
+		withMonthEndRange = false,
+		readRange = readDashboardDataForRange
+	}: {
+		/** Reads a second year when it counts, to replay the past months: only where `horizonDays`
+		 *  ends the month. */
+		withMonthEndRange?: boolean;
+		/** The page's shared read, where other blocks read the same months. */
+		readRange?: ReadDashboardRange;
+	} = {}
 ): Promise<CashFlowForecast> {
 	const today = new Date();
 	const todayIso = today.toISOString().slice(0, 10);
 	const lookbackStart = forecastLookbackStart(todayIso);
-	const readFrom = withMonthEndRange ? rangeLookbackStart(todayIso) : lookbackStart;
-
-	const [{ transactions: read }, startingBalance, schedules] = await Promise.all([
-		readDashboardDataForRange(userId, {
-			from: new Date(`${readFrom}T00:00:00.000Z`),
-			// Exclusive upper bound pinned to `detectionEndExclusive`, not `today` (a Date carrying
-			// the request's own time-of-day): every detector call site uses the same value, and a
-			// transaction dated today is now counted regardless of what time today's request runs at.
-			to: detectionEndExclusive(todayIso),
+	const readSince = (from: string, to: Date) =>
+		readRange(userId, {
+			from: new Date(`${from}T00:00:00.000Z`),
+			to,
 			budgetMonth: getCurrentMonth()
-		}),
+		});
+
+	const [{ transactions }, startingBalance, schedules] = await Promise.all([
+		// Exclusive upper bound pinned to `detectionEndExclusive`, not `today` (a Date carrying the
+		// request's own time-of-day): every detector call site uses the same value, and a transaction
+		// dated today is now counted regardless of what time today's request runs at.
+		readSince(lookbackStart, detectionEndExclusive(todayIso)),
 		resolveStartingBalance(userId),
 		withMonthEndRange ? listScheduledTransactions(userId) : []
 	]);
-	const transactions = withMonthEndRange ? read.filter((row) => row.date >= lookbackStart) : read;
 
-	const detected = detectRecurringFlows(transactions);
+	const { flows: detected } = recurrenceOf(transactions);
 	// The member's declarations join the detected flows (#189); a detected flow they replace stays in
 	// the residual exclusion below, or its payments would count twice (pool plus declared projection).
 	const flows = await withMemberDeclaredFlows(userId, detected, transactions, todayIso);
@@ -120,19 +133,28 @@ export async function loadCashFlowForecast(
 		// Not where the card shows no figure at all, see `CashFlowForecastEmptyState`.
 		monthEndRange:
 			withMonthEndRange && flows.some((flow) => feedsCashFlowProjection(flow, todayIso))
-				? computeMonthEndRange({
-						transactions: read,
-						schedules,
-						todayIso,
-						projectedCents: projected.map((day) => day.balanceCents),
-						balanceBehindSince: await balanceBehindSince(
-							userId,
-							startingBalance.anchorIds,
-							todayIso
-						)
-					})
+				? await monthEndRange()
 				: null
 	};
+
+	async function monthEndRange() {
+		const year = {
+			transactions,
+			schedules,
+			todayIso,
+			projectedCents: projected.map((day) => day.balanceCents),
+			balanceBehindSince: await balanceBehindSince(userId, startingBalance.anchorIds, todayIso)
+		};
+		if (!rangeNeedsOlderPast(year)) return computeMonthEndRange(year);
+		const older = await readSince(
+			rangeLookbackStart(todayIso),
+			new Date(`${lookbackStart}T00:00:00.000Z`)
+		);
+		return computeMonthEndRange({
+			...year,
+			transactions: [...transactions, ...older.transactions]
+		});
+	}
 }
 
 /**

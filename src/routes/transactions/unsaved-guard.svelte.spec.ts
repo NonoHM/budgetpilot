@@ -240,6 +240,19 @@ describe('unsaved-changes guard', () => {
 			.toBeInTheDocument();
 	});
 
+	it('asks for a note typed but not saved, and no more once its row is closed', async () => {
+		await page.viewport(1280, 800);
+		const screen = await render(Page, { data: baseData(), form: null });
+		const field = screen.container.querySelector<HTMLTextAreaElement>(
+			'aside[data-testid="transaction-detail"] textarea[name="note"]'
+		)!;
+		await userEvent.fill(field, 'Cadeau');
+		expect(fireNavigate(navigation()).cancel).toHaveBeenCalled();
+		await userEvent.click(page.getByRole('button', { name: m.transactions_unsaved_discard() }));
+		await screen.rerender({ data: baseData({ selectedTransaction: null }), form: null });
+		expect(fireNavigate(navigation()).cancel).not.toHaveBeenCalled();
+	});
+
 	it('"Rester" dismisses the question and goes nowhere', async () => {
 		expect.assertions(4);
 		await page.viewport(1280, 800);

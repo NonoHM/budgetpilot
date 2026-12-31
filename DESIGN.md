@@ -611,6 +611,10 @@ for choices told apart by words.
 tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a
 dialog. A day is always chosen, the calendar closes on the pick, and the days out of reach are off.
 
+**A window that is only read closes from its cross** (owner, 2026-12-30, a goal's detail): title on the
+left, cross at the top right, at every width, and no « Close » button under the text (`variant="reading"`
+on `Modal`). A form keeps « Cancel » at the bottom, beside the button that saves.
+
 **A value shown once is hard to lose** (#1523, the new access token). Its dialog closes only from
 its own buttons (`stayOpen` on `Modal`), opens on « Copy », and a copy the browser refuses is said
 beside the button, never swallowed. A form dialog opens on its first field (`data-autofocus`), and

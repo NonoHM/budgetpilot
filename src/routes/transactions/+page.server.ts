@@ -15,6 +15,8 @@ import {
 	type TransactionNature,
 	isTransactionNature
 } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH, normalizeNote } from '$lib/domain/transactionNote';
+import { noteTexts, saveNote } from '$lib/server/transactions/note';
 import { lockedBy, LOCK_SELECT } from '$lib/server/accounts/statementLock';
 import { requireUser } from '$lib/server/auth';
 import { readCategoryColors } from '$lib/server/categories/colors';
@@ -198,6 +200,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 							type: true,
 							source: true,
 							notes: true,
+							memberNote: true,
 							bankOperationType: true,
 							manualCategory: true,
 							natureManual: true,
@@ -1114,6 +1117,24 @@ export const actions: Actions = {
 		return { manualNatureSuccess: true };
 	},
 
+	/** The last one sent wins, and the same one sent twice changes nothing. */
+	saveNote: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+		const note = normalizeNote(getFormValue(formData, 'note'));
+
+		if (!transactionId) return fail(400, { noteError: m.transactions_error_invalid_transaction() });
+		if (note.length > MAX_NOTE_LENGTH)
+			return fail(400, { noteError: m.transactions_error_note({ max: MAX_NOTE_LENGTH }) });
+
+		if (!(await saveNote(user.id, transactionId, note))) {
+			logReferenceRefused(user.id, 'transaction');
+			return fail(404, { noteError: m.transactions_error_transaction_not_found() });
+		}
+		return { noteSuccess: true };
+	},
+
 	acceptSuggestion: async ({ locals, request }) => {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
@@ -1588,6 +1609,7 @@ function mapTransactionDetail(
 		type: string | null;
 		source: string;
 		notes: string | null;
+		memberNote: string | null;
 		bankOperationType: string | null;
 		manualCategory: string | null;
 		natureManual: TransactionNature | null;
@@ -1641,6 +1663,7 @@ function mapTransactionDetail(
 	);
 
 	const shownLabel = anonymizeDetailText(transaction.label);
+	const note = noteTexts(transaction);
 	return {
 		id: transaction.id,
 		date: transaction.date.toISOString().slice(0, 10),
@@ -1667,7 +1690,8 @@ function mapTransactionDetail(
 		natureSource: nature.source,
 		manualNature: transaction.natureManual,
 		source: transaction.source,
-		notes: transaction.notes ? anonymizeDetailText(transaction.notes) : null,
+		// The member's own words, whole: the field beside them saves what it shows.
+		notes: note.own,
 		reference: metadata.reference ? anonymizeReference(metadata.reference) : null,
 		dedupeKey: transaction.dedupeKey ? anonymizeReference(transaction.dedupeKey) : null,
 		createdAt: transaction.createdAt.toISOString(),
@@ -1691,10 +1715,13 @@ function mapTransactionDetail(
 					createdAt: transaction.importBatch.createdAt.toISOString()
 				}
 			: null,
-		bankFields: getAllowedBankFields(metadata.csvFields),
+		bankFields: [
+			...getAllowedBankFields(metadata.csvFields),
+			...(note.bank ? [{ label: m.transactions_bank_text_label(), value: note.bank }] : [])
+		],
 		bankOperationType: transaction.bankOperationType,
 		subcategory: metadata.subcategory,
-		// Not run through anonymizeDetailText, unlike the label and the notes beside it. Those hold
+		// Not run through anonymizeDetailText, unlike the label and the bank's text above. Those hold
 		// bank-supplied text this app never authored; a tag name is the user's own word, and folding
 		// it would make the editor round-trip a different string than the one they typed.
 		tags: flattenTagLinks(transaction.tags),

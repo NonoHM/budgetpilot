@@ -157,28 +157,47 @@ export interface MonthEndRangeInput {
 	balanceBehindSince: string | null;
 }
 
-/** The range of each day up to the end of the month, why there is none, or null: nothing to add. */
-export function computeMonthEndRange({
-	transactions,
-	schedules,
-	todayIso,
-	projectedCents,
-	balanceBehindSince
-}: MonthEndRangeInput): MonthEndRange | null {
-	const horizonDays = projectedCents.length - 1;
-	if (horizonDays < 1) return null;
+/**
+ * Whether the movements before `forecastLookbackStart` can change the answer, asked with the last
+ * twelve months alone in `transactions`: a page then reads its second year only when it counts
+ * (#1902). They cannot where no range is asked, where the balance is behind, or where the year alone
+ * is past the limit, unless its own silences say the movements are behind: an older, longer silence
+ * would then say they are not.
+ */
+export function rangeNeedsOlderPast(input: MonthEndRangeInput): boolean {
+	if (input.projectedCents.length < 2) return false;
+	const refused = refusedRange(input, byDate(input.transactions));
+	return refused === null || refused.state === 'movements-behind';
+}
+
+const byDate = (transactions: readonly ForecastInputTransaction[]) =>
+	[...transactions].sort((left, right) => left.date.localeCompare(right.date));
+
+/** Why no past month is replayed, or null when they are. */
+function refusedRange(
+	{ schedules, todayIso, balanceBehindSince }: MonthEndRangeInput,
+	known: readonly ForecastInputTransaction[]
+): MonthEndRange | null {
 	// Each replayed month knew every movement up to its day. A current month that does not is not
 	// one of them, and no gap measured on them says how wrong it is.
 	if (balanceBehindSince) return { state: 'balance-behind', since: balanceBehindSince };
-	const known = [...transactions].sort((left, right) => left.date.localeCompare(right.date));
 	const lastDate = known.at(-1)?.date;
 	if (lastDate && wholeDaysBetween(lastDate, todayIso) > longestSilenceDays(known)) {
 		return { state: 'movements-behind', since: lastDate };
 	}
+	return known.length > MAX_REPLAYED || known.length * schedules.length > MAX_REPLAYED_PAIRS
+		? { state: 'too-many-movements' }
+		: null;
+}
 
-	if (known.length > MAX_REPLAYED || known.length * schedules.length > MAX_REPLAYED_PAIRS) {
-		return { state: 'too-many-movements' };
-	}
+/** The range of each day up to the end of the month, why there is none, or null: nothing to add. */
+export function computeMonthEndRange(input: MonthEndRangeInput): MonthEndRange | null {
+	const { transactions, schedules, todayIso, projectedCents } = input;
+	const horizonDays = projectedCents.length - 1;
+	if (horizonDays < 1) return null;
+	const known = byDate(transactions);
+	const refused = refusedRange(input, known);
+	if (refused) return refused;
 
 	const gaps = replayGaps(known, schedules, todayIso, horizonDays);
 	if (gaps.length < MIN_RANGE_MONTHS) return { state: 'too-few-months' };
