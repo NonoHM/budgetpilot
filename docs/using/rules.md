@@ -79,6 +79,8 @@ _Always categorize "carrefour market" as Groceries?_
 texts you filed under the same category at least twice. Each one says how many
 transactions it would categorize.
 
+![The From your corrections box above the list of rules: a text filed twice under the same category, with Create rule and Ignore](../screenshots/rules/suggested-desktop.png)
+
 - **Create rule** creates it and files those transactions at once.
 - **Ignore** removes that text from the list for good.
 
@@ -98,10 +100,10 @@ after you save. The message shows only when something would change.
 
 ## See what a rule would do before it does it
 
-**Preview** lists the transactions the rules match, with the category each
+**Preview** counts the transactions the rules match and lists the five latest, with the category each
 one has before the change and the category it would get.
 
-![The preview panel: 23 transactions affected, with one row moving a bakery from Groceries to Dining out and four rows whose current and target categories are the same](../screenshots/rules/preview-desktop.png)
+![The preview table: one row moving a bakery from Groceries to Dining out and four rows whose current and target categories are the same](../screenshots/rules/preview-desktop.png)
 
 Read the **Current** and **Target** columns together. A row where they are
 the same is a rule matching something already in the right place, which
@@ -117,7 +119,16 @@ under its title: your corrections always win.
 You can check this yourself. Preview a rule, note how many transactions it
 reports, set one of them to a category yourself on the transactions screen,
 and preview again. The count goes down by one, and that transaction is no
-longer listed.
+longer among them.
+
+## When two rules match
+
+The oldest rule that is on wins. The predefined rules came with your account, so
+one of them usually wins over a rule you wrote. To let yours win:
+
+1. Select **Preview**, and look for the name of the rule that applies.
+2. Turn on **Show predefined rules**, and find that rule.
+3. Turn it off with its switch.
 
 ## Turn one off instead of deleting it
 

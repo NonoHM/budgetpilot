@@ -91,7 +91,7 @@ yet, the app opens on this page when you sign in:
 4. Save the ten recovery codes, then continue to the app.
 
 The rest of the app opens once this is done. Your access tokens are revoked:
-create new ones in **Settings** > **API access**. Alerts to another app or email
+create new ones in **Settings** > **Account and security** > **API access**. Alerts to another app or email
 address stop: set them up again in **Settings** > **Preferences** > **Alerts**.
 
 In **Settings**, the switch is replaced by **Required** and a **Set up again**

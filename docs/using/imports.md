@@ -61,8 +61,8 @@ file cannot always say which one it is from.
 
 If your bank prints the account number in the statement and one of your accounts
 carries that number, the import goes there and you are not asked. Otherwise the
-import stops and the summary shows an **Account** row: pick the account this
-statement belongs to and press **Import statement** again. Nothing is written
+import stops and a page asks which account the statement is from. Select it and
+the import carries on. Nothing is written
 until you do, and picking the wrong one is undone by deleting the import from the
 history.
 
@@ -73,13 +73,18 @@ account** on the page that asks which account it is from. See
 **A statement in a currency your destination account does not hold is refused
 the same way.** If your file states its currency and it does not match the
 account it would otherwise go into, BudgetPilot will not relabel the amounts:
-the **Account** row appears, listing only accounts already held in that
-currency. This can only happen if you hold an account in another currency
+the same page opens, where only the accounts held in that currency can be
+chosen. This can only happen if you hold an account in another currency
 in the first place, so an ordinary all-euro setup never meets it. If you have
 no account in that currency, **Create an account in** that currency is offered right there, and
 creates one already set to it.
 
-If the file turns out to cover **several accounts** rather than one, the import
+If a column seems to name several accounts, BudgetPilot can ask **Does this file
+cover more than one account?** and show what the column holds. If it is something
+else, select **No: import**. If the file covers several accounts, select
+**Yes: don't import**, and export one file per account from your bank.
+
+If an imported file turns out to cover **several accounts** rather than one, the import
 still goes through and the summary tells you which account the rows landed in.
 Splitting one statement across several accounts is not something BudgetPilot can
 do yet.
@@ -104,6 +109,10 @@ which column is which.
 The **Account** row is at the top and is usually already filled in. See [which
 account is this statement from?](#which-account-is-this-statement-from) below.
 The rest of this section is about the four column rows.
+
+A fifth row, **Currency**, appears when a column of the file seems to hold currency
+codes such as `EUR`, or when the file has no header row. If the column is not one,
+open the row and select **No currency column**.
 
 The screen fills in the columns it recognises. Each filled row shows the file's
 own column name and its first value, and those two are what to check. _Your
@@ -144,8 +153,8 @@ To answer it:
    both ways, so you are comparing your own dates rather than an example.
 2. Select the card that matches your statement. The panel closes and the **Date**
    row states the reading you chose.
-3. Optional: to change your answer, select the **Date** row again, select the same
-   column, and the question comes back with your answer marked **Current reading**.
+3. Optional: to change your answer, select the **Date** row again, then **Change the
+   date order**. The question comes back with your answer marked **Current reading**.
 
 Until you select a card, the **Date** row reads **Day or month first? Choose**.
 If you import anyway, BudgetPilot imports nothing and asks you to choose first.
@@ -158,7 +167,7 @@ The same question then fills the screen after you select **Import statement**:
 select the reading that matches your statement and the import carries on. **Back**
 answers nothing and imports nothing.
 
-Two things are worth knowing:
+Three things are worth knowing:
 
 - **The reading applies to the whole file**, not to one row.
 - **A file whose column proves both readings is refused**, and nothing is
@@ -179,6 +188,8 @@ The full table of what settles a date order is in
 Some banks write every amount without a sign. BudgetPilot then cannot tell a
 payment from a refund, so it asks **Money out or money in?** and shows the first
 lines of the file read both ways.
+
+![The question Money out or money in: the first lines of a card statement read both ways, and the answer for a file that mixes the two](../screenshots/imports/money-direction-desktop.png)
 
 - Select **Money out** or **Money in** if it is true of the whole file, such as
   a card statement that lists only purchases.
@@ -246,8 +257,8 @@ lines have dates, it reads that line as a transaction, and the designation
 screen says **no header row** next to the row count.
 
 Check that line before you import. If the screen says **headers detected** and
-your first line is a transaction, open any column and turn on **The first row
-contains data**. The row count goes up by one. Without it, your first
+your first line is a transaction, open any column and switch **First line**
+from **headers** to **data**. Without it, your first
 transaction is read as a title and skipped.
 
 If the first line has a date in one date column but not in another, the import
@@ -277,20 +288,20 @@ from. Tap the account. If you came from **Import**, the import then carries on.
 Most of the time the row is already filled in and you can leave it alone. Here
 is what it can say:
 
-| The row says                                                 | What to do                                                                      |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------- |
-| _IBAN ···4417 read from the file_                            | Nothing. Your bank printed the account number                                   |
-| _Named in the file’s account column_                         | Nothing. The statement names the account                                        |
-| _Remembered, 3 imports since 15 August_                      | Nothing. Files like this went here before                                       |
-| _Matches the file name_                                      | Check it. The name of the file looks like this account's                        |
-| _Your only account_                                          | Check it. Pick or create another one if the statement is not from this account  |
-| _This file doesn't name its account_                         | Pick an account. You will be asked each time                                    |
-| _None of your active accounts has this account number_       | Pick an account. It will be remembered                                          |
-| _Two accounts use this format. The file does not say which._ | Pick the right one                                                              |
-| _This file contains several accounts._                       | Pick the one you want these transactions in                                     |
-| _The remembered account no longer exists._                   | Pick another one                                                                |
-| _No accounts yet._                                           | [Create one](#making-a-new-account)                                             |
-| The banner names a currency your accounts don't hold         | Pick an account in that currency, or tap **Create an account in** that currency |
+| The row says                                           | What to do                                                                      |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| _IBAN ···4417 read from the file_                      | Nothing. Your bank printed the account number                                   |
+| _Named in the file’s account column_                   | Nothing. The statement names the account                                        |
+| _Remembered, 3 imports since 15 August_                | Nothing. Files like this went here before                                       |
+| _Matches the file name_                                | Check it. The name of the file looks like this account's                        |
+| _Your only account_                                    | Check it. Pick or create another one if the statement is not from this account  |
+| _This file doesn't name its account_                   | Pick an account. You will be asked each time                                    |
+| _None of your active accounts has this account number_ | Pick an account. It will be remembered                                          |
+| _The file name matches 2 of your accounts_             | Pick the right one                                                              |
+| _This file contains several accounts._                 | Pick the one you want these transactions in                                     |
+| _The remembered account no longer exists._             | Pick another one                                                                |
+| _No accounts yet._                                     | [Create one](#making-a-new-account)                                             |
+| The banner names a currency your accounts don't hold   | Pick an account in that currency, or tap **Create an account in** that currency |
 
 Two things worth knowing:
 
@@ -354,7 +365,7 @@ designating a different column cannot change what the file itself wrote. A
 date more than one year after today is refused the same way. The
 rest of the file still imports; it is counted among the invalid rows below.
 
-The last one needs a word, because it is the only limit that is not about
+The 8 MB limit on an `.xlsx` needs a word, because it is the only limit that is not about
 the size of the file you picked. An `.xlsx` is a zip archive, so a small
 file can hold a very large amount of data once opened, and the app measures
 that before opening it rather than after. A statement exported from a
@@ -407,6 +418,9 @@ quickest way to tell "nothing happened" from "nothing needed to happen".
 
 The summary also names the account the transactions went into, so you can catch
 a statement filed in the wrong place straight away.
+
+When rows are refused, **Rows not imported** lists them with the reason. **Copy
+error report** copies that list, to send to someone who can help.
 
 ## If the write itself fails
 

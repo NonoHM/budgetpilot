@@ -57,13 +57,13 @@ is not a spending nature, and None is the absence of one.
 
 ## Deleting
 
-| Situation                | What happens                                        |
-| ------------------------ | --------------------------------------------------- |
-| No transactions          | Deleted                                             |
-| Has transactions         | Deleted; the transactions move to **Uncategorized** |
-| Targeted by rules        | Deleted; the dialog counts the rules, which pause   |
-| Used by parts of a split | **Refused**, with a link to the transactions        |
-| **Uncategorized** itself | Not offered; it carries a **System** badge          |
+| Situation                | What happens                                          |
+| ------------------------ | ----------------------------------------------------- |
+| No transactions          | Deleted                                               |
+| Has transactions         | Deleted; the transactions move to **Uncategorized**   |
+| Targeted by rules        | Deleted; the dialog counts the rules, which pause     |
+| Used by parts of a split | **Refused**, with a link to the transactions          |
+| **Uncategorized** itself | Not offered; on a phone it carries a **System** badge |
 
 The confirmation states the transaction count before you commit. No
 transaction is ever deleted with its category.

@@ -27,7 +27,7 @@ shown only while the switch is on.
 | Where it looks  | The transaction's label                  |
 | How it compares | Contains, not equals                     |
 | Case            | Ignored                                  |
-| Accents         | Ignored                                  |
+| Accents         | Ignored, except by a regular expression  |
 | Regex           | Optional, per rule, via the **r** toggle |
 
 Accent folding means `creme` matches `CRÈME`, and case folding means
@@ -131,8 +131,8 @@ set or a suggestion you accepted.
 
 ## Preview
 
-**Preview** reports how many transactions the rules match and lists them
-with four columns: the truncated label, the **Current** category, the
+**Preview** reports how many transactions the rules match and lists the five
+latest with four columns: the truncated label, the **Current** category, the
 **Target** category, and which rule matched.
 
 **It counts matches, not changes.** A row whose Current and Target are the
@@ -144,7 +144,7 @@ A transaction whose nature you set is left out of the count, and out of the
 run, when the matching rule sets a nature.
 
 **Apply rules** opens a confirmation, _Apply rules?_, that states how many
-transactions will be recategorized.
+transactions will be recategorized when the preview is open.
 
 ## The manual-category exclusion
 

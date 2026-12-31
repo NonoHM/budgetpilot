@@ -46,9 +46,10 @@ This is the fastest way to label a trip or a project after the fact.
 To tag a few transactions that no filter brings together, [tick them in the
 list](./transactions.md#change-several-transactions-at-once) instead.
 
-1. On **Transactions**, filter down to what you want to tag. Search text,
-   a date range, a category, anything. The bulk action works on the
-   results of the current filter, so this step is the whole safety net.
+1. On **Transactions**, filter down to what you want to tag. Use a
+   search, a period, a category, a tag or an account: **Type** or **Split** alone
+   does not show the button. The bulk action works on the results of the current
+   filter, so this step is the whole safety net.
 2. Select **Tag the N results**, which says how many there are. If you have no
    tag yet, [create one from a transaction](#create-a-tag) first.
 
@@ -119,8 +120,8 @@ tag picker takes you straight there.
 
 ## Tags disappear when they are empty
 
-Take the last transaction off a tag and the tag is deleted. No message,
-no confirmation, nothing in a bin.
+Take the last transaction off a tag and the tag is deleted, unless a
+[rule](./rules.md) adds it. No message, no confirmation, nothing in a bin.
 
 This is deliberate. A tag with no transactions carries no information,
 and leaving one behind means typing the same name later collides with a
@@ -139,7 +140,7 @@ transaction loses the tag's colour choice if you had customised it.
 | Tags per transaction                 | 10                    |
 | Transactions per bulk action         | 250                   |
 | Same name, different case or accents | the same tag          |
-| Tag with no transactions             | deleted automatically |
+| Tag with no transactions and no rule | deleted automatically |
 
 Names are cleaned up as you type them: runs of spaces collapse to one,
 and invisible characters are stripped. This stops two tags existing whose
