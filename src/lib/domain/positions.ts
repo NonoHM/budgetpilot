@@ -92,15 +92,18 @@ export function gainOf(
 	positions: readonly (Holding & { paidCents: number | null })[],
 	denomination: Denomination
 ): Gain | null {
-	const gain: Gain = { cents: 0, paidCents: 0, counted: 0, of: positions.length };
+	let [valued, paid, counted] = [0n, 0n, 0];
 	for (const position of positions) {
 		const value = positionValueCents(position, denomination);
 		if (position.paidCents === null || value === null) continue;
-		gain.cents += value - position.paidCents;
-		gain.paidCents += position.paidCents;
-		gain.counted += 1;
+		valued += BigInt(value);
+		paid += BigInt(position.paidCents);
+		counted += 1;
 	}
-	return gain.counted > 0 ? gain : null;
+	const [cents, paidCents] = [Number(valued - paid), Number(paid)];
+	if (counted === 0 || !Number.isSafeInteger(cents) || !Number.isSafeInteger(paidCents))
+		return null;
+	return { cents, paidCents, counted, of: positions.length };
 }
 
 function scaled(decimal: string): { units: bigint; decimals: number } {

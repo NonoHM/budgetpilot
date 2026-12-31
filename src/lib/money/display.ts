@@ -47,6 +47,24 @@ export function formatCents(
 	});
 }
 
+/** « +11,1 % » of what it is counted from, or null from zero, where no percentage exists. */
+export function formatChangePercent(change: number, from: number): string | null {
+	if (from === 0) return null;
+	return new Intl.NumberFormat(getLocale(), {
+		style: 'percent',
+		signDisplay: 'exceptZero',
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1
+	}).format(change / Math.abs(from));
+}
+
+/** « +1 058,50 € (+11,1 %) »: a change, and its share of what it is counted from. */
+export function formatChange(change: number, from: number, denomination: Denomination): string {
+	const amount = formatCents(change, getLocale(), denomination, 'exceptZero');
+	const percent = formatChangePercent(change, from);
+	return percent === null ? amount : `${amount} (${percent})`;
+}
+
 /** « 210 × 31,84 € » (#1460), every decimal kept: a coin can be a hundred-millionth of one. */
 export function formatHolding({ quantity, price }: Holding, denomination: Denomination): string {
 	if (amountsHidden()) return HIDDEN_AMOUNT;

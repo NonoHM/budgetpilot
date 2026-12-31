@@ -345,14 +345,15 @@ async function openPositions(page) {
 		.locator('xpath=ancestor::div[.//a][1]')
 		.getByRole('link', { name: 'Track positions' })
 		.click();
-	for (const [name, quantity, price] of [
-		['World fund', '210', '31.84'],
-		['Europe fund', '38', '62.15']
+	for (const [name, quantity, price, paid] of [
+		['World fund', '210', '31.84', '5712'],
+		['Europe fund', '38', '62.15', '2204']
 	]) {
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await dialog.locator('input[name=name]').fill(name);
 		await dialog.locator('input[name=quantity]').fill(quantity);
 		await dialog.locator('input[name=price]').fill(price);
+		await dialog.locator('input[name=paid]').fill(paid);
 		await dialog.getByRole('button', { name: 'Save' }).click();
 		await dialog.waitFor({ state: 'hidden' });
 	}
@@ -1243,7 +1244,8 @@ const GROUPS = {
 			file: 'net-worth/positions-desktop.png',
 			url: '/net-worth',
 			before: openPositions,
-			assert: (page) => assertVisible(page, 'positions', ['World fund', 'Cash and other']),
+			assert: (page) =>
+				assertVisible(page, 'positions', ['World fund', 'Cash and other', 'Price paid']),
 			contentClip: true
 		}
 	],

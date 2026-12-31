@@ -68,13 +68,15 @@ the balance from them.
 2. Select **Add**.
 3. Enter a **Name**, the **Quantity** and the **Price** of one unit. Your bank or
    broker shows both.
-4. Check **Cash left**, then select **Save**.
+4. To see your gain, enter the **Total price paid** for the whole quantity. You can
+   add it later.
+5. Check **Cash left**, then select **Save**.
 
 A new position comes out of the balance you already had, so the account keeps the
 same value. What is left is in **Cash and other**: the money not invested yet, and
 the positions you haven't added.
 
-![The page of an investment account: a value of €9,200.00, two positions with their quantity and price, and the cash](../screenshots/net-worth/positions-desktop.png)
+![The page of an investment account: a value of €9,200.00 with a gain of €1,132.10, two positions with their quantity, price and gain, and the cash](../screenshots/net-worth/positions-desktop.png)
 
 Prices don't update by themselves. To enter new ones:
 
@@ -86,8 +88,12 @@ Prices don't update by themselves. To enter new ones:
 The balance follows, and the curve gets a new point. The date next to **Update** is
 the day of the oldest price.
 
-After you buy or sell, edit the position to change its quantity, and correct the
-cash in the same window. When you delete a position, its value goes to the cash.
+With a total price paid, the position, the account and its card show the gain or
+the loss at the last prices. It leaves out past sales and dividends.
+
+After you buy or sell, edit the position to change its quantity. Correct the price
+paid and the cash in the same window. When you delete a position, its value goes to
+the cash.
 
 To go back to a single balance, delete every position.
 
