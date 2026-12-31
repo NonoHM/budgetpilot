@@ -200,7 +200,8 @@ been given its categories, so it is not waiting for one.
 phone or after a large import.
 
 1. In the **Transactions to classify** band, select **Focus mode**. On a phone,
-   the button is there before you select **Classify**. The counter says where you are, such as `3 / 7`.
+   first select the line that says how many are waiting. The counter says where you are,
+   such as `3 / 7`.
 2. Check the category under **Suggestion**, and choose another one if it is wrong.
 3. Select **Accept**. The next transaction opens.
 4. To leave, select the × at the top. What you accepted is already saved.
