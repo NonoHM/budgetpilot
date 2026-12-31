@@ -47,7 +47,8 @@ const db = vi.hoisted(() => {
 
 	function matchesTransactionWhere(row: Row, where: Record<string, unknown> | undefined): boolean {
 		if (!where) return true;
-		for (const [key, value] of Object.entries(where)) {
+		for (const key in where) {
+			const value = where[key];
 			if (key === 'OR') {
 				if (!(value as Array<Record<string, unknown>>).some((c) => matchesTransactionWhere(row, c)))
 					return false;
@@ -103,13 +104,19 @@ const db = vi.hoisted(() => {
 			}
 			// The days a batch reads (batch.ts). Any other key is refused: ignored, it would widen.
 			if (key === 'date' && value && typeof value === 'object' && !(value instanceof Date)) {
-				for (const [bound, at] of Object.entries(value as Record<string, Date>)) {
-					const isBefore = row.date < at;
-					const isAfter = row.date > at;
-					if (bound === 'gte' ? isBefore : bound === 'lte' ? isAfter : false) return false;
-					if (bound === 'gt' && !isAfter) return false;
-					if (bound === 'lt' && !isBefore) return false;
-					if (!['gt', 'gte', 'lt', 'lte'].includes(bound)) {
+				// Numbers, not Dates: a scan of 50 000 rows compares millions of them.
+				const day = row.date.getTime();
+				for (const bound in value) {
+					const at = (value as Record<string, Date>)[bound].getTime();
+					if (bound === 'gte') {
+						if (day < at) return false;
+					} else if (bound === 'lte') {
+						if (day > at) return false;
+					} else if (bound === 'gt') {
+						if (day <= at) return false;
+					} else if (bound === 'lt') {
+						if (day >= at) return false;
+					} else {
 						throw new Error(`volume.spec fake prisma: unsupported date filter ${bound}`);
 					}
 				}
@@ -122,8 +129,9 @@ const db = vi.hoisted(() => {
 
 	// Real (date desc, id desc) sort, unlike the smaller page.server.spec.ts mock which trusts
 	// fixture insertion order — this file specifically validates cross-batch ordering at volume.
+	// In place: from the second call on the rows are already in order, and a scan makes dozens.
 	function sortDescByDateThenId(list: Row[]): Row[] {
-		return [...list].sort((a, b) => {
+		return list.sort((a, b) => {
 			const byDate = b.date.getTime() - a.date.getTime();
 			if (byDate !== 0) return byDate;
 			return b.id < a.id ? -1 : b.id > a.id ? 1 : 0;
@@ -150,7 +158,7 @@ const db = vi.hoisted(() => {
 					skip?: number;
 					take?: number;
 				} = {}) => {
-					let result = sortDescByDateThenId(rows.filter((r) => matchesTransactionWhere(r, where)));
+					let result = sortDescByDateThenId(rows).filter((r) => matchesTransactionWhere(r, where));
 					if (cursor) {
 						const idx = result.findIndex((r) => r.id === cursor.id);
 						result = idx === -1 ? [] : result.slice(idx + (skip ?? 0));
