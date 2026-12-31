@@ -222,6 +222,18 @@ the app and is not sent to another service.
 
 The menu is under the list of [transactions](../using/transactions.md#show-more-transactions-per-page).
 
+## Columns
+
+|              |                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------- |
+| Table        | [transactions](../using/transactions.md#choose-and-move-the-columns), on wide screens |
+| Default      | Date, Label, Category, Tags, Amount                                                   |
+| Can be added | Account, Nature, Note                                                                 |
+| Cannot leave | Label, Amount                                                                         |
+| Stored in    | a cookie, `bp-columns-transactions`                                                   |
+| Lifetime     | 1 year                                                                                |
+| Scope        | that browser, not the account                                                         |
+
 ## Export format
 
 |           |                               |

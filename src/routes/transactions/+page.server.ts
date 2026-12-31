@@ -64,6 +64,7 @@ import { splitIndicatorOf } from '$lib/domain/allocation';
 import { projectAccountForDetail } from '$lib/server/transactions/accountProjection';
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
+import { listNotes } from '$lib/server/transactions/listNotes';
 import { loadTransferPartner, loadProposalsWithPage } from '$lib/server/transactions/transferPairs';
 import { transferPairActions } from '$lib/server/transactions/transferPairActions';
 import {
@@ -78,6 +79,8 @@ import { orderMatched, pageIdsByAmount } from '$lib/server/transactions/listOrde
 import { parseTableSort, sortParam } from '$lib/domain/tableSort';
 import { TRANSACTION_SORT } from '$lib/domain/transactionSort';
 import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
+import { parseColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { isSplitTransaction } from '$lib/server/transactions/splits';
 import { countSplitsInScope, userHasAnySplit } from '$lib/server/transactions/splitCounts';
 import type { Prisma } from '$lib/server/database/types';
@@ -622,7 +625,11 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 					return null;
 				});
 
-	const [accounts, transferProposals, transferPartner] = await Promise.all([
+	const [notes, accounts, transferProposals, transferPartner] = await Promise.all([
+		listNotes(
+			user.id,
+			transactions.map((row) => row.id)
+		),
 		accountsRead,
 		transferProposalsRead,
 		loadTransferPartner(user.id, selectedTransaction?.transferPairId ?? null)
@@ -642,9 +649,11 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		transferPartner,
 		splitFilterAvailable,
 		splitCounts,
-		transactions: transactions.map((t) =>
-			mapTransactionListItem(t, mappingMap, rules, history, categoryFilterNameKey)
-		),
+		transactions: transactions.map((t) => ({
+			...mapTransactionListItem(t, mappingMap, rules, history, categoryFilterNameKey),
+			note: notes.get(t.id) ?? null
+		})),
+		columns: parseColumns(cookies.get(TRANSACTION_COLUMNS.cookie), TRANSACTION_COLUMNS),
 		selectedTransaction: selectedTransaction
 			? mapTransactionDetail(selectedTransaction, mappingMap, categories, uncategorizedCategoryId)
 			: null,
@@ -1507,6 +1516,7 @@ function mapTransactionListItem(
 	const shownLabel = truncateText(transaction.label, 64);
 	return {
 		id: transaction.id,
+		accountId: transaction.accountId,
 		date: transaction.date.toISOString().slice(0, 10),
 		label: shownLabel,
 		payee: payeeName(transaction.label, shownLabel),

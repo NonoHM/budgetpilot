@@ -1871,6 +1871,19 @@ const GROUPS = {
 			}
 		},
 		{
+			file: 'transactions/columns-desktop.png',
+			url: '/transactions',
+			// Down to the table, which the menu covers in part.
+			before: async (page) => {
+				await page
+					.getByTestId('summary-band')
+					.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top - 40));
+				await page.getByRole('button', { name: 'Columns', exact: true }).click();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'columns', ['Category', 'Account', 'Note'])
+		},
+		{
 			file: 'transactions/transfers-desktop.png',
 			url: '/transactions',
 			assert: (page) => assertVisible(page, 'transfers', ['1 transfer between your accounts']),

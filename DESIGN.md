@@ -379,6 +379,13 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   (« Newest first », « Expenses first »: « Largest expenses » read as a filter), on the pager's row, never on a row of its own above the list. Day headings only while the rows follow the days.
   Rows per page (`RowsPerPage`: 25, 50, 100, cookie `bp-rows`) sit under the list at the left, once there
   are more than 25 rows.
+- **Columns to choose and move** (`ColumnsMenu`, `onplace` of `DataTable`, #1879): one worded button, « Columns »,
+  above the table, from `lg`. One list says it all: the columns shown in their order, each with its check and two
+  arrows, then the hidden ones, then « Restore columns » once something changed. A title is also dragged, as a
+  shortcut (WCAG 2.2, 2.5.7): the column fades, a line as tall as the table shows where it lands, and the cells
+  slide there. Two columns never leave (`fixed`): what the row is, and its amount. The free column keeps 180 px,
+  and past that the table scrolls sideways in its card, never the page, with the pager still under it.
+  The choice is one cookie per table that the server reads, so the first paint is already right.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from

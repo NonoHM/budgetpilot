@@ -26,8 +26,9 @@ import type {
  * events carry which client fields is decided by the types in `events.ts`, not by each caller.
  *
  * WHO CARRIES WHAT (R1 on #841, #936). The client pseudonym on every authentication event except a
- * sign-out and a session event; the subnet label and its width only on the three that signal an
- * attack: a failed sign-in, a failed re-authentication and a limiter refusal. An attack event is one
+ * sign-out and a session event; the subnet label and its width only on those that signal an attack:
+ * a failed sign-in, a failed re-authentication, an access token refused or used once revoked, and a
+ * limiter refusal. An attack event is one
  * where a secret was checked and failed, or the limiter refused: a malformed form, or a refusal that
  * checked no secret, writes nothing.
  *

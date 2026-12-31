@@ -20,7 +20,7 @@ export const GET: RequestHandler = async (event) => {
 
 	const backup = await buildBackupExport(user.id);
 	const dateStamp = new Date().toISOString().slice(0, 10);
-	logSensitiveRead(user.id, 'backup', backup.transactions.length);
+	logSensitiveRead(user.id, 'backup', backup.transactions.length, backup.receipts.length);
 
 	const json = JSON.stringify(backup, null, 2);
 	const answer = (body: BodyInit, type: string, extension: string) =>
