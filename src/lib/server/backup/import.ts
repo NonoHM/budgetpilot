@@ -227,11 +227,22 @@ export async function restoreBackup(
 					nameKey: computeNameKey(account.name),
 					type: account.type,
 					balanceCents: account.balanceCents,
+					cashCents: account.cashCents ?? null,
 					deletedAt: account.deletedAt ? new Date(account.deletedAt) : null
 				},
 				select: { id: true }
 			});
 			netWorthAccountIdMap.set(account.id, created.id);
+			if (account.positions) {
+				await tx.investmentPosition.createMany({
+					data: account.positions.map((position) => ({
+						...position,
+						nameKey: computeNameKey(position.name),
+						userId,
+						accountId: created.id
+					}))
+				});
+			}
 		}
 
 		// Savings goals: no table depends on their id, so createMany with the netWorthAccountId

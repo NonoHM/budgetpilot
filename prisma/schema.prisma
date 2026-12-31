@@ -147,6 +147,7 @@ model User {
   securityEvents                  SecurityEvent[]
   pendingMfaChallenges            PendingMfaChallenge[]
   netWorthAccounts                NetWorthAccount[]
+  investmentPositions             InvestmentPosition[]
   savingsGoals                    SavingsGoal[]
   bankConnections                 BankConnection[]
   bankAuthorizationRequests       BankAuthorizationRequest[]
@@ -1367,6 +1368,11 @@ model NetWorthAccount {
   /// rows, which no provider-portable index expresses. The service compares on this column
   /// instead of on `name`, so the answer no longer depends on the database's collation.
   nameKey      String?
+  /// What an investment account holds beside its positions (#1460), in its own currency. NULL
+  /// without a position: `balanceCents` is then the whole account. With some, every write sets
+  /// `balanceCents` to the positions plus this, and a gap between them, left by an older version
+  /// that knows neither, is shown to the member, never absorbed here.
+  cashCents    BigInt?
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1374,10 +1380,39 @@ model NetWorthAccount {
   snapshots    NetWorthSnapshot[]
   accounts     Account[]
   savingsGoals SavingsGoal[]
+  positions    InvestmentPosition[]
 
   @@index([userId])
   @@index([userId, deletedAt])
   @@index([userId, nameKey])
+}
+
+/// One security, fund or coin held in an investment account (#1460). Its value is never stored: it is
+/// worked out from the quantity and the price (domain/positions.ts), and their sum with the
+/// account's cash is written to the account's balance in the same transaction.
+model InvestmentPosition {
+  id        String          @id @default(cuid())
+  userId    String
+  accountId String
+  name      String
+  /// Collation-independent equality key for `name` (see server/naming/nameKey.ts). With the
+  /// constraint below, a form sent twice makes one position.
+  nameKey   String
+  /// Decimal TEXT, exact on every engine, like a rate: digits, and a dot before the decimals.
+  quantity  String
+  /// The last price of one unit, in the account's currency. Same grammar as `quantity`.
+  price     String
+  /// The day that price was given, ISO (yyyy-mm-dd).
+  pricedOn  String
+  /// What the whole position cost, in the account's currency. NULL: not said, so it has no gain.
+  paidCents BigInt?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account   NetWorthAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, nameKey])
+  @@index([userId])
 }
 
 /// One point per balance change (created when the account is created, then on every

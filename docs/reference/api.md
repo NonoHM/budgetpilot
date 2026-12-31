@@ -392,6 +392,8 @@ others.
 | `date`    | with `balance` only. The past day it is for, so a script can fill in the curve. Today is refused: leave `date` out |
 
 The net worth shows the balance of the latest day, whatever order you send them in.
+The balance of an investment account that holds positions comes from them: only a `date`
+before its newest balance is accepted, and anything else is a `409`.
 For a loan tracked in the app, a new balance goes on with the same payment and rate.
 A balance sent twice for the same day counts once. A balance sent with no `date` is
 the one at the moment it arrives, so a late second sending replaces a newer one.

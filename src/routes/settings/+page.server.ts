@@ -917,6 +917,8 @@ function accountRefusalSentence(reason: AccountWriteRefusal): string {
 		// rather than a wrong sentence chosen by a default branch.
 		case 'net-worth-already-synced':
 			return m.net_worth_error_already_synced();
+		case 'net-worth-holds-positions':
+			return m.positions_error_link();
 		case 'not-found':
 			return m.accounts_error_not_found();
 		// A fragment collision is unreachable from these three forms: none of them carries a

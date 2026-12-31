@@ -233,6 +233,8 @@ const COLUMNS: Record<string, Column> = {
 	'NetWorthAccount.deletedAt': CLOCK,
 	'NetWorthAccount.createdAt': CLOCK,
 	'NetWorthAccount.updatedAt': CLOCK,
+	'InvestmentPosition.createdAt': CLOCK,
+	'InvestmentPosition.updatedAt': CLOCK,
 	// A bank sync stamps its own clock here (`recordSyncedBalance`); the form's « à la date du »
 	// is the one writer that parses.
 	'NetWorthSnapshot.capturedAt': {

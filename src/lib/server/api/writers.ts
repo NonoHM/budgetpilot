@@ -45,6 +45,7 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logApiCreate, logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
 import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { positionsStateBalance } from '$lib/server/net-worth/positionGuards';
 import {
 	checkNetWorthAccount,
 	createNetWorthAccountWithin,
@@ -580,7 +581,14 @@ export async function changeNetWorthAccount(
 			await refuseTooManyBalances(tx, userId);
 			const { name, type } = account;
 			const change = { name, type, balance: body.balance, date: body.date };
-			await recordBalanceWithin(tx, userId, account, netWorthAccountOf(change, account));
+			const checked = netWorthAccountOf(change, account);
+			if (await positionsStateBalance(tx, userId, account.id, checked.asOf)) {
+				throw new ApiRefusal(
+					409,
+					'balance: the positions of this account state it, except for a past day.'
+				);
+			}
+			await recordBalanceWithin(tx, userId, account, checked);
 		}
 	});
 	logSensitiveUpdate(userId, 'update_net_worth_account', caller.tokenId);
@@ -908,7 +916,8 @@ const ACCOUNT_REFUSED: Record<
 		400,
 		'netWorthAccountId: none has this id, or it is of type real_estate or other.'
 	],
-	'net-worth-already-synced': [409, 'netWorthAccountId: another bank account feeds it already.']
+	'net-worth-already-synced': [409, 'netWorthAccountId: another bank account feeds it already.'],
+	'net-worth-holds-positions': [409, 'netWorthAccountId: its positions state its balance.']
 };
 
 /** Runs what the page runs, its refusals in the words of the API. */
