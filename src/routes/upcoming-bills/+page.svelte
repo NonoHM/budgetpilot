@@ -1,9 +1,11 @@
 <script lang="ts">
 	import LeftOutNotice from '$lib/components/ui/LeftOutNotice.svelte';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { navigating, page } from '$app/state';
 	import { DropdownMenu } from 'bits-ui';
 	import { enhance } from '$lib/forms/enhance';
 	import { isOpening } from '$lib/navigation/isOpening';
+	import { listParams } from '$lib/navigation/listAddress';
 	import { resolve } from '$app/paths';
 	import type { SubmitFunction } from '$app/forms';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
@@ -16,6 +18,7 @@
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
+	import Pager from '$lib/components/ui/Pager.svelte';
 	import SeeAll from '$lib/components/ui/SeeAll.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -31,7 +34,7 @@
 	import { formatMonthLabel, formatShortDate } from '$lib/domain/dateFormat';
 	import { getNatureTag } from '$lib/domain/natureLabels';
 	import { SUMMARY_ROWS } from '$lib/domain/paging';
-	import { outflowCents, toBillRowDomKey } from '$lib/domain/upcomingBills';
+	import { toBillRowDomKey } from '$lib/domain/upcomingBills';
 	import {
 		cardBase,
 		headerAction,
@@ -50,13 +53,14 @@
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import { billAmount } from './billAmount';
 	import MonthStrip from './MonthStrip.svelte';
+	import { NEAR_HORIZON_DAYS, type BillGroup, type BillGroupId } from './monthPage';
 	import YearlyPlanned from './YearlyPlanned.svelte';
 	import YearlyProposals from './YearlyProposals.svelte';
 
 	let {
 		/** Server-resolved month view. Rows already carry their status, tier, amounts and
-		 *  `estimatePassed`, and the two period totals are already summed over them — this page
-		 *  groups and renders, it never re-filters, re-totals or re-derives a status. */
+		 *  `estimatePassed`, and the two period totals are already summed over them, and
+		 *  `monthPage` has grouped them — this page renders, it never re-filters, re-totals or re-derives a status. */
 		data,
 		/** Result of the last form action. Always supplied by the router; defaulted so a render that
 		 *  only exercises the read-only view does not have to pass a null explicitly. */
@@ -67,8 +71,6 @@
 	const baseUnit = $derived(baseDenomination());
 
 	const MS_PER_DAY = 86_400_000;
-	/** Where "Dans les 7 jours" ends. Up to there a row also says how far off it is. */
-	const NEAR_HORIZON_DAYS = 7;
 
 	// The ONLY tinted row in the app. Locked pair, carried here as a constant so the two values
 	// appear once.
@@ -113,7 +115,11 @@
 	// Real perceptible-delay site: changing period re-runs `load()` server-side. `isOpening` is
 	// only true for that client-side navigation, and is scoped to this route so moving to another
 	// page of the app never shows the skeleton.
-	const isNavigatingBills = $derived(isOpening('/upcoming-bills'));
+	// Another page of one group leaves the rest of the month as it is.
+	const isNavigatingBills = $derived(
+		isOpening('/upcoming-bills') &&
+			(navigating.to?.url.searchParams.get('month') ?? bills.todayIso.slice(0, 7)) !== bills.month
+	);
 
 	/**
 	 * Design B4's disabled navigator is the "recent account, insufficient history" state: NO stream
@@ -153,9 +159,11 @@
 	 */
 	const isPastMonth = $derived(!bills.isCurrentMonth && !bills.isFutureMonth);
 	/** Streams exist, this particular period just holds none of them. */
-	const nothingDueThisPeriod = $derived(!noStreamsAtAll && bills.rows.length === 0);
+	const nothingDueThisPeriod = $derived(!noStreamsAtAll && bills.rowCount === 0);
 
-	let settledExpanded = $state(false);
+	/** Open from the start when the address names a page of it. */
+	const settledAsked = () => bills.groups.some(({ id, asked }) => id === 'settled' && asked);
+	let settledExpanded = $state(untrack(settledAsked));
 	/**
 	 * The excluded-streams section. Collapsed by default and deliberately NOT reset by the period
 	 * effect below: restoring one stream re-runs `update()`, and collapsing the section the user is
@@ -169,7 +177,7 @@
 	// depends on this firing after a mutation too; see its own comment for why.
 	$effect(() => {
 		void bills.month;
-		settledExpanded = false;
+		settledExpanded = settledAsked();
 	});
 
 	function toEpochDay(iso: string): number {
@@ -193,74 +201,28 @@
 		return `/upcoming-bills?month=${month}` as `/upcoming-bills?month=${string}`;
 	}
 
-	interface BillGroup {
-		/** Suffix of the heading id the group's `aria-labelledby` points at. */
-		id: string;
-		heading: string;
-		rows: UpcomingBillRowView[];
-		/** Only the settled group collapses (design B1). */
-		collapsible: boolean;
-	}
+	/** Which group a payment is in, and what each adds up to, come from the server (`monthPage`). */
+	const headings: Record<BillGroupId, () => string> = {
+		overdue: m.bills_group_overdue,
+		soon: m.bills_group_soon,
+		later: () => m.bills_group_later({ month: monthName }),
+		passed: () => capitalised(m.bills_date_estimate_passed()),
+		// "Réglées ce mois" is only true of the current one; another month names itself.
+		settled: () =>
+			bills.isCurrentMonth
+				? m.bills_group_settled()
+				: m.bills_group_settled_past({ month: monthName })
+	};
+	/** Only the settled group collapses (design B1). */
+	const isFolded = (group: BillGroup) => group.id === 'settled' && !settledExpanded;
 
-	/**
-	 * Grouping is the one derivation this page owns: statuses, amounts and totals all arrive
-	 * resolved from the server. Late first, then what is ahead by how soon it falls, then what is
-	 * behind: an estimate whose date went by with no payment, which is never called late, and what is
-	 * settled. A payment can be marked paid before its month starts, so a future month has a settled
-	 * group too; an ignored row keeps its date group there and joins the settled ones otherwise.
-	 */
-	const groups = $derived.by<BillGroup[]>(() => {
-		const rows = bills.rows;
-
-		const boundary = new Date(toEpochDay(bills.todayIso) + NEAR_HORIZON_DAYS * MS_PER_DAY)
-			.toISOString()
-			.slice(0, 10);
-		const isDone = (row: UpcomingBillRowView) =>
-			row.status === 'settled' || (row.status === 'ignored' && !bills.isFutureMonth);
-		const ahead = rows.filter(
-			(row) => !isDone(row) && row.status !== 'overdue' && !row.estimatePassed
-		);
-
-		return [
-			{
-				id: 'overdue',
-				heading: m.bills_group_overdue(),
-				rows: rows.filter((row) => row.status === 'overdue'),
-				collapsible: false
-			},
-			{
-				id: 'soon',
-				heading: m.bills_group_soon(),
-				rows: ahead.filter((row) => row.dateIso <= boundary),
-				collapsible: false
-			},
-			{
-				id: 'later',
-				heading: m.bills_group_later({ month: monthName }),
-				rows: ahead.filter((row) => row.dateIso > boundary),
-				collapsible: false
-			},
-			{
-				id: 'passed',
-				heading: capitalised(m.bills_date_estimate_passed()),
-				rows: rows.filter((row) => row.status === 'upcoming' && row.estimatePassed),
-				collapsible: false
-			},
-			{
-				id: 'settled',
-				// "Réglées ce mois" is only true of the current one; another month names itself.
-				heading: bills.isCurrentMonth
-					? m.bills_group_settled()
-					: m.bills_group_settled_past({ month: monthName }),
-				rows: rows.filter(isDone),
-				collapsible: true
-			}
-		].filter((group) => group.rows.length > 0);
-	});
-
-	function visibleRows(group: BillGroup): UpcomingBillRowView[] {
-		if (!group.collapsible || settledExpanded) return group.rows;
-		return group.rows.slice(0, SUMMARY_ROWS);
+	/** Another page of one group, and its heading: the rest of the month stays as it is, the settled
+	 *  payments included if they were opened by hand. */
+	function groupHref(group: BillGroup, to: number): string {
+		const params = listParams(page.url);
+		if (settledExpanded && !params.has('settled')) params.set('settled', '1');
+		params.set(group.id, String(to));
+		return `${page.url.pathname}?${params}#bills-group-${group.id}`;
 	}
 
 	function tierLabel(row: UpcomingBillRowView): string {
@@ -305,28 +267,15 @@
 		return near ? relativeDateLabel(row) : null;
 	}
 
-	/** The next payment still ahead: what is late has its own group, first in the list. */
-	const nextBill = $derived(
-		bills.isCurrentMonth
-			? bills.rows.find(
-					(row) =>
-						row.status === 'upcoming' && row.direction === 'expense' && row.tier !== 'uncertain'
-				)
-			: undefined
-	);
+	const nextBill = $derived(bills.nextBill);
 	function capitalised(text: string): string {
 		return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 	}
-	const receivedCents = $derived(
-		bills.rows
-			.filter((row) => row.status === 'settled' && row.direction === 'income')
-			.reduce((sum, row) => sum + row.amountCents, 0)
-	);
 	const heroLead = $derived(
 		isPastMonth
 			? {
 					label: m.bills_hero_paid({ month: monthName }),
-					cents: outflowCents(bills.rows.filter((row) => row.status === 'settled'))
+					cents: bills.paidCents
 				}
 			: {
 					label: bills.isCurrentMonth
@@ -336,7 +285,7 @@
 				}
 	);
 	const heroFigures = $derived.by(() => {
-		const income = isPastMonth ? receivedCents : bills.expectedIncomeCents;
+		const income = isPastMonth ? bills.receivedCents : bills.expectedIncomeCents;
 		return [
 			...(nextBill
 				? [
@@ -603,7 +552,8 @@
 	 * group, and that group renders only its first `SUMMARY_ROWS` rows — on design plate
 	 * B1's own month ("Réglées ce mois · 5") the row lands past the cut and is never rendered, so
 	 * `getElementById` returns null, the optional call no-ops silently and focus falls to <body>.
-	 * Expanding the group first is what makes the target exist.
+	 * Expanding the group first is what makes the target exist. In a group longer than a page it can
+	 * still be on another one: the list takes the focus then.
 	 *
 	 * Two ticks, in this order, for a reason: the period effect resets `settledExpanded` whenever
 	 * `bills` changes identity, which `update()` has just caused. Expanding before that flush would
@@ -955,7 +905,7 @@
 			</a>
 		</div>
 
-		{#if bills.rows.length > 0 && !(isPastMonth && heroLead.cents === 0 && receivedCents === 0)}
+		{#if bills.rowCount > 0 && !(isPastMonth && heroLead.cents === 0 && bills.receivedCents === 0)}
 			<HeroFigures lead={heroLead} figures={heroFigures} busy={isNavigatingBills}>
 				<MonthStrip {bills} />
 			</HeroFigures>
@@ -1019,15 +969,15 @@
 					description={m.bills_none_due_description()}
 				/>
 			{:else}
-				{#each groups as group (group.id)}
-					{@const total = outflowCents(group.rows)}
+				{#each bills.groups as group (group.id)}
+					{@const total = group.outflowCents}
 					<section class="space-y-2">
 						<div class="flex items-baseline justify-between gap-4 px-4 {DESKTOP_GRID}">
 							<h2
 								id="bills-group-{group.id}"
-								class="font-sans text-sm font-semibold text-zinc-900 lg:col-span-2"
+								class="scroll-mt-4 font-sans text-sm font-semibold text-zinc-900 lg:col-span-2"
 							>
-								{m.bills_group_count({ heading: group.heading, count: group.rows.length })}
+								{m.bills_group_count({ heading: headings[group.id](), count: group.count })}
 							</h2>
 							{#if total > 0}
 								<span class="shrink-0 text-right text-sm font-medium text-zinc-500 tabular-nums">
@@ -1045,7 +995,7 @@
 								? `${OVERDUE_ROW_CLASS} divide-amber-200`
 								: 'divide-zinc-100'}"
 						>
-							{#each visibleRows(group) as row (row.rowKey)}
+							{#each isFolded(group) ? group.rows.slice(0, SUMMARY_ROWS) : group.rows as row (row.rowKey)}
 								{@const near = nearLabel(row)}
 								<!-- A rowKey carries colons AND spaces (see toBillRowDomKey); neither is usable
 								     in an id that aria-* attributes have to resolve. Task 8 must build its
@@ -1258,13 +1208,23 @@
 							{/each}
 						</div>
 
-						{#if group.collapsible && !settledExpanded && group.rows.length > SUMMARY_ROWS}
+						{#if isFolded(group) && group.count > SUMMARY_ROWS}
 							<TapLink onclick={() => (settledExpanded = true)}>
-								{@const hiddenCount = group.rows.length - SUMMARY_ROWS}
-								{hiddenCount === 1
-									? m.bills_settled_show_more_one({ count: hiddenCount })
-									: m.bills_settled_show_more_many({ count: hiddenCount })}
+								{@const hiddenCount = group.count - SUMMARY_ROWS}
+								<!-- Past a page, the rest does not open at once: no « show the 997 others ». -->
+								{group.paging.totalPages > 1
+									? m.common_see_all({ count: group.count })
+									: hiddenCount === 1
+										? m.bills_settled_show_more_one({ count: hiddenCount })
+										: m.bills_settled_show_more_many({ count: hiddenCount })}
 							</TapLink>
+						{:else if group.paging.totalPages > 1}
+							<nav
+								aria-labelledby="bills-group-{group.id}"
+								class="flex items-center justify-between gap-2 lg:justify-end"
+							>
+								<Pager paging={group.paging} hrefOf={(to) => groupHref(group, to)} />
+							</nav>
 						{/if}
 					</section>
 				{/each}
