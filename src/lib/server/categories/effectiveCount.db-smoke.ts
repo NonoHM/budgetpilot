@@ -1,8 +1,11 @@
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+import { readEffectiveCategoryCounts } from '$lib/server/categories/effectiveCount';
+import { getEffectiveCategory } from '$lib/server/transactions/nature';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import * as m from '$lib/paraglide/messages';
 import { actions, load } from '../../../routes/categories/+page.server';
@@ -30,7 +33,7 @@ env.RATE_LIMIT_HASH_SECRET ??= 'f6'.repeat(32);
  * 11 -> 0, uncategorised 12 -> 13, and a neighbouring category 11 -> 21. Nothing on screen said so.
  *
  * A real engine rather than a mocked Prisma, and on all three providers: the fix reads the count
- * through two `groupBy` queries joined on `computeNameKey`'s folded key, and folding is precisely
+ * through a `groupBy` joined on `computeNameKey`'s folded key, and folding is precisely
  * what the three engines disagree about when a comparison is left to SQL (CLAUDE.md). A mocked
  * Prisma would be asserting against the mock's chosen grouping semantics.
  */
@@ -226,5 +229,104 @@ describe('/categories — deleting says what it destroyed', () => {
 
 		expect(categoryOf.get('EDF')).toBe(UNCLASSIFIED_CATEGORY);
 		expect(categoryOf.get('ORANGE')).toBe('Loisirs');
+	});
+});
+
+/** The columns of every index on `Transaction`, in order, as the migrated database holds them. */
+async function transactionIndexes(): Promise<string[][]> {
+	const queries = {
+		sqlite: `SELECT il.name AS name, ii.name AS col FROM pragma_index_list('Transaction') il,
+			pragma_index_info(il.name) ii ORDER BY il.name, ii.seqno`,
+		postgresql: `SELECT c.relname::text AS name, a.attname::text AS col FROM pg_index i
+			JOIN pg_class c ON c.oid = i.indexrelid
+			JOIN pg_attribute a ON a.attrelid = i.indexrelid
+			WHERE i.indrelid = '"Transaction"'::regclass ORDER BY c.relname, a.attnum`,
+		mysql: `SELECT INDEX_NAME AS name, COLUMN_NAME AS col FROM information_schema.STATISTICS
+			WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Transaction'
+			ORDER BY INDEX_NAME, SEQ_IN_INDEX`
+	};
+	const rows = await prisma.$queryRawUnsafe<{ name: string; col: string }[]>(
+		queries[resolveDatabaseProvider(process.env)]
+	);
+	const byIndex = new Map<string, string[]>();
+	for (const { name, col } of rows) byIndex.set(name, [...(byIndex.get(name) ?? []), col]);
+	return [...byIndex.values()];
+}
+
+describe('the count over a long history (#1907)', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it('agrees with the category each row shows, whatever it was pinned to or imported into', async () => {
+		expect.assertions(2);
+
+		const ids = [facturesId, loisirsId, unclassifiedId];
+		// Pinned to each category, to a differently-cased name, to one the member no longer has, or not.
+		const pins = [null, 'Factures', 'LOISIRS', UNCLASSIFIED_CATEGORY, 'Disparue', null, 'loisirs'];
+		await Promise.all(
+			Array.from({ length: 42 }, (_, i) =>
+				makeTransaction({
+					label: `Ligne ${i}`,
+					categoryId: ids[i % ids.length],
+					manualCategory: pins[i % pins.length]
+				})
+			)
+		);
+
+		const rows = await prisma.transaction.findMany({
+			where: { userId },
+			select: { manualCategory: true, category: { select: { name: true } } }
+		});
+		const shown = (name: string) =>
+			rows.filter((row) => computeNameKey(getEffectiveCategory(row)) === computeNameKey(name))
+				.length;
+
+		const counts = await readEffectiveCategoryCounts(userId);
+		expect(Object.fromEntries(counts)).toEqual({
+			[facturesId]: shown('Factures'),
+			[loisirsId]: shown('Loisirs'),
+			[unclassifiedId]: shown(UNCLASSIFIED_CATEGORY)
+		});
+		// Calibration: the rows pinned to a name nobody has are counted nowhere.
+		expect([...counts.values()].reduce((sum, count) => sum + count, 0)).toBe(36);
+	});
+
+	it('leaves another member out', async () => {
+		expect.assertions(1);
+
+		await makeTransaction({ label: 'EDF', categoryId: facturesId });
+		const other = await prisma.user.create({
+			data: {
+				email: `effcount-other-${crypto.randomUUID()}@budgetpilot.invalid`,
+				passwordHash: 'db-smoke-not-a-real-hash',
+				categories: { create: { name: 'Factures', nameKey: computeNameKey('Factures') } }
+			},
+			select: { id: true }
+		});
+
+		expect([...(await readEffectiveCategoryCounts(other.id)).values()]).toEqual([0]);
+	});
+
+	/**
+	 * The shape, not the seconds (#1772): a read whose columns all sit in one index can be answered
+	 * from it. MariaDB opened the table once per row instead, 12 s for 1,000,000 transactions. This
+	 * checks that such an index exists; which one an engine picks is measured, not tested.
+	 */
+	it('reads the transactions once, and one index holds every column it needs', async () => {
+		expect.assertions(3);
+
+		const grouped = vi.spyOn(prisma.transaction, 'groupBy');
+		await countOf('Factures');
+
+		expect(grouped).toHaveBeenCalledTimes(1);
+		const { by, where } = grouped.mock.calls[0][0] as { by: string[]; where: object };
+		const columns = new Set([...Object.keys(where), ...by]);
+		const indexes = await transactionIndexes();
+		// Calibration: the reader sees an index known to be there, a rule of the data and not of speed.
+		expect(indexes).toContainEqual(['userId', 'dedupeKeyHash']);
+		expect(
+			indexes.filter(
+				(index) => index[0] === 'userId' && [...columns].every((column) => index.includes(column))
+			)
+		).not.toEqual([]);
 	});
 });

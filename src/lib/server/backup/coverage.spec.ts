@@ -33,6 +33,7 @@ const NOT_EXPORTED: Record<string, string> = {
 	// Join model with a composite primary key: it has no id of its own and is carried by the
 	// `transactionTags` pair array rather than as a keyed table.
 	TransactionTag: 'exported as the transactionTags pair array, not as a keyed table',
+	InvestmentPosition: "carried as each net worth account's positions (#1460), not as a keyed table",
 	CategoryRuleTag: "carried as each category rule's tagIds (#1457), not as a keyed table",
 	// #1521: losing one only shows a suggestion again on /rules; no figure, rule or row changes.
 	DismissedRuleSuggestion: 'a hidden rule suggestion; lost, it is only suggested again',

@@ -203,6 +203,7 @@ export type AuthzReference =
 	| 'import_batch'
 	| 'account'
 	| 'net_worth_account'
+	| 'investment_position'
 	| 'budget'
 	| 'savings_goal'
 	| 'scheduled_transaction'

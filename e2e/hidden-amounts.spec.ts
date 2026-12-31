@@ -1,9 +1,9 @@
 import { readdirSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import { request, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { E2E_BASE_URL } from './config';
+import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
 import { openSqlite } from './support/sqlite';
-import { E2E_USER_EMAIL } from './seed';
+import { assertOk, E2E_USER_EMAIL, submitForm } from './seed';
 import * as m from '../src/lib/paraglide/messages';
 
 /**
@@ -104,8 +104,35 @@ async function createLoan(page: Page, name: string): Promise<string> {
 	await expect(dialog.getByText(m.loan_found_rate(), { exact: true })).toBeVisible();
 	await dialog.getByRole('button', { name: m.common_save() }).click();
 	await expect(dialog).toBeHidden();
-	const link = page.locator('a[href^="/net-worth/"]').first();
-	return (await link.getAttribute('href'))!;
+	return pageOf(page, name);
+}
+
+/** The page of an account, from its card. */
+const pageOf = async (page: Page, name: string) =>
+	(await page
+		.getByRole('button', { name: m.common_actions_for({ name }) })
+		.locator(`xpath=ancestor::div[contains(., "${name}")][.//a][1]`)
+		.locator('a[href^="/net-worth/"]')
+		.first()
+		.getAttribute('href'))!;
+
+/** The same for an account that holds a position, whose price shows only there (#1460). */
+async function createHolding(page: Page, name: string): Promise<string> {
+	const api = await request.newContext({
+		baseURL: E2E_BASE_URL,
+		extraHTTPHeaders: E2E_API_HEADERS,
+		storageState: await page.context().storageState()
+	});
+	const account = { name, type: 'investment', balance: '500' };
+	assertOk('investment', await submitForm(api, '/net-worth?/create', account));
+	await page.goto('/net-worth');
+	const path = await pageOf(page, name);
+	const data = await (await page.request.get(`${path}/__data.json`)).text();
+	const seen = /"([0-9a-f]{64})"/.exec(data)![1];
+	const position = { name: 'Fund', quantity: '4', price: '100', cash: '100', seen };
+	assertOk('position', await submitForm(api, `${path}?/savePosition`, position));
+	await api.dispose();
+	return path;
 }
 
 test('every page is listed', () => {
@@ -124,6 +151,7 @@ test('no page writes an amount or the name once they are hidden', async ({ page,
 	const db = openSqlite('e2e/.data/test.db');
 	try {
 		const loanPage = await createLoan(page, loan);
+		const holdingPage = await createHolding(page, `${loan}-held`);
 		// An account checked against a statement, whose page shows both balances.
 		const day = '2026-01-01T00:00:00.000+00:00';
 		db.prepare(
@@ -154,7 +182,7 @@ test('no page writes an amount or the name once they are hidden', async ({ page,
 				SELECT ?, (SELECT id FROM Category WHERE userId = User.id LIMIT 1), id, ?, ?, 'Transfer', 7654321, 'EUR', 2, ?, 'csv', ?, ? FROM User WHERE email = ?`
 			).run(`${loan}-${type}`, accountId, day, type, day, day, E2E_USER_EMAIL);
 		}
-		const routes = [...SHOWS_AMOUNTS, loanPage, `/settings/accounts/${loan}`];
+		const routes = [...SHOWS_AMOUNTS, loanPage, holdingPage, `/settings/accounts/${loan}`];
 
 		// The detector first, on the pages as they are: one that finds nothing there proves nothing below.
 		for (const route of routes) {
@@ -183,7 +211,7 @@ test('no page writes an amount or the name once they are hidden', async ({ page,
 	} finally {
 		db.prepare('UPDATE User SET firstName = NULL WHERE email = ?').run(E2E_USER_EMAIL);
 		// The other specs count the accounts and the payments of these pages.
-		db.prepare('DELETE FROM NetWorthAccount WHERE name = ?').run(loan);
+		db.prepare('DELETE FROM NetWorthAccount WHERE name LIKE ?').run(`${loan}%`);
 		db.prepare('DELETE FROM "Transaction" WHERE label = ? AND accountId LIKE ?').run(
 			'Transfer',
 			`${loan}%`
