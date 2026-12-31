@@ -134,17 +134,22 @@ export function decisionsByFlow(
 	transactions: readonly Pick<ForecastInputTransaction, 'id' | 'date'>[],
 	todayIso: string
 ): Map<RecurringFlow, StreamActionInput[]> {
+	const decisions = new Map<RecurringFlow, StreamActionInput[]>();
+	const dated = actions.flatMap((action) =>
+		action.kind === 'exclude' || action.dueDate === null
+			? []
+			: [{ action, dueDate: action.dueDate }]
+	);
+	// Before the lookups below, which list every transaction of the year (#1959).
+	if (dated.length === 0) return decisions;
 	const holder = new Map(flows.flatMap((flow) => flow.occurrenceIds.map((id) => [id, flow])));
 	const dateById = new Map(transactions.map((transaction) => [transaction.id, transaction.date]));
 	const closest = closestFlowFinder(flows, dateById);
-	const decisions = new Map<RecurringFlow, StreamActionInput[]>();
 
-	for (const action of actions) {
-		if (action.kind === 'exclude' || action.dueDate === null) continue;
+	for (const { action, dueDate } of dated) {
 		const newestHeld = action.anchorTransactionIds.findLast((id) => holder.has(id));
 		const held = newestHeld === undefined ? undefined : holder.get(newestHeld);
-		const flow =
-			held && !isStreamStale(held, todayIso) ? held : (closest(action, action.dueDate) ?? held);
+		const flow = held && !isStreamStale(held, todayIso) ? held : (closest(action, dueDate) ?? held);
 		if (!flow) continue;
 		const known = decisions.get(flow);
 		if (known) known.push(action);

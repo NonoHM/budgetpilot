@@ -773,6 +773,17 @@ describe('buildBillOccurrences', () => {
 		).toEqual(['upcoming', 'upcoming', 'upcoming', 'upcoming']);
 	});
 
+	it('looks at no transaction when nothing was decided (#1959)', () => {
+		const exclude = action({ kind: 'exclude', anchorTransactionIds: ['a3'] });
+		const unread = new Proxy([], {
+			get: () => {
+				throw new Error('read');
+			}
+		});
+		expect(decisionsByFlow([], [PREMIUM_A], unread, TODAY).size).toBe(0);
+		expect(decisionsByFlow([exclude], [PREMIUM_A], unread, TODAY).size).toBe(0);
+	});
+
 	it('reopens such a decision when it is as close to one payment as to the other', () => {
 		const gone = action({
 			kind: 'paid',
