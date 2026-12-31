@@ -3,13 +3,15 @@ import { error } from '@sveltejs/kit';
 import type { Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 import {
+	gainOf,
 	MAX_POSITION_NAME_LENGTH,
 	MAX_POSITIONS,
 	positionValueCents,
 	positionsBalanceCents,
 	QUANTITY,
 	readTypedDecimal,
-	UNIT_PRICE
+	UNIT_PRICE,
+	type Gain
 } from '$lib/domain/positions';
 import * as m from '$lib/paraglide/messages';
 import type { TransactionClient } from '$lib/server/auth';
@@ -97,6 +99,30 @@ export async function readPositions(userId: string, accountId: string): Promise<
 		gapCents: positions.length > 0 ? balanceCents - held : 0,
 		seen: stateOf(account)
 	};
+}
+
+/** The gain of each open account where a price paid is known, by account. */
+export async function readGains(userId: string): Promise<Map<string, Gain>> {
+	const accounts = await prisma.netWorthAccount.findMany({
+		where: {
+			userId,
+			deletedAt: null,
+			type: 'investment',
+			positions: { some: { userId, paidCents: { not: null } } }
+		},
+		select: {
+			id: true,
+			currency: true,
+			exponent: true,
+			positions: { where: { userId }, select: { quantity: true, price: true, paidCents: true } }
+		}
+	});
+	const gains = new Map<string, Gain>();
+	for (const account of accounts) {
+		const gain = gainOf(account.positions, account);
+		if (gain) gains.set(account.id, gain);
+	}
+	return gains;
 }
 
 /** One change of a window: the positions, the cash and the balance, all or none. */

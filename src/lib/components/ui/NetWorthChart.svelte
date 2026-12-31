@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ChartPeriods from './ChartPeriods.svelte';
-	import { formatCents } from '$lib/money/display';
+	import { formatChange, formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import type { NetWorthTimelinePoint } from '$lib/domain/netWorth';
@@ -71,16 +71,7 @@
 		if (shown.length < 2) return null;
 		const first = shown[0].totalCents;
 		const delta = shown[shown.length - 1].totalCents - first;
-		const amount =
-			(delta > 0 ? '+' : delta < 0 ? '-' : '') + formatCents(Math.abs(delta), getLocale(), unit);
-		if (first === 0) return { delta, text: amount };
-		const percent = new Intl.NumberFormat(getLocale(), {
-			style: 'percent',
-			signDisplay: 'exceptZero',
-			minimumFractionDigits: 1,
-			maximumFractionDigits: 1
-		}).format(delta / Math.abs(first));
-		return { delta, text: `${amount} (${percent})` };
+		return { delta, text: formatChange(delta, first, unit) };
 	});
 
 	// Drawn with preserveAspectRatio="none" into a box sized by CSS (#1295): the curve fills the

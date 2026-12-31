@@ -28,7 +28,7 @@
 		denomination,
 		onClose
 	}: {
-		position: (Holding & { id: string; name: string }) | null;
+		position: (Holding & { id: string; name: string; paidCents: number | null }) | null;
 		/** What the other positions are worth. */
 		otherCents: number;
 		cashCents: number;
@@ -53,6 +53,16 @@
 					untrack(() => denomination.exponent)
 				)
 			: ''
+	);
+	const openedPaid = opened.position?.paidCents ?? null;
+	const openedQuantity = opened.position?.quantity;
+	const shownPaid = openedPaid === null ? '' : asTyped(openedPaid);
+	let paid = $state(shownPaid);
+	// What was paid is for the whole quantity: one that changes alone would show a false gain.
+	const paidIsOld = $derived(
+		shownPaid !== '' &&
+			paid === shownPaid &&
+			readTypedDecimal(quantity, locale, QUANTITY) !== openedQuantity
 	);
 	/** Null: it follows the position, until it is typed in. */
 	let typedCash = $state<string | null>(null);
@@ -126,6 +136,15 @@
 			currency={denomination.currency}
 		/>
 	</div>
+	<MoneyInput
+		name="paid"
+		label={m.positions_paid_total()}
+		labelClass={label}
+		bind:value={paid}
+		currency={denomination.currency}
+		required={false}
+		hint={paidIsOld ? m.positions_paid_hint() : undefined}
+	/>
 	<div class="grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4">
 		<div class="min-w-0 {label}">
 			{m.positions_value()}
