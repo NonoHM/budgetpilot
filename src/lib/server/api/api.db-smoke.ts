@@ -4158,6 +4158,24 @@ describe('writing', () => {
 				expect(await everything(f.id)).toBe(theirs);
 			});
 
+			it('decides one of two payments of one label, then the other otherwise', async () => {
+				const e = await subscribed('Borage', 'INSURER PREMIUM');
+				await charge(e, 'INSURER PREMIUM', 5_000n, 28);
+				const open = async () =>
+					(await payments(e)).filter(
+						(row) => row.name === one.name && (row.date === one.date || row.date === other.date)
+					);
+				const found = (await payments(e)).filter(
+					({ status, scheduleId }) => !scheduleId && (status === 'upcoming' || status === 'overdue')
+				);
+				const one = found[0];
+				const other = found.find(({ date }) => date !== one.date)!;
+				expect((await decide(e.token, one.id, 'paid')).status).toBe(200);
+				expect((await open()).map(({ status }) => status).sort()).toEqual(['settled', other.status].sort()); // prettier-ignore
+				expect((await decide(e.token, other.id, 'ignored')).status).toBe(200);
+				expect((await open()).map(({ status }) => status).sort()).toEqual(['ignored', 'settled']);
+			});
+
 			it('keeps one of two opposite decisions sent together', async () => {
 				const e = await subscribed('Yew');
 				const { id } = await openOne(e);
