@@ -41,12 +41,13 @@ the total at the top of the page.
 An **Investment** account can hold positions. Its balance is then the sum of their
 values and of **Cash and other**.
 
-| Field              | Accepts                                                                  |
-| ------------------ | ------------------------------------------------------------------------ |
-| **Name**           | 1 to 120 characters, once per account                                    |
-| **Quantity**       | More than zero, up to 18 decimals                                        |
-| **Price**          | Zero or more, for one unit, in the account's currency, up to 18 decimals |
-| **Cash and other** | Any amount, below zero included, such as a purchase not paid yet         |
+| Field                | Accepts                                                                  |
+| -------------------- | ------------------------------------------------------------------------ |
+| **Name**             | 1 to 120 characters, once per account                                    |
+| **Quantity**         | More than zero, up to 18 decimals                                        |
+| **Price**            | Zero or more, for one unit, in the account's currency, up to 18 decimals |
+| **Total price paid** | Optional. Zero or more, in the account's currency                        |
+| **Cash and other**   | Any amount, below zero included, such as a purchase not paid yet         |
 
 An account holds 500 positions at most. The value of a position is its quantity
 times its price, rounded to the smallest unit of the currency.
@@ -61,6 +62,13 @@ times its price, rounded to the smallest unit of the currency.
 
 Each price keeps the day it was entered. Saving a price that did not change keeps
 its day too.
+
+**Gain** is the value of a position less its **Total price paid**, also shown as a
+percentage of that price. The percentage is left out when the price paid is zero.
+The gain of the account adds the positions with a price paid. When some have
+none, the account shows how many it counts, such as **On 2 of 3 positions**.
+Cash, past sales and dividends are not in it. Purchase fees count only when the
+price paid includes them. The gain changes no balance or total.
 
 An account that holds positions stays an investment account, and a bank connection
 can't update its balance. An account whose balance comes from a bank can't hold

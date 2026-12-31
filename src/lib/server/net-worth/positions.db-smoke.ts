@@ -10,7 +10,7 @@ import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { parseBackupExport } from '$lib/server/backup/schema';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { changePositions, readPositions, type PositionChange } from './positions';
+import { changePositions, readGains, readPositions, type PositionChange } from './positions';
 import {
 	createNetWorthAccount,
 	deleteNetWorthAccount,
@@ -515,5 +515,36 @@ describe('the backup', () => {
 		const { positions } = file.netWorthAccounts[0];
 		positions.push({ ...positions[0], name: 'WORLD etf' });
 		expect(parseBackupExport(file).success).toBe(false);
+	});
+});
+
+describe('the gain of each account', () => {
+	it('adds the positions with a price paid, and counts the others', async () => {
+		await change(add({ paid: '400' }));
+		await change(add({ name: 'Bonds', quantity: '1', price: '100' }));
+		expect(await readGains(userId)).toEqual(
+			new Map([[accountId, { cents: 10_000, paidCents: 40_000, counted: 1, of: 2 }]])
+		);
+	});
+
+	it('is absent without a price paid, and once the account is deleted', async () => {
+		await change(add());
+		expect(await readGains(userId)).toEqual(new Map());
+		await change(add({ name: 'Bonds', paid: '400' }));
+		expect((await readGains(userId)).size).toBe(1);
+		await deleteNetWorthAccount(userId, accountId);
+		expect(await readGains(userId)).toEqual(new Map());
+	});
+
+	// An older version can change the type, and a backup can hold it: the positions state nothing.
+	it('is absent from an account that is no longer an investment', async () => {
+		await change(add({ paid: '400' }));
+		await prisma.netWorthAccount.update({ where: { id: accountId }, data: { type: 'savings' } });
+		expect(await readGains(userId)).toEqual(new Map());
+	});
+
+	it('is never of another member', async () => {
+		await change(add({ paid: '400' }));
+		expect(await readGains(otherUserId)).toEqual(new Map());
 	});
 });

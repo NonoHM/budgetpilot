@@ -27,6 +27,7 @@ for (const width of [390, 1280]) {
 		await dialog.locator('input[name=name]').fill('World fund');
 		await dialog.locator('input[name=quantity]').fill('10');
 		await dialog.locator('input[name=price]').fill('60');
+		await dialog.locator('input[name=paid]').fill('500');
 		await expect(dialog.locator('input[name=cash]')).toHaveValue(/^400/);
 		await dialog.getByRole('button', { name: m.common_save() }).click();
 		await expect(dialog).toBeHidden();
@@ -37,6 +38,9 @@ for (const width of [390, 1280]) {
 		await dialog.getByRole('button', { name: m.common_save() }).click();
 		await expect(dialog).toBeHidden();
 		await expect(main).toContainText(/1\D?050[.,]00/);
+
+		// 650 for 500 paid, on the account and on the position.
+		await expect(main).toContainText(/\(\+30[.,]0\s?%\)/);
 
 		// Its name changes, and nothing it is worth.
 		await main.getByRole('button', { name: m.common_edit(), exact: true }).first().click();
@@ -51,6 +55,7 @@ for (const width of [390, 1280]) {
 			.getByRole('button', { name: m.common_actions_for({ name: `${name} b` }) })
 			.locator(`xpath=ancestor::div[contains(., "${name}")][.//a][1]`);
 		await expect(renamed).toContainText(/1\D?050[.,]00/);
+		await expect(renamed).toContainText(/\+\D*150[.,]00.*\(\+30[.,]0\s?%\)/);
 		await renamed.getByRole('link', { name: m.positions_open() }).click();
 
 		if (width < 1024) {
