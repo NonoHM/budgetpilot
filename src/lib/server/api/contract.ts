@@ -1068,7 +1068,7 @@ export const API_ROUTES = {
 				status: z
 					.enum(['paid', 'ignored'])
 					.describe(
-						'`paid`: listed as `settled` from then on, for good. `ignored`: brought back in the app.'
+						'`paid`: listed as `settled` from then on. The member can take either back in the app.'
 					)
 			}),
 			response: written

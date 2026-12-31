@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
 	prisma: {
 		// #1451: the base currency is read per member; none stored reads as EUR.
-		user: { findUnique: vi.fn(async () => null) },
+		user: {
+			findUnique: vi.fn(async () => null),
+			// The member's lock.
+			updateMany: vi.fn(async () => ({ count: 1 }))
+		},
 		transaction: {
 			findMany: vi.fn()
 		},
@@ -16,6 +20,7 @@ const db = vi.hoisted(() => ({
 		// #189: no declared schedule unless a test stores one.
 		scheduledTransaction: { findMany: vi.fn(async () => []) },
 		recurringStreamAction: {
+			findFirst: vi.fn(),
 			findMany: vi.fn(),
 			count: vi.fn(),
 			create: vi.fn(),
@@ -1464,6 +1469,20 @@ describe('recordStreamAction', () => {
 		expect(db.prisma.recurringStreamAction.create).not.toHaveBeenCalled();
 	});
 
+	// #1841: two payments of one label due the same week. Read as the first one's, the second
+	// decision was never stored.
+	it('stores a decision on another payment of the same label', async () => {
+		db.prisma.transaction.findMany.mockResolvedValue(owned(['b-0', 'b-1', 'b-2']));
+		db.prisma.recurringStreamAction.findMany.mockResolvedValue([storedAction()]);
+
+		const result = await recordStreamAction(
+			userId,
+			input({ dueDate: '2026-07-12', anchorTransactionIds: ['b-0', 'b-1', 'b-2'] })
+		);
+
+		expect(result).toEqual({ actionId: 'created-1' });
+	});
+
 	it('inserts when the existing action targets a different occurrence of the same stream', async () => {
 		db.prisma.transaction.findMany.mockResolvedValue(owned(['sub-0']));
 		db.prisma.recurringStreamAction.findMany.mockResolvedValue([storedAction()]);
@@ -1660,20 +1679,31 @@ describe('recordStreamAction', () => {
 });
 
 describe('undoStreamAction', () => {
-	it('deletes scoped on userId', async () => {
-		db.prisma.recurringStreamAction.deleteMany.mockResolvedValue({ count: 1 });
+	it('deletes scoped on userId, with what else was decided about that payment', async () => {
+		const stored = storedAction({ kind: 'PAID' });
+		db.prisma.recurringStreamAction.findFirst.mockResolvedValue(stored);
+		db.prisma.recurringStreamAction.findMany.mockResolvedValue([
+			stored,
+			storedAction({ id: 'same-payment', anchorTransactionIds: JSON.stringify(['sub-2']) }),
+			storedAction({ id: 'other-payment', anchorTransactionIds: JSON.stringify(['b-2']) })
+		]);
 
 		await undoStreamAction(userId, actionId);
 
+		expect(db.prisma.recurringStreamAction.findFirst.mock.calls[0][0].where).toEqual({
+			id: actionId,
+			userId
+		});
 		expect(db.prisma.recurringStreamAction.deleteMany).toHaveBeenCalledWith({
-			where: { id: actionId, userId }
+			where: { userId, id: { in: [actionId, 'same-payment'] } }
 		});
 	});
 
 	it('returns 404 for an action belonging to someone else', async () => {
-		db.prisma.recurringStreamAction.deleteMany.mockResolvedValue({ count: 0 });
+		db.prisma.recurringStreamAction.findFirst.mockResolvedValue(null);
 
 		await expectHttpError(undoStreamAction(userId, 'action-someone-else'), 404);
+		expect(db.prisma.recurringStreamAction.deleteMany).not.toHaveBeenCalled();
 	});
 
 	it('returns 404 without a query for a malformed id', async () => {

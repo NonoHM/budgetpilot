@@ -486,8 +486,8 @@ filed. Either way, the run counts as a change of the day.
 Only one that is `upcoming` or `overdue` changes, and one that has this status already answers
 `200`. Any other answers `409`, and so does a
 planned payment that no transaction ever settled. No transaction is added. The `id` can change
-from one day to the next, so read the list just before. A payment marked as
-paid stays so. One that is ignored is brought back in the app.
+from one day to the next, so read the list just before. Only the app can put
+back a payment marked as paid or ignored.
 
 ## Adding a planned payment
 
