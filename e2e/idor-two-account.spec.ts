@@ -690,6 +690,12 @@ test.describe('two-account authorization battery', () => {
 		expect(after).toBe(before);
 	});
 
+	test('the rates asked for a price are read for the owner of the account alone', async () => {
+		const path = `/net-worth/${ids.investmentId}/exchange?currency=USD`;
+		expect((await victim.get(path)).status()).toBe(200);
+		expect((await attacker.get(path)).status()).toBe(404);
+	});
+
 	// The victim's session must still work: the whole point of the revokeSession probe is that
 	// an attacker cannot log another account out, and a fingerprint of owned rows cannot see it.
 	test('v5.0.0-8.4.1: the attacker could not revoke the victim session', async () => {

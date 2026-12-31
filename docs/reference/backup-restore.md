@@ -32,7 +32,8 @@ declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
 their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo and your font.
 
 In `netWorthAccounts`, an investment account that holds positions also has `positions` and
-`cashCents`, the cash beside them. An account without positions has neither.
+`cashCents`, the cash beside them. An account without positions has neither. A position whose
+price was typed in another currency also has `quotedPrice` and `quotedCurrency`.
 
 `receipts` holds one entry per receipt: its transaction, its name, its format,
 its size and the SHA-256 of its bytes. A receipt that isn't linked yet has no

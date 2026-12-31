@@ -1,6 +1,7 @@
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
+import { denominationOf } from '$lib/domain/currencies';
 import { MAX_MEMBER_RATES, readTypedRate } from '$lib/domain/exchangeRate';
 import { requireUser } from '$lib/server/auth';
 import { readChoiceSetting } from '$lib/server/env/readSetting';
@@ -10,13 +11,15 @@ import { removeRate, restoreRate } from '$lib/server/money/rateActions';
 import { requestReferenceRefresh } from '$lib/server/money/referenceRates';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
+	const asked = denominationOf(url.searchParams.get('currency') ?? '')?.currency ?? null;
 	// Not awaited: a currency added since the last run gets its rates without waiting six hours
 	// (1452-note-1, F5). At most one run an hour, whoever opens the page.
 	requestReferenceRefresh();
-	const screen = await exchangeRatesScreen(user.id, todayUtc());
+	const screen = await exchangeRatesScreen(user.id, todayUtc(), asked);
 	return {
+		asked,
 		fetching: readChoiceSetting('BP_EXCHANGE_RATES') === 'ecb',
 		today: todayUtc().toISOString().slice(0, 10),
 		currencies: screen.currencies.map(({ currency, found, typedId, missing, waitingSince }) => ({

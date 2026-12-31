@@ -835,9 +835,23 @@ const backupPositionSchema = z
 		quantity: z.string().refine((text) => parseDecimal(text, QUANTITY) === text),
 		price: z.string().refine((text) => parseDecimal(text, UNIT_PRICE) === text),
 		pricedOn: z.string().refine(isStorableIsoDate),
-		paidCents: z.number().int().min(0).nullable()
+		paidCents: z.number().int().min(0).nullable(),
+		// Both or neither: the price as typed, in another currency than the account's.
+		quotedPrice: z
+			.string()
+			.refine((text) => parseDecimal(text, UNIT_PRICE) === text)
+			.optional(),
+		quotedCurrency: z
+			.string()
+			.refine((code) => denominationOf(code) !== null)
+			.optional()
 	})
-	.strict();
+	.strict()
+	.refine(
+		({ quotedPrice, quotedCurrency }) =>
+			(quotedPrice === undefined) === (quotedCurrency === undefined),
+		{ message: 'A price in another currency comes with that currency.' }
+	);
 
 const backupNetWorthAccountSchema = requireDenominationPair(
 	z
@@ -858,6 +872,11 @@ const backupNetWorthAccountSchema = requireDenominationPair(
 	.refine(({ cashCents, positions }) => (cashCents === undefined) === (positions === undefined), {
 		message: 'Positions come with the cash beside them.'
 	})
+	.refine(
+		({ positions = [], currency = DEFAULT_DENOMINATION.currency }) =>
+			positions.every(({ quotedCurrency }) => quotedCurrency !== currency),
+		{ message: "A price in the account's currency is not beside itself." }
+	)
 	.refine(
 		({ positions = [] }) =>
 			new Set(positions.map(({ name }) => computeNameKey(name))).size === positions.length,
