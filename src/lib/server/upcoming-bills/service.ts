@@ -4,9 +4,10 @@ import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
 	detectionEndExclusive,
-	detectRecurringFlows,
+	getCadencePeriodDays,
 	getFlowAmountVariability,
 	feedsCashFlowProjection,
+	isScheduleCadence,
 	isStreamStale,
 	median,
 	type FlowAmountVariability,
@@ -39,7 +40,8 @@ import {
 	type TransactionNature
 } from '$lib/domain/transaction';
 import { splitIndicatorsByTransactionId, type SplitIndicator } from '$lib/domain/allocation';
-import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import { readDashboardDataForRange, type ReadDashboardRange } from '$lib/server/budget/dashboard';
+import { recurrenceOf } from '$lib/server/forecast/recurrence';
 import {
 	countForeignTransactions,
 	countLeftOutSchedules,
@@ -63,6 +65,8 @@ import {
 import type { TransactionClient } from '$lib/server/auth';
 import type { Prisma } from '$lib/server/database/types';
 import { prisma } from '$lib/server/db';
+import { lockMember } from '$lib/server/database/lockMember';
+import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { normalizeId } from '$lib/server/transactions/where';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
@@ -489,7 +493,7 @@ export async function loadUpcomingBillsMonth(
 	// The member's declarations join the detected flows (#189), on the same pinned set.
 	const flows = await withMemberDeclaredFlows(
 		userId,
-		absorbChangedCharges(detectRecurringFlows(detectionTransactions), detectionTransactions),
+		absorbChangedCharges(recurrenceOf(detectionTransactions)),
 		detectionTransactions,
 		todayIso
 	);
@@ -575,14 +579,20 @@ export async function readBillsMonth(
 
 export async function loadUpcomingBillsWidget(
 	userId: string,
-	daysAhead: BillsDays
+	daysAhead: BillsDays,
+	/** The page's shared read, where other blocks read the same months. */
+	readRange: ReadDashboardRange = readDashboardDataForRange
 ): Promise<UpcomingBillsWidgetView> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
 	const fromIso = addDaysIso(todayIso, -WIDGET_LATE_DAYS);
 	const toIsoExclusive = addDaysIso(todayIso, daysAhead);
 
-	const { transactions, allocations, actions, flows } = await readMemberFlows(userId, now);
+	const { transactions, allocations, actions, flows } = await readMemberFlows(
+		userId,
+		now,
+		readRange
+	);
 	const splitIndicators = splitIndicatorsByTransactionId(allocations);
 	const occurrences = buildBillOccurrences({
 		flows,
@@ -624,12 +634,12 @@ export async function loadUpcomingBillsWidget(
  * The widget's detection over its fixed 12 months, with the member's declarations and changed
  * charges: one stage the widget and « Fill from history » (#1522) both read, so neither drifts.
  */
-async function readMemberFlows(userId: string, now: Date) {
+async function readMemberFlows(userId: string, now: Date, readRange: ReadDashboardRange) {
 	const todayIso = toIsoDate(now);
 	const lookbackStart = computeDetectionLookbackStart(now);
 
 	const [{ transactions, allocations }, actionRows] = await Promise.all([
-		readDashboardDataForRange(userId, {
+		readRange(userId, {
 			from: lookbackStart,
 			// Pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
 			// forecast use — never `today + daysAhead` (the rolling window's own end). The window still
@@ -645,7 +655,7 @@ async function readMemberFlows(userId: string, now: Date) {
 	const actions = toStreamActionInputs(actionRows);
 	const flows = await withMemberDeclaredFlows(
 		userId,
-		absorbChangedCharges(detectRecurringFlows(transactions), transactions),
+		absorbChangedCharges(recurrenceOf(transactions)),
 		transactions,
 		todayIso
 	);
@@ -662,7 +672,11 @@ async function readMemberFlows(userId: string, now: Date) {
 export async function loadLiveExpenseFlows(userId: string): Promise<RecurringFlow[]> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
-	const { allocations, actions, flows } = await readMemberFlows(userId, now);
+	const { allocations, actions, flows } = await readMemberFlows(
+		userId,
+		now,
+		readDashboardDataForRange
+	);
 	const split = splitIndicatorsByTransactionId(allocations);
 	return applyStreamExclusions(flows, actions).filter(
 		(flow) =>
@@ -681,12 +695,13 @@ export type ChangedRecurringChargeView = Omit<ChangedChargeTodo, 'kind'>;
  * the one the Upcoming bills card shows, exclusions included.
  */
 export async function loadChangedRecurringCharge(
-	userId: string
+	userId: string,
+	readRange: ReadDashboardRange = readDashboardDataForRange
 ): Promise<ChangedRecurringChargeView | null> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
 	const [{ transactions }, actionRows] = await Promise.all([
-		readDashboardDataForRange(userId, {
+		readRange(userId, {
 			from: computeDetectionLookbackStart(now),
 			to: detectionEndExclusive(todayIso),
 			budgetMonth: todayIso.slice(0, 7)
@@ -698,7 +713,8 @@ export async function loadChangedRecurringCharge(
 		transactions,
 		actions: toStreamActionInputs(actionRows),
 		monthStartIso: `${todayIso.slice(0, 7)}-01`,
-		todayIso
+		todayIso,
+		recurrence: recurrenceOf(transactions)
 	});
 	if (!charge) return null;
 	return {
@@ -721,37 +737,37 @@ export interface RecordStreamActionInput {
 	label: string;
 	dueDate: string | null;
 	anchorTransactionIds: string[];
+	/** The row's own, for the window below. Anything else is worked out from the anchors' dates. */
+	cadence?: string;
 }
 
 /**
  * Persists one per-stream decision. Idempotent by construction: re-recording a decision that is
- * already stored returns the existing row's id instead of inserting a second one, so a double
- * submit (or a second tab) cannot produce two rows the read path then has to reconcile.
- *
- * A plain `create` on purpose — the model carries no unique constraint to race on, so there is
- * nothing for `withConcurrentWriteRetry` to retry, and the rare duplicate two simultaneous writes
- * could produce is resolved on read by first-match.
+ * already stored returns the existing row's id instead of inserting a second one. The check runs
+ * under the member's lock, so a double submit cannot store two rows either: putting the payment
+ * back would delete one and leave it marked (#1842).
  */
 export async function recordStreamAction(
 	userId: string,
 	input: RecordStreamActionInput
 ): Promise<{ actionId: string }> {
-	const { existingId, row } = await prepareStreamAction(prisma, userId, input);
-	if (existingId) return { actionId: existingId };
-
 	// Count and insert share one transaction so the check cannot be read stale by the time the row
 	// lands. That bounds normal growth; it is NOT exact under READ COMMITTED, which is why the
 	// import validator is given headroom above this cap rather than the same number — see
-	// MAX_IMPORTED_RECURRING_STREAM_ACTIONS. No `withConcurrentWriteRetry`: there is no unique
-	// constraint here to race on, so there would be nothing to retry.
+	// MAX_IMPORTED_RECURRING_STREAM_ACTIONS.
 	//
 	// The pruned count is returned out of the callback, the committed attempt's own answer, and
 	// logged only once the transaction has returned: the cap can still refuse and roll it back.
-	const { actionId, pruned } = await prisma.$transaction(async (tx) => {
-		const stored = await storeStreamAction(tx, row, MAX_RECURRING_STREAM_ACTIONS);
-		if (stored === 'too-many') throw error(400, m.upcoming_bills_error_action_limit());
-		return stored;
-	});
+	const { actionId, pruned } = await withConcurrentWriteRetry(() =>
+		prisma.$transaction(async (tx) => {
+			await lockMember(tx, userId);
+			const { existingId, row } = await prepareStreamAction(tx, userId, input);
+			if (existingId) return { actionId: existingId, pruned: 0 };
+			const stored = await storeStreamAction(tx, row, MAX_RECURRING_STREAM_ACTIONS);
+			if (stored === 'too-many') throw error(400, m.upcoming_bills_error_action_limit());
+			return stored;
+		})
+	);
 	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_bill_actions');
 
 	return { actionId };
@@ -778,7 +794,7 @@ export async function recordStreamActionWithin(
 
 /** What `input` would store, checked and owned, and the decision that already says it, if any. */
 async function prepareStreamAction(
-	db: TransactionClient | typeof prisma,
+	db: TransactionClient,
 	userId: string,
 	input: RecordStreamActionInput,
 	/** Left out: worked out from the dates of the anchors. */
@@ -852,8 +868,13 @@ async function prepareStreamAction(
 	if (anchors.length === 0) throw error(400, m.upcoming_bills_error_invalid_stream());
 
 	// The window this stream's own cadence justifies, from the anchor dates just fetched.
+	// A payment seen once, or with a gap, has no such dates: read as monthly, the next week of a weekly
+	// one was taken for the week already marked and never stored.
 	const windowDays =
-		knownWindowDays ?? resolveIdempotenceWindowDays(owned.map((transaction) => transaction.date));
+		knownWindowDays ??
+		(input.cadence && isScheduleCadence(input.cadence)
+			? occurrenceActionWindowDays({ medianIntervalDays: getCadencePeriodDays(input.cadence) })
+			: resolveIdempotenceWindowDays(owned.map((transaction) => transaction.date)));
 
 	const dbKind = DB_KIND_BY_ACTION_KIND[kind];
 	// Scoped to (userId, kind) — the composite index this model carries exists for this read.
@@ -862,24 +883,24 @@ async function prepareStreamAction(
 		orderBy: [{ createdAt: 'asc' }, { id: 'asc' }]
 	});
 
-	// The stream the request describes, shaped as a flow so the domain's own matcher decides — the
-	// priority (anchors first, direction + normalized label as fallback) must not be reimplemented.
+	// The stream the request describes, shaped as a flow so the domain's own matcher decides for an
+	// exclude. A paid or ignored occurrence is about one payment: another one of the same label is
+	// told apart by its transactions, as `decisionsByFlow` does on read (#1841). An old decision whose
+	// transactions are gone is not found here; the page already shows its payment as decided.
 	const pseudoFlow = { direction, label, occurrenceIds: anchors };
 	const duplicate = existing.find((row) => {
-		if (
-			!actionMatchesFlow(
+		const rowAnchors = parseAnchorTransactionIds(row.anchorTransactionIds);
+		if (dueDate === null) {
+			return actionMatchesFlow(
 				{
 					direction: row.direction as FlowDirection,
 					normalizedLabel: row.normalizedLabel,
-					anchorTransactionIds: parseAnchorTransactionIds(row.anchorTransactionIds)
+					anchorTransactionIds: rowAnchors
 				},
 				pseudoFlow
-			)
-		) {
-			return false;
+			);
 		}
-		if (dueDate === null) return true;
-		if (row.dueDate === null) return false;
+		if (row.dueDate === null || !requestedAnchors.includes(rowAnchors.at(-1) ?? '')) return false;
 		return Math.abs(daysBetween(toIsoDate(row.dueDate), toIsoDate(dueDate))) <= windowDays;
 	});
 	return {
@@ -991,18 +1012,47 @@ export async function excludeStreamsWithin(
 	return { stored: fresh.length, pruned };
 }
 
-export async function undoStreamAction(userId: string, actionId: string): Promise<void> {
+/**
+ * Takes a decision back, with any other one about the same payment: a version before #1842 could store
+ * a double submit twice, and two tabs can mark and ignore it. Left there, the payment would stay
+ * decided after the member reopened it. Returns what the decision was.
+ */
+export async function undoStreamAction(
+	userId: string,
+	actionId: string
+): Promise<StreamActionKind> {
 	const id = normalizeId(actionId);
 	if (!id) {
 		logReferenceRefused(userId, 'bill_action');
 		throw error(404, m.upcoming_bills_error_not_found());
 	}
 
-	const result = await prisma.recurringStreamAction.deleteMany({ where: { id, userId } });
-	if (result.count === 0) {
+	const undone = await withConcurrentWriteRetry(() =>
+		prisma.$transaction(async (tx) => {
+			await lockMember(tx, userId);
+			const action = await tx.recurringStreamAction.findFirst({ where: { id, userId } });
+			if (!action) return null;
+			const newestAnchor = (row: { anchorTransactionIds: string }) =>
+				parseAnchorTransactionIds(row.anchorTransactionIds).at(-1);
+			const decided = newestAnchor(action);
+			const others =
+				action.kind === 'EXCLUDE' || !action.dueDate || !decided
+					? []
+					: await tx.recurringStreamAction.findMany({
+							where: { userId, dueDate: action.dueDate, kind: { in: [...PRUNABLE_KINDS] } }
+						});
+			const ids = others.filter((row) => newestAnchor(row) === decided).map((row) => row.id);
+			await tx.recurringStreamAction.deleteMany({
+				where: { userId, id: { in: [...new Set([action.id, ...ids])] } }
+			});
+			return ACTION_KIND_BY_DB_KIND[action.kind];
+		})
+	);
+	if (!undone) {
 		logReferenceRefused(userId, 'bill_action');
 		throw error(404, m.upcoming_bills_error_not_found());
 	}
+	return undone;
 }
 
 /**

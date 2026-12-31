@@ -3,6 +3,7 @@ import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { GENERIC_BUCKET_STORED_NAME } from '$lib/domain/account';
 import type { SplitIndicator } from '$lib/domain/allocation';
 import { computeNameKey, computeNullableNameKey } from '$lib/server/naming/nameKey';
+import { foldForSearch } from '$lib/server/transactions/searchText';
 import { normalizeIdList, transactionKindWhere } from '$lib/server/transactions/where';
 import { buildTransactionsExportHref, type TransactionFilters } from './hrefs';
 // Compared against the message FUNCTION, never a copied literal: a spec that retypes the sentence
@@ -288,6 +289,12 @@ const db = vi.hoisted(() => {
 				}
 				continue;
 			}
+			if (key === 'labelFolded') {
+				// Derived like the key below: the column is a pure function of the label.
+				if (!foldForSearch(t.label).includes((value as { contains: string }).contains))
+					return false;
+				continue;
+			}
 			if (key === 'manualCategoryKey') {
 				// Derived, not stored on the fixture: the key is a pure function of the name.
 				if (computeNullableNameKey(t.manualCategory) !== value) return false;
@@ -403,7 +410,11 @@ const db = vi.hoisted(() => {
 							result = result.slice(skip);
 						}
 						if (typeof take === 'number') result = result.slice(0, take);
-						return result.map((row) => orderSplits(row, select));
+						// Every link has both the tag and its id, which the fixtures leave out.
+						return result.map((row) => {
+							const tags = row.tags.map((link) => ({ ...link, tagId: link.tag.id }));
+							return orderSplits({ ...row, tags }, select);
+						});
 					}
 				),
 				count: vi.fn(
@@ -653,6 +664,11 @@ vi.mock('$lib/server/transactions/accountOptions', () => ({
 	])
 }));
 
+// Its own real-engine suite too: listNotes.db-smoke.ts.
+vi.mock('$lib/server/transactions/listNotes', () => ({
+	listNotes: vi.fn(async () => new Map([['transaction-3', 'Avec Marc']]))
+}));
+
 // #1189: the proposals are their own read, measured against a real engine in
 // transferPairs.db-smoke.ts. Kept out of this fake so `findMany.mock.calls.at(-1)` stays the list.
 vi.mock('$lib/server/transactions/transferPairs', () => ({
@@ -705,6 +721,7 @@ const testUser = { id: 'user-a', email: 'a@example.test', role: 'USER' as const 
 
 interface TestTransactionPageData {
 	hasNoTransactions: boolean;
+	columns: string[];
 	transactions: Array<{
 		id: string;
 		suggestion: { category: string; source: string } | null;
@@ -716,6 +733,7 @@ interface TestTransactionPageData {
 		type: string;
 		amountCents: number;
 		payee: string;
+		note: string | null;
 	}>;
 	uncategorizedCount: number;
 	selectedTransaction: {
@@ -732,6 +750,7 @@ interface TestTransactionPageData {
 		isManualCategory: boolean;
 		reference: string | null;
 		dedupeKey: string | null;
+		notes?: string | null;
 		bankFields: Array<{ label: string; value: string }>;
 		account: {
 			name: string;
@@ -1013,6 +1032,29 @@ describe('/transactions load', () => {
 			data.selectedTransaction?.bankFields.map((field) => field.value).join(' ')
 		).not.toContain('2593');
 		expect(data.selectedTransaction?.dedupeKey).not.toContain('80FDBFG');
+	});
+
+	// #1939. Were the bank's text given as the note, saving the field would store it as the member's.
+	it('gives the note of the member whole, and the text of the bank apart and masked', async () => {
+		const row = db.transactions[0] as { source: string; notes: string; memberNote?: string | null };
+		const before = { ...row };
+		const long = `Contrat 1234567890123456, ${'mot '.repeat(40)}fin`;
+		const read = async () => {
+			const { selectedTransaction } = await runLoad('/transactions?selected=transaction-1');
+			const bank = selectedTransaction?.bankFields.find(({ value }) => value.includes('CARTE'));
+			return { note: selectedTransaction?.notes, bank: bank?.value };
+		};
+		try {
+			Object.assign(row, { notes: 'CARTE 4242 4242 4242 4242', memberNote: null });
+			const masked = await read();
+			expect(masked).toEqual({ note: null, bank: expect.not.stringContaining('4242 4242') });
+			row.memberNote = long;
+			expect(await read()).toEqual({ note: long, bank: masked.bank });
+			Object.assign(row, { source: 'manual', notes: long, memberNote: null });
+			expect(await read()).toEqual({ note: long, bank: undefined });
+		} finally {
+			Object.assign(row, before);
+		}
 	});
 
 	// #1520. The list label is only truncated while the detail label is masked first, and masking
@@ -2195,12 +2237,12 @@ describe('/transactions load — tags', () => {
 	it('a search AND a tag filter narrow together, not just the counts', async () => {
 		expect.assertions(3);
 
-		// The `?q=` scan runs on the TAG-FREE scope now, and the tag filter is applied to its result
+		// The scan of a regular expression runs on the TAG-FREE scope now, and the tag filter is applied to its result
 		// in JS. Nothing else asserts that second step: `tagCounts` is derived from the tag-free set
 		// by design, so the neighbouring cases stay green with the JS filter deleted while
 		// `?q=a&tag=…` quietly lists every untagged transaction — and the bulk dialog then quotes
 		// that count back to the user. This asserts the LIST and the total, which is what regresses.
-		const data = (await runLoad('/transactions?q=a&tag=tag-portugal')) as unknown as {
+		const data = (await runLoad('/transactions?q=a&qMode=regex&tag=tag-portugal')) as unknown as {
 			transactions: Array<{ id: string }>;
 			pagination: { totalTransactions: number };
 		};
@@ -2209,7 +2251,7 @@ describe('/transactions load — tags', () => {
 		// label contains an "a" like every other); exactly one of them carries tag-portugal.
 		expect(data.transactions.map((t) => t.id)).toEqual(['transaction-1']);
 		expect(data.pagination.totalTransactions).toBe(1);
-		const withoutTag = (await runLoad('/transactions?q=a')) as unknown as {
+		const withoutTag = (await runLoad('/transactions?q=a&qMode=regex')) as unknown as {
 			pagination: { totalTransactions: number };
 		};
 		expect(withoutTag.pagination.totalTransactions).toBe(30);
@@ -2241,16 +2283,18 @@ describe('/transactions load — tags', () => {
 	it('a search does not put the tag dimension back through the id list', async () => {
 		expect.assertions(2);
 
-		// The strip is done on the SQL `where`, but `?q=` is matched in JS afterwards and the ids it
+		// The strip is done on the SQL `where`, but a regular expression is matched in JS afterwards and the ids it
 		// admitted are handed to the count query as `id: { in: … }`. Taking those ids from the
 		// tag-FILTERED match re-imposed the conjunct the strip had just removed — the same
 		// tautology, reached through the most ordinary filter on the page rather than through a
 		// refactor. `?q=a` matches every fixture label — "AUCHAN COURSES" and every "Transaction N"
 		// alike — so both tags must survive both loads.
-		const withoutTag = (await runLoad('/transactions?q=a')) as unknown as {
+		const withoutTag = (await runLoad('/transactions?q=a&qMode=regex')) as unknown as {
 			tagCounts: Array<{ tagId: string; count: number }> | null;
 		};
-		const withTag = (await runLoad('/transactions?q=a&tag=tag-portugal')) as unknown as {
+		const withTag = (await runLoad(
+			'/transactions?q=a&qMode=regex&tag=tag-portugal'
+		)) as unknown as {
 			tagCounts: Array<{ tagId: string; count: number }> | null;
 		};
 
@@ -2284,7 +2328,7 @@ describe('/transactions load — tags', () => {
 		expect(withTag.tagScopeTotal).toBe(30);
 	});
 
-	it('with ?q= active the counts describe the JS-matched rows, not the SQL superset', async () => {
+	it('with a regular expression the counts describe the JS-matched rows, not the SQL superset', async () => {
 		expect.assertions(1);
 
 		// "transaction-2" as a label search matches only transaction-2's label. The SQL `where`
@@ -2292,7 +2336,7 @@ describe('/transactions load — tags', () => {
 		// tag-portugal — so a consumer that counted over the raw `where` would report tag-portugal: 1
 		// regardless of the search. Counting the JS-matched set instead must exclude it entirely: this
 		// is the exact shape bulkTag once shipped wrong.
-		const data = (await runLoad('/transactions?q=transaction-2')) as unknown as {
+		const data = (await runLoad('/transactions?q=transaction-2&qMode=regex')) as unknown as {
 			tagCounts: Array<{ tagId: string; count: number }> | null;
 		};
 
@@ -2330,20 +2374,28 @@ describe('bulkTag', () => {
 		expect(JSON.stringify(passedWhere)).not.toContain('transaction-9');
 	});
 
-	it('narrows to the search matches when ?q= is active, never the whole SQL set', async () => {
+	it('narrows to the matches of a regular expression, never the whole SQL set', async () => {
 		expect.assertions(2);
 
-		// The search filter is applied in JS, AFTER the SQL where, because accent-insensitive and
-		// regex matching cannot be pushed into SQL. An action that builds only the SQL where
-		// therefore writes to a STRICT SUPERSET of what the user was looking at. Only one fixture
-		// row has the label AUCHAN COURSES.
-		await runBulkTag('/transactions?q=auchan', { tagName: 'Portugal' });
+		// A regular expression is applied in JS, AFTER the SQL where. An action that builds only the
+		// SQL where therefore writes to a STRICT SUPERSET of what the user was looking at. Only one
+		// fixture row has the label AUCHAN COURSES.
+		await runBulkTag('/transactions?q=auchan&qMode=regex', { tagName: 'Portugal' });
 
 		const passedWhere = applyTagToFilteredSetMock.mock.calls[0][1] as {
 			id?: { in: string[] };
 		};
 		expect(passedWhere.id?.in).toEqual(['transaction-1']);
 		expect(passedWhere.id?.in).not.toHaveLength(db.transactions.length);
+	});
+
+	it('hands a plain search on as part of the predicate', async () => {
+		await runBulkTag('/transactions?q=Auchan', { tagName: 'Portugal' });
+
+		expect(applyTagToFilteredSetMock.mock.calls[0][1]).toEqual({
+			userId: 'user-a',
+			labelFolded: { contains: 'auchan' }
+		});
 	});
 
 	it('refuses rather than tagging everything when the regex search is invalid', async () => {
@@ -2375,7 +2427,7 @@ describe('bulkTag', () => {
 
 		// Above the cap the search branch must refuse the same way the SQL branch does, rather than
 		// tagging a prefix or handing an oversized IN list to the query planner.
-		const result = await runBulkTag('/transactions?q=auchan', { tagName: 'Portugal' });
+		const result = await runBulkTag('/transactions?q=auchan&qMode=regex', { tagName: 'Portugal' });
 
 		expect(result.status).toBe(400);
 		expect(result.data?.bulkTagError).toContain(String(MAX_BULK_TAG_TRANSACTIONS + 1));
@@ -2477,6 +2529,29 @@ describe('bulkTag', () => {
 	});
 });
 
+describe('saveNote', () => {
+	const run = (fields: Record<string, string>) => {
+		const body = new FormData();
+		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		return (actions.saveNote as (event: unknown) => Promise<unknown>)({
+			locals: { user: { id: 'user-a' } },
+			request: new Request('http://localhost/transactions?/saveNote', { method: 'POST', body })
+		});
+	};
+
+	// The writes themselves are in transactions/note.db-smoke.ts, on a real database.
+	it.each([
+		['an id that is none', { transactionId: '!!', note: 'a' }, 'Transaction invalide.'],
+		[
+			'a note one character too long',
+			{ transactionId: 'transaction-5', note: 'x'.repeat(501) },
+			'Note trop longue (500 caractères au plus).'
+		]
+	])('refuses %s, and says why', async (_name, fields, noteError) => {
+		expect(await run(fields)).toMatchObject({ status: 400, data: { noteError } });
+	});
+});
+
 describe('saveTags', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -2570,10 +2645,36 @@ describe('/transactions tells « none yet » from « none for this filter »', (
 	});
 });
 
-async function runLoad(path: string, user: typeof testUser = testUser) {
+describe('the columns of the list (#1879)', () => {
+	it('are the ones the browser keeps, and the usual ones for a cookie nobody wrote', async () => {
+		const columns = async (kept?: string) =>
+			(await runLoad('/transactions', testUser, kept ? { 'bp-columns-transactions': kept } : {}))
+				.columns;
+		const resting = ['date', 'label', 'category', 'tags', 'amount'];
+		expect(await columns()).toEqual(resting);
+		expect(await columns('<script>.__proto__')).toEqual(resting);
+		expect(await columns('amount.note.label')).toEqual(['amount', 'note', 'label']);
+	});
+
+	it('asks for the notes of the page shown, for its member, and puts each on its row', async () => {
+		const { listNotes } = await import('$lib/server/transactions/listNotes');
+		const { transactions } = await runLoad('/transactions');
+		const [userId, ids] = vi.mocked(listNotes).mock.lastCall!;
+		expect(userId).toBe(testUser.id);
+		expect(ids).toEqual(transactions.map((tx) => tx.id));
+		expect(transactions.find((tx) => tx.id === 'transaction-3')?.note).toBe('Avec Marc');
+		expect(transactions.filter((tx) => tx.note === null)).toHaveLength(transactions.length - 1);
+	});
+});
+
+async function runLoad(
+	path: string,
+	user: typeof testUser = testUser,
+	cookies: Record<string, string> = {}
+) {
 	return (await load({
 		locals: { user },
-		cookies: { get: () => undefined },
+		cookies: { get: (name: string) => cookies[name] },
 		url: new URL(path, 'http://localhost')
 	} as unknown as Parameters<typeof load>[0])) as TestTransactionPageData;
 }

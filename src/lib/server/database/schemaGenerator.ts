@@ -40,7 +40,9 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	// Free text from a bank statement or from the user. Length has no useful upper bound, and
 	// none of these is indexed, so `text` costs nothing.
 	'Transaction.label': { mysql: '@db.Text' },
+	'Transaction.labelFolded': { mysql: '@db.Text' },
 	'Transaction.notes': { mysql: '@db.Text' },
+	'Transaction.memberNote': { mysql: '@db.Text' },
 	// Unbounded, and safe to widen now that its unique constraint sits on `dedupeKeyHash`
 	// instead. While the constraint was still on the raw key this had to stay varchar(191),
 	// because MySQL cannot unique-index `text` without a prefix length, and a prefix index
@@ -126,6 +128,32 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	//   entirely and filed `ImportBatch.source` and `Transaction.source` as unindexed when both
 	//   carry an `@@index([source])`.
 };
+
+/**
+ * Indexes that carry the text of a search on SQLite (#1904), with the line the two other engines get.
+ * There a label can be longer than an index entry may be (2,704 bytes on PostgreSQL, 3,072 on
+ * MariaDB, whole key), and the insert of such a row would fail.
+ */
+export const SQLITE_INDEXES: ReadonlyArray<{ sqlite: string; others: string }> = [
+	{
+		sqlite: '@@index([userId, date, id, labelFolded])',
+		others: '@@index([userId, date])'
+	},
+	{
+		sqlite: '@@index([userId, type, amountCents, date, currency, exponent, labelFolded])',
+		others: '@@index([userId, type, amountCents, date, currency, exponent])'
+	}
+];
+
+/** Gives PostgreSQL and MySQL their own form of the indexes above. */
+export function withServerIndexes(schema: string, indexes = SQLITE_INDEXES): string {
+	return indexes.reduce((current, { sqlite, others }) => {
+		if (current.split(sqlite).length !== 2) {
+			throw new Error(`Expected exactly one ${sqlite} in the source schema`);
+		}
+		return current.replace(sqlite, others);
+	}, schema);
+}
 
 /** Rewrites the `datasource` block's provider. */
 export function withDatasourceProvider(schema: string, provider: DatabaseProvider): string {
@@ -234,8 +262,8 @@ export function generatedHeader(sourcePath: string, provider: DatabaseProvider):
 // Edit the source schema and run \`npm run db:schemas\`; CI fails if this file is stale.
 //
 // Differences from the source: the datasource provider below, the generated client's output
-// directory, and the native column types in the generator's NATIVE_TYPE_OVERRIDES table
-// (${differences}).
+// directory, the native column types in the generator's NATIVE_TYPE_OVERRIDES table
+// (${differences}), and the indexes in its SQLITE_INDEXES table.
 `;
 }
 
@@ -244,10 +272,14 @@ export function generateSchema(
 	source: string,
 	provider: DatabaseProvider,
 	sourcePath: string,
-	overrides: NativeTypeOverrides = NATIVE_TYPE_OVERRIDES
+	overrides: NativeTypeOverrides = NATIVE_TYPE_OVERRIDES,
+	indexes = SQLITE_INDEXES
 ): string {
 	return `${generatedHeader(sourcePath, provider)}\n${withNativeTypes(
-		withGeneratorOutput(withDatasourceProvider(source, provider), provider),
+		withServerIndexes(
+			withGeneratorOutput(withDatasourceProvider(source, provider), provider),
+			indexes
+		),
 		provider,
 		overrides
 	)}`;

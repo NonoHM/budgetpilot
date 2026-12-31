@@ -4,8 +4,8 @@
 // Edit the source schema and run `npm run db:schemas`; CI fails if this file is stale.
 //
 // Differences from the source: the datasource provider below, the generated client's output
-// directory, and the native column types in the generator's NATIVE_TYPE_OVERRIDES table
-// (MySQL caps `String` at varchar(191)).
+// directory, the native column types in the generator's NATIVE_TYPE_OVERRIDES table
+// (MySQL caps `String` at varchar(191)), and the indexes in its SQLITE_INDEXES table.
 
 generator client {
   provider = "prisma-client"
@@ -858,6 +858,11 @@ model Transaction {
   importBatchId     String?
   date              DateTime
   label             String @db.Text
+  /// `label` as the search compares it (`foldForSearch`, server/transactions/searchText.ts), so that
+  /// the engine finds a word itself instead of handing over every row (#1904). Written with `label`
+  /// by the client (`database/searchTextColumn.ts`), never by hand. NULL only on a row from before the
+  /// column, until the boot backfill has run. Never leaves in an export or an answer.
+  labelFolded       String? @db.Text
   amountCents       BigInt
   /// The currency this amount is denominated in, and the power of ten that scales the integer
   /// beside it. Both are stored per row rather than derived, and the exponent is stored for one
@@ -875,7 +880,11 @@ model Transaction {
   exponent          Int
   type              String?
   source            String
+  /// What came with the row: the bank's text, or the member's own note where `source` is « manual ».
   notes             String? @db.Text
+  /// What the member wrote on a row that a bank or a file brought. No import writes it. `isOwnRow`
+  /// in server/transactions/note.ts tells which of the two holds the member's note.
+  memberNote        String? @db.Text
   bankOperationType String? @db.Text
   manualCategory    String?
   /// Collation-independent equality key for `manualCategory` (see server/naming/nameKey.ts).
@@ -928,6 +937,8 @@ model Transaction {
   @@index([source])
   @@index([type])
   @@index([importBatchId])
+  /// #1904. In the order of the list, with the text a search compares: SQLite then finds a page of
+  /// matches in this index alone. The two other engines have `[userId, date]` (`SQLITE_INDEXES`).
   @@index([userId, date])
   @@index([userId, accountId, date])
   @@index([userId, manualCategory])
@@ -939,6 +950,7 @@ model Transaction {
   /// #1900. Holds every column that the search for transfer pairs compares and that the totals of
   /// the transactions page add up, so neither opens the table (transferCandidates.ts, totals.ts).
   /// In this order: a pair is one member, one direction, one amount, then a range of days.
+  /// `labelFolded` last, on SQLite alone (`SQLITE_INDEXES`): the totals of a search (#1904).
   @@index([userId, type, amountCents, date, currency, exponent])
   /// #1900. The newest rows the member filed by hand, which the transactions page reads for its
   /// suggestions: without it, few such rows meant going through the whole history to find them.

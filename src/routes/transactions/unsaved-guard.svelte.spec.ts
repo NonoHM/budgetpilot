@@ -1,4 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -77,6 +79,8 @@ const TX = {
 	matchedCategoryAllocation: null,
 	suggestion: null,
 	receiptCount: 0,
+	accountId: 'account-1',
+	note: null,
 	tags: [TAG]
 };
 
@@ -114,6 +118,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		allTags: [TAG],
 		categoryColors: {},
 		hasNoTransactions: false,
+		columns: restingColumns(TRANSACTION_COLUMNS),
 		natureOptions: TRANSACTION_NATURES,
 		splitFilterAvailable: false,
 		splitCounts: null,
@@ -233,6 +238,19 @@ describe('unsaved-changes guard', () => {
 		await expect
 			.element(page.getByRole('heading', { name: m.transactions_unsaved_title() }))
 			.toBeInTheDocument();
+	});
+
+	it('asks for a note typed but not saved, and no more once its row is closed', async () => {
+		await page.viewport(1280, 800);
+		const screen = await render(Page, { data: baseData(), form: null });
+		const field = screen.container.querySelector<HTMLTextAreaElement>(
+			'aside[data-testid="transaction-detail"] textarea[name="note"]'
+		)!;
+		await userEvent.fill(field, 'Cadeau');
+		expect(fireNavigate(navigation()).cancel).toHaveBeenCalled();
+		await userEvent.click(page.getByRole('button', { name: m.transactions_unsaved_discard() }));
+		await screen.rerender({ data: baseData({ selectedTransaction: null }), form: null });
+		expect(fireNavigate(navigation()).cancel).not.toHaveBeenCalled();
 	});
 
 	it('"Rester" dismisses the question and goes nowhere', async () => {

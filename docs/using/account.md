@@ -84,8 +84,9 @@ Before sharing your screen, or opening the app on a train:
 
 1. Click **Discreet mode**: the eye at the bottom of the left column on a
    computer, or beside the bell on a phone.
-2. Every amount turns into four dots, on every page. So do your name, your email
-   and your date of birth in the left column, the account menu and the settings.
+2. Every amount turns into four dots, on every page, except in the places listed
+   below. So do your name, your email and your date of birth in the left column,
+   the account menu and the settings.
    Other dates, percentages and the shape of the charts stay.
 3. Click **Discreet mode** again to bring them back. The eye is crossed out while it is on.
 

@@ -5,7 +5,7 @@
 	import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { isOpening } from '$lib/navigation/isOpening';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { formatCents } from '$lib/money/display';
 	import { textPx } from '$lib/domain/textFit';
 	import { ADD_TRANSACTION_LINK } from '$lib/domain/addTransactionLink';
@@ -40,6 +40,7 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import TransactionProposalCard from '$lib/components/TransactionProposalCard.svelte';
 	import { encodeSeenRow, seenRowOf } from '$lib/domain/seenRow';
+	import TransactionNoteEditor from '$lib/components/TransactionNoteEditor.svelte';
 	import TransactionTagsEditor from '$lib/components/TransactionTagsEditor.svelte';
 	import RefusedFiles from '$lib/components/receipts/RefusedFiles.svelte';
 	import TransactionReceipts from '$lib/components/TransactionReceipts.svelte';
@@ -70,7 +71,10 @@
 	import SearchBar from '$lib/components/ui/SearchBar.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
+	import ColumnsMenu from '$lib/components/ui/ColumnsMenu.svelte';
 	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
+	import { columnsCookie, placeColumn } from '$lib/domain/tableColumns';
+	import { TRANSACTION_COLUMNS, type TransactionColumn } from '$lib/domain/transactionColumns';
 	import RowsPerPage from '$lib/components/ui/RowsPerPage.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { PAGE_SIZES, parseRowsPerPage, rowsPerPageCookie } from '$lib/domain/rowsPerPage';
@@ -321,8 +325,8 @@
 	/**
 	 * The unsaved-changes guard.
 	 *
-	 * Dirtiness has three sources — manual category, manual nature, and tags. The first two are the
-	 * two deriveds above; the third is owned by `TransactionTagsEditor` and mirrored out through its
+	 * Dirtiness has several sources: manual category, manual nature, tags and the note. The first two are the
+	 * two deriveds above; the others are owned by their editor and mirrored out through its
 	 * `dirty` prop rather than recomputed here, so the two surfaces cannot disagree about what
 	 * "unsaved" means. Both mounts are bound and the two flags are OR-ed: the desktop panel and the
 	 * mobile sheet render simultaneously (a documented duplication on this page), the user edits in
@@ -342,18 +346,26 @@
 	 */
 	let tagsDirtyDesktop = $state(false);
 	let tagsDirtyMobile = $state(false);
+	let noteDirtyDesktop = $state(false);
+	let noteDirtyMobile = $state(false);
 	// A fourth source, and it joins the guard for exactly the reason the third did: a répartition in
 	// progress is hand-typed work, and up to twenty rows of it. Losing that to a row click would be
 	// the most expensive silent discard on this page.
 	let splitsDirtyDesktop = $state(false);
 	let splitsDirtyMobile = $state(false);
+	/** Work outside the split editor, which a refresh of the page would throw away. */
+	const panelIsDirty = $derived(
+		// An editor that left with its row cannot take its flag back.
+		data.selectedTransaction !== null &&
+			(categoryIsDirty ||
+				natureIsDirty ||
+				tagsDirtyDesktop ||
+				tagsDirtyMobile ||
+				noteDirtyDesktop ||
+				noteDirtyMobile)
+	);
 	const hasUnsavedChanges = $derived(
-		categoryIsDirty ||
-			natureIsDirty ||
-			tagsDirtyDesktop ||
-			tagsDirtyMobile ||
-			splitsDirtyDesktop ||
-			splitsDirtyMobile
+		panelIsDirty || (data.selectedTransaction !== null && (splitsDirtyDesktop || splitsDirtyMobile))
 	);
 
 	/**
@@ -511,7 +523,7 @@
 	function handleTabReturn() {
 		if (document.visibilityState !== 'visible') return;
 		if (!splitEditorActive) return;
-		if (categoryIsDirty || natureIsDirty || tagsDirtyDesktop || tagsDirtyMobile) return;
+		if (panelIsDirty) return;
 		invalidateAll();
 	}
 
@@ -521,7 +533,7 @@
 	 * the page loaded (#1014's 409), split, or gone. Same guard as above, so no held edit is lost.
 	 */
 	function refreshAfterRefusedAccept() {
-		if (categoryIsDirty || natureIsDirty || tagsDirtyDesktop || tagsDirtyMobile) return;
+		if (panelIsDirty) return;
 		invalidateAll();
 	}
 
@@ -1020,10 +1032,24 @@
 		if (need <= 170) return 'w-[170px]';
 		return 'w-[210px]';
 	});
-	/** Étiquettes gives its room to a widened Montant when no row of the page has a tag. */
+	/**
+	 * The columns the member keeps, in their order. Read once, then the page's own: an answer asked
+	 * for before the last change would bring the old choice back.
+	 */
+	let shownColumns = $state.raw<readonly TransactionColumn[]>(untrack(() => data.columns));
+	function keepColumns(next: readonly TransactionColumn[]) {
+		shownColumns = next;
+		document.cookie = columnsCookie(next, TRANSACTION_COLUMNS, location.protocol === 'https:');
+	}
+	const columnFits = (key: TransactionColumn) =>
+		document.querySelector(`th[data-key="${key}"]`)?.checkVisibility() ?? true;
+	const crowded = $derived(shownColumns.some((key) => TRANSACTION_COLUMNS.extra.includes(key)));
+	/** Étiquettes gives its room to a widened Montant, or to a column added, when no row of the page
+	 *  has a tag. */
 	const colTags = $derived.by(() => {
 		if (detailOpen) return 'w-[190px]';
 		const empty = data.transactions.every((tx) => tx.tags.length === 0);
+		if (crowded) return empty ? 'w-[120px]' : 'w-[190px]';
 		// Below xl the label would be left with less than its neighbours.
 		return empty && colAmount !== 'w-[130px]' ? 'w-[120px]' : 'w-[190px] xl:w-[240px]';
 	});
@@ -1031,10 +1057,18 @@
 	 * Where the table has not room for both, Étiquettes or Date steps aside, never the label: tags
 	 * keep their column on a page that has some, and the date joins the label. At 1280 the open panel
 	 * leaves room for neither (#1514), and holds the row's tags itself. `folded`: what stands in for
-	 * the Date column, its day in the label and its order in the menu.
+	 * the Date column, its day in the label and its order in the menu. A Date the member hid leaves no
+	 * day behind, and its order stays in the menu.
 	 */
 	const narrow = $derived.by(() => {
-		const tagged = data.transactions.some((tx) => tx.tags.length > 0);
+		const { folded, ...steps } = steppedAside;
+		return shownColumns.includes('date')
+			? { ...steps, day: folded, order: folded }
+			: { ...steps, day: 'hidden', order: '' };
+	});
+	const steppedAside = $derived.by(() => {
+		const tagged =
+			shownColumns.includes('tags') && data.transactions.some((tx) => tx.tags.length > 0);
 		if (detailOpen)
 			return tagged
 				? { date: 'hidden', tags: 'xl:hidden 2xl:table-cell', folded: '' }
@@ -1049,38 +1083,40 @@
 	});
 
 	type ListedTransaction = (typeof data.transactions)[number];
-	/** In the order shown. The label takes what the others leave. A tag column is there even without
-	 *  a tag, so that a first one moves nothing. */
-	const columns: DataColumn<ListedTransaction>[] = $derived([
-		{
-			key: 'date',
-			label: m.transactions_table_date(),
-			cell: dateCell,
-			width: 'w-[120px]',
-			shown: narrow.date
-		},
-		{ key: 'label', label: m.transactions_table_label(), cell: labelCell },
-		{
-			key: 'category',
-			label: m.transactions_table_category(),
-			cell: categoryCell,
-			width: colCategory
-		},
-		{
-			key: 'tags',
-			label: m.transactions_table_tags(),
-			cell: tagsCell,
-			width: colTags,
-			shown: narrow.tags
-		},
-		{
-			key: 'amount',
-			label: m.transactions_table_amount(),
-			cell: amountCell,
-			width: colAmount,
-			end: true
-		}
-	]);
+	const COLUMN_LABELS: Record<TransactionColumn, string> = {
+		date: m.transactions_table_date(),
+		label: m.transactions_table_label(),
+		category: m.transactions_table_category(),
+		tags: m.transactions_table_tags(),
+		account: m.transactions_account_label(),
+		nature: m.transactions_summary_nature(),
+		note: m.transactions_table_note(),
+		amount: m.transactions_table_amount()
+	};
+	/** The open panel holds what an added column says, and takes its room. */
+	const extra = $derived({
+		width: 'w-[160px]',
+		shown: detailOpen ? 'xl:hidden' : ''
+	});
+	/** The label takes what the others leave. A tag column is there even without a tag, so that a
+	 *  first one moves nothing. */
+	const drawn: Record<
+		TransactionColumn,
+		Omit<DataColumn<ListedTransaction>, 'key' | 'label'>
+	> = $derived({
+		date: { cell: dateCell, width: 'w-[120px]', shown: narrow.date },
+		label: { cell: labelCell },
+		category: { cell: categoryCell, width: colCategory },
+		tags: { cell: tagsCell, width: colTags, shown: narrow.tags },
+		account: { cell: accountCell, ...extra },
+		nature: { cell: natureCell, ...extra },
+		note: { cell: noteCell, ...extra },
+		amount: { cell: amountCell, width: colAmount, end: true }
+	});
+	const columns: DataColumn<ListedTransaction>[] = $derived(
+		shownColumns.map((key) => ({ key, label: COLUMN_LABELS[key], ...drawn[key] }))
+	);
+	const accountNames = $derived(new Map(data.accounts.map(({ id, name }) => [id, name])));
 	/** One row that shows a part writes a second line: every row of its page takes that height. */
 	const rowHeight = $derived(data.transactions.some(rowPartialMatch) ? 'h-17' : '');
 	const rowAttributes = (tx: ListedTransaction) => ({
@@ -1304,7 +1340,8 @@
 		// reloading is not the next one.
 		if (rowChanged) openSections = new Set();
 		// « Saved » is about the row that was saved.
-		if (rowChanged) for (const saved of [categorySaved, natureSaved, tagsSaved]) saved.clear();
+		if (rowChanged)
+			for (const saved of [categorySaved, natureSaved, tagsSaved, noteSaved]) saved.clear();
 		// The DRAFT only, never a real répartition: `splitParts` is what keeps a saved one on screen.
 		// Keyed on the parts rather than on the row so that REMOVING a répartition still collapses the
 		// editor, which is what closing it on every load used to do by accident.
@@ -1502,9 +1539,11 @@
 	let categorySaving = $state(false);
 	let natureSaving = $state(false);
 	let tagsSaving = $state(false);
+	let noteSaving = $state(false);
 	const categorySaved = createFlash();
 	const natureSaved = createFlash();
 	const tagsSaved = createFlash();
+	const noteSaved = createFlash();
 
 	const enhancePanelForm =
 		(setSaving: (value: boolean) => void, saved: ReturnType<typeof createFlash>): SubmitFunction =>
@@ -1921,7 +1960,7 @@
 		{@render receiptMark(tx.receiptCount)}
 		<span
 			data-testid="row-date"
-			class="mt-0.5 w-full text-xs text-zinc-500 xl:mt-0 xl:ml-auto xl:w-auto xl:shrink-0 {narrow.folded}"
+			class="mt-0.5 w-full text-xs text-zinc-500 xl:mt-0 xl:ml-auto xl:w-auto xl:shrink-0 {narrow.day}"
 		>
 			{formatShortDate(tx.date, getLocale())}
 		</span>
@@ -1952,6 +1991,27 @@
 	{#if tx.tags.length > 0}
 		<TagChips tags={toTagChipItems(tx.tags)} size="sm" />
 	{/if}
+{/snippet}
+
+{#snippet quietCell(text: string)}
+	<span class="block truncate leading-6 text-zinc-600" title={text}>{text}</span>
+{/snippet}
+
+{#snippet accountCell(tx: ListedTransaction)}
+	{@render quietCell(accountNames.get(tx.accountId) ?? '')}
+{/snippet}
+
+{#snippet natureCell(tx: ListedTransaction)}
+	<!-- The nature of the category named beside it, which is a part of a split row (`rowCategory`). -->
+	{@render quietCell(
+		formatNatureLabel(
+			tx.matchedCategoryAllocation?.nature ?? tx.splitIndicator?.dominantNature ?? tx.nature
+		)
+	)}
+{/snippet}
+
+{#snippet noteCell(tx: ListedTransaction)}
+	{@render quietCell(tx.note ?? '')}
 {/snippet}
 
 {#snippet amountCell(tx: ListedTransaction)}
@@ -3254,10 +3314,19 @@
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
 				{@render summaryCount()}
 			</div>
-			<div class="ml-auto flex items-center gap-2">
+			<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
 				{@render summaryActions('desktop')}
 				{#if !classificationMode && manyRows}
-					<div class="w-44 {narrow.folded}">{@render sortChoice()}</div>
+					<div class="w-44 {narrow.order}">{@render sortChoice()}</div>
+				{/if}
+				{#if !classificationMode && data.transactions.length > 0}
+					<ColumnsMenu
+						rules={TRANSACTION_COLUMNS}
+						labels={COLUMN_LABELS}
+						shown={shownColumns}
+						fits={columnFits}
+						onchange={keepColumns}
+					/>
 				{/if}
 				{#if data.pagination.hasPrevious || data.pagination.hasNext}
 					{@render pageControls()}
@@ -3265,7 +3334,7 @@
 			</div>
 		</div>
 		<div
-			class="hidden items-start gap-6 lg:grid {data.selectedTransaction
+			class="hidden grid-cols-1 items-start gap-6 lg:grid {data.selectedTransaction
 				? 'xl:grid-cols-[minmax(0,1fr)_400px]'
 				: ''}"
 			hidden={data.hasNoTransactions}
@@ -3436,15 +3505,9 @@
 								{sort}
 								sortable={['date', 'amount']}
 								sortHref={(key) => buildSortHref(pressedSort(sort, key, TRANSACTION_SORT))}
+								onplace={(key, index) =>
+									keepColumns(placeColumn(shownColumns, key as TransactionColumn, index))}
 							/>
-						{/if}
-						{#if hasFoot}
-							<!-- The pager again under the rows (#1295): a full page is longer than a screen. -->
-							<div
-								class="flex items-center justify-between gap-2 border-t border-zinc-200 px-4 py-3"
-							>
-								{@render tableFoot()}
-							</div>
 						{/if}
 					{:else}
 						<div class="p-6">
@@ -3471,6 +3534,12 @@
 						</div>
 					{/if}
 				</div>
+				{#if visibleTransactions.length > 0 && hasFoot}
+					<!-- The pager again under the rows (#1295): a full page is longer than a screen. -->
+					<div class="flex items-center justify-between gap-2 border-t border-zinc-200 px-4 py-3">
+						{@render tableFoot()}
+					</div>
+				{/if}
 			</section>
 
 			<!-- Panneau détail — on demand only. There is no "select a transaction" placeholder and no
@@ -3850,6 +3919,17 @@
 									bind:dirty={tagsDirtyDesktop}
 								/>
 
+								<TransactionNoteEditor
+									transactionId={data.selectedTransaction.id}
+									note={data.selectedTransaction.notes}
+									action={panelFormAction('saveNote')}
+									enhanceSubmit={enhancePanelForm((value) => (noteSaving = value), noteSaved)}
+									saving={noteSaving}
+									saved={noteSaved.on}
+									error={form?.noteError}
+									bind:dirty={noteDirtyDesktop}
+								/>
+
 								{@render receiptsBlock()}
 
 								{@render linkedTransferBlock()}
@@ -4011,37 +4091,6 @@
 													</dd>
 												</div>
 											</dl>
-										</div>
-									{/if}
-								</div>
-
-								<!-- Notes -->
-								<div class="rounded-xl border border-zinc-200">
-									<h3 class="m-0">
-										<button
-											type="button"
-											class="flex w-full items-center justify-between rounded-t-md px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none focus-visible:ring-inset"
-											onclick={() => toggleSection('notes')}
-											aria-expanded={openSections.has('notes')}
-										>
-											<span class="text-sm font-semibold">{m.transactions_notes_heading()}</span>
-											<Icon
-												name="chevron-down"
-												class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
-													'notes'
-												)
-													? 'rotate-180'
-													: ''}"
-											/>
-										</button>
-									</h3>
-									{#if openSections.has('notes')}
-										<div class="border-t border-zinc-100 px-4 py-4">
-											{#if data.selectedTransaction.notes}
-												<p class="text-sm text-zinc-600">{data.selectedTransaction.notes}</p>
-											{:else}
-												<p class="text-sm text-zinc-400">{m.transactions_no_notes()}</p>
-											{/if}
 										</div>
 									{/if}
 								</div>
@@ -4828,6 +4877,17 @@
 				bind:dirty={tagsDirtyMobile}
 			/>
 
+			<TransactionNoteEditor
+				transactionId={data.selectedTransaction.id}
+				note={data.selectedTransaction.notes}
+				action={panelFormAction('saveNote')}
+				enhanceSubmit={enhancePanelForm((value) => (noteSaving = value), noteSaved)}
+				saving={noteSaving}
+				saved={noteSaved.on}
+				error={form?.noteError}
+				bind:dirty={noteDirtyMobile}
+			/>
+
 			{@render receiptsBlock()}
 
 			{@render linkedTransferBlock()}
@@ -4966,32 +5026,6 @@
 								</dd>
 							</div>
 						</dl>
-					</div>
-				{/if}
-
-				<button
-					type="button"
-					class="flex min-h-[48px] items-center justify-between py-3 text-left"
-					onclick={() => toggleSection('notes')}
-					aria-expanded={openSections.has('notes')}
-				>
-					<span class="text-sm font-semibold text-zinc-900">{m.transactions_notes_heading()}</span>
-					<Icon
-						name="chevron-down"
-						class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
-							'notes'
-						)
-							? 'rotate-180'
-							: ''}"
-					/>
-				</button>
-				{#if openSections.has('notes')}
-					<div class="pb-4">
-						{#if data.selectedTransaction.notes}
-							<p class="text-sm text-zinc-600">{data.selectedTransaction.notes}</p>
-						{:else}
-							<p class="text-sm text-zinc-400">{m.transactions_no_notes()}</p>
-						{/if}
 					</div>
 				{/if}
 			</div>

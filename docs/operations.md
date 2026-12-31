@@ -863,6 +863,22 @@ and MySQL. You get two log lines, `budgetpilot.backfill.started` and
 `dedupe_key_hashes`, and nothing else: no transaction is merged, moved, or
 dropped.
 
+**Version 1.7 adds one more such step**, for the search in **Transactions**.
+The app stores each label a second time, without accents or capitals, so that
+the database can look for a word itself. The log lines carry the name
+`search_text`. With
+1,000,000 transactions, the first start took from 15 seconds to 2 minutes longer
+in our tests, the longest on PostgreSQL with many accented labels. If this step
+is cut, the next start goes on from there.
+
+- **Room.** The database grows by 15 to 20%. On PostgreSQL the transactions
+  table can take twice its size for a while, and the room is then used again.
+- **Several app containers on one database.** Stop every older one before you
+  start the new version. Transactions an older one adds later are missing from
+  the search until the next start.
+- **Going back.** This step adds nothing to the usual way back: older versions
+  ignore the new column.
+
 **Account emails have to be ASCII from this version.** The rule applies when
 an account is created or invited, never when one signs in: an account already
 registered with a non-ASCII address keeps working and keeps signing in
@@ -1189,12 +1205,13 @@ backup does not contain it. Back it up separately, in a password manager or
 wherever you keep your other secrets, and keep it out of the same archive as
 the database copy.
 
-That key encrypts four things at rest:
+That key encrypts five things at rest:
 
 - two-factor (TOTP) secrets,
 - bank connection credentials, for connectors that store any,
 - the address a member's alerts are sent to,
-- the browsers a member's alerts are shown in.
+- the browsers a member's alerts are shown in,
+- the mail address a member asked to use for alerts, until its code comes back.
 
 Restoring a database next to the wrong key plays out like this:
 
