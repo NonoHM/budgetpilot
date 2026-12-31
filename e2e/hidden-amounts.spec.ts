@@ -19,7 +19,8 @@ const SHOWS_AMOUNTS = [
 	'/budgets',
 	'/reports',
 	'/net-worth',
-	'/upcoming-bills'
+	'/upcoming-bills',
+	'/settings/accounts'
 ];
 const SHOWS_NONE_HERE = [
 	'/alerts',
@@ -34,7 +35,10 @@ const SHOWS_NONE_HERE = [
 	'/settings/api',
 	'/settings/api/deletions',
 	'/settings/exchange-rates',
-	'/settings/exchange-rates/typed'
+	'/settings/exchange-rates/typed',
+	'/settings/remembered-accounts',
+	'/settings/remembered-columns',
+	'/settings/tags'
 ];
 const NOT_VISITED: Record<string, string> = {
 	'/force-password-change': 'before the app',
