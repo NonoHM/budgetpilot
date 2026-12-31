@@ -45,6 +45,7 @@ const REFERENCES = [
 	'import_batch',
 	'account',
 	'net_worth_account',
+	'investment_position',
 	'budget',
 	'savings_goal',
 	'bill_action',

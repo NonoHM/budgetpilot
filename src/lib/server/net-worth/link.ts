@@ -1,5 +1,6 @@
 import type { TransactionClient } from '$lib/server/auth';
 import { stopLoanWithin } from './loan';
+import { holdsPositions } from './positionGuards';
 import { prisma } from '$lib/server/db';
 import { lockMember } from '$lib/server/receipts/removals';
 import { isLinkableNetWorthAccountType, type NetWorthAccountType } from '$lib/domain/netWorth';
@@ -51,7 +52,8 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
  * /settings maps to a sentence. A refusal recognised by matching its text would make each caller
  * share a source with the thrower, which is the shape that asserts nothing.
  */
-export type NetWorthLinkRefusal = 'account-not-found' | 'net-worth-not-found' | 'already-synced';
+export type NetWorthLinkRefusal =
+	'account-not-found' | 'net-worth-not-found' | 'already-synced' | 'holds-positions';
 
 export interface NetWorthLinkInput {
 	userId: string;
@@ -156,6 +158,10 @@ export async function writeNetWorthLinkWithin(
 		};
 
 		if (wouldContestNetWorthLine(rows, candidate)) return 'already-synced';
+		// Its positions state the balance (#1460), and a bank would state another.
+		if (candidate.synchronized && (await holdsPositions(tx, input.userId, target.id))) {
+			return 'holds-positions';
+		}
 	}
 
 	await tx.account.updateMany({

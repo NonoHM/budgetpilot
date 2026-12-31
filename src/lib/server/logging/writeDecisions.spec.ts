@@ -255,7 +255,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 53,
+		sites: 54,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)',
@@ -427,8 +427,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			"exempt: product data, the member's own balance kept as shown when its loan stops being followed (#191)"
 		]
 	},
+	'src/lib/server/net-worth/positions.ts': {
+		sites: 4,
+		decisions: ['covered: #1080, the positions of a net worth line edited (#1460)']
+	},
 	'src/lib/server/net-worth/service.ts': {
-		sites: 12,
+		sites: 13,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_delete',
@@ -658,7 +662,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			45,
+			46,
 			true
 		]);
 	});
@@ -667,7 +671,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(395);
+		).toBe(401);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -697,6 +701,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([86, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([87, []]);
 	});
 });

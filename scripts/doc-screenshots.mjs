@@ -330,6 +330,35 @@ async function fillCard(page) {
 	await page.waitForTimeout(600);
 }
 
+/** Opens an investment account of its own on its two positions (#1460). */
+async function openPositions(page) {
+	await page.getByRole('button', { name: 'New account' }).first().click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Account name' }).fill('Share savings');
+	await dialog.getByRole('combobox', { name: 'Type' }).click();
+	await page.getByRole('option', { name: 'Investment' }).click();
+	await dialog.locator('input[name=balance]').fill('9200');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await dialog.waitFor({ state: 'hidden' });
+	const menu = page.getByRole('button', { name: 'Actions for Share savings' });
+	await menu
+		.locator('xpath=ancestor::div[.//a][1]')
+		.getByRole('link', { name: 'Track positions' })
+		.click();
+	for (const [name, quantity, price] of [
+		['World fund', '210', '31.84'],
+		['Europe fund', '38', '62.15']
+	]) {
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await dialog.locator('input[name=name]').fill(name);
+		await dialog.locator('input[name=quantity]').fill(quantity);
+		await dialog.locator('input[name=price]').fill(price);
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await dialog.waitFor({ state: 'hidden' });
+	}
+	await page.waitForTimeout(600);
+}
+
 /** Sets the rules page's « Show predefined rules » switch to `on`, whatever it starts at. */
 async function showPredefinedRules(page, on) {
 	const toggle = page.getByRole('switch', { name: 'Show predefined rules' });
@@ -1208,6 +1237,16 @@ const GROUPS = {
 	// by hand and one linked to an account with a deadline. One of each, because the two modes
 	// show different things and a single goal can only show one of them.
 	// Adds a debt to the member's accounts, so it runs after every group that shows their total.
+	// Adds an account too, so it runs with the loans, after them.
+	'net-worth-positions': [
+		{
+			file: 'net-worth/positions-desktop.png',
+			url: '/net-worth',
+			before: openPositions,
+			assert: (page) => assertVisible(page, 'positions', ['World fund', 'Cash and other']),
+			contentClip: true
+		}
+	],
 	'net-worth-loan': [
 		{
 			file: 'net-worth/loan-form-desktop.png',
@@ -2404,6 +2443,7 @@ const OPT_IN_GROUPS = new Set(['logging']);
  */
 const LAST_GROUPS = [
 	'net-worth-loan',
+	'net-worth-positions',
 	'yearly-expenses',
 	'two-factor',
 	'two-factor-verify',

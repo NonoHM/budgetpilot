@@ -317,6 +317,21 @@
 								</Button>
 							</div>
 						{/if}
+						{#if account.type === 'investment' && (account.hasPositions || !account.synced)}
+							<div class="flex">
+								<Button
+									href={resolve('/net-worth/[accountId]', { accountId: account.id })}
+									variant="ghost"
+									size="sm"
+									class="-ml-3 min-h-11"
+								>
+									<span class="flex items-center gap-1 whitespace-nowrap">
+										{account.hasPositions ? m.positions_open() : m.positions_track()}
+										<Icon name="chevron-right" class="h-4 w-4 shrink-0" />
+									</span>
+								</Button>
+							</div>
+						{/if}
 						{#if account.statementAccounts.length > 1}
 							<p class="mt-2 text-sm text-zinc-700">{m.statement_check()}</p>
 						{/if}

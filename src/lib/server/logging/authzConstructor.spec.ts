@@ -247,12 +247,13 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 99 -> 102: #1837, a category or a budget deleted since the page found it (all exempt: the member's own row a moment ago).
 	// 102 -> 101: #1912, one refusal for the goals a banner names, where one goal had two.
 	// 101 -> 102: #1939, a note on a transaction that is not the member's (logged).
-	it('reads every file and the 102 lines of the 404 class', () => {
+	// 102 -> 104: #1460, an account and a position of its own.
+	it('reads every file and the 104 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 102, filesWith404: 33 });
+		}).toEqual({ filesRead: true, lines404: 104, filesWith404: 34 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {
