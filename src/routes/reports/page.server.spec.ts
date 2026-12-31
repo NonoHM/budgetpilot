@@ -164,12 +164,19 @@ describe('/reports load', () => {
 					url: new URL('/reports?view=forecast', 'http://localhost')
 				}) as Parameters<typeof load>[0]
 			);
-			expect(forecast.loadCashFlowForecast).toHaveBeenCalledWith(testUser.id, days);
+			expect(forecast.loadCashFlowForecast).toHaveBeenCalledWith(
+				testUser.id,
+				days,
+				expect.anything()
+			);
 		}
 	});
 
 	it('affiche un résumé de période personnalisée sans filtre source', async () => {
-		expect.assertions(19);
+		expect.assertions(20);
+		forecast.loadCashFlowForecast.mockClear();
+		db.prisma.transaction.findMany.mockClear();
+		db.prisma.transaction.groupBy.mockClear();
 
 		const data = (await load(
 			requestEvent({
@@ -192,9 +199,9 @@ describe('/reports load', () => {
 			};
 		};
 
-		// The period read, #418's thirteen-month read, and the #1453 count of rows in another
-		// currency over both.
-		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(3);
+		// The period alone (#1907): the months and the forecast are read by their own views.
+		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(1);
+		expect(db.prisma.transaction.groupBy).not.toHaveBeenCalled();
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
 				where: {
@@ -215,7 +222,7 @@ describe('/reports load', () => {
 			where: { userId: testUser.id },
 			orderBy: { categoryName: 'asc' }
 		});
-		expect(forecast.loadCashFlowForecast).toHaveBeenCalledWith(testUser.id, 90);
+		expect(forecast.loadCashFlowForecast).not.toHaveBeenCalled();
 		expect(data.forecastDays).toBe(90);
 		expect(data.report.incomeCents).toBe(200_000);
 		expect(data.report.expenseCents).toBe(50_000);
@@ -246,10 +253,8 @@ describe('/reports load', () => {
 		};
 
 		// No comparison period for all-time → one period query (the first call), floored at the first
-		// storable day (#758): the epoch floor dropped every row from 1000 to 1969 out of the totals. The
-		// second call is #418's thirteen-month read, the third the #1453 foreign count.
-		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(3);
-		// Found by its range, not its position: the three reads run concurrently.
+		// storable day (#758): the epoch floor dropped every row from 1000 to 1969 out of the totals.
+		expect(db.prisma.transaction.findMany).toHaveBeenCalledTimes(1);
 		const starts = db.prisma.transaction.findMany.mock.calls
 			.filter(([args]) => args.where.date)
 			.map(([args]) => args.where.date.gte);
