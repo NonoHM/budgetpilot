@@ -2,6 +2,7 @@ import { prisma } from '$lib/server/db';
 import type { Prisma } from '$lib/server/database/types';
 import { buildCategoryNatureMap, EFFECTIVE_CATEGORY_SELECT } from '$lib/server/transactions/nature';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
+import { namedWhenFew } from '$lib/server/transactions/fewMatches';
 import type { TransactionScope } from '$lib/server/transactions/scope';
 
 /**
@@ -33,12 +34,19 @@ export async function readExportRows<Select extends Prisma.TransactionSelect & {
 	scope: Exclude<TransactionScope, { kind: 'invalid' }>,
 	select: Select
 ) {
+	const read = async () => {
+		if (scope.kind === 'scan') return scope.collect(select);
+		if (!scope.filters.query) return collectAllTransactions(scope.where, select);
+		const count = await prisma.transaction.count({ where: scope.where });
+		const where = await namedWhenFew(userId, scope.where, count);
+		return where === null ? [] : collectAllTransactions(where, select);
+	};
 	const [mappings, transactions] = await Promise.all([
 		prisma.categoryNatureMapping.findMany({
 			where: { userId },
 			select: { categoryName: true, nature: true }
 		}),
-		scope.kind === 'scan' ? scope.collect(select) : collectAllTransactions(scope.where, select)
+		read()
 	]);
 	return { natures: buildCategoryNatureMap(mappings), transactions };
 }
