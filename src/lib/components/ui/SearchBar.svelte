@@ -39,6 +39,7 @@
 		density = 'field',
 		wrapperClass = '',
 		inputClass = '',
+		onfocus,
 		trailing
 	}: {
 		value?: string;
@@ -69,6 +70,7 @@
 		density?: 'field' | 'bar';
 		wrapperClass?: string;
 		inputClass?: string;
+		onfocus?: () => void;
 		/**
 		 * A control rendered INSIDE the field, at its right edge, beside the clear button.
 		 *
@@ -112,6 +114,7 @@
 		{name}
 		type="search"
 		{placeholder}
+		{onfocus}
 		aria-label={ariaLabel}
 		class="{inputSearchPill} !h-full w-full [&::-webkit-search-cancel-button]:appearance-none {error
 			? '!border-rose-300 !bg-rose-50'

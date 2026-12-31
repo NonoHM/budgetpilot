@@ -77,6 +77,10 @@ export const menuItem =
 export const transitionHover =
 	'transition-colors duration-[120ms] ease-out motion-reduce:transition-none motion-reduce:duration-0';
 
+/** What a press unfolds: it arrives from under what was pressed, and goes at once (#1979). */
+export const reveal =
+	'transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.2,0,0,1)] starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none';
+
 /** A Bits UI list or menu opening and closing (`MOTION.popoverInMs`, `popoverOutMs`). */
 export const popoverMotion =
 	'data-[state=closed]:scale-95 data-[state=closed]:opacity-0 data-[state=closed]:transition-[opacity,transform] data-[state=closed]:duration-[120ms] data-[state=closed]:ease-in data-[state=open]:animate-[bp-popover-in_160ms_ease-out] motion-reduce:animate-none! motion-reduce:data-[state=closed]:transition-none!';

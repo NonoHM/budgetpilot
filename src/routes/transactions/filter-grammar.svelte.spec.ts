@@ -372,9 +372,8 @@ describe('filter bar — mobile sheet', () => {
 			form: null
 		});
 
-		// Direct access, not via "Filtres": the always-visible tag pill opens its own sub-sheet on
-		// its own, and at rest (no tag active) its accessible name is the bare dimension name, so an
-		// exact match is unambiguous here.
+		// At rest the dimension is in the « Filtres » sheet alone (#1979).
+		await userEvent.click(page.getByRole('button', { name: m.transactions_filters_sheet_label() }));
 		await userEvent.click(page.getByRole('button', { name: m.tags_filter_dimension() }));
 
 		const row = page.getByRole('button', { name: /Portugal/ }).first();
@@ -419,12 +418,18 @@ describe('filter bar — mobile sheet', () => {
 		expect(shortest(active.container)).toBeGreaterThanOrEqual(44);
 	});
 
-	it('all four mobile filter-bar triggers draw at the 12px referential radius (design 6I)', async () => {
+	it('every mobile filter-bar trigger draws at the 12px referential radius (design 6I)', async () => {
 		expect.assertions(4);
 		await page.viewport(390, 844);
 		const { container } = await render(Page, {
 			data: baseData({
-				filters: { ...baseData().filters, category: 'Alimentation', tag: 'tag-1' }
+				filters: {
+					...baseData().filters,
+					category: 'Alimentation',
+					tag: 'tag-1',
+					from: '2026-06-01',
+					to: '2026-06-30'
+				}
 			}),
 			form: null
 		});
@@ -435,7 +440,7 @@ describe('filter bar — mobile sheet', () => {
 		const radiusOf = (el: HTMLElement) => getComputedStyle(el).borderTopLeftRadius;
 
 		const filtresTrigger = page
-			.getByRole('button', { name: m.transactions_filters_sheet_aria_many({ count: 2 }) })
+			.getByRole('button', { name: m.transactions_filters_sheet_aria_many({ count: 3 }) })
 			.element() as HTMLElement;
 		expect(radiusOf(filtresTrigger)).toBe('20px');
 
@@ -463,12 +468,7 @@ describe('filter bar — mobile sheet', () => {
 			.element() as HTMLElement;
 		expect(radiusOf(tagButton.parentElement!)).toBe('20px');
 
-		// Période — the referential the other three were brought up to. Already conformant before
-		// this change; asserted here too so a regression on any of the four is caught in one place.
-		// `getByTestId` ignores `display: none`, unlike a role query — both the hidden desktop copy
-		// and the mobile one carry `data-testid="period-trigger-group"`, so this scopes to the
-		// `.lg\:hidden` subtree the same way `mobileButtons()` above does, rather than the role-query
-		// exclusion this file otherwise relies on.
+		// By its place in the phone's own block: the hidden copy of the table's bar carries the id too.
 		const periodGroup = container.querySelector(
 			'.lg\\:hidden [data-testid="period-trigger-group"]'
 		) as HTMLElement;

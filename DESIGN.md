@@ -59,6 +59,7 @@ motion:
   drawn-check: '180ms ease-out'
   row-leave: '260ms, fade then close'
   page-fade: '120ms ease-out, opacity only'
+  reveal: '200ms cubic-bezier(0.2,0,0,1), what a press unfolds: opacity and 4px down'
 components:
   button-primary: # two looks, chosen in Settings > Appearance (#1237); lime is the default
     background: '{colors.brand-accent}'
@@ -369,9 +370,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   `headerActionPair`, `headerAction` (`styles.ts`); `headerActions.testing.ts` asserts it on every
   screen. The one exception is a universal icon (the export arrow, owner 2026-12-04): a named 44 px
   square beside the primary. The round « + » is gone from headers.
-- **List summary at 390** (transactions): the count is the list's title, 16 px semibold ink;
-  under it the two totals stacked, label above a 20 px figure, one even gap between count,
-  expenses and income. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
+- **The list starts on a phone's first screen** (transactions, #1979; owner 2026-12-31): the first row is
+  whole above the navigation bar on a screen 844 px high, at 390 and at 320, whatever is waiting. What waits for the member (to
+  classify, transfers to link) is one line that says how many, closed at first, and opens in place
+  (`Collapsible` with `phoneOnly`). A filter at rest lives in the « Filters » sheet; only a filter in force
+  takes room on the page, as a chip with its own ×. The order is offered from eleven rows on. The search field shows its choices once entered. From
+  `lg`, nothing folds.
+- **List summary at 390** (transactions): the count is the list's title, 16 px semibold ink; the totals
+  lead the page in one card. From `lg` count, totals and pager share one bare line right above the table card (no card of its own, and outside the column the detail panel narrows). Pager:
   chevrons with « 1 / 3 » between, the word as accessible name; « Filtres » carries a funnel
   beside its word. `Pager` is the only one.
 - **A table that sorts** (`DataTable`, #1879): a column title is a link, its arrow says the order, and
@@ -436,7 +442,7 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
   - _A result worked out as it is typed_ (`RepaymentFields`, `PlanFields`): the block fades in once, when it first has
     something to say, and its figures then change in place. Digits roll and bars move only after a
-    save. What opens under a row fades in and the chevron turns; the rows below do not slide.
+    save. What opens under a row fades in (`reveal`) and the chevron turns; the rows below do not slide.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
     for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
     `createFlash`). A form that closes on success needs nothing more.
