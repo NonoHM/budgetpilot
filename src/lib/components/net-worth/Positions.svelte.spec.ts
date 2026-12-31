@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import * as m from '$lib/paraglide/messages';
 import type { FoundExchange } from '$lib/domain/positions';
+import type { FindPrice } from './AutoPrice.svelte';
 import Positions from './Positions.svelte';
 
 /** The positions of an account and its windows (#1460). In French, as every component spec. */
@@ -27,8 +28,11 @@ const europe = {
 	paidCents: null as number | null
 };
 const findExchange = vi.fn<(currency: string) => Promise<FoundExchange | null>>();
-const show = (over: Record<string, unknown> = {}) =>
+const findPrice = vi.fn<FindPrice>();
+const show = (over: Record<string, unknown> = {}, priceSource: 'yahoo' | null = null) =>
 	render(Positions, {
+		priceSource,
+		findPrice,
 		findExchange,
 		denomination: { currency: 'EUR', exponent: 2 },
 		holdings: {
@@ -65,6 +69,7 @@ const posted = () =>
 afterEach(() => {
 	vi.unstubAllGlobals();
 	findExchange.mockReset();
+	findPrice.mockReset();
 });
 
 describe('the positions of an account', () => {
@@ -431,5 +436,113 @@ describe('a price in another currency', () => {
 		expect(plain(price.element().parentElement!)).toContain('$');
 		await price.fill('210');
 		await expect.poll(windowText).toContain('Valeur du compte 2 100,00 €');
+	});
+});
+
+describe('the automatic price', () => {
+	const read = { ...world, priceSource: 'yahoo', priceCode: 'CW8.PA', priceIssue: null };
+	const listing = (code: string) => ({ code, name: 'Amundi MSCI World', exchange: 'Paris' });
+	const quote = (over = {}) => ({
+		quote: { price: '716.25', currency: 'EUR', day: '2026-12-31', ...over }
+	});
+	const priceField = () => field(m.positions_price());
+	const search = async (code: string) => {
+		await open(m.price_auto());
+		await field(m.price_code()).fill(code);
+		await userEvent.keyboard('{Enter}');
+	};
+
+	it('is offered only when a source is on', async () => {
+		await show();
+		await act(m.common_edit(), 'ETF Monde');
+		expect(page.getByRole('button', { name: m.price_auto() }).elements()).toHaveLength(0);
+		expect(posted()).not.toHaveProperty('code');
+	});
+
+	it('finds a code, fills the price, and posts where it comes from', async () => {
+		findPrice.mockResolvedValueOnce({ listings: [listing('CW8.PA'), listing('CW8.DE')] });
+		findPrice.mockResolvedValueOnce(quote());
+		await show({}, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await search('LU1681043599');
+		await page.getByRole('button', { name: /CW8\.PA/ }).click();
+		await expect.element(priceField()).toHaveValue('716,25');
+		await expect.element(priceField()).toHaveAttribute('readonly');
+		expect(findPrice.mock.calls).toEqual([[{ q: 'LU1681043599' }], [{ code: 'CW8.PA' }]]);
+		expect(windowText()).toMatch(/CW8\.PA · Yahoo Finance · 31 déc\./);
+		expect(posted()).toMatchObject({
+			code: 'CW8.PA',
+			source: 'yahoo',
+			day: '2026-12-31',
+			currency: 'EUR',
+			price: '716,25'
+		});
+	});
+
+	it('takes the only answer, in its currency and at its rate', async () => {
+		findPrice.mockResolvedValueOnce({ listings: [listing('AAPL')] });
+		findPrice.mockResolvedValueOnce(quote({ price: '200', currency: 'USD' }));
+		findExchange.mockResolvedValue({ from: '1.25', to: '1' });
+		await show({}, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await search('AAPL');
+		await expect.element(priceField()).toHaveValue('200,00');
+		await expect.poll(windowText).toContain('1 USD = 0,8 EUR');
+		expect(posted()).toMatchObject({ currency: 'USD', code: 'AAPL' });
+	});
+
+	it('says why nothing was found, and keeps the code typed', async () => {
+		findPrice.mockResolvedValue({ error: 'Rien ici.' });
+		await show({}, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await search('NOPE');
+		await expect.poll(windowText).toContain('Rien ici.');
+		await expect.element(field(m.price_code())).toHaveValue('NOPE');
+		expect(posted()).not.toHaveProperty('code');
+		await expect.element(priceField()).toHaveValue('31,84');
+	});
+
+	it('goes back to a price typed by hand, and posts that it has no code any more', async () => {
+		await show({ positions: [read, europe] }, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await open(m.price_stop());
+		await expect.element(priceField()).not.toHaveAttribute('readonly');
+		expect(posted()).toMatchObject({ code: '', price: '31,84' });
+		expect(posted()).not.toHaveProperty('source');
+	});
+
+	it('leaves the code of a source no longer on as it is', async () => {
+		await show({ positions: [{ ...read, priceSource: 'eodhd' }] }, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await expect.element(priceField()).not.toHaveAttribute('readonly');
+		expect(posted()).not.toHaveProperty('code');
+	});
+
+	it.each([390, 1280])(
+		'says a price was not taken, and takes it again, at %i px',
+		async (width) => {
+			await page.viewport(width, 900);
+			findPrice.mockResolvedValue(quote());
+			await show({ positions: [{ ...read, priceIssue: 'jump' }, europe] }, 'yahoo');
+			expect(document.body.innerText).toContain(m.price_issue_jump());
+			await act(m.common_edit(), 'ETF Monde');
+			expect(windowText()).toContain(m.price_issue_jump_long());
+			await open(m.price_retake());
+			await expect.element(priceField()).toHaveValue('716,25');
+			expect(windowText()).not.toContain(m.price_issue_jump_long());
+			expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+		}
+	);
+
+	it('is not in the list of the prices to type, but counts in its total', async () => {
+		await show({ positions: [read, europe] }, 'yahoo');
+		await open(m.positions_update());
+		expect(windowText()).not.toContain('ETF Monde');
+		expect(windowText()).toContain('9 232,00');
+	});
+
+	it('leaves no price to type once each one is read', async () => {
+		await show({ positions: [read] }, 'yahoo');
+		expect(page.getByRole('button', { name: m.positions_update() }).elements()).toHaveLength(0);
 	});
 });

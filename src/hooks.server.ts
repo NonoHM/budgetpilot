@@ -56,6 +56,7 @@ import { remoteModelHost } from '$lib/server/insights/modelHostConfig';
 import { startApiDeletions } from '$lib/server/api/deletions';
 import { startAlertPush } from '$lib/server/alerts/push';
 import { startReferenceRefresh } from '$lib/server/money/referenceRates';
+import { startPriceReading } from '$lib/server/prices/refresh';
 import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { startReceiptRemovals } from '$lib/server/receipts/removals';
@@ -119,6 +120,8 @@ export const init: ServerInit = async () => {
 	// Not awaited: the ECB fetch must never hold the start or fail it (#1452). Last, so it reads the
 	// currencies the passes above settled.
 	startReferenceRefresh();
+	// Not awaited either: off unless an administrator picked a source, then once a day (#1955).
+	startPriceReading();
 	// Not awaited either, for the same reason: it calls push services (#1458).
 	startAlertPush();
 	// Not awaited: what access tokens asked to delete, once its day has come (#1804).

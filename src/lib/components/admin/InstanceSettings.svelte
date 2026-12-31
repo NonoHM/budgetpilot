@@ -16,6 +16,7 @@
 		SECURITY_SETTINGS,
 		type InstanceSettingName
 	} from '$lib/domain/instanceSettings';
+	import { isPriceSource, PRICE_SOURCE_NAMES } from '$lib/domain/priceSources';
 	import type { AccessMethod } from '$lib/domain/reauthFields';
 	import { createDelayedFlag } from '$lib/delayedFlag.svelte';
 	import { createFlash } from '$lib/flash.svelte';
@@ -159,6 +160,21 @@
 					: [m.admin_settings_outcome_tokens_read(), losses.BP_API.read_only];
 			return tokens > 0 ? [{ what, becomes: count(String(tokens)) }] : [];
 		}
+		if (row.name === 'BP_SECURITY_PRICES') {
+			if (!isPriceSource(value)) return [];
+			const source = PRICE_SOURCE_NAMES[value];
+			return [
+				{
+					what: m.admin_settings_prices_sent({ source }),
+					becomes: m.admin_settings_prices_sent_what()
+				},
+				{
+					what: m.admin_settings_prices_terms({ source }),
+					becomes:
+						value === 'yahoo' ? m.admin_settings_prices_yahoo() : m.admin_settings_prices_eodhd()
+				}
+			];
+		}
 		if (row.name === 'BP_API_TOKEN_MAX_DAYS') {
 			const ended = losses.BP_API_TOKEN_MAX_DAYS[value] ?? 0;
 			return ended > 0
@@ -183,8 +199,9 @@
 	function options(row: Row) {
 		const { fallback } = rows[row.name];
 		const offered = INSTANCE_SETTINGS[row.name] as readonly string[];
-		const { most = Infinity } = rows[row.name];
+		const { most = Infinity, missingKey } = rows[row.name];
 		const fits = (value: string) => {
+			if (value === missingKey) return false;
 			if (Number(value) > most) return false;
 			// A session cannot sit unused for longer than it lasts.
 			if (row.name === 'BP_SESSION_IDLE_TIMEOUT_HOURS')
@@ -462,7 +479,7 @@
 					minutes: quantity(rows.BP_ACCESS_CONFIRMATION_MINUTES.value, 'minute')
 				})}
 		confirmLabel={m.admin_settings_apply()}
-		tone={consequences.length > 0 ? 'danger' : 'default'}
+		tone={consequences.length > 0 && row.name !== 'BP_SECURITY_PRICES' ? 'danger' : 'default'}
 		{access}
 		full={security ? { asksCode } : undefined}
 		fields={{ name: row.name, value }}

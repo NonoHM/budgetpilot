@@ -21,6 +21,7 @@
 	/** Every price and the cash in one window, or the cash alone. */
 	let {
 		positions,
+		typed,
 		cashOnly = false,
 		cashCents,
 		seen,
@@ -29,6 +30,8 @@
 		onClose
 	}: {
 		positions: (Holding & { id: string; name: string })[];
+		/** The ones whose price is typed. The others are read from a source, and only add up here. */
+		typed: string[];
 		cashOnly?: boolean;
 		cashCents: number;
 		seen: string;
@@ -40,7 +43,7 @@
 
 	const locale = getLocale();
 	// What the window opened on: the page behind can be read again while it is typed in.
-	const opened = untrack(() => ({ positions, seen }));
+	const opened = untrack(() => ({ positions, typed, seen }));
 	const account = untrack(() => denomination);
 	const shown = opened.positions.map((position) => shownPrice(position, account));
 	let prices = $state(
@@ -81,22 +84,22 @@
 	{#if !cashOnly}
 		<ul class="space-y-2">
 			{#each opened.positions as position, i (position.id)}
-				<li class="flex items-center justify-between gap-4">
-					<div class="min-w-0 text-sm">
-						<p class="line-clamp-2 font-medium wrap-anywhere text-zinc-900">{position.name}</p>
-						<p class="mt-0.5 text-xs wrap-anywhere text-zinc-500 tabular-nums">
-							{formatHolding(position, denomination)}
-						</p>
-					</div>
-					<MoneyInput
-						name="price:{position.id}"
-						label={m.positions_price_of({ name: position.name })}
-						labelHidden
-						wrapperClass="w-32 shrink-0"
-						bind:value={prices[i]}
-						currency={shown[i].denomination.currency}
-					/>
-				</li>
+				{#if opened.typed.includes(position.id)}<li class="flex items-center justify-between gap-4">
+						<div class="min-w-0 text-sm">
+							<p class="line-clamp-2 font-medium wrap-anywhere text-zinc-900">{position.name}</p>
+							<p class="mt-0.5 text-xs wrap-anywhere text-zinc-500 tabular-nums">
+								{formatHolding(position, denomination)}
+							</p>
+						</div>
+						<MoneyInput
+							name="price:{position.id}"
+							label={m.positions_price_of({ name: position.name })}
+							labelHidden
+							wrapperClass="w-32 shrink-0"
+							bind:value={prices[i]}
+							currency={shown[i].denomination.currency}
+						/>
+					</li>{/if}
 			{/each}
 		</ul>
 	{/if}

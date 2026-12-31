@@ -427,7 +427,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	},
 	'src/lib/server/net-worth/positions.ts': {
 		sites: 4,
-		decisions: ['covered: #1080, the positions of a net worth line edited (#1460)']
+		decisions: [
+			'covered: #1080, the positions of a net worth line edited (#1460)',
+			'logged: budgetpilot.prices.fetch, the prices read once a day (#1955)'
+		]
 	},
 	'src/lib/server/net-worth/service.ts': {
 		sites: 13,
@@ -531,6 +534,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/money/referenceRates.ts': {
 		sites: 2,
 		decisions: ['logged: budgetpilot.rates.fetch']
+	},
+	// When a code was asked, and nothing else: the prices go through `positions.ts`.
+	'src/lib/server/prices/refresh.ts': {
+		sites: 2,
+		decisions: ['logged: budgetpilot.prices.fetch']
 	},
 	'src/lib/server/tags/service.ts': {
 		sites: 11,
@@ -676,7 +684,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(404);
+		).toBe(406);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -706,6 +714,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([88, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([89, []]);
 	});
 });

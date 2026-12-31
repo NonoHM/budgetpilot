@@ -25,6 +25,18 @@
 		}
 	}
 
+	/** Securities, or one price, from the source in force. The server asks it, never the browser. */
+	async function findPrice(what: { q: string } | { code: string }) {
+		try {
+			const path = resolve('/net-worth/[accountId]/price', { accountId: data.account.id });
+			const body = new URLSearchParams(what);
+			const response = await fetch(path, { method: 'POST', body });
+			return response.ok ? await response.json() : null;
+		} catch {
+			return null;
+		}
+	}
+
 	const formError = $derived(form && 'error' in form ? form.error : undefined);
 	/** The dialog, opened on its repayment. A card or an overdraft only needs its balance. */
 	let editing = $state<{
@@ -61,7 +73,13 @@
 				onadjust={(planPaymentCents) => (editing = { planPaymentCents })}
 			/>
 		{:else if data.holdings}
-			<Positions denomination={data.account} holdings={data.holdings} {findExchange} />
+			<Positions
+				denomination={data.account}
+				holdings={data.holdings}
+				priceSource={data.priceSource}
+				{findExchange}
+				{findPrice}
+			/>
 		{/if}
 	</section>
 </main>

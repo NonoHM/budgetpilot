@@ -1422,6 +1422,14 @@ model InvestmentPosition {
   /// The price as typed and its ISO 4217 currency, when that is not the account's. Both or neither.
   quotedPrice    String?
   quotedCurrency String?
+  /// The outside source this price is read from and the code asked for there (#1955), picked by the
+  /// member. Both or neither, and nothing is asked while that source is not the one in force.
+  priceSource    String?
+  priceCode      String?
+  /// When the source was last asked for it, so it is asked once a day whatever restarts.
+  priceAskedAt   DateTime?
+  /// Why its last answer was not taken (`PRICE_ISSUES`). NULL: it was, or none came.
+  priceIssue     String?
   /// What the whole position cost, in the account's currency. NULL: not said, so it has no gain.
   paidCents BigInt?
   createdAt DateTime        @default(now())

@@ -160,6 +160,10 @@ export const ATTRIBUTE = {
 	ratesStored: 'budgetpilot.rates.stored',
 	ratesRefused: 'budgetpilot.rates.refused',
 	ratesSkipped: 'budgetpilot.rates.skipped',
+	pricesSource: 'budgetpilot.prices.source',
+	pricesOutcome: 'budgetpilot.prices.outcome',
+	pricesTaken: 'budgetpilot.prices.taken',
+	pricesRefused: 'budgetpilot.prices.refused',
 	// One message sent outside the app (#1458): which kind of service and how it ended. Never its
 	// address or host, which the member chose, nor what it said.
 	alertPushService: 'budgetpilot.alerts.push_service',
@@ -270,6 +274,7 @@ export const EVENT = {
 
 	// A run of the ECB reference-rate fetch that made a request (#1452).
 	ratesFetch: 'budgetpilot.rates.fetch',
+	pricesFetch: 'budgetpilot.prices.fetch',
 	alertPush: 'budgetpilot.alerts.push',
 	mailSend: 'budgetpilot.mail.send',
 

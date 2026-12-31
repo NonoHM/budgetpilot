@@ -112,7 +112,8 @@ describe('/net-worth/[accountId], a change of positions', () => {
 				price: '24,10',
 				currency: null,
 				reprice: false,
-				paid: null
+				paid: null,
+				found: null
 			}
 		],
 		[
@@ -126,7 +127,8 @@ describe('/net-worth/[accountId], a change of positions', () => {
 				price: '200',
 				currency: 'USD',
 				reprice: true,
-				paid: null
+				paid: null,
+				found: null
 			}
 		],
 		[
@@ -154,6 +156,24 @@ describe('/net-worth/[accountId], a change of positions', () => {
 			);
 		}
 	);
+
+	it('reads the code a price was found by, or that it has none any more', async () => {
+		vi.stubEnv('BP_SECURITY_PRICES', 'yahoo');
+		const sent = { name: 'ETF', quantity: '5', price: '24,10', ...window };
+		const found = async (fields: Record<string, string>) => {
+			positions.changePositions.mockClear();
+			const answer = await post('savePosition', { ...sent, ...fields });
+			return positions.changePositions.mock.calls[0]?.[2].change.found ?? answer;
+		};
+		const cw8 = { code: 'CW8.PA', day: '2026-12-31' };
+		expect(await found({ ...cw8, source: 'yahoo' })).toEqual({ ...cw8, source: 'yahoo' });
+		expect(await found({ code: '' })).toBe('none');
+		// Found before the administrator changed the source: its code means nothing to the new one.
+		expect(await found({ ...cw8, source: 'eodhd' })).toMatchObject({ status: 409 });
+		vi.stubEnv('BP_SECURITY_PRICES', 'off');
+		expect(await found({ ...cw8, source: 'yahoo' })).toMatchObject({ status: 409 });
+		vi.unstubAllEnvs();
+	});
 
 	it('gives the reason of a refusal', async () => {
 		positions.changePositions.mockImplementationOnce(() => error(409, 'Out of date'));

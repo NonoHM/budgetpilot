@@ -1,3 +1,4 @@
+import { isPriceSource } from '$lib/domain/priceSources';
 import { storedUnusualPercent } from '$lib/domain/alerts';
 import { LOAN_COLUMNS } from '$lib/server/net-worth/loan';
 import { storedPdfStyle } from '$lib/pdf/style';
@@ -223,7 +224,9 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 						pricedOn: true,
 						paidCents: true,
 						quotedPrice: true,
-						quotedCurrency: true
+						quotedCurrency: true,
+						priceSource: true,
+						priceCode: true
 					}
 				}
 			}
@@ -475,10 +478,13 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			...(positions.length > 0 && {
 				cashCents: cashCents ?? 0,
 				// A price in the account's currency has nothing beside it.
-				positions: positions.map(({ quotedPrice, quotedCurrency, ...position }) => ({
-					...position,
-					...(quotedPrice && quotedCurrency && { quotedPrice, quotedCurrency })
-				}))
+				positions: positions.map(
+					({ quotedPrice, quotedCurrency, priceSource, priceCode, ...position }) => ({
+						...position,
+						...(quotedPrice && quotedCurrency && { quotedPrice, quotedCurrency }),
+						...(isPriceSource(priceSource) && priceCode && { priceSource, priceCode })
+					})
+				)
 			}),
 			type: account.type as NetWorthAccountTypeExport,
 			deletedAt: account.deletedAt ? account.deletedAt.toISOString() : null

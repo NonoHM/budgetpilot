@@ -29,6 +29,7 @@ import {
 	QUANTITY,
 	UNIT_PRICE
 } from '$lib/domain/positions';
+import { isPriceCode, PRICE_SOURCES } from '$lib/domain/priceSources';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
@@ -844,13 +845,20 @@ const backupPositionSchema = z
 		quotedCurrency: z
 			.string()
 			.refine((code) => denominationOf(code) !== null)
-			.optional()
+			.optional(),
+		// Both or neither: where the price is read from (#1955).
+		priceSource: z.enum(PRICE_SOURCES).optional(),
+		priceCode: z.string().refine(isPriceCode).optional()
 	})
 	.strict()
 	.refine(
 		({ quotedPrice, quotedCurrency }) =>
 			(quotedPrice === undefined) === (quotedCurrency === undefined),
 		{ message: 'A price in another currency comes with that currency.' }
+	)
+	.refine(
+		({ priceSource, priceCode }) => (priceSource === undefined) === (priceCode === undefined),
+		{ message: 'A code comes with the source it is asked from.' }
 	);
 
 const backupNetWorthAccountSchema = requireDenominationPair(

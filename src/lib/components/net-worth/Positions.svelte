@@ -18,14 +18,17 @@
 		type Gain,
 		type Holding
 	} from '$lib/domain/positions';
+	import type { PriceSource } from '$lib/domain/priceSources';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents, formatChangePercent, formatHolding } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { cardBase, sectionTitle } from '$lib/styles';
 	import GainText from './GainText.svelte';
+	import type { FindPrice } from './AutoPrice.svelte';
 	import PositionDialog from './PositionDialog.svelte';
 	import { submitting } from './positionForm.svelte';
+	import { priceIssueText } from './priceText';
 	import PricesDialog from './PricesDialog.svelte';
 
 	type Position = Holding & {
@@ -34,13 +37,18 @@
 		pricedOn: string;
 		valueCents: number;
 		paidCents: number | null;
+		priceSource?: string | null;
+		priceCode?: string | null;
+		priceIssue?: string | null;
 	};
 
 	/** What an investment account holds (#1460): its positions, then its cash, which add up to it. */
 	let {
 		denomination,
 		holdings,
-		findExchange
+		priceSource = null,
+		findExchange,
+		findPrice = async () => null
 	}: {
 		denomination: Denomination;
 		holdings: {
@@ -53,6 +61,9 @@
 		};
 		/** Today's rates for a price in another currency, or the currency that has none. */
 		findExchange: (currency: string) => Promise<FoundExchange | null>;
+		/** Where prices are read from, when an administrator turned it on. */
+		priceSource?: PriceSource | null;
+		findPrice?: FindPrice;
 	} = $props();
 
 	type Row = {
@@ -64,6 +75,10 @@
 	};
 
 	const { positions, balanceCents, gapCents, seen, exchanges } = $derived(holdings);
+	/** Read from the source in force: nobody types it. */
+	const isRead = (position: Position) =>
+		priceSource !== null && position.priceSource === priceSource;
+	const typed = $derived(positions.filter((position) => !isRead(position)));
 	/** Before the first position, the whole balance. */
 	const cashCents = $derived(holdings.cashCents ?? balanceCents);
 	const rows = $derived<Row[]>([
@@ -119,6 +134,8 @@
 		<p class="mt-0.5 text-xs wrap-anywhere text-zinc-500 tabular-nums">
 			{formatHolding(row.position, denomination)}
 		</p>
+		{@const issue = isRead(row.position) ? priceIssueText(row.position.priceIssue) : null}
+		{#if issue}<p class="mt-0.5 text-xs text-amber-700">{issue.short()}</p>{/if}
 	{/if}
 {/snippet}
 {#snippet valueCell(row: Row)}
@@ -150,9 +167,11 @@
 		<div class="mt-1 flex min-h-11 items-center px-5 text-xs text-zinc-500 @[52rem]:px-8">
 			{m.positions_prices_day({ date: formatShortDate(pricedOn, getLocale()) })}
 			<InfoTip text={gain ? m.positions_gain_info() : m.positions_prices_info()} />
-			<TapLink class="ml-auto whitespace-nowrap" onclick={() => (dialog = { kind: 'prices' })}>
-				{m.positions_update()}
-			</TapLink>
+			{#if typed.length > 0}
+				<TapLink class="ml-auto whitespace-nowrap" onclick={() => (dialog = { kind: 'prices' })}>
+					{m.positions_update()}
+				</TapLink>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -236,12 +255,15 @@
 		{seen}
 		{denomination}
 		{exchanges}
+		{priceSource}
 		{findExchange}
+		{findPrice}
 		onClose={close}
 	/>
 {:else if dialog?.kind === 'prices' || dialog?.kind === 'cash'}
 	<PricesDialog
 		{positions}
+		typed={typed.map(({ id }) => id)}
 		cashOnly={dialog.kind === 'cash'}
 		{cashCents}
 		{seen}

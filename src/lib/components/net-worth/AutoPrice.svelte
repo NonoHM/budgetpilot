@@ -1,0 +1,155 @@
+<script lang="ts" module>
+	/** Asks the server for securities or for one price. Null when it could not be reached. */
+	export type FindPrice = (
+		what: { q: string } | { code: string }
+	) => Promise<{ listings: Listing[] } | { quote: Quote } | { error: string } | null>;
+</script>
+
+<script lang="ts">
+	import { tick } from 'svelte';
+	import Button from '$lib/components/Button.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
+	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import { formatShortDate } from '$lib/domain/dateFormat';
+	import {
+		PRICE_SOURCE_NAMES,
+		type Listing,
+		type PriceSource,
+		type Quote
+	} from '$lib/domain/priceSources';
+	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
+	import { inputBase, transitionHover } from '$lib/styles';
+	import { priceIssueText } from './priceText';
+
+	/** The price of a position read from a source (#1955): find its code, then keep it or stop. */
+	let {
+		id,
+		source,
+		code,
+		day,
+		issue,
+		ask,
+		onquote,
+		onstop
+	}: {
+		/** Of the line that says where the price comes from, for the field it explains. */
+		id: string;
+		source: PriceSource;
+		/** The code in use and the day of its price. Null while one is looked for. */
+		code: string | null;
+		day: string | null;
+		/** Why the last price read was not taken. */
+		issue: string | null;
+		ask: FindPrice;
+		onquote: (code: string, quote: Quote) => void;
+		/** Back to a price typed by hand. */
+		onstop: () => void;
+	} = $props();
+
+	const name = $derived(PRICE_SOURCE_NAMES[source]);
+	let typed = $state('');
+	let listings = $state<Listing[]>([]);
+	let busy = $state<string | null>(null);
+	let failure = $state('');
+	let field = $state<HTMLInputElement>();
+	const text = $derived(priceIssueText(issue));
+
+	async function look() {
+		if (busy !== null || !typed.trim()) return;
+		busy = '';
+		failure = '';
+		listings = [];
+		const answer = await ask({ q: typed.trim() });
+		busy = null;
+		if (answer && 'listings' in answer) {
+			// One answer is the one asked for.
+			if (answer.listings.length === 1) return pick(answer.listings[0].code);
+			listings = answer.listings;
+		} else failure = answer && 'error' in answer ? answer.error : m.price_error_unread();
+	}
+
+	async function pick(picked: string) {
+		if (busy !== null) return;
+		busy = picked;
+		failure = '';
+		const answer = await ask({ code: picked });
+		busy = null;
+		if (answer && 'quote' in answer) {
+			listings = [];
+			onquote(picked, answer.quote);
+		} else failure = answer && 'error' in answer ? answer.error : m.price_error_unread();
+	}
+
+	$effect(() => {
+		if (code === null) void tick().then(() => field?.focus());
+	});
+</script>
+
+{#if code !== null}
+	<div class="-mt-2 text-xs">
+		<div class="flex items-center justify-between gap-3">
+			<p {id} class="min-w-0 wrap-anywhere text-zinc-500">
+				{code} · {name}{day ? ` · ${formatShortDate(day, getLocale())}` : ''}
+			</p>
+			<TapLink class="shrink-0" onclick={onstop}>{m.price_stop()}</TapLink>
+		</div>
+		{#if text}
+			<p class="text-amber-700">{text.long({ source: name })}</p>
+			<TapLink onclick={() => void pick(code)} disabled={busy !== null}>{m.price_retake()}</TapLink>
+		{/if}
+	</div>
+{:else}
+	<div class="space-y-2">
+		<div class="flex items-center text-xs font-medium text-zinc-600">
+			<label for="{id}-code">{m.price_code()}</label>
+			<span class="-my-3"><InfoTip text={m.price_code_info({ source: name })} /></span>
+			<TapLink class="-my-3 ml-auto" onclick={onstop}>{m.price_stop()}</TapLink>
+		</div>
+		<div class="flex gap-2">
+			<input
+				id="{id}-code"
+				bind:this={field}
+				bind:value={typed}
+				type="text"
+				class="min-w-0 flex-1 {inputBase}"
+				placeholder="FR0010315770"
+				maxlength="24"
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck="false"
+				onkeydown={(event) => {
+					if (event.key !== 'Enter') return;
+					// The search, never the whole window.
+					event.preventDefault();
+					void look();
+				}}
+			/>
+			<Button variant="secondary" onclick={() => void look()} loading={busy === ''}>
+				{m.price_find()}
+			</Button>
+		</div>
+		{#if listings.length > 0}
+			<ul class="divide-y divide-zinc-100 rounded-xl border border-zinc-200">
+				{#each listings as listing (listing.code)}
+					<li>
+						<button
+							type="button"
+							class="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset {transitionHover}"
+							aria-busy={busy === listing.code}
+							onclick={() => void pick(listing.code)}
+						>
+							<span class="line-clamp-2 min-w-0 flex-1 text-sm wrap-anywhere text-zinc-900">
+								{listing.name}
+							</span>
+							<span class="shrink-0 text-right text-xs text-zinc-500">
+								{listing.code}<br />{listing.exchange}
+							</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+{/if}
+<p class="text-xs text-rose-600 empty:hidden" role="status">{failure}</p>

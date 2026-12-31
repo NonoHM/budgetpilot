@@ -1,5 +1,6 @@
 import { ADMIN_SETTINGS, type AdminSettingsCategory } from '$lib/domain/adminSettings';
 import type { InstanceSettingName } from '$lib/domain/instanceSettings';
+import { isPriceSource, PRICE_SOURCE_NAMES } from '$lib/domain/priceSources';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import type { PanelSetting } from '$lib/server/instance/settings';
@@ -87,6 +88,12 @@ export const SETTING_ROWS: Record<InstanceSettingName, SettingRowText> = {
 		info: m.admin_settings_rates_info,
 		show: onOff,
 		toggle: ['ecb', 'off']
+	},
+	BP_SECURITY_PRICES: {
+		label: m.admin_settings_prices,
+		info: m.admin_settings_prices_info,
+		show: (value) =>
+			isPriceSource(value) ? PRICE_SOURCE_NAMES[value] : m.admin_settings_disabled()
 	},
 	BP_ALERT_BROWSER: {
 		label: m.admin_settings_browser,

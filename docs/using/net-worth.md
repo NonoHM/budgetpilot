@@ -78,7 +78,7 @@ the positions you haven't added.
 
 ![The page of an investment account: a value of €9,200.00 with a gain of €1,132.10, two positions with their quantity, price and gain, and the cash](../screenshots/net-worth/positions-desktop.png)
 
-Prices don't update by themselves. To enter new ones:
+A price you type stays until you change it. To enter new ones:
 
 1. On the card, select **Positions**.
 2. Select **Update**.
@@ -96,6 +96,26 @@ paid and the cash in the same window. When you delete a position, its value goes
 the cash.
 
 To go back to a single balance, delete every position.
+
+### Let the app read a price
+
+If your administrator turned on
+[a source of prices](../configuration.md#prices-of-investments), the app can read the
+price of a listed share or fund once a day.
+
+1. In the position's window, select **Automatic price**.
+2. In **Code or ISIN**, enter the code your bank or broker shows, such as
+   `FR0010315770`, then select **Find**.
+3. If several securities come up, select yours. The same fund can be listed in several
+   places, each with its own currency.
+4. Check the price, then select **Save**.
+
+Only the code is sent to the source, never the quantity, an amount or a name. To enter
+the price yourself again, edit the position and select **Type it**.
+
+When a new price can't be used, the position says so and keeps the last one. Edit it to
+see why. **Price to check** often means that the share was split: correct the quantity,
+then select **Take the new price**.
 
 ### Enter a price in another currency
 

@@ -64,6 +64,19 @@ times its price, rounded to the smallest unit of the currency.
 Each price keeps the day it was entered. Saving a price that did not change keeps
 its day too.
 
+With an automatic price, the day is the one the source gives, which can be the last day
+of trading. The app reads each price once a day, at the source the administrator
+[picked](../configuration.md#prices-of-investments). It changes the value of the
+position and the balance, never the cash, and adds one point a day to the curve. It
+keeps the last price, and the position shows why, in these cases:
+
+| Shown                | Why                                                                                      |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| **Code not found**   | The source has no price for the code                                                     |
+| **Currency changed** | The source gives the price in another currency than before                               |
+| **Price to check**   | The price rose by half or fell by a third, or more, since the last one, as after a split |
+| **No exchange rate** | The price is in another currency, and no rate is in force                                |
+
 A price in another currency is converted into the account's currency once, at the
 [rate](./currencies.md) in force on the day it is entered, and rounded to 18
 decimals. The position keeps both. A later rate changes neither the balance nor the

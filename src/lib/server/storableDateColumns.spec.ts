@@ -132,6 +132,7 @@ const COLUMNS: Record<string, Column> = {
 	'ReceiptFileRemoval.createdAt': CLOCK,
 	'ReceiptFileRemoval.dueAt': CLOCK,
 	'Invitation.expiresAt': CLOCK,
+	'InvestmentPosition.priceAskedAt': CLOCK,
 	'Invitation.usedAt': CLOCK,
 	'Invitation.revokedAt': CLOCK,
 	'Invitation.createdAt': CLOCK,

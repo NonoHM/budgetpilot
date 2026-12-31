@@ -1,0 +1,309 @@
+import { env } from '$env/dynamic/private';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildBackupExport } from '$lib/server/backup/export';
+import { restoreBackup } from '$lib/server/backup/import';
+import { parseBackupExport } from '$lib/server/backup/schema';
+import { prisma } from '$lib/server/db';
+import { changePositions, readPositions } from '$lib/server/net-worth/positions';
+import { createNetWorthAccount } from '$lib/server/net-worth/service';
+import { readDuePrices } from './refresh';
+import type { QuoteAnswer } from './sources';
+
+// A refused reference writes `authz_fail`, whose user pseudonym is keyed by this secret.
+env.RATE_LIMIT_HASH_SECRET = 'c7'.repeat(32);
+
+/**
+ * The prices read once a day (#1955), against a real engine and a fake source: what is asked, what
+ * is written on the balance and its curve, and what is left alone.
+ */
+
+if (!process.env.DATABASE_URL || /(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
+	throw new Error('Set DATABASE_URL to a throwaway database: this suite writes to it.');
+}
+
+const TODAY = new Date().toISOString().slice(0, 10);
+const HOUR_MS = 3_600_000;
+const later = (hours: number) => new Date(Date.now() + hours * HOUR_MS);
+const dayOf = (at: Date) => at.toISOString().slice(0, 10);
+
+let userId: string;
+let accountId: string;
+
+const member = async () =>
+	(
+		await prisma.user.create({
+			data: {
+				email: `prices-${crypto.randomUUID()}@budgetpilot.invalid`,
+				passwordHash: 'db-smoke-not-a-real-hash'
+			},
+			select: { id: true }
+		})
+	).id;
+
+const open = async (owner: string) =>
+	(
+		await createNetWorthAccount(owner, {
+			name: 'PEA',
+			type: 'investment',
+			balance: '1000',
+			currency: 'EUR'
+		})
+	).id;
+
+interface Held {
+	name?: string;
+	code?: string | null;
+	price?: string;
+	currency?: string | null;
+	quantity?: string;
+	owner?: string;
+	account?: string;
+}
+
+/** Ten at 50 € and 500 € in cash, unless told otherwise. */
+async function hold({
+	name = 'World ETF',
+	code = 'CW8.PA',
+	price = '50',
+	currency = null,
+	quantity = '10',
+	owner = userId,
+	account = accountId
+}: Held = {}) {
+	const { seen } = await readPositions(owner, account);
+	const found = code ? ({ source: 'yahoo', code, day: TODAY } as const) : null;
+	await changePositions(
+		owner,
+		account,
+		{
+			change: { kind: 'save', id: null, name, quantity, price, currency, paid: '', found },
+			cash: '500',
+			seen,
+			worth: null
+		},
+		'en'
+	);
+}
+
+const quote = (price: string, over: object = {}): QuoteAnswer => ({
+	quote: { price, currency: 'EUR', day: '2999-01-01', ...over }
+});
+
+/** A run a day and an hour later, with a source that answers this. */
+async function run(
+	answers: Record<string, QuoteAnswer> | ((code: string) => QuoteAnswer),
+	at = later(25),
+	setting = 'yahoo'
+) {
+	const read = vi.fn(async (_: string, code: string) =>
+		typeof answers === 'function'
+			? answers(code)
+			: (answers[code] ?? { issue: 'not_found' as const })
+	);
+	const result = await readDuePrices({
+		env: { BP_SECURITY_PRICES: setting, BP_EODHD_API_KEY: '' },
+		now: () => at,
+		read,
+		pause: async () => {}
+	});
+	return { ...result, asked: read.mock.calls.map(([, code]) => code) };
+}
+
+const stored = async (account = accountId) => {
+	const { balanceCents, cashCents, positions } = await prisma.netWorthAccount.findUniqueOrThrow({
+		where: { id: account },
+		select: {
+			balanceCents: true,
+			cashCents: true,
+			positions: {
+				orderBy: { name: 'asc' },
+				select: {
+					price: true,
+					pricedOn: true,
+					quotedPrice: true,
+					quotedCurrency: true,
+					priceIssue: true
+				}
+			}
+		}
+	});
+	const curve = await prisma.netWorthSnapshot.findMany({
+		where: { accountId: account },
+		orderBy: [{ capturedAt: 'asc' }, { id: 'asc' }],
+		select: { balanceCents: true }
+	});
+	return {
+		balance: Number(balanceCents),
+		cash: Number(cashCents),
+		positions,
+		curve: curve.map((point) => Number(point.balanceCents))
+	};
+};
+
+beforeEach(async () => {
+	// The runs read every member's positions, those another suite left in this database included.
+	await prisma.investmentPosition.updateMany({ data: { priceSource: null, priceCode: null } });
+	userId = await member();
+	accountId = await open(userId);
+});
+afterEach(async () => {
+	await prisma.user.deleteMany({ where: { email: { startsWith: 'prices-' } } });
+	await prisma.referenceRate.deleteMany({});
+});
+
+describe('a price read', () => {
+	it('moves the balance and its curve by one point, and leaves the cash', async () => {
+		await hold();
+		await hold({ name: 'Bonds', code: 'BND.PA', price: '10' });
+		const { curve } = await stored();
+		const at = later(25);
+		expect(await run({ 'CW8.PA': quote('55'), 'BND.PA': quote('11') }, at)).toMatchObject({
+			outcome: 'done',
+			taken: 2,
+			refused: 0
+		});
+		const after = await stored();
+		expect(after).toMatchObject({ balance: 116_000, cash: 50_000 });
+		expect(after.positions.map(({ price, pricedOn }) => [price, pricedOn])).toEqual([
+			['11', dayOf(at)],
+			['55', dayOf(at)]
+		]);
+		expect(after.curve).toEqual([...curve, 116_000]);
+	});
+
+	it('is asked once a day, and the same answer writes nothing', async () => {
+		await hold();
+		const answers = { 'CW8.PA': quote('55', { day: TODAY }) };
+		expect((await run(answers, later(25))).asked).toEqual(['CW8.PA']);
+		const once = await stored();
+		expect((await run(answers, later(26))).outcome).toBe('not_needed');
+		expect((await run(answers, later(46))).asked).toEqual(['CW8.PA']);
+		expect(await stored()).toEqual(once);
+	});
+
+	it('is asked once for two members, and written to each', async () => {
+		const other = await member();
+		const theirs = await open(other);
+		await hold();
+		await hold({ owner: other, account: theirs, quantity: '1' });
+		expect((await run({ 'CW8.PA': quote('60') })).asked).toEqual(['CW8.PA']);
+		expect((await stored()).balance).toBe(110_000);
+		expect((await stored(theirs)).balance).toBe(56_000);
+	});
+
+	it('in another currency is converted at the rate of that day', async () => {
+		await prisma.referenceRate.create({
+			data: { date: new Date(`${TODAY}T00:00:00Z`), currency: 'USD', rate: '1.25' }
+		});
+		await hold({ code: 'AAPL', price: '100', currency: 'USD' });
+		expect((await stored()).balance).toBe(130_000);
+		await run({ AAPL: quote('110', { currency: 'USD' }) });
+		expect(await stored()).toMatchObject({
+			balance: 138_000,
+			positions: [{ price: '88', quotedPrice: '110', quotedCurrency: 'USD', priceIssue: null }]
+		});
+
+		await prisma.referenceRate.deleteMany({});
+		await run({ AAPL: quote('120', { currency: 'USD' }) }, later(50));
+		expect(await stored()).toMatchObject({
+			balance: 138_000,
+			positions: [{ quotedPrice: '110', priceIssue: 'rate' }]
+		});
+	});
+
+	it('leaves a difference of the account as it was, for its member to see', async () => {
+		await hold();
+		await prisma.netWorthAccount.update({
+			where: { id: accountId },
+			data: { balanceCents: 107_000n }
+		});
+		await run({ 'CW8.PA': quote('55') });
+		expect((await stored()).balance).toBe(112_000);
+		expect((await readPositions(userId, accountId)).gapCents).toBe(7_000);
+	});
+});
+
+describe('the last price and its day stay', () => {
+	it.each([
+		['a split', quote('25'), 'jump'],
+		['another currency', quote('51', { currency: 'USD' }), 'currency'],
+		['a code nobody knows', { issue: 'not_found' } as const, 'not_found'],
+		['a price older than the one there', quote('55', { day: '2020-01-01' }), null]
+	])('on %s', async (_, answer, priceIssue) => {
+		await hold();
+		const before = await stored();
+		await run({ 'CW8.PA': answer });
+		expect(await stored()).toEqual({
+			...before,
+			positions: [{ ...before.positions[0], priceIssue }]
+		});
+	});
+
+	it('and the reason goes with the next price taken', async () => {
+		await hold();
+		await run({ 'CW8.PA': quote('25') });
+		await run({ 'CW8.PA': quote('51') }, later(50));
+		expect((await stored()).positions).toMatchObject([{ price: '51', priceIssue: null }]);
+	});
+});
+
+describe('nothing is asked', () => {
+	it('while no source is on, or another one is', async () => {
+		await hold();
+		expect(await run({}, later(25), 'off')).toMatchObject({ outcome: 'off', asked: [] });
+		expect(await run({}, later(25), 'eodhd')).toMatchObject({ outcome: 'off', asked: [] });
+	});
+
+	it('for a position typed by hand, a closed account or one of another type', async () => {
+		await hold({ code: null });
+		expect((await run({})).outcome).toBe('not_needed');
+		await hold({ name: 'Bonds' });
+		await prisma.netWorthAccount.update({ where: { id: accountId }, data: { type: 'debt' } });
+		expect((await run({})).outcome).toBe('not_needed');
+		await prisma.netWorthAccount.update({
+			where: { id: accountId },
+			data: { type: 'investment', deletedAt: new Date() }
+		});
+		expect((await run({})).outcome).toBe('not_needed');
+	});
+});
+
+describe('a source that does not answer', () => {
+	const three = async () => {
+		for (const name of ['A', 'B', 'C', 'D']) await hold({ name, code: `${name}.PA` });
+	};
+
+	it('at its limit stops the run, writes what it had, and goes on at the next check', async () => {
+		await three();
+		const first = await run((code) => (code === 'C.PA' ? { down: 'limit' } : quote('55')));
+		expect(first).toMatchObject({ outcome: 'limit', taken: 2 });
+		expect(first.asked).toHaveLength(3);
+		const second = await run(() => quote('55'), later(26));
+		expect(second.asked.sort()).toEqual(['C.PA', 'D.PA']);
+		expect((await stored()).positions.map(({ price }) => price)).toEqual(['55', '55', '55', '55']);
+	});
+
+	it('for one code goes on to the others, and past three in a row stops', async () => {
+		await three();
+		const one = await run((code) => (code === 'A.PA' ? { down: 'status' } : quote('55')));
+		expect(one).toMatchObject({ outcome: 'status', taken: 3 });
+		const all = await run(() => ({ down: 'unreadable' }), later(50));
+		expect(all.asked).toHaveLength(3);
+	});
+});
+
+it('goes with a backup, and is asked from the source it was found in', async () => {
+	await hold();
+	const file = JSON.parse(JSON.stringify(await buildBackupExport(userId)));
+	expect(file.netWorthAccounts[0].positions[0]).toMatchObject({
+		priceSource: 'yahoo',
+		priceCode: 'CW8.PA'
+	});
+	const { priceCode: _, ...alone } = file.netWorthAccounts[0].positions[0];
+	const broken = structuredClone(file);
+	broken.netWorthAccounts[0].positions = [alone];
+	expect(parseBackupExport(broken).success).toBe(false);
+
+	await restoreBackup(userId, parseBackupExport(file).data!);
+	expect((await run({ 'CW8.PA': quote('55') })).asked).toEqual(['CW8.PA']);
+});

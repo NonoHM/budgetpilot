@@ -13,6 +13,6 @@ export const ADMIN_SETTINGS_LABELS: Record<
 	api: { label: m.api_title, icon: 'key' },
 	imports: { label: m.admin_settings_group_imports, icon: 'imports' },
 	receipts: { label: m.admin_settings_group_receipts, icon: 'paperclip' },
-	'exchange-rates': { label: m.rates_heading, icon: 'sync' },
+	'exchange-rates': { label: m.admin_settings_group_rates, icon: 'sync' },
 	ai: { label: m.admin_ai_heading, icon: 'suggestion' }
 };

@@ -268,6 +268,38 @@ export const SETTINGS = {
 			'Where exchange rates come from. ecb fetches the European Central Bank reference rates once a currency other than EUR is in use; off makes no request, and members type their rates.',
 		page: 'configuration.md#exchange-rates'
 	},
+	BP_SECURITY_PRICES: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['off', 'yahoo', 'eodhd'],
+		default: 'off',
+		otherwise: 'refused',
+		summary:
+			'Where the prices of investment positions come from, for the positions a member gives a code. off makes no request. yahoo asks Yahoo Finance, whose terms forbid automated reading without its agreement. eodhd asks EODHD with BP_EODHD_API_KEY.',
+		page: 'configuration.md#prices-of-investments'
+	},
+	BP_EODHD_API_KEY: {
+		kind: 'text',
+		tier: 'common',
+		group: 'Instance',
+		readBy: 'app',
+		secret: true,
+		format: 'the API token of an EODHD account',
+		summary: 'The key BP_SECURITY_PRICES=eodhd asks EODHD with.',
+		page: 'configuration.md#prices-of-investments'
+	},
+	BP_EODHD_API_KEY_FILE: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		secret: true,
+		format: 'the path of a file holding the value; set this or BP_EODHD_API_KEY, never both',
+		summary: 'BP_EODHD_API_KEY read from a file, such as a Compose or systemd secret.',
+		page: 'configuration.md#secrets-in-files'
+	},
 	BP_ALERT_PUSH_ORIGINS: {
 		kind: 'text',
 		tier: 'advanced',
