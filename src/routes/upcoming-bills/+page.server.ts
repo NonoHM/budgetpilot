@@ -17,6 +17,7 @@ import {
 } from '$lib/server/scheduled/service';
 import { answerYearlyPayments, loadYearlyPayments } from '$lib/server/scheduled/yearly';
 import type { Actions, PageServerLoad } from './$types';
+import { monthPage } from './monthPage';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 
 /**
@@ -61,7 +62,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// `user.id` comes from the session, never from the query string.
 	// Not about one month, so they are read for the month the page opens on.
 	const yearly = bills.isCurrentMonth ? await loadYearlyPayments(user.id) : null;
-	return { bills, yearly, ...coverage };
+	return { bills: monthPage(bills, url.searchParams), yearly, ...coverage };
 };
 
 /**

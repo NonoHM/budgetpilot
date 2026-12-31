@@ -1,7 +1,7 @@
 import type { Todo } from '$lib/domain/todo';
 import { env } from '$env/dynamic/private';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { confirmTransferPair } from '$lib/server/transactions/transferPairs';
@@ -244,17 +244,19 @@ describe('a confirmed pair whose legs straddle two periods', () => {
 describe('the comparison period on /reports', () => {
 	it('leaves the pair out of the previous month it compares against', async () => {
 		const s = await seed();
-		const now = new Date();
-		const month = (offset: number) => {
-			const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
-			return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-		};
-		await ordinaryMonth(s, month(-1));
-		await ordinaryMonth(s, month(0));
-		const [out, into] = await pairRows(s, `${month(-1)}-10`, `${month(-1)}-12`);
+		await ordinaryMonth(s, '2026-03');
+		await ordinaryMonth(s, '2026-04');
+		const [out, into] = await pairRows(s, '2026-03-10', '2026-03-12');
 		await confirmTransferPair(s.userId, out, into);
 
-		const current = await report(s.userId, '?period=this-month');
+		// A day that has both legs among the days compared (#435).
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-04-15T10:00:00.000Z') });
+		let current;
+		try {
+			current = await report(s.userId, '?period=this-month');
+		} finally {
+			vi.useRealTimers();
+		}
 
 		// Both months hold the same ordinary rows, so with the pair left out every delta is 0.
 		expect(current.previousMonth).toMatchObject({

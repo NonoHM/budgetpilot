@@ -71,9 +71,23 @@ describe('HeroFigures', () => {
 			]
 		});
 		const [lead, leadNote, total, spent, spentNote] = [...container.querySelectorAll('dd')];
-		expect([leadNote.textContent, spentNote.textContent]).toEqual(['52 % épargnés', '+3,00 €']);
+		expect([leadNote, spentNote].map((note) => note.textContent?.trim())).toEqual([
+			'52 % épargnés',
+			'+3,00 €'
+		]);
 		expect(getComputedStyle(total).color).toBe(getComputedStyle(lead).color);
 		expect(getComputedStyle(spent).color).not.toBe(getComputedStyle(lead).color);
+	});
+
+	it('keeps the notes level when the main figure has one too', async () => {
+		await page.viewport(1280, 900);
+		const { container } = await render(HeroFigures, {
+			lead: { label: 'Reste', cents: 1500, note: '52 % épargnés' },
+			figures: [{ label: 'Dépensé', cents: 7500, note: '+3,00 €' }]
+		});
+		const [, leadNote, , note] = [...container.querySelectorAll('dd')];
+		const bottom = (element: Element) => element.getBoundingClientRect().bottom;
+		expect(Math.abs(bottom(note) - bottom(leadNote))).toBeLessThan(3);
 	});
 
 	// The card is dark in both themes, so its text must be too: a token left on the page's side

@@ -32,6 +32,7 @@ import { parseDraftAmountCents } from '$lib/domain/splitDraft';
 import { countTagsInScope, type TagScopeCount } from '$lib/server/tags/counts';
 import {
 	applyTagToFilteredSet,
+	type BulkTagResult,
 	undoBulkTag,
 	MAX_BULK_TAG_TRANSACTIONS
 } from '$lib/server/tags/bulk';
@@ -67,6 +68,12 @@ import { projectAccountForDetail } from '$lib/server/transactions/accountProject
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import { listNotes } from '$lib/server/transactions/listNotes';
+import {
+	fileSelected,
+	parseFilingRecord,
+	parseSelectedIds,
+	undoFiling
+} from '$lib/server/transactions/selection';
 import { loadTransferPartner, loadProposalsWithPage } from '$lib/server/transactions/transferPairs';
 import { transferPairActions } from '$lib/server/transactions/transferPairActions';
 import {
@@ -754,6 +761,41 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	};
 };
 
+/** What a bulk tag answers its page, on a filter's results or on the ticked rows. */
+function bulkTagAnswer(result: BulkTagResult) {
+	if (result.outcome === 'over-tag-cap')
+		return fail(400, {
+			bulkTagError: m.tags_bulk_error_over_tag_cap({
+				count: result.overCapCount,
+				max: MAX_TAGS_PER_TRANSACTION
+			})
+		});
+	if (result.outcome === 'too-many')
+		return fail(400, {
+			bulkTagError: m.tags_bulk_error_too_many({
+				count: result.matched,
+				limit: MAX_BULK_TAG_TRANSACTIONS
+			})
+		});
+
+	// No payload for an action that changed nothing. The empty case carries no tag id, so an undo
+	// control rendered from it would submit '' and come back as "cannot undo" for an action that
+	// did nothing wrong.
+	if (result.linkedTransactionIds.length === 0) return { bulkTagEmpty: true };
+
+	return {
+		bulkTagResult: {
+			tagId: result.tagId,
+			tagName: result.tagName,
+			// The count APPLIED, never the count the dialog predicted: the set can change between
+			// the confirm and the submit, and a banner that reports the stale number is a false
+			// claim about what just happened.
+			appliedCount: result.linkedTransactionIds.length,
+			transactionIds: result.linkedTransactionIds
+		}
+	};
+}
+
 function buildCategoryOptions(categories: Array<{ name: string }>): string[] {
 	return categories.map((c) => c.name).sort((left, right) => left.localeCompare(right, 'fr'));
 }
@@ -871,38 +913,42 @@ export const actions: Actions = {
 			where = { ...scope.whereBeforeQuery, id: { in: matching.map((row) => row.id) } };
 		}
 
-		const result = await applyTagToFilteredSet(user.id, where, tagName);
-		if (result.outcome === 'over-tag-cap')
-			return fail(400, {
-				bulkTagError: m.tags_bulk_error_over_tag_cap({
-					count: result.overCapCount,
-					max: MAX_TAGS_PER_TRANSACTION
-				})
-			});
-		if (result.outcome === 'too-many')
-			return fail(400, {
-				bulkTagError: m.tags_bulk_error_too_many({
-					count: result.matched,
-					limit: MAX_BULK_TAG_TRANSACTIONS
-				})
-			});
+		return bulkTagAnswer(await applyTagToFilteredSet(user.id, where, tagName));
+	},
 
-		// No payload for an action that changed nothing. The empty case carries no tag id, so an undo
-		// control rendered from it would submit '' and come back as "cannot undo" for an action that
-		// did nothing wrong.
-		if (result.linkedTransactionIds.length === 0) return { bulkTagEmpty: true };
+	/** The same tag on the rows the member ticked, and on no other. */
+	tagSelected: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const tagName = normalizeTagName(getFormValue(formData, 'tagName'));
+		if (!tagName) return fail(400, { bulkTagError: m.tags_bulk_error_empty_name() });
+		const ids = parseSelectedIds(getFormValue(formData, 'transactionIds'));
+		if (!ids) return fail(400, { bulkTagError: m.transactions_error_invalid_transaction() });
+		// An id that is not the member's matches no row, as in `?ids=`.
+		return bulkTagAnswer(
+			await applyTagToFilteredSet(user.id, { userId: user.id, id: { in: ids } }, tagName)
+		);
+	},
 
-		return {
-			bulkTagResult: {
-				tagId: result.tagId,
-				tagName: result.tagName,
-				// The count APPLIED, never the count the dialog predicted: the set can change between
-				// the confirm and the submit, and a banner that reports the stale number is a false
-				// claim about what just happened.
-				appliedCount: result.linkedTransactionIds.length,
-				transactionIds: result.linkedTransactionIds
-			}
-		};
+	fileSelected: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const ids = parseSelectedIds(getFormValue(formData, 'transactionIds'));
+		if (!ids) return fail(400, { filingError: m.transactions_error_invalid_transaction() });
+		const categoryId = normalizeId(getFormValue(formData, 'categoryId'));
+		const filing = categoryId ? await fileSelected(user.id, ids, categoryId) : null;
+		// authz-exempt: logged by fileSelected, whose userId-scoped lookup refused it
+		if (!filing) return fail(400, { filingError: m.categories_error_invalid() });
+		// Nothing to undo, nothing to post back.
+		const undo = filing.undo.rows.length > 0 ? JSON.stringify(filing.undo) : '';
+		return { filing: { ...filing, undo } };
+	},
+
+	undoFiling: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const record = parseFilingRecord(getFormValue(await request.formData(), 'undo'));
+		if (!record) return fail(400, { filingError: m.tags_bulk_error_undo_failed() });
+		return { filingUndone: await undoFiling(user.id, record) };
 	},
 
 	undoBulkTag: async ({ locals, request }) => {

@@ -5,11 +5,8 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { actions } from '../../../routes/categories/+page.server';
 import { applyCategoryRules } from '$lib/server/categorization/rules';
-import {
-	readMonthlyBudgets,
-	readCurrentMonthSpending,
-	spentCentsFor
-} from '$lib/server/budget/dashboard';
+import { readMonthlyBudgets, spentCentsFor } from '$lib/server/budget/dashboard';
+import { readCurrentMonthSpending } from '$lib/testing/currentMonthSpending';
 import { env } from '$env/dynamic/private';
 import { requestEvent } from '$lib/testing/requestEvent';
 

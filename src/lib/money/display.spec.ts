@@ -59,6 +59,19 @@ describe('amounts shown', () => {
 	});
 });
 
+describe('a change and its percentage', () => {
+	it.each([
+		[105_850, 955_760, '+1 058,50 € (+11,1 %)'],
+		[-7_360, 164_160, '-73,60 € (-4,5 %)'],
+		// Out of a debt of 100 by 50: better, whatever the sign it is counted from.
+		[5_000, -10_000, '+50,00 € (+50,0 %)'],
+		[5_000, 0, '+50,00 €'],
+		[0, 100, '0,00 € (0,0 %)']
+	])('%i from %i', (change, from, shown) => {
+		expect(display.formatChange(change, from, EUR).replace(/\s/g, ' ')).toBe(shown);
+	});
+});
+
 describe('amounts hidden', () => {
 	it('writes the same dots whatever the size, the currency or the locale', () => {
 		hide();

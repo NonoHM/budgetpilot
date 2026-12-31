@@ -4,11 +4,8 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { collectAllTransactions } from './batch';
 import { EFFECTIVE_CATEGORY_SELECT } from '$lib/server/transactions/nature';
-import {
-	spentCentsFor,
-	readCurrentMonthSpending,
-	readDashboardDataForRange
-} from '$lib/server/budget/dashboard';
+import { spentCentsFor, readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import { readCurrentMonthSpending } from '$lib/testing/currentMonthSpending';
 import { load as transactionsLoad } from '../../../routes/transactions/+page.server';
 import { GET as exportGET } from '../../../routes/transactions/export/+server';
 import { load as dashboardLoad } from '../../../routes/+page.server';
@@ -289,8 +286,7 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 		)) as { transactionCount: number };
 		expect(dashboardPage.transactionCount).toBe(ROWS_PER_MONTH);
 
-		// --- /reports, the default "this month" period (exercises readTransactionsForRange over the
-		// PREVIOUS month, the one unbounded findMany reports/+page.server.ts carried before the fix) -
+		// --- /reports, the default "this month" period, and the previous month it is compared with ---
 		const reportsPage = (await reportsLoad(
 			requestEvent({
 				locals: { user: authUser() },
@@ -303,18 +299,10 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 			};
 		};
 		expect(reportsPage.report.transactionCount).toBe(ROWS_PER_MONTH);
-		// THE PREVIOUS-MONTH FIGURE, not just the page not throwing. `report.transactionCount` above
-		// is derived from the CURRENT month's `readDashboardDataForRange`, so it says nothing at all
-		// about `readTransactionsForRange` — the one read on this page that walks ASCENDING, and the
-		// one this PR converted last. Without an assertion that reaches it, a defect specific to the
-		// 'asc' cursor direction (a row dropped or repeated under a date tie, and all 1 100 rows here
-		// share one date) would pass the whole suite, because the only thing proven about that call
-		// would be that it returned.
-		//
-		// It surfaces as a DELTA rather than as a count: the load hands the previous period into
-		// `buildPeriodReport`, which keeps only the differences. Both months hold the identical 1 100
-		// rows with the identical amounts, so the delta is exactly zero — and a single row lost or
-		// repeated by the ascending walk moves it off zero by that row's amount.
+		// THE PREVIOUS-MONTH FIGURE, not just the page not throwing: it surfaces as a DELTA, since the
+		// load hands the previous period into `buildPeriodReport`, which keeps only the differences.
+		// Both months hold the identical 1 100 rows on their first day, so the delta is exactly zero,
+		// and a single row lost or repeated moves it off zero by that row's amount.
 		expect(reportsPage.report.previousMonth?.expenseDeltaCents).toBe(0);
 	}, 60_000);
 });

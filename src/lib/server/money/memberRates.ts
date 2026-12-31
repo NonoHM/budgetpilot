@@ -168,7 +168,9 @@ export type ExchangeRatesScreen = {
  */
 export async function exchangeRatesScreen(
 	userId: string,
-	today: Date
+	today: Date,
+	/** One not used yet, which a price is about to be typed in (#1460). */
+	asked: string | null = null
 ): Promise<ExchangeRatesScreen> {
 	// Every table readNeed asks, scoped to this member: a currency only a budget carries still
 	// needs a rate, and this form is the only place to type one.
@@ -177,8 +179,13 @@ export async function exchangeRatesScreen(
 		select: { currency: true },
 		distinct: ['currency' as const]
 	};
-	const [user, ...inUse] = await Promise.all([
+	const [user, quoted, ...inUse] = await Promise.all([
 		prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { baseCurrency: true } }),
+		prisma.investmentPosition.findMany({
+			where: { userId, quotedCurrency: { not: null } },
+			select: { quotedCurrency: true },
+			distinct: ['quotedCurrency']
+		}),
 		prisma.account.findMany(query),
 		prisma.transaction.findMany(query),
 		prisma.netWorthAccount.findMany(query),
@@ -186,7 +193,14 @@ export async function exchangeRatesScreen(
 		prisma.monthlyBudget.findMany(query),
 		prisma.savingsGoal.findMany(query)
 	]);
-	const codes = [...new Set([user.baseCurrency, ...inUse.flat().map((row) => row.currency)])]
+	const codes = [
+		...new Set([
+			user.baseCurrency,
+			...inUse.flat().map((row) => row.currency),
+			...quoted.flatMap((row) => row.quotedCurrency ?? []),
+			...(asked ? [asked] : [])
+		])
+	]
 		.filter((code) => code !== ANCHOR_CURRENCY)
 		.sort();
 

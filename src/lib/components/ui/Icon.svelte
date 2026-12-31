@@ -36,6 +36,7 @@
 	import Key from '@lucide/svelte/icons/key';
 	import Landmark from '@lucide/svelte/icons/landmark';
 	import LinkHorizontalOff from '@lucide/svelte/icons/link-horizontal-off';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Monitor from '@lucide/svelte/icons/monitor';
@@ -129,6 +130,7 @@
 		'arrow-down': ArrowDown,
 		'chevrons-up-down': ChevronsUpDown,
 		columns: Columns3,
+		select: ListChecks,
 		drag: GripVertical,
 		check: Check,
 		'check-circle': CircleCheck,

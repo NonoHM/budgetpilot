@@ -1414,10 +1414,14 @@ model InvestmentPosition {
   nameKey   String
   /// Decimal TEXT, exact on every engine, like a rate: digits, and a dot before the decimals.
   quantity  String
-  /// The last price of one unit, in the account's currency. Same grammar as `quantity`.
+  /// The last price of one unit, in the account's currency. Same grammar as `quantity`. Typed in
+  /// another one, it is `quotedPrice` converted on the day it was typed, and kept.
   price     String
   /// The day that price was given, ISO (yyyy-mm-dd).
   pricedOn  String
+  /// The price as typed and its ISO 4217 currency, when that is not the account's. Both or neither.
+  quotedPrice    String?
+  quotedCurrency String?
   /// What the whole position cost, in the account's currency. NULL: not said, so it has no gain.
   paidCents BigInt?
   createdAt DateTime        @default(now())

@@ -769,8 +769,8 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 			expect(afterPaid.tag).not.toBe('BODY');
 			expect(afterPaid.rowText).toContain(OVERDUE_WATER.display);
 
-			// 2) Ignore, WITHOUT reloading. `bills` (`+page.svelte:74`) gets a new identity from this
-			//    `update()` too, so the `$effect` at `+page.svelte:107-110` resets `settledExpanded` to
+			// 2) Ignore, WITHOUT reloading. `bills` gets a new identity from this
+			//    `update()` too, so the period `$effect` resets `settledExpanded` to
 			//    false again and this action goes through the SAME reveal path as the first — it is not
 			//    exercising a branch the single-action test above cannot reach. What this test adds is a
 			//    regression net over two consecutive mutations: it catches an ordering bug between

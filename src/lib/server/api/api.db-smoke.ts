@@ -1573,10 +1573,11 @@ describe('reports', () => {
 			}
 		});
 		const leftOut = { count: 1, currencies: ['JPY'] };
-		const [monthly, forecast, shown] = [
+		const [monthly, forecast, shownMonths, shownForecast] = [
 			(await get(c, `${path}/monthly`)).body.data,
 			(await get(c, `${path}/forecast`)).body.data,
-			await page(c, 'view=monthly')
+			await page(c, 'view=monthly'),
+			await page(c, 'view=forecast')
 		];
 		expect((await get(c, path)).body.data.conversion.leftOut).toEqual(leftOut);
 		expect(monthly.conversion.leftOut).toEqual(leftOut);
@@ -1584,7 +1585,7 @@ describe('reports', () => {
 
 		expect(monthly.months).toHaveLength(13);
 		expect(monthly.months.map((each: { income: string }) => each.income)).toEqual(
-			shown.incomeExpenseByMonth.map(({ incomeCents }: { incomeCents: number }) =>
+			shownMonths.incomeExpenseByMonth.map(({ incomeCents }: { incomeCents: number }) =>
 				(incomeCents / 100).toFixed(2)
 			)
 		);
@@ -1598,7 +1599,7 @@ describe('reports', () => {
 
 		expect(forecast.fromBalance).toBe(true);
 		expect(forecast.days.map((day: { balance: string }) => day.balance)).toEqual(
-			shown.cashFlowForecast.days.map(({ balanceCents }: { balanceCents: number }) =>
+			shownForecast.cashFlowForecast.days.map(({ balanceCents }: { balanceCents: number }) =>
 				(balanceCents / 100).toFixed(2)
 			)
 		);

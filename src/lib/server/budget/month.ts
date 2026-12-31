@@ -1,11 +1,9 @@
-import { totalsCurrency, countForeignTransactions } from '$lib/server/money/totalsCurrency';
-import { transactionKindWhere } from '$lib/server/transactions/where';
+import { totalsCurrency } from '$lib/server/money/totalsCurrency';
 import {
-	carriedSince,
 	getCurrentMonth,
-	readCurrentMonthSpending,
 	readMonthlyBudgets,
 	readOtherCurrencyBudgets,
+	readSpendingAndCoverage,
 	spentCentsFor
 } from './dashboard';
 
@@ -14,29 +12,23 @@ export async function readBudgetMonth(userId: string) {
 	const currency = await totalsCurrency(userId);
 	const month = getCurrentMonth();
 	const [monthYear, monthNumber] = month.split('-').map(Number);
-	const [budgets, otherBudgets, spending] = await Promise.all([
-		readMonthlyBudgets(userId, month),
-		readOtherCurrencyBudgets(userId, currency),
-		readCurrentMonthSpending(userId)
-	]);
-	// #313, #1453: the month's spend is in the base (converted at each row's date); count what was
-	// converted or left out. Expense rows only, the one kind a figure here reads (#1495), from the
-	// earliest month a carry reads (#1456), since a spend left out there changes what is carried.
-	const coverage = await countForeignTransactions(
+	const nextMonth = new Date(Date.UTC(monthYear, monthNumber, 1));
+	// One read for the month, for what earlier months carry into it (#1456) and for the notice, so a
+	// spend left out of any of them is counted (#313, #1453, #1495). Expense rows only, the one kind
+	// a figure here reads. The budgets come first: they say from which month a carry reads.
+	let read: ReturnType<typeof readSpendingAndCoverage> | undefined;
+	const readFrom = (from: Date) =>
+		(read ??= readSpendingAndCoverage(userId, from, nextMonth, currency));
+	const budgets = await readMonthlyBudgets(
 		userId,
-		{
-			AND: [
-				transactionKindWhere('expense'),
-				{
-					date: {
-						gte: new Date(`${carriedSince(budgets, month) ?? month}-01T00:00:00.000Z`),
-						lt: new Date(Date.UTC(monthYear, monthNumber, 1))
-					}
-				}
-			]
-		},
-		currency
+		month,
+		async (_reader, from) => (await readFrom(from)).byMonth
 	);
+	const [{ byMonth, coverage }, otherBudgets] = await Promise.all([
+		readFrom(new Date(`${month}-01T00:00:00.000Z`)),
+		readOtherCurrencyBudgets(userId, currency)
+	]);
+	const spending = byMonth.get(month) ?? new Map();
 	return {
 		month,
 		currency,

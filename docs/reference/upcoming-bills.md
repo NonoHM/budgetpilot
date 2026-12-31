@@ -42,7 +42,8 @@ On a month still to come, an ignored row stays with the open ones, struck throug
 Each group shows its own count and what it takes out of the account: open rows at
 their usual amount, settled ones at what they cost, or at their usual amount when marked as paid by hand, income and **Uncertain** open
 rows left out. The open groups add up to the headline. Only groups that hold a
-row are shown.
+row are shown. A group longer than 50 rows is shown 50 at a time; its count and
+amount still cover all of it.
 
 ## The headline
 

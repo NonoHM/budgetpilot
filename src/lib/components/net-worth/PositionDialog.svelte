@@ -1,15 +1,26 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { resolve } from '$app/paths';
+	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
+	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { toInputValue, money, type Denomination } from '$lib/domain/money';
 	import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 	import {
+		accountPrice,
+		convertPrice,
+		isExchange,
+		isShownPrice,
+		keptExchange,
 		MAX_POSITION_NAME_LENGTH,
 		positionValueCents,
 		QUANTITY,
 		readTypedDecimal,
+		shownPrice,
 		toTypedDecimal,
 		UNIT_PRICE,
+		type Exchange,
+		type FoundExchange,
 		type Holding
 	} from '$lib/domain/positions';
 	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
@@ -26,14 +37,20 @@
 		cashCents,
 		seen,
 		denomination,
+		exchanges,
+		findExchange,
 		onClose
 	}: {
-		position: (Holding & { id: string; name: string }) | null;
+		position: (Holding & { id: string; name: string; paidCents: number | null }) | null;
 		/** What the other positions are worth. */
 		otherCents: number;
 		cashCents: number;
 		seen: string;
 		denomination: Denomination;
+		/** Today's rates already read, by currency. */
+		exchanges: Record<string, Exchange>;
+		/** Those of another currency, or the one that has none. Null when they could not be asked. */
+		findExchange: (currency: string) => Promise<FoundExchange | null>;
 		onClose: () => void;
 	} = $props();
 
@@ -45,21 +62,63 @@
 
 	let name = $state(opened.position?.name ?? '');
 	let quantity = $state(opened.position ? toTypedDecimal(opened.position.quantity, locale) : '');
-	let price = $state(
-		opened.position
-			? toTypedDecimal(
-					opened.position.price,
-					locale,
-					untrack(() => denomination.exponent)
-				)
-			: ''
+	const account = untrack(() => denomination);
+	const shown = opened.position && shownPrice(opened.position, account);
+	let price = $state(shown ? toTypedDecimal(shown.price, locale, shown.denomination.exponent) : '');
+	let currency = $state<string>(shown?.denomination.currency ?? account.currency);
+	/** The choice of a currency, out of the way of those who need none. */
+	let abroad = $state(untrack(() => currency !== account.currency));
+	let found = $state<Record<string, FoundExchange | null>>(untrack(() => ({ ...exchanges })));
+	const answer = $derived(currency === account.currency ? null : found[currency]);
+	/** The same price, at today's rate. */
+	let reprice = $state(false);
+	const said = $derived(readTypedDecimal(price, locale, UNIT_PRICE));
+	/** The position whose price is left as it was: at the rate of its day. */
+	const kept = $derived(
+		!reprice &&
+			said !== null &&
+			opened.position &&
+			isShownPrice(opened.position, { price: said, currency }, account)
+			? opened.position
+			: null
+	);
+	const today = $derived(isExchange(answer) ? answer : null);
+	const exchange = $derived((kept && keptExchange(kept)) ?? today);
+	let chosen = untrack(() => currency);
+	async function look(picked: string) {
+		// The list empties when the same one is picked again: it stays, and is asked for again.
+		const asked = picked || chosen;
+		currency = chosen = asked;
+		if (asked === account.currency || isExchange(found[asked])) return;
+		delete found[asked];
+		found[asked] = await findExchange(asked);
+	}
+	// The one it was typed in may have no rate any more.
+	untrack(() => void look(currency));
+	const asRate = (of: Exchange | null) => {
+		const worth = of && convertPrice('1', of);
+		return worth
+			? new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }).format(Number(worth))
+			: null;
+	};
+	const rate = $derived(asRate(exchange));
+	const openedPaid = opened.position?.paidCents ?? null;
+	const openedQuantity = opened.position?.quantity;
+	const shownPaid = openedPaid === null ? '' : asTyped(openedPaid);
+	let paid = $state(shownPaid);
+	// What was paid is for the whole quantity: one that changes alone would show a false gain.
+	const paidIsOld = $derived(
+		shownPaid !== '' &&
+			paid === shownPaid &&
+			readTypedDecimal(quantity, locale, QUANTITY) !== openedQuantity
 	);
 	/** Null: it follows the position, until it is typed in. */
 	let typedCash = $state<string | null>(null);
 
 	const valueCents = $derived.by(() => {
 		const held = readTypedDecimal(quantity, locale, QUANTITY);
-		const each = readTypedDecimal(price, locale, UNIT_PRICE);
+		const each =
+			said === null ? null : accountPrice({ price: said, currency }, account, exchange, kept);
 		return held === null || each === null
 			? null
 			: positionValueCents({ quantity: held, price: each }, denomination);
@@ -84,11 +143,13 @@
 	title={position ? m.positions_edit_title() : m.positions_new_title()}
 	seen={opened.seen}
 	{worthCents}
+	waiting={currency !== account.currency && !rate && answer === undefined}
 	{denomination}
 	{onClose}
 >
 	{#if opened.position}
 		<input type="hidden" name="id" value={opened.position.id} />
+		{#if reprice}<input type="hidden" name="reprice" value="1" />{/if}
 	{/if}
 	<label class="block {label}">
 		{m.positions_name()}
@@ -123,9 +184,64 @@
 			labelClass={label}
 			wrapperClass="min-w-0"
 			bind:value={price}
-			currency={denomination.currency}
+			{currency}
 		/>
 	</div>
+	{#if abroad}
+		<div class={label}>
+			<p class="mb-1.5">{m.positions_currency()}</p>
+			<CurrencyPicker
+				name="currency"
+				bind:value={currency}
+				ariaLabel={m.positions_currency()}
+				onValueChange={look}
+			/>
+			{#if currency !== account.currency}
+				<div
+					class="mt-1 flex min-h-5 flex-wrap items-center gap-x-3 font-normal"
+					aria-live="polite"
+				>
+					{#if rate}
+						<span class="text-zinc-500 tabular-nums">
+							{m.positions_rate({ from: currency, rate, to: account.currency })}
+						</span>
+						{#if kept && today && asRate(today) !== rate}
+							<TapLink class="-my-3" onclick={() => (reprice = true)}>
+								{m.positions_rate_apply()}
+							</TapLink>
+						{/if}
+					{:else if answer === null}
+						<span class="text-rose-600">{m.positions_error_rate_unread()}</span>
+					{:else if answer && 'missing' in answer}
+						<span class="text-rose-600">
+							{m.positions_error_rate({ currency: answer.missing })}
+						</span>
+						<TapLink
+							class="-my-3"
+							href="{resolve('/settings/exchange-rates')}?currency={answer.missing}"
+						>
+							{m.positions_rate_type()}
+						</TapLink>
+					{:else}
+						<span class="text-zinc-400">{m.positions_rate_loading()}</span>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	{:else}
+		<div class="-mt-2 flex justify-end">
+			<TapLink onclick={() => (abroad = true)}>{m.positions_other_currency()}</TapLink>
+		</div>
+	{/if}
+	<MoneyInput
+		name="paid"
+		label={m.positions_paid_total()}
+		labelClass={label}
+		bind:value={paid}
+		currency={denomination.currency}
+		required={false}
+		hint={paidIsOld ? m.positions_paid_hint() : undefined}
+	/>
 	<div class="grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4">
 		<div class="min-w-0 {label}">
 			{m.positions_value()}

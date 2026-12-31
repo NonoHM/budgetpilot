@@ -74,12 +74,10 @@ function buildData(
 		view,
 		user: { email: 'user@example.com', role: 'USER' },
 		baseDenomination: { currency: 'EUR', exponent: 2 },
-		month: PERIOD.budgetMonth,
 		period: PERIOD,
 		categoryColors: {},
 		periodQuery: 'period=this-month',
 		report: buildReport(),
-		categories: [],
 		incomeExpenseByMonth: [],
 		cashFlow: { income: [], expenses: [], totalCents: 0, leftOverCents: 0, beyondIncomeCents: 0 },
 		cashFlowForecast: {

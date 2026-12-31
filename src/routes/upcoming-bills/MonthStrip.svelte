@@ -3,22 +3,20 @@
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import type { UpcomingBillsMonthView } from '$lib/server/upcoming-bills/service';
+	import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
 	import { billAmount } from './billAmount';
+	import { lookOf, MAX_BAR, type BillsMonthPage } from './monthPage';
 
 	/**
 	 * The month as a line, inside the card that leads the screen: one bar per day with a payment,
 	 * taller when more money moves, in the colours the list below uses. Several payments of a day
 	 * share its bar, so a busy 1st never runs into the 2nd. A day read says its payments.
 	 */
-	let { bills }: { bills: Pick<UpcomingBillsMonthView, 'month' | 'todayIso' | 'rows'> } = $props();
+	let { bills }: { bills: Pick<BillsMonthPage, 'month' | 'todayIso' | 'days'> } = $props();
 
-	type Row = UpcomingBillsMonthView['rows'][number];
+	type Row = UpcomingBillRowView;
 
 	const MIN_BAR = 8;
-	const MAX_BAR = 40;
-	/** Payments written on a day's card before the rest is counted, never a rest of one. */
-	const WRITTEN = 4;
 	const SHADES = {
 		overdue: 'bg-amber-700',
 		settled: 'bg-zinc-400',
@@ -27,10 +25,7 @@
 	};
 
 	const dayOf = (iso: string) => Number(iso.slice(8, 10));
-	const shadeOf = (row: Row) =>
-		SHADES[row.status === 'overdue' || row.status === 'settled' ? row.status : row.direction];
-	const centsOf = (row: Row) =>
-		row.status === 'settled' ? Math.abs(row.amountCents) : row.averageAmountCents;
+	const shadeOf = (row: Row) => SHADES[lookOf(row)];
 
 	const lastDay = $derived(
 		new Date(
@@ -38,15 +33,11 @@
 		).getUTCDate()
 	);
 	const today = $derived(bills.todayIso.startsWith(bills.month) ? dayOf(bills.todayIso) : null);
+	const dueOn = $derived(new Map(bills.days.map((day) => [dayOf(day.dateIso), day])));
 	const days = $derived(
-		Array.from({ length: lastDay }, (_, index) => {
-			const rows = bills.rows.filter(
-				(row) => row.status !== 'ignored' && dayOf(row.dateIso) === index + 1
-			);
-			return { day: index + 1, rows, cents: rows.reduce((sum, row) => sum + centsOf(row), 0) };
-		})
+		Array.from({ length: lastDay }, (_, index) => ({ day: index + 1, due: dueOn.get(index + 1) }))
 	);
-	const largest = $derived(Math.max(1, ...days.map(({ cents }) => cents)));
+	const largest = $derived(Math.max(1, ...bills.days.map(({ cents }) => cents)));
 	// A square root, so a rent leaves a subscription visible.
 	const barHeight = (cents: number) =>
 		`${Math.round(MIN_BAR + (MAX_BAR - MIN_BAR) * Math.sqrt(cents / largest))}px`;
@@ -61,35 +52,25 @@
 					? m.bills_amount_excluded()
 					: null;
 	const marks = $derived(
-		days
-			.filter(({ rows }) => rows.length > 0)
-			.map(({ day, rows }) => {
-				const ordered = rows.toSorted(
-					(a, b) =>
-						Number(b.status === 'overdue') - Number(a.status === 'overdue') ||
-						centsOf(b) - centsOf(a)
-				);
-				const written = ordered.slice(0, rows.length > WRITTEN + 1 ? WRITTEN : rows.length);
-				const date = formatShortDate(rows[0].dateIso, getLocale());
-				const rest =
-					rows.length > written.length
-						? m.bills_strip_more({ count: rows.length - written.length })
-						: null;
-				const payments = written.map((row) =>
-					[row.label, wordOf(row), billAmount(row)].filter(Boolean).join(' ')
-				);
-				return {
-					key: rows[0].dateIso,
-					at: (day - 0.5) / lastDay,
-					label: m.bills_strip_day({
-						date,
-						payments: [...payments, rest].filter(Boolean).join(', ')
-					}),
+		bills.days.map(({ dateIso, count, written }) => {
+			const date = formatShortDate(dateIso, getLocale());
+			const rest =
+				count > written.length ? m.bills_strip_more({ count: count - written.length }) : null;
+			const payments = written.map((row) =>
+				[row.label, wordOf(row), billAmount(row)].filter(Boolean).join(' ')
+			);
+			return {
+				key: dateIso,
+				at: (dayOf(dateIso) - 0.5) / lastDay,
+				label: m.bills_strip_day({
 					date,
-					written,
-					rest
-				};
-			})
+					payments: [...payments, rest].filter(Boolean).join(', ')
+				}),
+				date,
+				written,
+				rest
+			};
+		})
 	);
 	// Today is always written; a landmark too close to it gives way.
 	const labels = $derived([
@@ -102,29 +83,29 @@
 	<ChartReader label={m.bills_strip_label()} {marks}>
 		{#snippet drawing(read)}
 			<div class="flex h-11 items-end border-b border-zinc-300">
-				{#each days as { day, rows, cents } (day)}
+				{#each days as { day, due } (day)}
 					<div data-day={day} class="relative flex h-full flex-1 items-end justify-center">
 						{#if day === today}
 							<span data-today class="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-zinc-500"
 							></span>
 						{/if}
-						{#if rows.length > 0 && read?.key === rows[0].dateIso}
+						{#if due && read?.key === due.dateIso}
 							<span data-reading class="absolute inset-x-0 -bottom-px h-0.5 bg-zinc-950"></span>
 						{/if}
-						{#if rows.length > 0}
-							{@const faded = read !== null && read.key !== rows[0].dateIso}
+						{#if due}
+							{@const faded = read !== null && read.key !== due.dateIso}
 							<span
 								data-bar
 								data-faded={faded ? '' : undefined}
-								style:height={barHeight(cents)}
+								style:height={barHeight(due.cents)}
 								class="relative flex w-1.5 flex-col overflow-hidden rounded-t-full transition-opacity duration-150 @[52rem]:w-2.5 {faded
 									? 'opacity-20'
 									: ''}"
 							>
-								{#each rows as row (row.rowKey)}
+								{#each due.parts as part, index (index)}
 									<span
-										style:flex-grow={Math.max(1, centsOf(row))}
-										class="min-h-px basis-0 transition-colors duration-150 {shadeOf(row)}"
+										style:flex-grow={part.cents}
+										class="min-h-px basis-0 transition-colors duration-150 {SHADES[part.look]}"
 									></span>
 								{/each}
 							</span>

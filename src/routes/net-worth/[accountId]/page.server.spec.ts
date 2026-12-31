@@ -98,13 +98,36 @@ describe('/net-worth/[accountId], a change of positions', () => {
 			request: new Request('http://localhost', { method: 'POST', body })
 		} as never);
 	};
-	const window = { cash: '63,40', seen: 'state' };
+	const window = { cash: '63,40', seen: 'state', worth: '906340' };
 
 	it.each([
 		[
 			'savePosition',
 			{ name: 'ETF', quantity: '5', price: '24,10' },
-			{ kind: 'save', id: null, name: 'ETF', quantity: '5', price: '24,10', paid: null }
+			{
+				kind: 'save',
+				id: null,
+				name: 'ETF',
+				quantity: '5',
+				price: '24,10',
+				currency: null,
+				reprice: false,
+				paid: null
+			}
+		],
+		[
+			'savePosition',
+			{ name: 'Apple', quantity: '5', price: '200', currency: 'USD', reprice: '1' },
+			{
+				kind: 'save',
+				id: null,
+				name: 'Apple',
+				quantity: '5',
+				price: '200',
+				currency: 'USD',
+				reprice: true,
+				paid: null
+			}
 		],
 		[
 			'updatePrices',

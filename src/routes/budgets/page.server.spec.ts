@@ -6,13 +6,7 @@ const db = vi.hoisted(() => ({
 		// #1451: the base currency is read per member; none stored reads as EUR.
 		user: { findUnique: vi.fn(async () => null) },
 		// The #1453 foreign count reads the rows in another currency; this fixture holds none.
-		transaction: { findMany: vi.fn(async () => []) },
-		category: {
-			findMany: vi.fn(async () => [
-				{ name: 'Alimentation', defaultKey: 'food' },
-				{ name: 'Maison', defaultKey: null }
-			])
-		}
+		transaction: { findMany: vi.fn(async () => []) }
 	}
 }));
 
@@ -47,7 +41,7 @@ const budgetService = vi.hoisted(() => ({
 	]),
 	readBudgetCategoryOptions: vi.fn(async () => ['Alimentation', 'Maison']),
 	/**
-	 * FOLDED keys, because that is what the real `readCurrentMonthSpending` returns.
+	 * FOLDED keys, because that is what the real `readSpendingAndCoverage` returns.
 	 *
 	 * This fixture used to read `new Map([['Alimentation', 12_000]])` — byte-identical to the
 	 * budget's own `categoryName` — which baked the raw-name assumption into the test and made the
@@ -55,9 +49,11 @@ const budgetService = vi.hoisted(() => ({
 	 * real map it missed for every category a user had spelled differently anywhere, which is how
 	 * /budgets came to print 70,00 € against the dashboard's 74,50 € for the same budget.
 	 */
-	readCurrentMonthSpending: vi.fn(async () => new Map([['alimentation', 12_000]])),
+	readSpendingAndCoverage: vi.fn(async () => ({
+		byMonth: new Map([['2026-06', new Map([['alimentation', 12_000]])]]),
+		coverage: { converted: { count: 0, currencies: [] }, leftOut: { count: 0, currencies: [] } }
+	})),
 	readOtherCurrencyBudgets: vi.fn(async () => []),
-	carriedSince: vi.fn(() => null),
 	getCurrentMonth: vi.fn(() => '2026-06'),
 	// The class the route tests the failure against; no case here throws one (budgetLoss.db-smoke.ts).
 	BudgetExistsError: class extends Error {},
@@ -104,7 +100,7 @@ describe('/budgets', () => {
 	});
 
 	it('charge les budgets et les categories de l utilisateur courant', async () => {
-		expect.assertions(7);
+		expect.assertions(6);
 
 		const data = (await load({
 			locals: { user: testUser },
@@ -112,23 +108,27 @@ describe('/budgets', () => {
 		} as Parameters<typeof load>[0])) as Awaited<ReturnType<typeof load>> & {
 			budgets: Array<{ amountEuros: string; spentCents: number }>;
 			categoryOptions: string[];
-			categories: Array<{ name: string; defaultKey: string | null }>;
 			currentMonth: string;
 		};
 
-		expect(budgetService.readMonthlyBudgets).toHaveBeenCalledWith(testUser.id, '2026-06');
+		expect(budgetService.readMonthlyBudgets).toHaveBeenCalledWith(
+			testUser.id,
+			'2026-06',
+			expect.any(Function)
+		);
 		expect(budgetService.readBudgetCategoryOptions).toHaveBeenCalledWith(testUser.id);
-		expect(budgetService.readCurrentMonthSpending).toHaveBeenCalledWith(testUser.id);
+		expect(budgetService.readSpendingAndCoverage).toHaveBeenCalledWith(
+			testUser.id,
+			new Date('2026-06-01T00:00:00.000Z'),
+			new Date('2026-07-01T00:00:00.000Z'),
+			{ currency: 'EUR', exponent: 2 }
+		);
 		expect(data.budgets[0].amountEuros).toBe('250,00');
 		// The budget is spelled "Alimentation" and the spending map is keyed "alimentation". A raw
 		// `spending.get(budget.categoryName)` answers 0 here — the shape that printed 0,00 € on
 		// /budgets for a category the dashboard was reporting 27,00 € of spend for.
 		expect(data.budgets[0].spentCents).toBe(12_000);
 		expect(data.categoryOptions).toEqual(['Alimentation', 'Maison']);
-		expect(data.categories).toEqual([
-			{ name: 'Alimentation', defaultKey: 'food' },
-			{ name: 'Maison', defaultKey: null }
-		]);
 	});
 
 	it('cree un budget avec le userId serveur', async () => {

@@ -1,3 +1,4 @@
+import { denominationOf } from './currencies';
 import { maxMinorUnits, withoutFractionZeros, type Denomination } from './money';
 import { MAX_NET_WORTH_BALANCE_MAJOR } from './netWorth';
 
@@ -7,7 +8,11 @@ import { MAX_NET_WORTH_BALANCE_MAJOR } from './netWorth';
  */
 export interface Holding {
 	quantity: string;
+	/** In the account's currency, whatever it was typed in. */
 	price: string;
+	/** The price as typed, when that was in another currency. Both or neither. */
+	quotedPrice?: string | null;
+	quotedCurrency?: string | null;
 }
 
 export const MAX_POSITION_NAME_LENGTH = 120;
@@ -53,6 +58,72 @@ export function toTypedDecimal(decimal: string, locale: string, minDecimals = 0)
 	return shown ? `${whole}${locale === 'fr' ? ',' : '.'}${shown}` : whole;
 }
 
+/** Two rates of one day, each in units per euro: of the currency typed, and of the account's. */
+export interface Exchange {
+	from: string;
+	to: string;
+}
+
+/** The rates found, or the currency that has none: the price's, or the account's own. */
+export type FoundExchange = Exchange | { missing: string };
+
+export const isExchange = (found: FoundExchange | null | undefined): found is Exchange =>
+	!!found && 'from' in found;
+
+/**
+ * A price typed in another currency, in the account's: exact, then rounded half up at the last
+ * decimal a price has. Null past what a price holds.
+ */
+export function convertPrice(quoted: string, { from, to }: Exchange): string | null {
+	const [each, by, over] = [scaled(quoted), scaled(to), scaled(from)];
+	const { decimals } = UNIT_PRICE;
+	const product = each.units * by.units * 10n ** BigInt(over.decimals + decimals);
+	const divisor = over.units * 10n ** BigInt(each.decimals + by.decimals);
+	const digits = ((product * 2n + divisor) / (divisor * 2n)).toString().padStart(decimals + 1, '0');
+	return parseDecimal(`${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`, UNIT_PRICE);
+}
+
+/** The price a member reads and types back: the one they gave, in the currency they gave it in. */
+export function shownPrice(
+	{ price, quotedPrice, quotedCurrency }: Holding,
+	account: Denomination
+): { price: string; denomination: Denomination } {
+	const quoted = quotedCurrency ? denominationOf(quotedCurrency) : null;
+	return quoted && quotedPrice
+		? { price: quotedPrice, denomination: quoted }
+		: { price, denomination: account };
+}
+
+/** The rate a price was converted at on its day. Null for one in the account's currency, or free. */
+export function keptExchange({ price, quotedPrice }: Holding): Exchange | null {
+	return quotedPrice && scaled(quotedPrice).units > 0n ? { from: quotedPrice, to: price } : null;
+}
+
+/** The figure and the currency a member sees are the ones just said: nothing was typed over them. */
+export function isShownPrice(
+	held: Holding,
+	said: { price: string; currency: string },
+	account: Denomination
+): boolean {
+	const shown = shownPrice(held, account);
+	return shown.price === said.price && shown.denomination.currency === said.currency;
+}
+
+/**
+ * A price as said, in the account's currency. One left as it was shown keeps the value it was given
+ * on its day. Null with no rate, never 1:1, and past what a price holds.
+ */
+export function accountPrice(
+	said: { price: string; currency: string },
+	account: Denomination,
+	exchange?: Exchange | null,
+	held?: Holding | null
+): string | null {
+	if (held && isShownPrice(held, said, account)) return held.price;
+	if (said.currency === account.currency) return said.price;
+	return exchange ? convertPrice(said.price, exchange) : null;
+}
+
 /** Quantity x price in minor units, exact then rounded half up. Null past what a balance holds. */
 export function positionValueCents(
 	{ quantity, price }: Holding,
@@ -92,15 +163,18 @@ export function gainOf(
 	positions: readonly (Holding & { paidCents: number | null })[],
 	denomination: Denomination
 ): Gain | null {
-	const gain: Gain = { cents: 0, paidCents: 0, counted: 0, of: positions.length };
+	let [valued, paid, counted] = [0n, 0n, 0];
 	for (const position of positions) {
 		const value = positionValueCents(position, denomination);
 		if (position.paidCents === null || value === null) continue;
-		gain.cents += value - position.paidCents;
-		gain.paidCents += position.paidCents;
-		gain.counted += 1;
+		valued += BigInt(value);
+		paid += BigInt(position.paidCents);
+		counted += 1;
 	}
-	return gain.counted > 0 ? gain : null;
+	const [cents, paidCents] = [Number(valued - paid), Number(paid)];
+	if (counted === 0 || !Number.isSafeInteger(cents) || !Number.isSafeInteger(paidCents))
+		return null;
+	return { cents, paidCents, counted, of: positions.length };
 }
 
 function scaled(decimal: string): { units: bigint; decimals: number } {

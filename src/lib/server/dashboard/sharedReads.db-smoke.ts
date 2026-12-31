@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
-import { readDashboardDataForRange, shareDashboardReads } from '$lib/server/budget/dashboard';
+import {
+	readDashboardDataForRange,
+	readSpendingByMonth,
+	shareDashboardReads
+} from '$lib/server/budget/dashboard';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { countForeignTransactions } from '$lib/server/money/totalsCurrency';
+import { readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { load } from '../../../routes/+page.server';
 
@@ -214,6 +220,24 @@ describe('the dashboard', () => {
 	});
 });
 
+describe('the upcoming bills', () => {
+	it.each(['2026-11', '2025-11', '2026-12'])(
+		'reads the last twelve months once for %s, the other currencies included',
+		async (month) => {
+			const { coverage } = await readBillsMonth(otherId, month);
+
+			expect(new Set(read).size).toBe(read.length);
+			expect(read).toHaveLength(await countIn('2025-11-15', '2026-11-16'));
+			const window = { date: { gte: at('2025-11-15'), lt: at('2026-11-16') } };
+			expect(coverage).toEqual(
+				await countForeignTransactions(otherId, window, { currency: 'EUR', exponent: 2 })
+			);
+			expect(coverage.converted.count).toBeGreaterThan(0);
+			expect(coverage.leftOut.count).toBeGreaterThan(0);
+		}
+	);
+});
+
 describe('shareDashboardReads', () => {
 	const window = { from: at('2025-11-15'), to: at('2026-12-01') };
 	const month = (from: string, to: string) => ({
@@ -246,6 +270,34 @@ describe('shareDashboardReads', () => {
 		expect(alone.coverage.converted.count).toBeGreaterThan(0);
 		expect(alone.coverage.leftOut.count).toBeGreaterThan(0);
 		expect(await coverage()).toEqual(alone.coverage);
+	});
+
+	it.each([
+		['months it holds', '2026-06-01', '2026-11-01'],
+		['months from before it', '2025-06-01', '2026-02-01'],
+		['months past its end', '2026-10-01', '2027-02-01']
+	])('gives the spending a read of its own gives: %s', async (_name, from, to) => {
+		// This member alone pays one in the window, and one after its end that only a read of its own holds.
+		const [{ id: _id, ...one }] = await prisma.transaction.findMany({
+			where: { userId, type: 'expense' },
+			omit: { createdAt: true, updatedAt: true },
+			take: 1
+		});
+		const added = [];
+		for (const day of ['2026-01-06', '2026-07-06', '2027-01-06']) {
+			const data = { ...one, date: at(day) };
+			added.push((await prisma.transaction.create({ data, select: { id: true } })).id);
+		}
+		try {
+			const { spendingByMonth } = shareDashboardReads(userId, window);
+			for (const reader of [userId, otherId]) {
+				const alone = await readSpendingByMonth(reader, at(from), at(to), EUR);
+				expect(alone.size).toBeGreaterThan(0);
+				expect(await spendingByMonth(reader, at(from), at(to), EUR)).toEqual(alone);
+			}
+		} finally {
+			await prisma.transaction.deleteMany({ where: { id: { in: added } } });
+		}
 	});
 
 	it('gives another member their own rows, never the ones it holds', async () => {
