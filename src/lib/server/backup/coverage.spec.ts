@@ -172,6 +172,7 @@ const NOT_CARRIED: Record<string, string> = {
 	'Transaction.manualCategoryKey': 'recomputed by the restore through manualCategoryUpdate',
 	'Transaction.manualCategorySourceKey':
 		'recomputed by the restore through manualCategoryUpdate; the file carries the author as categorySetBy reads it',
+	'Transaction.labelFolded': 'recomputed from the label by the client, on every write (#1904)',
 	'Transaction.dedupeKeyHash':
 		'recomputed by the restore, because the key names the new account id',
 	'Transaction.createdAt': 'restore time, see #1178',

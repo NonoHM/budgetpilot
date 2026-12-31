@@ -41,8 +41,8 @@ export function filterTransactionsByQuery<T extends { label: string }>(
 
 /**
  * Scans `where`-matching transactions in bounded batches (see forEachTransactionBatch),
- * filtering each batch by `query`/`mode` (label search can't be expressed in SQL — accent
- * normalization/regex) and accumulating every match. Equivalent to the previous
+ * filtering each batch by `query`/`mode` (each engine has its own regular expressions; a plain search is
+ * part of `where` since #1904) and accumulating every match. Equivalent to the previous
  * "findMany then filter in memory" but never materializes the full unfiltered candidate set
  * from a single Prisma query.
  */
