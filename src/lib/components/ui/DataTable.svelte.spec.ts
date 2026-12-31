@@ -255,6 +255,23 @@ describe('DataTable.svelte, a title dragged to move its column (#1879)', () => {
 		expect(Math.round(container.querySelector('table')!.getBoundingClientRect().width)).toBe(1230);
 	});
 
+	it('keeps the page still when a title for a screen reader alone is past the edge', async () => {
+		await page.viewport(1000, 700);
+		const wide = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].map((key) => ({
+			...columns[2],
+			key,
+			width: 'w-[150px]'
+		}));
+		const { container } = await mount(undefined, [
+			columns[1],
+			...wide,
+			{ ...columns[2], key: 'actions', label: 'Actions', titleHidden: true }
+		]);
+		container.style.overflowX = 'auto';
+		expect(container.scrollWidth).toBeGreaterThan(1000);
+		expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
+	});
+
 	it('slides a column to its new place after a press, and not from the keyboard', async () => {
 		const { container, rerender } = await movable();
 		const moving = () =>
