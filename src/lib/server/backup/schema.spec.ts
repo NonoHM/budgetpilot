@@ -1365,6 +1365,36 @@ describe('parseBackupExport, the cost of a file', () => {
 		expect(result.error?.issues[0].path).toEqual(['transactions', 0, 'id']);
 	});
 
+	it('refuses an endless position name as fast as any other', () => {
+		const started = performance.now();
+		const result = parseBackupExport({
+			...buildValidPayload(),
+			netWorthAccounts: [
+				{
+					id: 'n1',
+					name: 'Shares',
+					type: 'investment',
+					balanceCents: 100,
+					deletedAt: null,
+					cashCents: 0,
+					positions: [
+						{
+							name: `a${'\u0301\u0316'.repeat(40_000)}`,
+							quantity: '1',
+							price: '1',
+							pricedOn: '2026-12-30',
+							paidCents: null
+						}
+					]
+				}
+			]
+		});
+		expect(result.error?.issues.map(({ path }) => path.join('.'))).toContain(
+			'netWorthAccounts.0.positions.0.name'
+		);
+		expect(performance.now() - started).toBeLessThan(1000);
+	});
+
 	it('still reads every fault of a file with a few', () => {
 		const payload = buildValidPayload();
 		const result = parseBackupExport({
