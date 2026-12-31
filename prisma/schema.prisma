@@ -934,7 +934,9 @@ model Transaction {
   @@index([userId, date, id, labelFolded])
   @@index([userId, accountId, date])
   @@index([userId, manualCategory])
-  @@index([userId, manualCategoryKey])
+  /// #1907. `categoryId` makes the categories page's count an index read (effectiveCount.ts):
+  /// without it, MariaDB opened the table once per row, 12 s for 1,000,000 transactions.
+  @@index([userId, manualCategoryKey, categoryId])
   @@index([userId, categoryId])
   @@index([userId, natureManual])
   /// #1900. Holds every column that the search for transfer pairs compares and that the totals of
