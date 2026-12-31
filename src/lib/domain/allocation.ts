@@ -374,8 +374,17 @@ export function splitIndicatorOf(
 export function splitIndicatorsByTransactionId(
 	allocations: ReadonlyArray<CategoryAllocation>
 ): Map<string, SplitIndicator> {
+	// The parts of one transaction only: a year holds a hundred thousand rows and few are split.
+	const seen = new Set<string>();
+	const split = new Set<string>();
+	for (const { transactionId } of allocations) {
+		if (seen.has(transactionId)) split.add(transactionId);
+		else seen.add(transactionId);
+	}
+
 	const grouped = new Map<string, CategoryAllocation[]>();
 	for (const allocation of allocations) {
+		if (!split.has(allocation.transactionId)) continue;
 		const existing = grouped.get(allocation.transactionId);
 		if (existing) existing.push(allocation);
 		else grouped.set(allocation.transactionId, [allocation]);

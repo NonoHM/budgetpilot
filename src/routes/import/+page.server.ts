@@ -134,14 +134,19 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// time after, and then it is not read on the one run where it was true, so the app answers the
 	// question rather than hedging it.
 	//
-	// Counted rather than fetched: only the presence of any split or tag decides the sentence, and a
+	// Counted rather than fetched: only the presence of any of them decides the sentence, and a
 	// count is what the index on `importBatchId` already serves.
 	const userWorkCount = correctingBatch
 		? await prisma.transaction.count({
 				where: {
 					userId: user.id,
 					importBatchId: correctingBatch.id,
-					OR: [{ splits: { some: {} } }, { tags: { some: {} } }, { receipts: { some: {} } }]
+					OR: [
+						{ splits: { some: {} } },
+						{ tags: { some: {} } },
+						{ receipts: { some: {} } },
+						{ memberNote: { not: null } }
+					]
 				}
 			})
 		: 0;

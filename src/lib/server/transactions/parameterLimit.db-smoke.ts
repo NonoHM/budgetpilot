@@ -38,7 +38,7 @@ env.RATE_LIMIT_HASH_SECRET ??= 'f6'.repeat(32);
  * This suite seeds PAST that boundary — 1 100 transactions in each of two months, each carrying
  * one split, 2 200 rows total — and drives the fix through the SHARED primitive
  * (`collectAllTransactions`) and through every real call site the defect was originally measured
- * on: `/` , `/reports`, `/transactions` (the `?q=` scan branch) and `/transactions/export` (the
+ * on: `/` , `/reports`, `/transactions` (the scan branch of a regular expression) and `/transactions/export` (the
  * plain-scope branch). Per CLAUDE.md's "prove coexistence in the real artifact, not each part
  * alone", the point of driving the real `load`/`GET` functions rather than re-implementing their
  * queries is that a fix that only helps `collectAllTransactions` in isolation, while a route still
@@ -257,11 +257,11 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 		// red together: the first standing principle in CLAUDE.md. It is now a compile error instead.
 		expect(spentCentsFor(spendingByCategory, 'ParamLimit')).toBe(expectedSpendCents);
 
-		// --- /transactions, the `?q=` SCAN branch (scope.collect -> forEachTransactionBatch) -------
+		// --- /transactions, the regular expression's SCAN branch (scope.collect -> forEachTransactionBatch) -------
 		const listResult = (await transactionsLoad(
 			requestEvent({
 				locals: { user: authUser() },
-				url: new URL('http://localhost/transactions?q=ParamLimit&page=1')
+				url: new URL('http://localhost/transactions?q=ParamLimit&qMode=regex&page=1')
 			})
 		)) as { pagination: { totalTransactions: number } };
 		expect(listResult.pagination.totalTransactions).toBe(ROWS_PER_MONTH * 2);
@@ -286,8 +286,8 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 				locals: { user: authUser() },
 				url: new URL('http://localhost/')
 			})
-		)) as { transactions: unknown[] };
-		expect(dashboardPage.transactions).toHaveLength(ROWS_PER_MONTH);
+		)) as { transactionCount: number };
+		expect(dashboardPage.transactionCount).toBe(ROWS_PER_MONTH);
 
 		// --- /reports, the default "this month" period (exercises readTransactionsForRange over the
 		// PREVIOUS month, the one unbounded findMany reports/+page.server.ts carried before the fix) -

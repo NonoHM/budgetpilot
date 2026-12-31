@@ -182,8 +182,9 @@ describe('#313 — no total adds two currencies; the left-out row is counted', (
 		expect(data.leftOut).toEqual(GBP_LEFT_OUT);
 	});
 
-	it('/transactions?q=: the in-memory totals path holds EUR only too', async () => {
-		const data = (await transactionsLoad(event('/transactions?q=supermarche'))) as {
+	// Totalled by the database, then in memory (#1904).
+	it.each(['', '&qMode=regex'])('/transactions?q=…%s holds EUR only too', async (mode) => {
+		const data = (await transactionsLoad(event(`/transactions?q=supermarche${mode}`))) as {
 			transactions: unknown[];
 			filteredTotals: { expenseCents: number };
 			leftOut: typeof GBP_LEFT_OUT;

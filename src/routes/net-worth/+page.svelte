@@ -89,15 +89,15 @@
 	const openEditModal = (account: PageData['accounts'][number], openLoan = false) =>
 		(dialog = { account, openLoan });
 
-	// Read after the page: it goes through a year of transactions, for one hint in a form.
-	let detectedLoan = $state<Awaited<PageData['detectedLoan']>>(null);
-	$effect(() => {
-		let current = true;
-		Promise.resolve(data.detectedLoan).then((found) => {
-			if (current) detectedLoan = found ?? null;
-		});
-		return () => (current = false);
-	});
+	/** One hint in a form, which goes without when the server cannot be asked. */
+	async function findLoanPayment() {
+		try {
+			const response = await fetch(resolve('/net-worth/loan-payment'));
+			return response.ok ? await response.json() : null;
+		} catch {
+			return null;
+		}
+	}
 
 	/** The last month of a loan whose terms are kept, or null: repaid, or never at this payment. */
 	function loanEnd({ debt }: PageData['accounts'][number]): string | null {
@@ -352,7 +352,7 @@
 		openLoan={dialog.openLoan}
 		base={data.totalsCurrency}
 		today={data.today}
-		detected={detectedLoan}
+		{findLoanPayment}
 		error={form?.error}
 		onClose={() => (dialog = null)}
 	/>

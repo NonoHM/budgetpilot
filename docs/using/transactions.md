@@ -95,8 +95,8 @@ This browser keeps your choice, so another computer can have its own. Good to kn
   this screen. Widen the window, or close the details.
 - While the details of a transaction are open beside the list, the columns you added
   step aside: the details already hold what they say.
-- **Note** shows a note added through the [API](./api-access.md), or what your bank wrote
-  beside the label. It stays empty where the bank only repeats the label.
+- **Note** shows the start of [your own note](#write-a-note). What your bank wrote is in the
+  details, under **Bank details**.
 - The columns change neither the search nor the export.
 
 ## Show more transactions per page
@@ -258,17 +258,37 @@ The details hold:
   for this transaction, and it keeps overriding it for every part if you
   later split it.
 - **Tags**: see [tags](./tags.md).
+- **Note**: see [write a note](#write-a-note).
 - **Receipts**: see [receipts](./receipts.md).
 - **Split across several categories**: see
   [splitting a transaction](./split-transactions.md), and the
   [rules and limits](../reference/split-transactions.md). It is not
   offered on a transaction that has no category yet, because a split needs
   a category to fall back to.
-- **Bank details**: the account, and what else the bank's file said about it.
+- **Bank details**: the account, and what else the bank's file said about it. **Text from
+  the bank** is what it wrote beside the label, with account and card numbers shortened.
 - **Traceability**: the import that brought it in, and when it was created and
   last changed. Select the name of the import to see everything it added.
-- **Notes**: the note that came with the transaction, from the bank or from a
-  script. You can read it here, not change it.
+
+## Write a note
+
+To write, change, or remove the note of a transaction, follow these steps:
+
+1. Select the transaction to open its details.
+2. Under **Note**, type up to 500 characters. To remove the note, empty the field.
+3. Select **Save**.
+
+![The Note field of the details, with a note typed and the Save button under it](../screenshots/transactions/note-desktop.png)
+
+You can also add a note when you
+[add a transaction by hand](./dashboard.md): select **Add a note** in the form.
+
+A note stays when the bank sends the transaction again or when you import the same
+file again. The text from the bank is kept apart, under **Bank details**. If you
+delete the transaction or its import, its note goes with it.
+
+The search doesn't look in notes. The Excel, QIF, and JSON exports and the backup
+include them.
 
 ## Linking a transfer between your accounts
 
@@ -409,7 +429,7 @@ sorting and sums work as they are. The titles stay in view and carry a filter.
 | **Nature**   | What the money was for: income, actual spending, transfer and so on |
 | **Account**  | The account of the transaction                                      |
 | **Tags**     | Its tags, separated by commas                                       |
-| **Notes**    | The note of the part, then the note of the transaction              |
+| **Notes**    | The note of the part, your note, then the text from the bank        |
 | **Part**     | `1/2` and `2/2` for a split transaction, otherwise empty            |
 
 A file holds up to 50,000 transactions. For more, shorten the period or choose
@@ -495,15 +515,15 @@ currency, and gives each transaction an identifier, so an app that uses it does 
 the same transaction twice when you export again. Restoring a backup changes the
 identifiers.
 
-|                     | OFX                        | QIF                                 |
-| ------------------- | -------------------------- | ----------------------------------- |
-| Date, label, amount | Yes                        | Yes                                 |
-| Currency            | Yes                        | No, choose it in the other app      |
-| Category            | No                         | Yes                                 |
-| Parts of a split    | No                         | Yes, with their notes               |
-| Note                | No                         | Yes, references and cards shortened |
-| Tags and natures    | No                         | No                                  |
-| Balance             | The last one the app knows | No                                  |
+|                     | OFX                        | QIF                                       |
+| ------------------- | -------------------------- | ----------------------------------------- |
+| Date, label, amount | Yes                        | Yes                                       |
+| Currency            | Yes                        | No, choose it in the other app            |
+| Category            | No                         | Yes                                       |
+| Parts of a split    | No                         | Yes, with their notes                     |
+| Note                | No                         | Yours, then the bank's, numbers shortened |
+| Tags and natures    | No                         | No                                        |
+| Balance             | The last one the app knows | No                                        |
 
 **One file per account.** These formats describe one bank account at a time.
 With several accounts, the download is a ZIP with one file for each, named after
@@ -558,8 +578,8 @@ transaction is the `transactionId` of its note.
 - **Transactions stay whole.** When you filter on a category, a split transaction
   that has one part in it leaves with all its parts, under `splits`. The total can
   then differ from the list, and the window says so.
-- **Card numbers and long references in an imported note are shortened**, as in the
-  API. The labels are whole.
+- **Card numbers and long references in the bank's text are shortened**, as in the
+  API. Your own notes, in `ownNote`, and the labels are whole.
 - **New fields can be added.** Have your script ignore a field it doesn't know.
 
 For example, this command lists the date, the label and the amount of each

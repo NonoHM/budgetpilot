@@ -216,9 +216,11 @@ export function uncoveredPairs(
  *    interaction". It was true when written and stopped being true the moment a filter constrained
  *    a relation another filter already constrained — which is exactly the expiry condition the
  *    DIMENSIONS docstring above states, met for the first time here.
- *  - q x tag: three implementations of one intersection (load scans the tag-free scope and
- *    re-filters in JS; bulkTag narrows to `id: { in }`; export runs the full where).
- *  - q x ids: the JS match is collected THROUGH the where, then re-narrowed by id.
+ *  - q x tag: part of the where for a plain search; for a regular expression, three
+ *    implementations of one intersection (load scans the tag-free scope and re-filters in JS;
+ *    bulkTag narrows to `id: { in }`; export runs the full where).
+ *  - q x ids: the JS match of a regular expression is collected THROUGH the where, then
+ *    re-narrowed by id.
  *  - every fail-closed class against a RICH background, so "fails closed" is proven to dominate
  *    active filters rather than merely to hold in isolation.
  *  - ids=empty against everything: see the docstring in scope.db-smoke.ts. Highest consequence.

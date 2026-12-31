@@ -290,7 +290,7 @@
 	);
 	/**
 	 * The lists to look into, in order, as one text: an array would ask again at every answer. Two
-	 * filters and no word left go first, an indexed read where the labels take a scan of every row.
+	 * filters and no word left go first, an indexed read where a word takes a pass over every label.
 	 */
 	const askedHrefs = $derived.by(() => {
 		const asked = readings.slice(0, ASKED_READINGS);

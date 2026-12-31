@@ -9,11 +9,14 @@ import {
 	withDatasourceProvider,
 	withGeneratorOutput,
 	withNativeTypes,
+	withServerIndexes,
 	type NativeTypeOverrides
 } from './schemaGenerator';
 
 const projectRoot = fileURLToPath(new URL('../../../..', import.meta.url));
 const sourceSchema = readFileSync(resolve(projectRoot, 'prisma/schema.prisma'), 'utf8');
+/** With the indexes PostgreSQL and MySQL get, whose limits the rules below are about. */
+const serverSchema = withServerIndexes(sourceSchema);
 
 const MINIMAL_SCHEMA = `generator client {
   provider = "prisma-client"
@@ -177,7 +180,7 @@ describe('NATIVE_TYPE_OVERRIDES', () => {
 	function indexedFields(): Set<string> {
 		const fields = new Set<string>();
 		let model: string | null = null;
-		for (const line of sourceSchema.split('\n')) {
+		for (const line of serverSchema.split('\n')) {
 			const modelStart = /^model\s+(\w+)\s*\{/.exec(line);
 			if (modelStart) model = modelStart[1];
 			else if (model && line.startsWith('}')) model = null;
@@ -239,7 +242,7 @@ describe('NATIVE_TYPE_OVERRIDES', () => {
 		// fixed, and none of them can be widened by an override.
 		const stringFields = new Set<string>();
 		let model: string | null = null;
-		for (const line of sourceSchema.split('\n')) {
+		for (const line of serverSchema.split('\n')) {
 			const modelStart = /^model\s+(\w+)\s*\{/.exec(line);
 			if (modelStart) model = modelStart[1];
 			else if (model && line.startsWith('}')) model = null;
@@ -254,7 +257,7 @@ describe('NATIVE_TYPE_OVERRIDES', () => {
 
 		const oversized: string[] = [];
 		model = null;
-		for (const line of sourceSchema.split('\n')) {
+		for (const line of serverSchema.split('\n')) {
 			const modelStart = /^model\s+(\w+)\s*\{/.exec(line);
 			if (modelStart) model = modelStart[1];
 			else if (model && line.startsWith('}')) model = null;
@@ -283,6 +286,25 @@ describe('NATIVE_TYPE_OVERRIDES', () => {
 	});
 });
 
+describe('withServerIndexes', () => {
+	const indexes = [{ sqlite: '@@index([a, text])', others: '@@index([a])' }];
+
+	it('gives the two other engines their own form', () => {
+		expect(withServerIndexes('  @@index([a, text])\n  @@index([b])', indexes)).toBe(
+			'  @@index([a])\n  @@index([b])'
+		);
+	});
+
+	it('refuses an entry that no longer matches the source, which would index a whole label', () => {
+		expect(() => withServerIndexes('  @@index([a, text, b])', indexes)).toThrow('exactly one');
+	});
+
+	it('leaves the text of a search in no index of a server engine', () => {
+		expect(sourceSchema).toMatch(/@@index\(\[[^\]]*labelFolded/);
+		expect(withServerIndexes(sourceSchema)).not.toMatch(/@@index\(\[[^\]]*labelFolded/);
+	});
+});
+
 describe('generateSchema', () => {
 	it('carries a do-not-edit banner naming the source', () => {
 		expect.assertions(2);
@@ -291,7 +313,8 @@ describe('generateSchema', () => {
 			MINIMAL_SCHEMA,
 			'mysql',
 			'prisma/schema.prisma',
-			FIXTURE_OVERRIDES
+			FIXTURE_OVERRIDES,
+			[]
 		);
 
 		expect(result).toContain('GENERATED FILE, DO NOT EDIT');

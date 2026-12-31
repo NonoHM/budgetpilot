@@ -849,6 +849,11 @@ model Transaction {
   importBatchId     String?
   date              DateTime
   label             String
+  /// `label` as the search compares it (`foldForSearch`, server/transactions/searchText.ts), so that
+  /// the engine finds a word itself instead of handing over every row (#1904). Written with `label`
+  /// by the client (`database/searchTextColumn.ts`), never by hand. NULL only on a row from before the
+  /// column, until the boot backfill has run. Never leaves in an export or an answer.
+  labelFolded       String?
   amountCents       BigInt
   /// The currency this amount is denominated in, and the power of ten that scales the integer
   /// beside it. Both are stored per row rather than derived, and the exponent is stored for one
@@ -866,7 +871,11 @@ model Transaction {
   exponent          Int
   type              String?
   source            String
+  /// What came with the row: the bank's text, or the member's own note where `source` is « manual ».
   notes             String?
+  /// What the member wrote on a row that a bank or a file brought. No import writes it. `isOwnRow`
+  /// in server/transactions/note.ts tells which of the two holds the member's note.
+  memberNote        String?
   bankOperationType String?
   manualCategory    String?
   /// Collation-independent equality key for `manualCategory` (see server/naming/nameKey.ts).
@@ -919,7 +928,9 @@ model Transaction {
   @@index([source])
   @@index([type])
   @@index([importBatchId])
-  @@index([userId, date])
+  /// #1904. In the order of the list, with the text a search compares: SQLite then finds a page of
+  /// matches in this index alone. The two other engines have `[userId, date]` (`SQLITE_INDEXES`).
+  @@index([userId, date, id, labelFolded])
   @@index([userId, accountId, date])
   @@index([userId, manualCategory])
   @@index([userId, manualCategoryKey])
@@ -928,7 +939,8 @@ model Transaction {
   /// #1900. Holds every column that the search for transfer pairs compares and that the totals of
   /// the transactions page add up, so neither opens the table (transferCandidates.ts, totals.ts).
   /// In this order: a pair is one member, one direction, one amount, then a range of days.
-  @@index([userId, type, amountCents, date, currency, exponent])
+  /// `labelFolded` last, on SQLite alone (`SQLITE_INDEXES`): the totals of a search (#1904).
+  @@index([userId, type, amountCents, date, currency, exponent, labelFolded])
   /// #1900. The newest rows the member filed by hand, which the transactions page reads for its
   /// suggestions: without it, few such rows meant going through the whole history to find them.
   @@index([userId, manualCategorySource, date])

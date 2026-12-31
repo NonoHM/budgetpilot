@@ -170,7 +170,11 @@ export async function readNotes(
 	const rows = await prisma.transaction.findMany({
 		where: {
 			userId,
-			OR: [{ notes: { not: null } }, { splits: { some: { note: { not: null } } } }],
+			OR: [
+				{ notes: { not: null } },
+				{ memberNote: { not: null } },
+				{ splits: { some: { note: { not: null } } } }
+			],
 			AND: datedWithin({ from, to, cursor })
 		},
 		select: NOTE_ROW_SELECT,

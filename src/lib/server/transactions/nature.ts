@@ -155,6 +155,20 @@ export interface TransactionRowForMapping {
 	transferPairId: string | null;
 }
 
+/** Days already written out, as in `toEpochDay` and for the same reason (#1902). */
+const isoDays = new Map<number, string>();
+const MAX_KNOWN_DAYS = 10_000;
+
+function isoDay(date: Date): string {
+	const at = date.getTime();
+	const known = isoDays.get(at);
+	if (known !== undefined) return known;
+	const day = date.toISOString().slice(0, 10);
+	if (isoDays.size >= MAX_KNOWN_DAYS) isoDays.clear();
+	isoDays.set(at, day);
+	return day;
+}
+
 /**
  * One database row to one domain Transaction, with its nature resolved.
  *
@@ -190,7 +204,7 @@ export function mapTransactionWithNature(
 
 	return {
 		id: transaction.id,
-		date: transaction.date.toISOString().slice(0, 10),
+		date: isoDay(transaction.date),
 		label: transaction.label,
 		amountCents: transaction.amountCents,
 		type,
@@ -217,10 +231,10 @@ export function mapTransactionWithNature(
  */
 export function mapTransactionAllocations(
 	transaction: TransactionRowForMapping,
-	mappingMap: Map<string, TransactionNature>
+	mappingMap: Map<string, TransactionNature>,
+	/** The same row already mapped, for a caller that needs both views. */
+	parent = mapTransactionWithNature(transaction, mappingMap)
 ): CategoryAllocation[] {
-	const parent = mapTransactionWithNature(transaction, mappingMap);
-
 	const parts = transaction.splits.map((split) => ({
 		category: split.category.name,
 		amountCents: split.amountCents,
