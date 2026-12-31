@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import '../layout.css';
 import * as m from '$lib/paraglide/messages';
 import ImportPage from './+page.svelte';
+import { pageOf } from '$lib/domain/paging';
 import ImportsPage from '../imports/+page.svelte';
 import type { PageData as ImportData } from './$types';
 import type { PageData as ImportsData } from '../imports/$types';
@@ -32,6 +33,8 @@ const CREATED_AT = '2026-09-27T11:31:05.000Z';
 const HISTORY = {
 	cancelled: false,
 	collisions: [],
+	paging: pageOf(1, null),
+	size: 25,
 	batches: [
 		{
 			id: 'batch-partial',

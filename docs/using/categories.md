@@ -20,6 +20,10 @@ A new account has **fourteen** categories, ready to use. The
 **Transactions** column tells you which ones you use, and a category you
 never use costs nothing.
 
+To sort the list, select **Name** or **Transactions** at the top of the table.
+On a phone, use the menu beside the count. The search and this menu appear when
+you have more than 10 categories.
+
 ## Create one
 
 1. Select **New category**.

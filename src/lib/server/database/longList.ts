@@ -34,36 +34,48 @@ const holds = (texts: readonly (string | null)[], wanted: string) =>
 /**
  * One page of a list of names a member gave (#1909). Without a search, the database reads the page.
  * With one, the names alone are read whole and compared here, so that capitals and accents count for
- * as little on every engine, then the rows of the page: for a list made by hand or
- * short by nature (open sessions), never for transactions.
+ * as little on every engine, then the rows of the page: for a list made by hand or short by nature
+ * (open sessions), never for transactions. An `order` no engine gives alike (a name, read as a person
+ * sorts it) reads the names whole too.
  */
-export async function namedPage<Name extends { id: string }, Row>(
-	asked: { search: string; page: string | null },
+export async function namedPage<Name extends { id: string }, Row extends { id: string }>(
+	asked: { search: string; page: string | null; perPage?: number },
 	list: {
 		/** Told where to stop. */
 		count: (most: number) => Promise<number>;
 		/** In the order of the list. */
 		names: () => Promise<Name[]>;
 		textsOf: (name: Name) => readonly (string | null)[];
-		/** In the order of the list too. */
+		/** In the order of the list too. `more`: there are rows past those counted (`creationOrder`). */
 		read: (
 			among: { id?: { in: string[] } },
-			window: { skip: number; take: number }
+			window: { skip: number; take: number },
+			more: boolean
 		) => Promise<Row[]>;
+		order?: (a: Name, b: Name) => number;
 	}
 ): Promise<{ rows: Row[]; paging: Paging }> {
 	const wanted = normalizeForMatch(asked.search);
-	if (!wanted) {
-		const { skip, take, ...paging } = pageOf(await list.count(COUNTED_ROWS + 1), asked.page);
-		return { rows: paging.total ? await list.read({}, { skip, take }) : [], paging };
+	const perPage = asked.perPage ?? ROWS_PER_PAGE;
+	if (!wanted && !list.order) {
+		const { skip, take, ...paging } = pageOf(
+			await list.count(COUNTED_ROWS + 1),
+			asked.page,
+			perPage
+		);
+		return {
+			rows: paging.total ? await list.read({}, { skip, take }, paging.more) : [],
+			paging
+		};
 	}
-	const found = (await list.names()).filter((name) => holds(list.textsOf(name), wanted));
-	const { skip, take, ...paging } = pageOf(found.length, asked.page, ROWS_PER_PAGE, Infinity);
+	const names = await list.names();
+	const found = wanted ? names.filter((name) => holds(list.textsOf(name), wanted)) : [...names];
+	if (list.order) found.sort(list.order);
+	const { skip, take, ...paging } = pageOf(found.length, asked.page, perPage, Infinity);
 	const ids = found.slice(skip, skip + take).map(({ id }) => id);
-	return {
-		rows: ids.length ? await list.read({ id: { in: ids } }, { skip: 0, take }) : [],
-		paging
-	};
+	const read = ids.length ? await list.read({ id: { in: ids } }, { skip: 0, take }, false) : [];
+	const place = new Map(ids.map((id, at) => [id, at]));
+	return { rows: read.sort((a, b) => place.get(a.id)! - place.get(b.id)!), paging };
 }
 
 /** What such a page is asked for, in its address. */

@@ -102,8 +102,11 @@ In this table the **Label** column appends the transaction's category to the
 merchant, so a row reads `Lidl - Groceries` with `Groceries` again in the
 **Category** column beside it.
 
+Select **Share** or **Amount** at the top of a table to turn its order over,
+the smallest first.
+
 Under the tables, **Appendix** lists **Detected recurring payments**: the
-expenses that repeat within the period.
+expenses that repeat within the period. It sorts by **Average** or **Total**.
 
 ## Read the forecast
 
@@ -113,7 +116,8 @@ over **three months** instead of to the end of the month. Choose **1 month** or
 dotted part is the future; the marker is today.
 
 Under it, **Detected flows** lists what the projection is built from, the
-largest first. It shows three; **See all** opens the others.
+largest first. It shows three; **See all** opens the others. Select **Average
+amount** to put the smallest first.
 
 ![Detected flows: three monthly flows, each with a category, a cadence, a confidence badge and an average amount](../screenshots/reports/detected-flows-desktop.png)
 

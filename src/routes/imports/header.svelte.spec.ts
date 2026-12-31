@@ -4,10 +4,17 @@ import { page } from 'vitest/browser';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { pageOf } from '$lib/domain/paging';
 import { overwriteGetLocale } from '$lib/paraglide/runtime';
 import { expectHeaderActionsAt390, labelLines } from '$lib/headerActions.testing';
 
-const DATA = { cancelled: false, collisions: [], batches: [] } as unknown as PageData;
+const DATA = {
+	cancelled: false,
+	collisions: [],
+	batches: [],
+	paging: pageOf(0, null),
+	size: 25
+} as unknown as PageData;
 
 // Owner 2026-12-05: the header wrapped by text length, so « New import » sat beside the two links
 // in English and dropped under them in French. At 390 the primary action takes its own full-width

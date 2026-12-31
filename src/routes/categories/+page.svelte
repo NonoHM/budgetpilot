@@ -2,6 +2,8 @@
 	import { enhance } from '$lib/forms/enhance';
 	import { resolve } from '$app/paths';
 	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import { page } from '$app/state';
 	import type { ActionData, PageData } from './$types';
 	import Button from '$lib/components/Button.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
@@ -13,14 +15,22 @@
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
+	import LongList from '$lib/components/ui/LongList.svelte';
 	import {
+		cardBase,
 		headerAction,
 		headerActions,
 		inputBase,
-		tableHead,
 		pageShell,
-		pageTitle
+		pageTitle,
+		transitionHover
 	} from '$lib/styles';
+	import { CATEGORY_SORT } from '$lib/domain/categorySort';
+	import { shownCount } from '$lib/domain/paging';
+	import { parseTableSort, pressedSort, sortParam } from '$lib/domain/tableSort';
+	import { actionHere, listHref } from '$lib/navigation/listAddress';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { natureLabel } from '$lib/domain/natureLabels';
@@ -36,7 +46,7 @@
 	let createOpen = $state(false);
 	let renamingCategory: CategoryRow | null = $state(null);
 	let deletingCategory: CategoryRow | null = $state(null);
-	let savedNatureIds = $state(new Set<string>());
+	const savedNatureIds = new SvelteSet<string>();
 	let restoreDefaultsSubmitting = $state(false);
 	let adoptSubmitting = $state(false);
 	let dismissPromptForm: HTMLFormElement | null = $state(null);
@@ -46,7 +56,42 @@
 
 	// Per-row state for nature selects: value overrides and form refs for auto-submit.
 	let natureValues = $state<Record<string, string>>({});
-	let natureFormRefs = $state<Record<string, HTMLFormElement | null>>({});
+	const rowForms: Record<string, HTMLFormElement> = {};
+	const cardForms: Record<string, HTMLFormElement> = {};
+
+	const empty = $derived(data.paging.total === 0 && !page.url.searchParams.get('q'));
+	const sort = $derived(parseTableSort(page.url.searchParams.get('sort'), CATEGORY_SORT));
+	const number = new Intl.NumberFormat(getLocale());
+	const countLine = $derived(
+		data.paging.total === 1
+			? m.categories_count_one({ count: 1 })
+			: m.categories_count_many({ count: shownCount(data.paging, getLocale()) })
+	);
+	const ORDERS = [
+		{ value: '', label: m.common_sort_name() },
+		{ value: 'name:desc', label: m.common_sort_name_desc() },
+		{ value: 'count:desc', label: m.categories_sort_most() },
+		{ value: 'count:asc', label: m.categories_sort_fewest() }
+	];
+	const columns: DataColumn<CategoryRow>[] = [
+		{ key: 'name', label: m.categories_table_name(), cell: nameCell },
+		{ key: 'nature', label: m.categories_table_nature(), cell: natureCell, width: 'w-60' },
+		{
+			key: 'count',
+			label: m.categories_table_transactions(),
+			cell: countCell,
+			width: 'w-36',
+			end: true
+		},
+		{
+			key: 'actions',
+			label: m.categories_table_actions(),
+			cell: actionsCell,
+			width: 'w-28',
+			end: true,
+			titleHidden: true
+		}
+	];
 
 	function getNatureValue(catId: string, defaultNature: string | null): string {
 		return catId in natureValues ? natureValues[catId] : (defaultNature ?? '');
@@ -110,6 +155,82 @@
 	});
 </script>
 
+{#snippet swatch(cat: CategoryRow)}
+	<span
+		class="h-3.5 w-3.5 shrink-0 rounded-[5px] {hexToBgClass(
+			categoryColor(data.categoryColors, cat.name)
+		)}"
+		aria-hidden="true"
+	></span>
+{/snippet}
+
+<!-- Its type, saved as soon as it is chosen; a check says so. `forms`: the table and the cards are
+     both in the page, and each sends its own form. -->
+{#snippet nature(cat: CategoryRow, forms: Record<string, HTMLFormElement>, type: string)}
+	<form
+		bind:this={forms[cat.id]}
+		method="POST"
+		action={actionHere(page.url, 'updateNature')}
+		use:enhance={() => {
+			return ({ update }) => {
+				update({ reset: false }).then(() => {
+					savedNatureIds.add(cat.id);
+					setTimeout(() => savedNatureIds.delete(cat.id), 1200);
+				});
+			};
+		}}
+	>
+		<input type="hidden" name="categoryName" value={cat.name} />
+		<input type="hidden" name="mappingId" value={cat.mappingId ?? ''} />
+		<input type="hidden" name="nature" value={getNatureValue(cat.id, cat.nature)} />
+		<div class="flex items-center gap-1.5">
+			<Select
+				value={getNatureValue(cat.id, cat.nature)}
+				ariaLabel={m.categories_nature_aria({ name: categoryDisplayName(cat.name) })}
+				class="!h-11 !w-auto !rounded-full !border-0 !bg-zinc-100 !px-3 !text-zinc-700 {type}"
+				options={[
+					{ value: '', label: m.categories_nature_none() },
+					...data.natureOptions.map((n) => ({ value: n, label: formatNatureLabel(n) }))
+				]}
+				onValueChange={async (v) => {
+					natureValues[cat.id] = v;
+					await tick();
+					forms[cat.id]?.requestSubmit();
+				}}
+			/>
+			{#if savedNatureIds.has(cat.id)}
+				<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-emerald-600" />
+			{/if}
+		</div>
+	</form>
+{/snippet}
+
+{#snippet nameCell(cat: CategoryRow)}
+	<span class="flex items-center gap-2.5 font-medium">
+		{@render swatch(cat)}
+		<span class="min-w-0 break-words">{categoryDisplayName(cat.name)}</span>
+	</span>
+{/snippet}
+{#snippet natureCell(cat: CategoryRow)}
+	<div class="-my-1.5">{@render nature(cat, rowForms, '!text-sm !font-normal')}</div>
+{/snippet}
+{#snippet countCell(cat: CategoryRow)}
+	<span class="text-zinc-500 tabular-nums">{number.format(cat.transactionCount)}</span>
+{/snippet}
+{#snippet actionsCell(cat: CategoryRow)}
+	{#if cat.name !== UNCLASSIFIED_CATEGORY}
+		<div class="-my-1.5">
+			<RowActions
+				name={categoryDisplayName(cat.name)}
+				actions={[
+					{ label: m.categories_rename(), icon: 'edit', onSelect: () => (renamingCategory = cat) },
+					{ label: m.common_delete(), icon: 'delete', onSelect: () => (deletingCategory = cat) }
+				]}
+			/>
+		</div>
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>{m.categories_page_title()}</title>
 </svelte:head>
@@ -151,7 +272,7 @@
 			<form
 				bind:this={dismissPromptForm}
 				method="POST"
-				action="?/dismissRenamePrompt"
+				action={actionHere(page.url, 'dismissRenamePrompt')}
 				class="hidden"
 				aria-hidden="true"
 				use:enhance={() =>
@@ -171,7 +292,7 @@
 				{#snippet action()}
 					<form
 						method="POST"
-						action="?/adoptDefaultNames"
+						action={actionHere(page.url, 'adoptDefaultNames')}
 						class="shrink-0"
 						use:enhance={() => {
 							adoptSubmitting = true;
@@ -201,192 +322,45 @@
 	</div>
 
 	<section class="mx-auto max-w-4xl space-y-4">
-		<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
-		<div class="hidden rounded-lg border border-zinc-200 bg-white lg:block">
-			<div class="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-				<div>
-					<h1 class={pageTitle}>{m.categories_heading()}</h1>
-					<p class="mt-0.5 text-sm text-zinc-500">{m.categories_subtitle()}</p>
-				</div>
-				<div class="flex items-center gap-2">
-					<form
-						method="POST"
-						action="?/restoreDefaults"
-						use:enhance={() => {
-							restoreDefaultsSubmitting = true;
-							return async ({ update }) => {
-								await update();
-								restoreDefaultsSubmitting = false;
-							};
-						}}
-					>
-						<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}>
-							{m.categories_restore_defaults()}
-						</Button>
-					</form>
-					{#if data.categories.length > 0}
-						<Button type="button" size="sm" onclick={() => (createOpen = true)}>
-							{m.categories_new()}
-						</Button>
-					{/if}
-				</div>
+		<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+			<div>
+				<h1 class={pageTitle}>{m.categories_heading()}</h1>
+				<p class="mt-1 text-sm text-zinc-500">{m.categories_subtitle()}</p>
 			</div>
-
-			{#if data.categories.length === 0}
-				<EmptyState
-					card={false}
-					description={m.categories_empty()}
-					ctaLabel={m.categories_create_cta()}
-					onCtaClick={() => (createOpen = true)}
-				/>
-			{:else}
-				<div class="overflow-x-auto">
-					<table class="w-full min-w-[560px] text-left text-sm">
-						<thead class={tableHead}>
-							<tr>
-								<th class="px-5 py-2.5">{m.categories_table_name()}</th>
-								<th class="px-5 py-2.5">{m.categories_table_nature()}</th>
-								<th class="px-5 py-2.5 text-right">
-									{m.categories_table_transactions()}
-								</th>
-								<th class="sr-only px-5 py-2.5 text-right">{m.categories_table_actions()}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each data.categories as cat (cat.id)}
-								<tr class="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
-									<td class="px-5 py-2.5 font-medium">
-										<span class="flex items-center gap-2.5">
-											<span
-												class="h-3.5 w-3.5 shrink-0 rounded-[5px] {hexToBgClass(
-													categoryColor(data.categoryColors, cat.name)
-												)}"
-												aria-hidden="true"
-											></span>
-											{categoryDisplayName(cat.name)}
-										</span>
-									</td>
-									<td class="px-5 py-2.5">
-										<form
-											bind:this={natureFormRefs[cat.id]}
-											method="POST"
-											action="?/updateNature"
-											use:enhance={() => {
-												return ({ update }) => {
-													update({ reset: false }).then(() => {
-														// Plain Set + copy-and-reassign idiom (not SvelteSet): already correct and
-														// tested as-is; migrating to SvelteSet's in-place add()/delete() is a real
-														// reactivity-pattern change, deferred rather than forced during this lint cleanup.
-														// eslint-disable-next-line svelte/prefer-svelte-reactivity
-														savedNatureIds = new Set([...savedNatureIds, cat.id]);
-														setTimeout(() => {
-															savedNatureIds.delete(cat.id);
-															savedNatureIds = new Set(savedNatureIds);
-														}, 1200);
-													});
-												};
-											}}
-										>
-											<input type="hidden" name="categoryName" value={cat.name} />
-											<input type="hidden" name="mappingId" value={cat.mappingId ?? ''} />
-											<input
-												type="hidden"
-												name="nature"
-												value={getNatureValue(cat.id, cat.nature)}
-											/>
-											<div class="flex items-center gap-1.5">
-												<Select
-													value={getNatureValue(cat.id, cat.nature)}
-													ariaLabel={m.categories_nature_aria({
-														name: categoryDisplayName(cat.name)
-													})}
-													class="!h-11 !w-auto !rounded-full !border-0 !bg-zinc-100 !px-3 !text-sm !font-normal !text-zinc-700"
-													options={[
-														{ value: '', label: m.categories_nature_none() },
-														...data.natureOptions.map((n) => ({
-															value: n,
-															label: formatNatureLabel(n)
-														}))
-													]}
-													onValueChange={async (v) => {
-														natureValues[cat.id] = v;
-														await tick();
-														natureFormRefs[cat.id]?.requestSubmit();
-													}}
-												/>
-												{#if savedNatureIds.has(cat.id)}
-													<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-emerald-600" />
-												{/if}
-											</div>
-										</form>
-									</td>
-									<td class="px-5 py-2.5 text-right text-zinc-500 tabular-nums">
-										{cat.transactionCount}
-									</td>
-									<td class="px-5 py-2.5 text-right">
-										{#if cat.name !== UNCLASSIFIED_CATEGORY}
-											<RowActions
-												name={categoryDisplayName(cat.name)}
-												actions={[
-													{
-														label: m.categories_rename(),
-														icon: 'edit',
-														onSelect: () => (renamingCategory = cat)
-													},
-													{
-														label: m.common_delete(),
-														icon: 'delete',
-														onSelect: () => (deletingCategory = cat)
-													}
-												]}
-											/>
-										{/if}
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			{/if}
-		</div>
-	</section>
-
-	<!-- ============ MOBILE (<lg) ============ -->
-	<section class="mx-auto max-w-4xl space-y-4 lg:hidden">
-		<div>
-			<h1 class={pageTitle}>{m.categories_heading()}</h1>
-			<p class="mt-1 text-sm text-zinc-500">{m.categories_subtitle()}</p>
-		</div>
-
-		<div data-header-actions class={headerActions}>
-			{#if data.categories.length > 0}
-				<Button type="button" class={headerAction} onclick={() => (createOpen = true)}>
-					{m.categories_new()}
-				</Button>
-			{/if}
-			<form
-				method="POST"
-				action="?/restoreDefaults"
-				use:enhance={() => {
-					restoreDefaultsSubmitting = true;
-					return async ({ update }) => {
-						await update();
-						restoreDefaultsSubmitting = false;
-					};
-				}}
-			>
-				<Button
-					type="submit"
-					variant="secondary"
-					class={headerAction}
-					loading={restoreDefaultsSubmitting}
+			<div data-header-actions class="{headerActions} lg:shrink-0">
+				{#if !empty}
+					<Button
+						type="button"
+						class="{headerAction} lg:order-last"
+						onclick={() => (createOpen = true)}
+					>
+						{m.categories_new()}
+					</Button>
+				{/if}
+				<form
+					method="POST"
+					action={actionHere(page.url, 'restoreDefaults')}
+					use:enhance={() => {
+						restoreDefaultsSubmitting = true;
+						return async ({ update }) => {
+							await update();
+							restoreDefaultsSubmitting = false;
+						};
+					}}
 				>
-					{m.categories_restore_defaults()}
-				</Button>
-			</form>
+					<Button
+						type="submit"
+						variant="secondary"
+						class={headerAction}
+						loading={restoreDefaultsSubmitting}
+					>
+						{m.categories_restore_defaults()}
+					</Button>
+				</form>
+			</div>
 		</div>
 
-		{#if data.categories.length === 0}
+		{#if empty}
 			{#snippet emptyIcon()}
 				<Icon name="categories" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
@@ -397,20 +371,48 @@
 				onCtaClick={() => (createOpen = true)}
 			/>
 		{:else}
-			<div class="space-y-3">
-				{#each data.categories as cat (cat.id)}
-					{@const isUnclassified = cat.name === UNCLASSIFIED_CATEGORY}
-					{#snippet categoryPrimary()}
-						<div class="flex items-center gap-2.5">
-							<span
-								class="h-3.5 w-3.5 shrink-0 rounded-[5px] {hexToBgClass(
-									categoryColor(data.categoryColors, cat.name)
-								)}"
-								aria-hidden="true"
-							></span>
-							<div class="min-w-0 flex-1">
-								<div class="flex flex-wrap items-center gap-2">
-									<span class="text-[15.5px] font-bold text-zinc-950">
+			<LongList
+				paging={data.paging}
+				count={countLine}
+				search={m.categories_search()}
+				orders={ORDERS}
+				size={data.size}
+			>
+				<div class="{cardBase} hidden overflow-x-auto lg:block">
+					<DataTable
+						{columns}
+						rows={data.categories}
+						{sort}
+						sortable={['name', 'count']}
+						sortHref={(key) =>
+							listHref(page.url, {
+								sort: sortParam(pressedSort(sort, key, CATEGORY_SORT), CATEGORY_SORT)
+							})}
+						row={() => ({ class: `hover:bg-zinc-50 ${transitionHover}` })}
+					/>
+				</div>
+				<div class="space-y-3 lg:hidden" data-testid="category-cards">
+					{#each data.categories as cat (cat.id)}
+						{@const isUnclassified = cat.name === UNCLASSIFIED_CATEGORY}
+						<ListCard
+							menuLabel={isUnclassified
+								? undefined
+								: m.common_actions_for({ name: categoryDisplayName(cat.name) })}
+							menuItems={isUnclassified
+								? []
+								: [
+										{ label: m.categories_rename(), onSelect: () => (renamingCategory = cat) },
+										{
+											label: m.common_delete(),
+											danger: true,
+											onSelect: () => (deletingCategory = cat)
+										}
+									]}
+						>
+							<div class="flex items-center gap-2.5">
+								{@render swatch(cat)}
+								<div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+									<span class="min-w-0 text-[15.5px] font-bold break-words text-zinc-950">
 										{categoryDisplayName(cat.name)}
 									</span>
 									{#if isUnclassified}
@@ -421,82 +423,19 @@
 										</span>
 									{/if}
 								</div>
+								<p class="shrink-0 text-[12.5px] text-zinc-500 tabular-nums">
+									{pluralTx(cat.transactionCount)}
+								</p>
 							</div>
-							<p class="shrink-0 text-[12.5px] text-zinc-500 tabular-nums">
-								{pluralTx(cat.transactionCount)}
-							</p>
-						</div>
-
-						<!-- The count sits on the name's line and rename in the card menu (#1295): the
-						     type is the one thing a member changes here, so it keeps its own line. -->
-						<div class="mt-1.5 pl-6">
-							<form
-								bind:this={natureFormRefs[cat.id]}
-								method="POST"
-								action="?/updateNature"
-								class="shrink-0"
-								use:enhance={() => {
-									return ({ update }) => {
-										update({ reset: false }).then(() => {
-											savedNatureIds = new Set([...savedNatureIds, cat.id]);
-											setTimeout(() => {
-												savedNatureIds.delete(cat.id);
-												savedNatureIds = new Set(savedNatureIds);
-											}, 1200);
-										});
-									};
-								}}
-							>
-								<input type="hidden" name="categoryName" value={cat.name} />
-								<input type="hidden" name="mappingId" value={cat.mappingId ?? ''} />
-								<input type="hidden" name="nature" value={getNatureValue(cat.id, cat.nature)} />
-								<div class="relative">
-									<Select
-										value={getNatureValue(cat.id, cat.nature)}
-										ariaLabel={m.categories_nature_aria({
-											name: categoryDisplayName(cat.name)
-										})}
-										class="!h-11 !w-auto !rounded-full !border-0 !bg-zinc-100 !px-3 !text-xs !font-medium"
-										options={[
-											{ value: '', label: m.categories_nature_none() },
-											...data.natureOptions.map((n) => ({ value: n, label: formatNatureLabel(n) }))
-										]}
-										onValueChange={async (v) => {
-											natureValues[cat.id] = v;
-											await tick();
-											natureFormRefs[cat.id]?.requestSubmit();
-										}}
-									/>
-									{#if savedNatureIds.has(cat.id)}
-										<span
-											aria-hidden="true"
-											class="pointer-events-none absolute top-1/2 right-3.5 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-100"
-										>
-											<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-emerald-600" />
-										</span>
-									{/if}
-								</div>
-							</form>
-						</div>
-					{/snippet}
-
-					{#if isUnclassified}
-						<ListCard>
-							{@render categoryPrimary()}
+							<!-- The count sits on the name's line and rename in the card menu (#1295): the
+							     type is the one thing a member changes here, so it keeps its own line. -->
+							<div class="mt-1.5 pl-6">
+								{@render nature(cat, cardForms, '!text-xs !font-medium')}
+							</div>
 						</ListCard>
-					{:else}
-						<ListCard
-							menuLabel={m.common_actions_for({ name: categoryDisplayName(cat.name) })}
-							menuItems={[
-								{ label: m.categories_rename(), onSelect: () => (renamingCategory = cat) },
-								{ label: m.common_delete(), danger: true, onSelect: () => (deletingCategory = cat) }
-							]}
-						>
-							{@render categoryPrimary()}
-						</ListCard>
-					{/if}
-				{/each}
-			</div>
+					{/each}
+				</div>
+			</LongList>
 		{/if}
 	</section>
 </main>
@@ -510,7 +449,7 @@
 >
 	<form
 		method="POST"
-		action="?/createCategory"
+		action={actionHere(page.url, 'createCategory')}
 		class="space-y-4"
 		use:enhance={() => {
 			createSubmitting = true;
@@ -543,7 +482,7 @@
 >
 	<form
 		method="POST"
-		action="?/renameCategory"
+		action={actionHere(page.url, 'renameCategory')}
 		class="space-y-4"
 		use:enhance={() => {
 			renameSubmitting = true;
@@ -577,7 +516,7 @@
 <!-- ConfirmDialog: delete a category -->
 <form
 	method="POST"
-	action="?/deleteCategory"
+	action={actionHere(page.url, 'deleteCategory')}
 	use:enhance={() => {
 		deleteSubmitting = true;
 		return async ({ result, update }) => {

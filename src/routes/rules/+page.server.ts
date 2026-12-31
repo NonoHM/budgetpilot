@@ -16,6 +16,12 @@ import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { PageServerLoad } from './$types';
+import { COUNTED_ROWS } from '$lib/domain/paging';
+import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
+import { RULE_SORT } from '$lib/domain/ruleSort';
+import { parseTableSort } from '$lib/domain/tableSort';
+import { rulesPage } from '$lib/server/categorization/rulesPage';
+import { askedOf } from '$lib/server/database/longList';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveDelete } from '$lib/server/logging/data';
 import { pruneOrphanTags } from '$lib/server/tags/service';
@@ -29,57 +35,14 @@ import {
 } from '$lib/server/categorization/ruleSuggestions';
 import { MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	const user = requireUser(locals.user);
-	const [rules, categories, preview, accounts, tags, suggestions] = await Promise.all([
-		prisma.categoryRule.findMany({
-			where: { userId: user.id },
-			orderBy: { createdAt: 'desc' },
-			select: {
-				id: true,
-				name: true,
-				matchText: true,
-				targetCategory: true,
-				targetNature: true,
-				isRegex: true,
-				enabled: true,
-				defaultRuleKey: true,
-				accountId: true,
-				direction: true,
-				amountMinMinor: true,
-				amountMaxMinor: true,
-				amountCurrency: true,
-				amountExponent: true,
-				tags: { select: { tagId: true } },
-				createdAt: true,
-				updatedAt: true
-			}
-		}),
-		prisma.category.findMany({
-			where: { userId: user.id },
-			select: { name: true }
-		}),
-		url.searchParams.get('preview') === '1' ? previewCategoryRules(user.id) : Promise.resolve(null),
-		prisma.account.findMany({
-			where: { userId: user.id },
-			orderBy: { name: 'asc' },
-			select: {
-				id: true,
-				name: true,
-				nameKey: true,
-				source: true,
-				institution: true,
-				currency: true,
-				exponent: true
-			}
-		}),
-		prisma.tag.findMany({
-			where: { userId: user.id },
-			orderBy: { name: 'asc' },
-			select: { id: true, name: true, colorToken: true }
-		}),
-		loadRuleSuggestions(user.id)
-	]);
+	const size = parseRowsPerPage(cookies.get(ROWS_PER_PAGE_COOKIE));
+	const defaults = url.searchParams.get('defaults') === '1';
+	const categories = await prisma.category.findMany({
+		where: { userId: user.id },
+		select: { name: true }
+	});
 
 	// #161: a rule whose target no longer resolves to one of the user's categories is PAUSED. It
 	// keeps its row and its pattern and does not fire, and this is where the user finds out.
@@ -93,8 +56,49 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	// a server concern that has to agree with `renameCategoryReferences`, and a page that
 	// re-derived it from `categories` in the browser would be the retyped-oracle shape.
 	const categoryNameKeys = toCategoryNameKeys(categories);
+	const [{ rows: rules, paging }, ruleCount, preview, accounts, tags, suggestions] =
+		await Promise.all([
+			rulesPage(
+				user.id,
+				{
+					...askedOf(url),
+					perPage: size,
+					sort: parseTableSort(url.searchParams.get('sort'), RULE_SORT),
+					defaults
+				},
+				categoryNameKeys
+			),
+			prisma.categoryRule.count({ where: { userId: user.id }, take: COUNTED_ROWS }),
+			url.searchParams.get('preview') === '1'
+				? previewCategoryRules(user.id)
+				: Promise.resolve(null),
+			prisma.account.findMany({
+				where: { userId: user.id },
+				orderBy: { name: 'asc' },
+				select: {
+					id: true,
+					name: true,
+					nameKey: true,
+					source: true,
+					institution: true,
+					currency: true,
+					exponent: true
+				}
+			}),
+			prisma.tag.findMany({
+				where: { userId: user.id },
+				orderBy: { name: 'asc' },
+				select: { id: true, name: true, colorToken: true }
+			}),
+			loadRuleSuggestions(user.id)
+		]);
 
 	return {
+		paging,
+		size,
+		defaults,
+		/** Every rule, the predefined ones too: what a search looks through. */
+		ruleCount,
 		// Field by field, never `...rule`: the money-column extension leaves a symbol key on the row,
 		// which page data cannot serialise (#1478).
 		rules: rules.map((rule) => ({

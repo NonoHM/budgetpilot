@@ -463,6 +463,15 @@ If two imports already in your history look like the same statement, the
 detected profile, **the account it was filed into**, the period the file
 covered, and the four counts.
 
+- To find a run, search for its file or its account. The search appears when
+  there are more than 10 runs.
+- To sort the runs, select **Date** or **File** at the top of the table. On a
+  phone, use the menu beside the count.
+- To see more runs per page, use the menu under the list. It appears when
+  there are more than 25 runs.
+- When BudgetPilot warns that two imports may hold the same statement, select
+  **Show only these imports** to see them side by side.
+
 Imports made before accounts existed simply show no account, rather than a blank
 one. Most of them are filled in automatically the first time BudgetPilot starts
 after the update.

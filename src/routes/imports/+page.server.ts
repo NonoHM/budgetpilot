@@ -1,64 +1,26 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
-import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import { findCollidingPairs } from '$lib/server/import/collision';
 import { deleteImportBatch } from '$lib/server/import/deleteBatch';
 import type { PageServerLoad } from './$types';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import { lockedRowsByImport, lockedRowsOf } from '$lib/server/accounts/statementLock';
-import { IMPORTED_COUNT_SELECT, importedCountOf } from '$lib/server/import/importedCount';
+import { importedCountOf } from '$lib/server/import/importedCount';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
+import { importsPage } from '$lib/server/import/history';
+import { IMPORT_SORT } from '$lib/domain/importSort';
+import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
+import { parseTableSort } from '$lib/domain/tableSort';
+import { listParams } from '$lib/navigation/listAddress';
+import { askedOf } from '$lib/server/database/longList';
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	const user = requireUser(locals.user);
 	const cancelled = url.searchParams.get('cancelled') === '1';
-	const batches = await prisma.importBatch.findMany({
-		where: { userId: user.id },
-		orderBy: { createdAt: 'desc' },
-		take: 50,
-		select: {
-			id: true,
-			fileName: true,
-			source: true,
-			profile: true,
-			rowCount: true,
-			duplicateRows: true,
-			invalidRows: true,
-			periodStart: true,
-			periodEnd: true,
-			createdAt: true,
-			// The imported count and the delete dialog's live count are ONE figure now: the rows filed
-			// under the batch, never the stored counter (D3, `importedCount.ts`).
-			...IMPORTED_COUNT_SELECT,
-			/**
-			 * WHICH ACCOUNT THIS IMPORT LANDED ON, which is the question `/imports` could not answer
-			 * before piece 4 gave `ImportBatch` an `accountId`.
-			 *
-			 * Reached through the batch's own relation, so the outer `userId` is what scopes it. The
-			 * four columns are exactly what `displayAccountName` reads: the generic bucket's stored
-			 * name is a lookup key rather than a sentence, and this list must not be the one screen
-			 * that shows it raw.
-			 *
-			 * Nullable, and legitimately so: a batch imported before the column existed carries no
-			 * account, and the pill is simply absent on that row rather than saying « aucun », which
-			 * would be a claim about where the rows went.
-			 */
-			account: {
-				select: { name: true, nameKey: true, source: true, institution: true }
-			},
-			// The correspondance this batch was read through, for the plate's §3.7 block. Reached
-			// through the batch's own relation, so the `userId` on the outer where clause is what
-			// scopes it: a mapping is never looked up by fingerprint here, and the fingerprint is
-			// exactly the key that would read another customer of the same bank.
-			columnMapping: {
-				select: { id: true, createdAt: true, useCount: true }
-			}
-		}
-	});
-
+	const size = parseRowsPerPage(cookies.get(ROWS_PER_PAGE_COOKIE));
 	/**
 	 * Imports that already doubled, found by comparing what is stored rather than what arrives.
 	 *
@@ -71,17 +33,28 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	 * Read on the ordinary load rather than behind an action: a warning the user has to ask for is a
 	 * warning for people who already suspect.
 	 */
-	const [collisions, lockedRows] = await Promise.all([
-		findCollidingPairs(user.id),
-		lockedRowsByImport(
-			user.id,
-			batches.map(({ id }) => id)
-		)
-	]);
+	const collisions = await findCollidingPairs(user.id);
+	// The warning names imports that may be pages away: this shows them alone. Once none is left, all.
+	const repeated = url.searchParams.get('repeated') === '1' && collisions.length > 0;
+	const { rows: batches, paging } = await importsPage(user.id, {
+		...askedOf(url),
+		perPage: size,
+		sort: parseTableSort(url.searchParams.get('sort'), IMPORT_SORT),
+		only: repeated
+			? [...new Set(collisions.flatMap(({ first, second }) => [first.batchId, second.batchId]))]
+			: undefined
+	});
+	const lockedRows = await lockedRowsByImport(
+		user.id,
+		batches.map(({ id }) => id)
+	);
 
 	return {
 		cancelled,
 		collisions,
+		repeated,
+		paging,
+		size,
 		batches: batches.map((batch) => ({
 			id: batch.id,
 			fileName: batch.fileName,
@@ -151,7 +124,10 @@ export const actions: Actions = {
 		logSensitiveDelete(user.id, deleted, 'import_cancel');
 		if (lockedRows > 0) logSensitiveUpdate(user.id, 'unlock_reconciled');
 
-		throw redirect(303, '/imports?cancelled=1');
+		// Back to the same search, order and page. A page left empty shows the one before it.
+		const here = listParams(new URL(request.url));
+		here.set('cancelled', '1');
+		throw redirect(303, `/imports?${here}`);
 	}
 };
 
