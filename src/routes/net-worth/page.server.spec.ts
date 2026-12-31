@@ -21,6 +21,8 @@ const savingsGoalsService = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/server/net-worth/service', () => service);
+const readGains = vi.hoisted(() => vi.fn(async () => new Map()));
+vi.mock('$lib/server/net-worth/positions', () => ({ readGains }));
 vi.mock('$lib/server/savings-goals/service', () => savingsGoalsService);
 
 // The L4a block runs the REAL savings-goal service against this table; nothing else reads it.
@@ -84,6 +86,23 @@ describe('/net-worth load', () => {
 
 		expect(result.manualAccountNetWorthAccountId).toBe('acc-linked');
 		expect(service.getManualAccountNetWorthLink).toHaveBeenCalledWith(testUser.id);
+	});
+
+	it('gives each account its own gain, or none (#1460)', async () => {
+		const account = { type: 'investment', balanceCents: 100, currency: 'EUR', exponent: 2 };
+		service.readNetWorthAccounts.mockResolvedValue([
+			{ ...account, id: 'acc-paid' },
+			{ ...account, id: 'acc-unpaid' }
+		]);
+		service.readNetWorthSeries.mockResolvedValue({ points: [], missed: new Map() });
+		const gain = { cents: 20, paidCents: 80, counted: 1, of: 1 };
+		readGains.mockResolvedValueOnce(new Map([['acc-paid', gain]]));
+
+		const { accounts } = (await load({ locals: { user: testUser } } as never)) as {
+			accounts: { gain: unknown }[];
+		};
+		expect(accounts.map((row) => row.gain)).toEqual([gain, null]);
+		expect(readGains).toHaveBeenCalledWith(testUser.id);
 	});
 
 	it('exclut les comptes de type debt de linkableAccounts (le Combobox ne doit jamais proposer une option que le serveur rejette)', async () => {

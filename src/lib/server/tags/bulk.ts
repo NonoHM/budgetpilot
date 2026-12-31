@@ -20,9 +20,9 @@ const MAX_LINK_ATTEMPTS = 3;
 /**
  * Applies one tag to every transaction matching `where`.
  *
- * `where` must come from the SAME parser the list's own load uses, never from a client-supplied id
- * list: the count the user confirmed and the set actually written then have one source, and a
- * forged payload cannot widen the set.
+ * `where` holds the member's id and comes from one of two places: the SAME parser the list's own load
+ * uses, for « every result », or the ids of the rows the member ticked (#1879). Either way the set
+ * written is the one on screen, and a forged id matches nothing of another member's.
  *
  * REFUSES above the cap rather than applying a prefix. A partial bulk edit is the worst outcome
  * available here: the user cannot see which rows were touched, and the undo payload would describe

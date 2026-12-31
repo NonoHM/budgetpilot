@@ -13,7 +13,8 @@ const world = {
 	quantity: '210',
 	price: '31.84',
 	pricedOn: '2026-12-30',
-	valueCents: 668_640
+	valueCents: 668_640,
+	paidCents: null as number | null
 };
 const europe = {
 	id: 'pos-europe',
@@ -21,7 +22,8 @@ const europe = {
 	quantity: '38',
 	price: '62.15',
 	pricedOn: '2026-12-02',
-	valueCents: 236_170
+	valueCents: 236_170,
+	paidCents: null as number | null
 };
 const show = (over: Record<string, unknown> = {}) =>
 	render(Positions, {
@@ -95,6 +97,62 @@ describe('the positions of an account', () => {
 	});
 });
 
+describe('the gain', () => {
+	const paid = [
+		{ ...world, paidCents: 571_200 },
+		{ ...europe, paidCents: 250_000 }
+	];
+
+	it.each([390, 1280])('is on the account and on each position, at %i px', async (width) => {
+		await page.viewport(width, 900);
+		await show({ positions: paid });
+		const text = document.body.innerText.replace(/\s+/g, ' ');
+		expect(text).toMatch(/Plus-value \(\+10,2 %\) 836,10 € Prix payé 8 212,00 €/);
+		expect(text).toMatch(/\+974,40 € \(\+17,1 %\)/);
+		expect(text).toMatch(/-138,30 € \(-5,5 %\)/);
+		expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+	});
+
+	it('says how many positions it counts when a price paid is missing', async () => {
+		await show({ positions: [paid[0], europe] });
+		expect(plain(document.body)).toMatch(
+			/Plus-value \(\+17,1 %\).*974,40 €.*Sur 1 des 2 positions/
+		);
+	});
+
+	it('keeps its figure level with the others, note or not', async () => {
+		await page.viewport(1280, 900);
+		await show({ positions: [paid[0], europe] });
+		const middle = (text: string) => {
+			const box = page.getByText(text, { exact: true }).last().element().getBoundingClientRect();
+			return box.top + box.height / 2;
+		};
+		expect(middle('Prix payé')).toBeCloseTo(middle('Plus-value (+17,1 %)'), 0);
+	});
+
+	it.each([1024, 1280])('stays in its card, at %i px', async (width) => {
+		await page.viewport(width, 900);
+		await show({ positions: paid });
+		// The page keeps 306 px of a 1024 px screen for its menu and its margins.
+		document.body.style.width = width === 1024 ? '718px' : '896px';
+		const table = document.querySelector('table')!;
+		const { width: drawn } = table.getBoundingClientRect();
+		document.body.style.width = '';
+		expect(drawn).toBeLessThanOrEqual(width === 1024 ? 718 : 896);
+	});
+
+	it('is nowhere when no price paid is known', async () => {
+		await show();
+		expect(plain(document.body)).not.toMatch(/Plus-value|Prix payé|Sur \d/);
+	});
+
+	it('has no percentage on a position that cost nothing', async () => {
+		await show({ positions: [{ ...world, paidCents: 0 }] });
+		expect(plain(document.body)).toContain('+6 686,40 €');
+		expect(plain(document.body)).not.toMatch(/%|∞|NaN/);
+	});
+});
+
 describe('a new position', () => {
 	it('comes out of the cash, and leaves the account as it was', async () => {
 		await show();
@@ -104,7 +162,7 @@ describe('a new position', () => {
 		await field(m.positions_price()).fill('24,10');
 		await expect.element(field(m.positions_cash_left())).toHaveValue('63,40');
 		expect(windowText()).toMatch(/120,50 €.*Valeur du compte 9 232,00 €/);
-		expect(posted()).toMatchObject({ seen: 'state-1', cash: '63,40' });
+		expect(posted()).toMatchObject({ seen: 'state-1', cash: '63,40', paid: '' });
 		expect(posted()).not.toHaveProperty('id');
 	});
 
@@ -136,6 +194,28 @@ describe('a new position', () => {
 	});
 });
 
+describe('the price paid of a position whose quantity changes', () => {
+	const open = async (paidCents: number | null) => {
+		await show({ positions: [{ ...world, paidCents }] });
+		await act(m.common_edit(), 'ETF Monde');
+	};
+
+	it('is asked for again, until it changes too', async () => {
+		await open(571_200);
+		expect(windowText()).not.toContain(m.positions_paid_hint());
+		await field(m.positions_quantity()).fill('220');
+		expect(windowText()).toContain(m.positions_paid_hint());
+		await field(m.positions_paid_total()).fill('6030');
+		expect(windowText()).not.toContain(m.positions_paid_hint());
+	});
+
+	it('is not asked for when none was said', async () => {
+		await open(null);
+		await field(m.positions_quantity()).fill('220');
+		expect(windowText()).not.toContain(m.positions_paid_hint());
+	});
+});
+
 describe('the other windows', () => {
 	it('edits a position on its own figures, with the cash unmoved', async () => {
 		await show();
@@ -147,7 +227,15 @@ describe('the other windows', () => {
 		await expect.element(field(m.positions_price())).toHaveValue('62,15');
 		await field(m.positions_quantity()).fill('40');
 		expect(windowText()).toContain('Valeur du compte 9 356,30 €');
-		expect(posted()).toMatchObject({ id: 'pos-europe', cash: '183,90' });
+		expect(posted()).toMatchObject({ id: 'pos-europe', cash: '183,90', paid: '' });
+	});
+
+	it('shows the price paid, which can be left out', async () => {
+		await show({ positions: [{ ...world, paidCents: 571_200 }] });
+		await act(m.common_edit(), 'ETF Monde');
+		const paid = field(m.positions_paid_total());
+		await expect.element(paid).toHaveValue('5712,00');
+		await expect.element(paid).not.toBeRequired();
 	});
 
 	it('takes every price at once, and adds the account up as they are typed', async () => {

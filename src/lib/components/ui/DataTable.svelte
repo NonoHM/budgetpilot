@@ -19,6 +19,14 @@
 		/** Its title is for a screen reader alone: a column of buttons says what it is. */
 		titleHidden?: boolean;
 	}
+
+	/** Rows to tick (#1879): a first column of checks, and the whole row ticks. */
+	export interface RowPicking<Row> {
+		picked: (row: Row) => boolean;
+		label: (row: Row) => string;
+		allLabel: string;
+		onpick: (rows: readonly Row[], on: boolean) => void;
+	}
 </script>
 
 <script lang="ts" generics="Row extends { id: string }, SortKey extends string">
@@ -28,6 +36,7 @@
 	import { dragHandle } from '$lib/dragHandle';
 	import { EASE_IN_OUT, MOTION, prefersReducedMotion } from '$lib/motion';
 	import { tableHead, transitionHover } from '$lib/styles';
+	import CheckMark from './CheckMark.svelte';
 	import Icon from './Icon.svelte';
 
 	/**
@@ -45,7 +54,8 @@
 		sort,
 		sortable = [],
 		sortHref,
-		onplace
+		onplace,
+		picking
 	}: {
 		columns: DataColumn<Row>[];
 		rows: readonly Row[];
@@ -57,6 +67,7 @@
 		sortHref?: (key: SortKey) => `/${string}`;
 		/** A column was dropped: its key, and its index among the others. */
 		onplace?: (key: string, index: number) => void;
+		picking?: RowPicking<Row>;
 	} = $props();
 
 	const sortKey = (column: DataColumn<Row>) => sortable.find((key) => key === column.key);
@@ -73,7 +84,7 @@
 
 	/** The titles on screen: a column that stepped aside at this width is no place to land. */
 	const titles = () =>
-		[...table!.querySelectorAll<HTMLElement>('thead th')]
+		[...table!.querySelectorAll<HTMLElement>('thead th[data-key]')]
 			.filter((th) => th.checkVisibility())
 			.map((th) => ({ key: th.dataset.key!, box: th.getBoundingClientRect() }));
 
@@ -128,6 +139,15 @@
 		};
 	}
 
+	const pickedHere = $derived(picking ? rows.filter(picking.picked).length : 0);
+	const all = $derived(rows.length > 0 && pickedHere === rows.length);
+
+	/** A press on a row's words ticks it; its box and its own buttons answer for themselves. */
+	const pickOnRow = (row: Row) => (event: MouseEvent) => {
+		if ((event.target as Element).closest('label, a, button')) return;
+		picking?.onpick([row], !picking.picked(row));
+	};
+
 	const order = $derived(columns.map(({ key }) => key).join());
 	let drawn = '';
 	// What changes place slides there. Not from the keyboard, where one more press may follow at once.
@@ -147,20 +167,49 @@
 				for (const [at, { key }] of columns.entries()) {
 					const by = (before.get(key) ?? NaN) - (after.get(key) ?? NaN);
 					if (!by) continue;
-					row.cells[at]?.animate([{ transform: `translateX(${by}px)` }, { transform: 'none' }], {
-						duration: MOTION.pillMs,
-						easing: EASE_IN_OUT
-					});
+					row.cells[at + (picking ? 1 : 0)]?.animate(
+						[{ transform: `translateX(${by}px)` }, { transform: 'none' }],
+						{
+							duration: MOTION.pillMs,
+							easing: EASE_IN_OUT
+						}
+					);
 				}
 			}
 		});
 	});
 </script>
 
+{#snippet box(label: string, checked: boolean, mixed: boolean, given: readonly Row[])}
+	<label
+		class="grid h-11 w-full cursor-pointer place-items-center rounded-lg has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 has-[input:focus-visible]:ring-inset"
+	>
+		<input
+			type="checkbox"
+			{checked}
+			indeterminate={mixed}
+			aria-label={label}
+			onchange={(event) => {
+				picking?.onpick(given, event.currentTarget.checked);
+				// A tick refused, past the limit, leaves the native box changed on its own.
+				event.currentTarget.checked = checked;
+				event.currentTarget.indeterminate = mixed;
+			}}
+			class="sr-only"
+		/>
+		<CheckMark {checked} {mixed} draw />
+	</label>
+{/snippet}
+
 {#snippet grid()}
 	<table bind:this={table} class="w-full text-left text-sm">
 		<thead class={tableHead}>
 			<tr>
+				{#if picking}
+					<th scope="col" class="w-14 min-w-14 p-0 pl-1">
+						{@render box(picking.allLabel, all, pickedHere > 0 && !all, rows)}
+					</th>
+				{/if}
 				{#each columns as column (column.key)}
 					{@const key = sortKey(column)}
 					<th
@@ -215,7 +264,19 @@
 		<tbody>
 			{#each rows as row (row.id)}
 				{@const given = rowAttributes?.(row)}
-				<tr {...given} class="border-b border-zinc-100 last:border-0 {given?.class ?? ''}">
+				{@const on = picking?.picked(row) ?? false}
+				<tr
+					{...given}
+					class="border-b border-zinc-100 last:border-0 {picking
+						? `cursor-pointer ${transitionHover} ${on ? 'bg-zinc-100' : 'hover:bg-zinc-50'}`
+						: ''} {given?.class ?? ''}"
+					onclick={picking ? pickOnRow(row) : given?.onclick}
+				>
+					{#if picking}
+						<td class="w-14 min-w-14 p-0 pl-1">
+							{@render box(picking.label(row), on, false, [row])}
+						</td>
+					{/if}
 					{#each columns as column (column.key)}
 						<td
 							class="{column.width ?? free} {column.shown ?? ''} p-0 {heldKey === column.key

@@ -9,6 +9,8 @@ import {
 	toTypedDecimal,
 	UNIT_PRICE
 } from './positions';
+import { maxMinorUnits } from './money';
+import { MAX_NET_WORTH_BALANCE_MAJOR } from './netWorth';
 
 const EUR = { currency: 'EUR', exponent: 2 };
 const JPY = { currency: 'JPY', exponent: 0 };
@@ -127,6 +129,28 @@ describe('the gain', () => {
 
 	it('counts a position that cost nothing', () => {
 		expect(gainOf([{ quantity: '1', price: '80', paidCents: 0 }], EUR)?.cents).toBe(8_000);
+	});
+
+	it('is null only past what a number holds exactly', () => {
+		const KWD = { currency: 'KWD', exponent: 3 };
+		const paidCents = maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, KWD);
+		const line = { quantity: '1', price: '0', paidCents };
+		expect(gainOf([line, line], KWD)?.cents).toBe(-2 * paidCents);
+		expect(
+			gainOf(
+				Array.from({ length: 500 }, () => line),
+				KWD
+			)
+		).toBeNull();
+		// Worth what it cost: the gain is zero, and only the price paid is too large.
+		const even = { quantity: '1', price: '100000000000', paidCents };
+		expect(gainOf([even], KWD)?.cents).toBe(0);
+		expect(
+			gainOf(
+				Array.from({ length: 500 }, () => even),
+				KWD
+			)
+		).toBeNull();
 	});
 
 	it('is null, never zero, when no position has a total paid', () => {

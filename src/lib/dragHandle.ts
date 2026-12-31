@@ -7,7 +7,7 @@ const THRESHOLD_PX = 4;
  * A drag that ends where it began is also a click for the browser, on what was dragged. The next
  * press is another gesture, and a click from the keyboard (`detail` 0) is no part of this one.
  */
-function swallowClick() {
+export function swallowClick() {
 	const over = new AbortController();
 	const options = { capture: true, signal: over.signal };
 	window.addEventListener('pointerdown', () => over.abort(), options);

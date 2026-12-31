@@ -11,17 +11,24 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { money, toInputValue, type Denomination } from '$lib/domain/money';
-	import type { Holding } from '$lib/domain/positions';
+	import { gainOf, type Gain, type Holding } from '$lib/domain/positions';
 	import { enhance } from '$lib/forms/enhance';
-	import { formatCents, formatHolding } from '$lib/money/display';
+	import { formatCents, formatChangePercent, formatHolding } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { cardBase, sectionTitle } from '$lib/styles';
+	import GainText from './GainText.svelte';
 	import PositionDialog from './PositionDialog.svelte';
 	import { submitting } from './positionForm.svelte';
 	import PricesDialog from './PricesDialog.svelte';
 
-	type Position = Holding & { id: string; name: string; pricedOn: string; valueCents: number };
+	type Position = Holding & {
+		id: string;
+		name: string;
+		pricedOn: string;
+		valueCents: number;
+		paidCents: number | null;
+	};
 
 	/** What an investment account holds (#1460): its positions, then its cash, which add up to it. */
 	let {
@@ -38,15 +45,42 @@
 		};
 	} = $props();
 
-	type Row = { id: string; name: string; valueCents: number; position: Position | null };
+	type Row = {
+		id: string;
+		name: string;
+		valueCents: number;
+		gain: Gain | null;
+		position: Position | null;
+	};
 
 	const { positions, balanceCents, gapCents, seen } = $derived(holdings);
 	/** Before the first position, the whole balance. */
 	const cashCents = $derived(holdings.cashCents ?? balanceCents);
 	const rows = $derived<Row[]>([
-		...positions.map((position) => ({ ...position, position })),
-		{ id: 'cash', name: m.positions_cash(), valueCents: cashCents, position: null }
+		...positions.map((position) => ({
+			...position,
+			gain: gainOf([position], denomination),
+			position
+		})),
+		{ id: 'cash', name: m.positions_cash(), valueCents: cashCents, gain: null, position: null }
 	]);
+	const gain = $derived(gainOf(positions, denomination));
+	const figures = $derived.by(() => {
+		if (!gain) return [];
+		const percent = formatChangePercent(gain.cents, gain.paidCents);
+		return [
+			{
+				label: percent ? m.positions_gain_percent({ percent }) : m.positions_gain(),
+				cents: gain.cents,
+				tone: gain.cents > 0 ? ('in' as const) : gain.cents < 0 ? ('out' as const) : undefined,
+				note:
+					gain.counted < gain.of
+						? m.positions_gain_partial({ counted: gain.counted, of: gain.of })
+						: undefined
+			},
+			{ label: m.positions_paid(), cents: gain.paidCents }
+		];
+	});
 	const pricedOn = $derived(positions.map((position) => position.pricedOn).sort()[0]);
 	const amount = (cents: number, sign: 'auto' | 'exceptZero' = 'auto') =>
 		formatCents(cents, getLocale(), denomination, sign);
@@ -82,6 +116,9 @@
 		{amount(row.valueCents)}
 	</span>
 {/snippet}
+{#snippet gainCell(row: Row)}
+	{#if row.gain}<GainText gain={row.gain} {denomination} />{/if}
+{/snippet}
 {#snippet actionsCell(row: Row)}
 	{@const { edit, remove } = actionsOf(row)}
 	<RowActions
@@ -97,12 +134,12 @@
 	<HeroFigures
 		{denomination}
 		lead={{ label: m.positions_value(), cents: balanceCents }}
-		figures={[]}
+		{figures}
 	/>
 	{#if pricedOn}
 		<div class="mt-1 flex min-h-11 items-center px-5 text-xs text-zinc-500 @[52rem]:px-8">
 			{m.positions_prices_day({ date: formatShortDate(pricedOn, getLocale()) })}
-			<InfoTip text={m.positions_prices_info()} />
+			<InfoTip text={gain ? m.positions_gain_info() : m.positions_prices_info()} />
 			<TapLink class="ml-auto whitespace-nowrap" onclick={() => (dialog = { kind: 'prices' })}>
 				{m.positions_update()}
 			</TapLink>
@@ -128,7 +165,10 @@
 			{@const { edit, remove } = actionsOf(row)}
 			<li class="flex min-h-16 items-center gap-1 border-t border-zinc-100 py-2 pr-1 pl-5">
 				<div class="min-w-0 flex-1">{@render nameCell(row)}</div>
-				<div class="shrink-0 pl-3">{@render valueCell(row)}</div>
+				<div class="shrink-0 pl-3 text-right">
+					{@render valueCell(row)}
+					<div class="mt-0.5 text-xs empty:hidden">{@render gainCell(row)}</div>
+				</div>
 				<RowMenu
 					label={m.common_actions_for({ name: row.name })}
 					items={[
@@ -144,7 +184,16 @@
 			{rows}
 			columns={[
 				{ key: 'name', label: m.positions_name(), cell: nameCell },
-				{ key: 'value', label: m.positions_value(), cell: valueCell, width: 'w-52', end: true },
+				{
+					key: 'value',
+					label: m.positions_value(),
+					cell: valueCell,
+					width: gain ? 'w-36' : 'w-52',
+					end: true
+				},
+				...(gain
+					? [{ key: 'gain', label: m.positions_gain(), cell: gainCell, width: 'w-56', end: true }]
+					: []),
 				{
 					key: 'actions',
 					label: m.positions_table_actions(),
