@@ -9,7 +9,10 @@ import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/
 import type { Role, TransactionClient } from './database/types.ts';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { personName } from '$lib/domain/personName';
+import { SUMMARY_ROWS } from '$lib/domain/paging';
 import { readDevice } from '$lib/domain/sessionDevice';
+import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
+import { namedPage } from '$lib/server/database/longList';
 import {
 	ALERT_DEVICE_COOKIE,
 	dropCopiedDevices,
@@ -821,29 +824,69 @@ export async function revokeSessionsOtherThan(
 	return { count, tokens: await revokeAllAccessTokens(client, user.id) };
 }
 
+const liveSessionsOf = ({ id }: Pick<AuthUser, 'id'>) => ({
+	userId: id,
+	...liveSessionWhere(new Date())
+});
+
+export const countLiveSessions = (user: Pick<AuthUser, 'id'>, most: number) =>
+	prisma.session.count({ where: liveSessionsOf(user), take: most });
+
+const LAST_USED_FIRST = [{ lastSeenAt: 'desc' as const }, { id: 'desc' as const }];
+
 /**
  * The account's live sessions, for the member to view and end (`ASVS v5.0.0-7.5.2`): this one
  * first, then the last recorded use. Ended ones are left out: nothing can be done about them. No token
  * hash leaves here. `lastSeenAt` is late by up to `lastSeenRefreshMs`: true as « active on that day »,
  * not as « last used that day » when the last use fell just after midnight.
  */
-export async function listLiveSessions(user: Pick<AuthUser, 'id' | 'sessionId'>) {
-	const sessions = await prisma.session.findMany({
-		where: { userId: user.id, ...liveSessionWhere(new Date()) },
-		select: { id: true, createdAt: true, lastSeenAt: true, browser: true, os: true },
-		orderBy: [{ lastSeenAt: 'desc' }, { id: 'desc' }]
+export async function listLiveSessions(
+	user: Pick<AuthUser, 'id' | 'sessionId'>,
+	{ skip, take }: { skip: number; take: number } = { skip: 0, take: SUMMARY_ROWS },
+	among: { id?: { in: string[] } } = {}
+) {
+	const live = liveSessionsOf(user);
+	const read = (id: { equals: string } | { not: string }, skip: number, take: number) =>
+		prisma.session.findMany({
+			where: { ...live, AND: [among, { id }] },
+			select: { id: true, createdAt: true, lastSeenAt: true, browser: true, os: true },
+			orderBy: LAST_USED_FIRST,
+			skip,
+			take
+		});
+	// By the row the hook resolved, never by the cookie: a re-authentication earlier in this same
+	// request has rotated the token, and the hash the browser presented matches no row any more.
+	const first = skip === 0 ? await read({ equals: user.sessionId }, 0, 1) : [];
+	// A later page is read past this session, which the first one shows.
+	const others = await read({ not: user.sessionId }, Math.max(0, skip - 1), take - first.length);
+	return [...first, ...others].map(({ id, createdAt, lastSeenAt, ...stored }) => ({
+		id,
+		createdAt,
+		lastSeenAt,
+		...readDevice(stored),
+		isCurrent: id === user.sessionId
+	}));
+}
+
+/** Every live session, a page at a time (#1911), found by the device as the list names it. */
+export function liveSessionsPage(
+	user: Pick<AuthUser, 'id' | 'sessionId'>,
+	asked: { search: string; page: string | null }
+) {
+	return namedPage(asked, {
+		count: (most) => countLiveSessions(user, most),
+		names: async () => {
+			const found = await prisma.session.findMany({
+				where: liveSessionsOf(user),
+				select: { id: true, browser: true, os: true },
+				orderBy: LAST_USED_FIRST
+			});
+			const mine = found.filter(({ id }) => id === user.sessionId);
+			return [...mine, ...found.filter(({ id }) => id !== user.sessionId)];
+		},
+		textsOf: (session) => [sessionDeviceLabel(readDevice(session))],
+		read: (among, window) => listLiveSessions(user, window, among)
 	});
-	return sessions
-		.map(({ id, createdAt, lastSeenAt, ...stored }) => ({
-			id,
-			createdAt,
-			lastSeenAt,
-			...readDevice(stored),
-			// By the row the hook resolved, never by the cookie: a re-authentication earlier in this same
-			// request has rotated the token, and the hash the browser presented matches no row any more.
-			isCurrent: id === user.sessionId
-		}))
-		.sort((a, b) => Number(b.isCurrent) - Number(a.isCurrent));
 }
 
 export function clearSessionCookie(cookies: Cookies): void {

@@ -25,7 +25,10 @@ function heads(): { file: string; head: string }[] {
 describe('every route table uses the shared header (#332)', () => {
 	it('reads the screens and the shared table, and finds their heads', () => {
 		expect(files.length).toBeGreaterThan(20);
-		expect(heads().length).toBeGreaterThanOrEqual(12);
+		// A screen on the shared table has no head of its own left to find (#1879).
+		const shared = files.flatMap((file) => readFileSync(file, 'utf8').match(/<DataTable\b/g) ?? []);
+		expect(heads().length).toBeGreaterThanOrEqual(4);
+		expect(heads().length + shared.length).toBeGreaterThanOrEqual(12);
 	});
 
 	it('opens each <thead> with class={tableHead}', () => {

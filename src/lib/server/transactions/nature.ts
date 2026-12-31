@@ -97,10 +97,11 @@ export function getEffectiveCategory(transaction: {
 }
 
 /**
- * Everything a per-category money read needs to resolve WHERE THE MONEY WENT, as a Prisma
- * `select` fragment to spread.
+ * Everything a per-category money read needs to resolve WHERE THE MONEY WENT, as a Prisma `select`
+ * fragment to spread. The two reads made for a long history, readDashboardDataForRange and
+ * readSpendingByMonth, get the same from `withCategoriesAndSplits` instead (#1902, #1907).
  *
- * It exists so that those reads name these columns ONCE. Each used to spell them out, which was harmless while the answer was two
+ * It exists so that the reads name these columns ONCE. Each used to spell them out, which was harmless while the answer was two
  * columns and stopped being harmless the moment it became three: a read that forgets one silently
  * resolves a different category for the same row than its siblings do, and nothing fails.
  *

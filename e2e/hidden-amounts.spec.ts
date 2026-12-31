@@ -38,6 +38,8 @@ const SHOWS_NONE_HERE = [
 	'/settings/exchange-rates/typed',
 	'/settings/remembered-accounts',
 	'/settings/remembered-columns',
+	'/settings/security-activity',
+	'/settings/sessions',
 	'/settings/tags'
 ];
 const NOT_VISITED: Record<string, string> = {

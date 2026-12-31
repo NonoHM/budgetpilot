@@ -1,6 +1,6 @@
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import * as m from '$lib/paraglide/messages';
-import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+import { REAUTH_FIELDS, type AccessMethod } from '$lib/domain/reauthFields';
 import {
 	accessConfirmationEndsAt,
 	readAccessConfirmedUntil,
@@ -407,6 +407,12 @@ function readField(form: FormData, name: string): string {
 	const value = form.get(name);
 	return typeof value === 'string' ? value : '';
 }
+
+/** What a screen asks before a `one-factor` action. An unreadable factor can pass no code, so none is offered. */
+export const accessToDraw = (state: StoredFactorState, confirmedUntil: Date | null) => ({
+	confirmed: confirmedUntil !== null,
+	methods: (state === 'enabled' ? ['password', 'code'] : ['password']) as AccessMethod[]
+});
 
 /**
  * The one sentence a refusal shows. Every credential reason under one `asked` reads the same, which

@@ -19,7 +19,6 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 		budgets: [],
 		otherBudgets: [],
 		categoryOptions: ['Alimentation'],
-		categories: [{ name: 'Alimentation' }],
 		currentMonth: '2026-07',
 		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },

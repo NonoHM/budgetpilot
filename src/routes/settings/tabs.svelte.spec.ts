@@ -89,15 +89,17 @@ describe('/settings — one tab at a time (#1295)', () => {
 	// A form posted without JavaScript lands on the URL it posted to, so an action that does not
 	// name its tab answers on « preferences » and the member loses the section they were in.
 	it('posts every form outside preferences to an action that names its tab', async () => {
+		let seen = 0;
 		for (const view of ['account', 'data'] as const) {
 			const { unmount } = await render(Page, { params: {}, data: data(view), form: null });
 			const actions = [...document.querySelectorAll('form[method="POST"]')]
 				.map((form) => form.getAttribute('action') ?? '')
 				.filter((action) => !/^\?\/(setTheme|setPrimaryLook|setBaseCurrency)$/.test(action));
-			expect(actions.length).toBeGreaterThan(0);
+			seen += actions.length;
 			for (const action of actions) expect(action).toMatch(/^\?view=(account|data)&\//);
 			unmount();
 		}
+		expect(seen).toBeGreaterThan(0);
 	});
 
 	it('shows the backup and the lists on data', async () => {

@@ -100,6 +100,34 @@ describe('the imported count a screen shows is the rows filed under the batch', 
 		expect(shown?.importedRows).toBe(2);
 	});
 
+	// #1879: two imports of the same money, and a third between them that has none of it.
+	it('/imports follows its address: the size, the search, and the imports of the warning alone', async () => {
+		const [a, , b] = [await damagedBatch(), await damagedBatch(), await damagedBatch()];
+		await prisma.importBatch.deleteMany({ where: { userId, id: { notIn: [a, b] } } });
+		const lone = await prisma.importBatch.create({
+			data: { userId, fileName: 'lonely.csv', rowCount: 0 }
+		});
+		const at = async (query: string) =>
+			(await importsLoad(
+				requestEvent({
+					locals: { user: { id: userId, email: 'x@example.test', role: 'USER' } },
+					url: new URL(`http://localhost/imports${query}`),
+					cookies: { get: (name: string) => (name === 'bp-rows' ? '50' : undefined) }
+				})
+			)) as { batches: { id: string }[]; size: number; repeated: boolean };
+		const ids = ({ batches }: { batches: { id: string }[] }) => batches.map(({ id }) => id).sort();
+
+		expect(ids(await at(''))).toEqual([a, b, lone.id].sort());
+		expect((await at('')).size).toBe(50);
+		expect(ids(await at('?q=lonely'))).toEqual([lone.id]);
+		expect(ids(await at('?repeated=1'))).toEqual([a, b].sort());
+
+		// One of the two deleted: nothing is repeated any more, so the whole list is back.
+		await prisma.importBatch.delete({ where: { id: b } });
+		expect(await at('?repeated=1')).toMatchObject({ repeated: false });
+		expect(ids(await at('?repeated=1'))).toEqual([a, lone.id].sort());
+	});
+
 	it('the correction confirmation names 2 rows for the same damaged batch', async () => {
 		expect.assertions(1);
 		const mapping = await prisma.columnMapping.create({

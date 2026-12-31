@@ -616,13 +616,16 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'covered: #1080, a rule edited (its tag set replaced) or switched on or off'
 		]
 	},
+	'src/lib/server/auth/sessionActions.ts': {
+		sites: 1,
+		decisions: ['logged: budgetpilot.session.revoked']
+	},
 	'src/routes/settings/+page.server.ts': {
-		sites: 5,
+		sites: 4,
 		decisions: [
 			'logged: sensitive_delete',
 			'logged: budgetpilot.authn.reauth_success',
-			'logged: authn_password_change',
-			'logged: budgetpilot.session.revoked'
+			'logged: authn_password_change'
 		]
 	},
 	'src/lib/server/transactions/delete.ts': {

@@ -20,11 +20,20 @@
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import { REPORTING_PERIOD_PRESET_IDS, periodQueryOfRange } from '$lib/domain/periodPresets';
 	import DonutChart, { type DonutSegment } from '$lib/components/ui/DonutChart.svelte';
-	import { cardBase, tableHead, pageShell, pageTitle, sectionTitle } from '$lib/styles';
+	import { cardBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import SplitBadge from '$lib/components/splits/SplitBadge.svelte';
 	import Tooltip from '$lib/components/ui/Tooltip.svelte';
 	import SeeAll from '$lib/components/ui/SeeAll.svelte';
+	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
+	import {
+		parseTableSort,
+		pressedSort,
+		sortParam,
+		type TableSortRules
+	} from '$lib/domain/tableSort';
+	import { listHref } from '$lib/navigation/listAddress';
+	import { page } from '$app/state';
 	import { SUMMARY_ROWS } from '$lib/domain/paging';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import CashFlowForecastChart from '$lib/components/ui/CashFlowForecastChart.svelte';
@@ -78,6 +87,125 @@
 		setTimeout(() => visible?.querySelector('button')?.click(), 0);
 	}
 	const report = $derived(data.report);
+
+	/**
+	 * Each short table keeps an order of its own in the address (#1879), the largest first at rest.
+	 * The rows are all here, so the server is not asked again.
+	 */
+	function ordered<Key extends string>(name: string, rules: TableSortRules<Key>) {
+		const sort = parseTableSort(page.url.searchParams.get(name), rules);
+		return {
+			sort,
+			way: sort.dir === 'asc' ? 1 : -1,
+			href: (key: Key) =>
+				listHref(page.url, { [name]: sortParam(pressedSort(sort, key, rules), rules) })
+		};
+	}
+	const BY_AMOUNT: TableSortRules<'amount'> = {
+		first: { amount: 'desc' },
+		rest: { key: 'amount', dir: 'desc' }
+	};
+	const BY_TOTAL: TableSortRules<'average' | 'total'> = {
+		first: { average: 'desc', total: 'desc' },
+		rest: { key: 'total', dir: 'desc' }
+	};
+	const topSort = $derived(ordered('categories', BY_AMOUNT));
+	const largestSort = $derived(ordered('expenses', BY_AMOUNT));
+	const recurringSort = $derived(ordered('recurring', BY_TOTAL));
+	const flowSort = $derived(ordered('flows', BY_AMOUNT));
+
+	const topCategories = $derived(
+		report.topCategories
+			.map((category, i) => ({
+				...category,
+				id: category.category,
+				percent: categoryPercents[i]
+			}))
+			.sort((a, b) => topSort.way * (a.percentageOfExpenses - b.percentageOfExpenses))
+	);
+	const largestExpenses = $derived(
+		report.largestExpenses
+			.map((expense, i) => ({ ...expense, id: String(i) }))
+			.sort((a, b) => largestSort.way * (Math.abs(a.amountCents) - Math.abs(b.amountCents)))
+	);
+	const recurringPayments = $derived.by(() => {
+		const by = recurringSort.sort.key === 'total' ? 'totalAmountCents' : 'amountCents';
+		return report.recurringPayments.toSorted((a, b) => recurringSort.way * (a[by] - b[by]));
+	});
+
+	type TopCategory = (typeof topCategories)[number];
+	type LargestExpense = (typeof largestExpenses)[number];
+	type Recurring = (typeof recurringPayments)[number];
+	type Flow = (typeof cashFlowForecast.flows)[number];
+	/** These tables are short: the words share the width as they need it, and only they wrap. */
+	const words = { width: '' };
+	const figure = { width: 'whitespace-nowrap', end: true };
+	const categoryColumns: DataColumn<TopCategory>[] = [
+		{ key: 'category', label: m.reports_top_categories_table_category(), cell: topName, ...words },
+		{
+			key: 'count',
+			label: m.reports_top_categories_table_transactions(),
+			cell: topCount,
+			...figure
+		},
+		{ key: 'amount', label: m.reports_top_categories_table_share(), cell: topShare, ...figure }
+	];
+	const expenseColumns: DataColumn<LargestExpense>[] = [
+		{ key: 'label', label: m.reports_largest_expenses_table_label(), cell: expenseLabel, ...words },
+		{
+			key: 'category',
+			label: m.reports_largest_expenses_table_category(),
+			cell: expenseCategory,
+			...words
+		},
+		{
+			key: 'amount',
+			label: m.reports_largest_expenses_table_amount(),
+			cell: expenseAmount,
+			...figure
+		}
+	];
+	const recurringColumns: DataColumn<Recurring>[] = [
+		{ key: 'label', label: m.reports_recurring_table_label(), cell: recurringLabel, ...words },
+		{
+			key: 'category',
+			label: m.reports_recurring_table_category(),
+			cell: recurringCategory,
+			...words
+		},
+		{
+			key: 'count',
+			label: m.reports_recurring_table_occurrences(),
+			cell: recurringCount,
+			...figure
+		},
+		{ key: 'last', label: m.reports_recurring_table_last_date(), cell: recurringLast, ...figure },
+		{
+			key: 'confidence',
+			label: m.reports_recurring_table_confidence(),
+			cell: recurringConfidence,
+			...figure
+		},
+		{
+			key: 'average',
+			label: m.reports_recurring_table_average(),
+			cell: recurringAverage,
+			...figure
+		},
+		{ key: 'total', label: m.reports_recurring_table_total(), cell: recurringTotal, ...figure }
+	];
+	const flowColumns: DataColumn<Flow>[] = [
+		{ key: 'label', label: m.reports_forecast_table_label(), cell: flowLabel, ...words },
+		{ key: 'category', label: m.reports_forecast_table_category(), cell: flowCategory, ...words },
+		{ key: 'cadence', label: m.reports_forecast_table_cadence(), cell: flowCadence, ...figure },
+		{
+			key: 'confidence',
+			label: m.reports_forecast_table_confidence(),
+			cell: flowConfidence,
+			...figure
+		},
+		{ key: 'amount', label: m.reports_forecast_table_amount(), cell: flowAmount, ...figure }
+	];
 	const period = $derived(data.period);
 	const cashFlowForecast = $derived(data.cashFlowForecast);
 
@@ -93,7 +221,9 @@
 	const includedForecastFlows = $derived(
 		cashFlowForecast.flows
 			.filter((flow) => flow.feedsProjection)
-			.sort((a, b) => Math.abs(b.averageAmountCents) - Math.abs(a.averageAmountCents))
+			.sort(
+				(a, b) => flowSort.way * (Math.abs(a.averageAmountCents) - Math.abs(b.averageAmountCents))
+			)
 	);
 	let allFlows = $state(false);
 	const shownForecastFlows = $derived(
@@ -323,6 +453,99 @@
 		return `${sign}${formatCents(amountCents, getLocale(), baseUnit)}`;
 	}
 </script>
+
+{#snippet topName(category: TopCategory)}
+	<div class="font-medium wrap-anywhere text-zinc-900">
+		{categoryDisplayName(category.category)}
+	</div>
+	<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+		<div
+			class="h-full rounded-full {widthClass(category.percentageOfExpenses * 100)} {hexToBgClass(
+				categoryColor(data.categoryColors, category.category)
+			)}"
+		></div>
+	</div>
+{/snippet}
+{#snippet topCount(category: TopCategory)}
+	<span class="text-zinc-500 tabular-nums">{category.transactionCount}</span>
+{/snippet}
+{#snippet topShare(category: TopCategory)}
+	<span class="font-medium text-zinc-900 tabular-nums">{formatPercent(category.percent)}</span>
+{/snippet}
+
+{#snippet expenseLabel(expense: LargestExpense)}
+	<span class="font-medium wrap-anywhere text-zinc-900">{expense.label}</span>
+{/snippet}
+{#snippet expenseCategory(expense: LargestExpense)}
+	<!-- min-h-[22px] RESERVES the inert badge's own height on this line for every row, split or not,
+	     never `h-`, which would clamp instead: a fixed height absorbs an overflow invisibly where a
+	     minimum lets it grow and stay visible. -->
+	<div class="flex min-h-[22px] min-w-0 items-center gap-1.5 text-zinc-500">
+		<span class="min-w-0 truncate">{categoryDisplayName(expense.category)}</span>
+		{#if expense.splitIndicator}
+			<SplitBadge
+				parts={badgeParts(expense.splitIndicator)}
+				otherCategoryCount={expense.splitIndicator.otherCategoryCount}
+				dominantCategory={categoryDisplayName(expense.splitIndicator.dominantCategory)}
+			/>
+		{/if}
+	</div>
+{/snippet}
+{#snippet expenseAmount(expense: LargestExpense)}
+	<span class="font-semibold text-rose-600 tabular-nums">
+		{formatCents(expense.amountCents, getLocale(), baseUnit)}
+	</span>
+{/snippet}
+
+{#snippet recurringLabel(rec: Recurring)}
+	<span class="font-medium wrap-anywhere text-zinc-700">{rec.label}</span>
+{/snippet}
+{#snippet recurringCategory(rec: Recurring)}
+	<span class="text-zinc-500">{categoryDisplayName(rec.category)}</span>
+{/snippet}
+{#snippet recurringCount(rec: Recurring)}
+	<span class="text-zinc-500 tabular-nums">{rec.count}</span>
+{/snippet}
+{#snippet recurringLast(rec: Recurring)}
+	<span class="text-zinc-500 tabular-nums">{rec.lastDate}</span>
+{/snippet}
+{#snippet recurringConfidence(rec: Recurring)}
+	<span class="text-zinc-500">{confidenceLabel(rec.confidence)}</span>
+{/snippet}
+{#snippet recurringAverage(rec: Recurring)}
+	<span class="font-medium text-zinc-700 tabular-nums">
+		{formatCents(rec.amountCents, getLocale(), baseUnit)}
+	</span>
+{/snippet}
+{#snippet recurringTotal(rec: Recurring)}
+	<span class="font-medium text-zinc-700 tabular-nums">
+		{formatCents(rec.totalAmountCents, getLocale(), baseUnit)}
+	</span>
+{/snippet}
+
+{#snippet flowLabel(flow: Flow)}
+	<span class="font-medium wrap-anywhere text-zinc-700">{flow.label}</span>
+{/snippet}
+{#snippet flowCategory(flow: Flow)}
+	<span class="text-zinc-500">{categoryDisplayName(flow.category)}</span>
+{/snippet}
+{#snippet flowCadence(flow: Flow)}
+	<span class="text-zinc-500">{forecastCadenceLabel(flow.cadence)}</span>
+{/snippet}
+{#snippet flowConfidence(flow: Flow)}
+	<Badge tone={forecastConfidenceTone(flow.confidence)}>
+		{forecastConfidenceLabel(flow.confidence)}
+	</Badge>
+{/snippet}
+{#snippet flowAmount(flow: Flow)}
+	<span
+		class="font-medium tabular-nums {flow.direction === 'income'
+			? 'text-emerald-700'
+			: 'text-rose-600'}"
+	>
+		{formatFlowAmount(flow.direction, flow.averageAmountCents)}
+	</span>
+{/snippet}
 
 <svelte:head>
 	<title>{m.reports_page_title()}</title>
@@ -565,53 +788,21 @@
 					<div class="grid grid-cols-1 gap-4 {longExpenses ? 'xl:grid-cols-2' : 'lg:grid-cols-2'}">
 						<!-- desktop -->
 						<div class="hidden overflow-hidden rounded-lg border border-zinc-200 bg-white lg:block">
-							<div class="border-b border-zinc-100 px-5 py-3">
+							<div class="border-b border-zinc-100 px-4 py-3">
 								<h3 class="{sectionTitle} text-zinc-900">
 									{m.reports_top_categories_title()}
 								</h3>
 							</div>
 							{#if report.topCategories.length > 0}
-								<table class="w-full text-sm">
-									<thead class={tableHead}>
-										<tr>
-											<th class="px-5 py-2 text-left">
-												{m.reports_top_categories_table_category()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_top_categories_table_transactions()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_top_categories_table_share()}
-											</th>
-										</tr>
-									</thead>
-									<tbody class="divide-y divide-zinc-100">
-										{#each report.topCategories as category, i (category.category)}
-											<tr>
-												<td class="px-5 py-3">
-													<div class="font-medium text-zinc-900">
-														{categoryDisplayName(category.category)}
-													</div>
-													<div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
-														<div
-															class="h-full rounded-full {widthClass(
-																category.percentageOfExpenses * 100
-															)} {hexToBgClass(
-																categoryColor(data.categoryColors, category.category)
-															)}"
-														></div>
-													</div>
-												</td>
-												<td class="px-5 py-3 text-right text-zinc-500 tabular-nums">
-													{category.transactionCount}
-												</td>
-												<td class="px-5 py-3 text-right font-medium text-zinc-900 tabular-nums">
-													{formatPercent(categoryPercents[i])}
-												</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
+								<div class="overflow-x-auto">
+									<DataTable
+										columns={categoryColumns}
+										rows={topCategories}
+										sort={topSort.sort}
+										sortable={['amount']}
+										sortHref={topSort.href}
+									/>
+								</div>
 							{:else}
 								<p class="px-5 py-4 text-sm text-zinc-500">{m.reports_empty_no_expense()}</p>
 							{/if}
@@ -624,7 +815,7 @@
 							</h3>
 							{#if report.topCategories.length > 0}
 								<div class="mt-3 space-y-2.5">
-									{#each report.topCategories as category, i (category.category)}
+									{#each topCategories as category (category.id)}
 										<div class="{cardBase} p-4">
 											<div class="flex items-baseline justify-between gap-3">
 												<span class="truncate text-sm font-semibold text-zinc-900">
@@ -641,7 +832,7 @@
 																})}
 													</span>
 													<span class="text-sm font-semibold text-zinc-900 tabular-nums">
-														{formatPercent(categoryPercents[i])}
+														{formatPercent(category.percent)}
 													</span>
 												</div>
 											</div>
@@ -664,57 +855,21 @@
 
 						<!-- desktop -->
 						<div class="hidden overflow-hidden rounded-lg border border-zinc-200 bg-white lg:block">
-							<div class="border-b border-zinc-100 px-5 py-3">
+							<div class="border-b border-zinc-100 px-4 py-3">
 								<h3 class="{sectionTitle} text-zinc-900">
 									{m.reports_largest_expenses_title()}
 								</h3>
 							</div>
 							{#if report.largestExpenses.length > 0}
-								<table class="w-full text-sm">
-									<thead class={tableHead}>
-										<tr>
-											<th class="px-5 py-2 text-left">
-												{m.reports_largest_expenses_table_label()}
-											</th>
-											<th class="px-5 py-2 text-left">
-												{m.reports_largest_expenses_table_category()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_largest_expenses_table_amount()}
-											</th>
-										</tr>
-									</thead>
-									<tbody class="divide-y divide-zinc-100">
-										{#each report.largestExpenses as expense, i (i)}
-											<tr>
-												<td class="px-5 py-3 font-medium text-zinc-900">{expense.label}</td>
-												<td class="px-5 py-3 text-zinc-500">
-													<!-- min-h-[22px] RESERVES the inert badge's own height on this line for every
-												     row, split or not — never `h-`, which would clamp instead: see CLAUDE.md,
-												     a fixed height absorbs an overflow invisibly where a minimum lets it grow
-												     and stay visible. -->
-													<div class="flex min-h-[22px] min-w-0 items-center gap-1.5">
-														<span class="min-w-0 truncate">
-															{categoryDisplayName(expense.category)}
-														</span>
-														{#if expense.splitIndicator}
-															<SplitBadge
-																parts={badgeParts(expense.splitIndicator)}
-																otherCategoryCount={expense.splitIndicator.otherCategoryCount}
-																dominantCategory={categoryDisplayName(
-																	expense.splitIndicator.dominantCategory
-																)}
-															/>
-														{/if}
-													</div>
-												</td>
-												<td class="px-5 py-3 text-right font-semibold text-rose-600 tabular-nums">
-													{formatCents(expense.amountCents, getLocale(), baseUnit)}
-												</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
+								<div class="overflow-x-auto">
+									<DataTable
+										columns={expenseColumns}
+										rows={largestExpenses}
+										sort={largestSort.sort}
+										sortable={['amount']}
+										sortHref={largestSort.href}
+									/>
+								</div>
 							{:else}
 								<p class="px-5 py-4 text-sm text-zinc-500">{m.reports_empty_no_expense_detail()}</p>
 							{/if}
@@ -727,7 +882,7 @@
 							</h3>
 							{#if report.largestExpenses.length > 0}
 								<div class="mt-3 space-y-2.5">
-									{#each report.largestExpenses as expense, i (i)}
+									{#each largestExpenses as expense (expense.id)}
 										<div class="flex items-center justify-between gap-3 {cardBase} p-4">
 											<div class="min-w-0">
 												<div class="truncate text-sm font-semibold text-zinc-900">
@@ -778,59 +933,18 @@
 						<div
 							class="mt-3 hidden overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50/50 lg:block"
 						>
-							<div class="border-b border-zinc-100 px-5 py-3">
+							<div class="border-b border-zinc-100 px-4 py-3">
 								<h3 class="text-sm font-medium text-zinc-600">{m.reports_recurring_title()}</h3>
 								<p class="mt-1 text-xs text-zinc-500">{m.reports_recurring_subtitle()}</p>
 							</div>
 							<div class="overflow-x-auto">
-								<table class="w-full min-w-[680px] text-sm">
-									<thead class={tableHead}>
-										<tr>
-											<th class="px-5 py-2 text-left">
-												{m.reports_recurring_table_label()}
-											</th>
-											<th class="px-5 py-2 text-left">
-												{m.reports_recurring_table_category()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_recurring_table_occurrences()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_recurring_table_last_date()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_recurring_table_confidence()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_recurring_table_average()}
-											</th>
-											<th class="px-5 py-2 text-right">
-												{m.reports_recurring_table_total()}
-											</th>
-										</tr>
-									</thead>
-									<tbody class="divide-y divide-zinc-100">
-										{#each report.recurringPayments as rec (rec.id)}
-											<tr>
-												<td class="px-5 py-3 font-medium text-zinc-700">{rec.label}</td>
-												<td class="px-5 py-3 text-zinc-500">{categoryDisplayName(rec.category)}</td>
-												<td class="px-5 py-3 text-right text-zinc-500 tabular-nums">{rec.count}</td>
-												<td class="px-5 py-3 text-right text-zinc-500 tabular-nums">
-													{rec.lastDate}
-												</td>
-												<td class="px-5 py-3 text-right text-zinc-500">
-													{confidenceLabel(rec.confidence)}
-												</td>
-												<td class="px-5 py-3 text-right font-medium text-zinc-700 tabular-nums">
-													{formatCents(rec.amountCents, getLocale(), baseUnit)}
-												</td>
-												<td class="px-5 py-3 text-right font-medium text-zinc-700 tabular-nums">
-													{formatCents(rec.totalAmountCents, getLocale(), baseUnit)}
-												</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
+								<DataTable
+									columns={recurringColumns}
+									rows={recurringPayments}
+									sort={recurringSort.sort}
+									sortable={['average', 'total']}
+									sortHref={recurringSort.href}
+								/>
 							</div>
 						</div>
 
@@ -841,7 +955,7 @@
 							</h3>
 							<p class="mt-1 px-1 text-xs text-zinc-500">{m.reports_recurring_subtitle()}</p>
 							<div class="mt-3 space-y-2.5">
-								{#each report.recurringPayments as rec (rec.id)}
+								{#each recurringPayments as rec (rec.id)}
 									<div class="{cardBase} p-4">
 										<div class="flex items-start justify-between gap-3">
 											<div class="min-w-0">
@@ -922,7 +1036,7 @@
 					<div
 						class="mt-3 hidden overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50/50 lg:block"
 					>
-						<div class="border-b border-zinc-100 px-5 py-3">
+						<div class="border-b border-zinc-100 px-4 py-3">
 							<div class="flex items-center">
 								<h3 class="text-sm font-medium text-zinc-600">
 									{m.reports_forecast_flows_title()}
@@ -931,51 +1045,15 @@
 							</div>
 						</div>
 						<div class="overflow-x-auto">
-							<table id="forecast-flows" class="w-full min-w-[680px] text-sm">
-								<thead class={tableHead}>
-									<tr>
-										<th class="px-5 py-2 text-left">
-											{m.reports_forecast_table_label()}
-										</th>
-										<th class="px-5 py-2 text-left">
-											{m.reports_forecast_table_category()}
-										</th>
-										<th class="px-5 py-2 text-right">
-											{m.reports_forecast_table_cadence()}
-										</th>
-										<th class="px-5 py-2 text-right">
-											{m.reports_forecast_table_confidence()}
-										</th>
-										<th class="px-5 py-2 text-right">
-											{m.reports_forecast_table_amount()}
-										</th>
-									</tr>
-								</thead>
-								<tbody class="divide-y divide-zinc-100">
-									{#each shownForecastFlows as flow (flow.id)}
-										<tr>
-											<td class="px-5 py-3 font-medium text-zinc-700">{flow.label}</td>
-											<td class="px-5 py-3 text-zinc-500">{categoryDisplayName(flow.category)}</td>
-											<td class="px-5 py-3 text-right text-zinc-500">
-												{forecastCadenceLabel(flow.cadence)}
-											</td>
-											<td class="px-5 py-3 text-right">
-												<Badge tone={forecastConfidenceTone(flow.confidence)}>
-													{forecastConfidenceLabel(flow.confidence)}
-												</Badge>
-											</td>
-											<td
-												class="px-5 py-3 text-right font-medium tabular-nums {flow.direction ===
-												'income'
-													? 'text-emerald-700'
-													: 'text-rose-600'}"
-											>
-												{formatFlowAmount(flow.direction, flow.averageAmountCents)}
-											</td>
-										</tr>
-									{/each}
-								</tbody>
-							</table>
+							<div id="forecast-flows">
+								<DataTable
+									columns={flowColumns}
+									rows={shownForecastFlows}
+									sort={flowSort.sort}
+									sortable={['amount']}
+									sortHref={flowSort.href}
+								/>
+							</div>
 						</div>
 						{#if includedForecastFlows.length > SUMMARY_ROWS}
 							<SeeAll

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import { formatMoment } from '$lib/domain/dateFormat';
 	import { networkText } from '$lib/domain/networkText';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
 	import { transitionHover } from '$lib/styles';
 	import type { SecurityActivityRow } from '$lib/server/auth/securityEvents';
@@ -11,8 +13,7 @@
 	 * place on its device and network (#1642): a native `<details>`, so the keyboard and the
 	 * announced state come with it. One with nothing to add does not open.
 	 */
-	let { rows, formatDate }: { rows: SecurityActivityRow[]; formatDate: (at: Date) => string } =
-		$props();
+	let { rows }: { rows: SecurityActivityRow[] } = $props();
 
 	// #1192: one sentence per kind; a run of failed sign-ins says how many it stands for.
 	function activityLabel(row: SecurityActivityRow): string {
@@ -85,12 +86,12 @@
 			class="pl-3.5 text-xs text-zinc-500 tabular-nums sm:pl-0"
 			datetime={new Date(row.occurredAt).toISOString()}
 		>
-			{formatDate(row.occurredAt)}
+			{formatMoment(row.occurredAt, getLocale())}
 		</time>
 	</span>
 {/snippet}
 
-<ul class="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200 text-sm">
+<ul class="divide-y divide-zinc-100 text-sm">
 	{#each rows as row (row.id)}
 		<li>
 			{#if row.origin}

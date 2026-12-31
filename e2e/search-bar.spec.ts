@@ -54,23 +54,21 @@ test('transactions: the clear button empties the field without submitting the fo
 	await expect(page).toHaveURL(new RegExp(`q=${encodeURIComponent(SEEDED_TRANSACTION_LABELS[0])}`));
 });
 
-test('rules: typing filters the list client-side, and the clear button restores it — no navigation', async ({
+test('rules: typing narrows the list from the address, and the clear button restores it', async ({
 	page
 }) => {
 	await page.goto('/rules');
-	const urlBeforeTyping = page.url();
-
-	// Desktop and mobile each render their own SearchBar instance + "no match" text (CSS-hidden,
-	// not removed, at the inactive breakpoint) — both share `searchRules`, so scope to the first.
-	const searchInput = page.getByRole('searchbox', { name: m.rules_search_label() }).first();
+	// The predefined rules are folded, but a search reaches them.
+	const searchInput = page.getByRole('searchbox', { name: m.rules_search_placeholder() });
 	await searchInput.fill('zzz-no-such-rule-zzz');
 
-	await expect(page.getByText(m.rules_no_match()).first()).toBeVisible();
-	expect(page.url()).toBe(urlBeforeTyping);
+	await expect(page.getByText(m.common_combobox_no_results())).toBeVisible();
+	await expect(page).toHaveURL(/[?&]q=zzz-no-such-rule-zzz/);
+	await expect(searchInput).toBeFocused();
 
 	await page.getByRole('button', { name: m.common_search_clear_aria() }).first().click();
 
 	await expect(searchInput).toHaveValue('');
-	await expect(page.getByText(m.rules_no_match()).first()).not.toBeVisible();
-	expect(page.url()).toBe(urlBeforeTyping);
+	await expect(page.getByText(m.common_combobox_no_results())).toHaveCount(0);
+	await expect(page).not.toHaveURL(/[?&]q=/);
 });

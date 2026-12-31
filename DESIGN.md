@@ -378,7 +378,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   Where a title cannot carry the order (phone, narrow table), one `Select` says it in words, as an order
   (« Newest first », « Expenses first »: « Largest expenses » read as a filter), on the pager's row, never on a row of its own above the list. Day headings only while the rows follow the days.
   Rows per page (`RowsPerPage`: 25, 50, 100, cookie `bp-rows`) sit under the list at the left, once there
-  are more than 25 rows.
+  are more than 25 rows. A short table inside a page (`/reports`) sorts too, under a name of its own in the
+  address, with no search, no rows per page and no menu on a phone.
 - **Columns to choose and move** (`ColumnsMenu`, `onplace` of `DataTable`, #1879): one worded button, « Columns »,
   above the table, from `lg`. One list says it all: the columns shown in their order, each with its check and two
   arrows, then the hidden ones, then « Restore columns » once something changed. A title is also dragged, as a
@@ -398,7 +399,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   are shortcuts: the button stays. A mode entered from a row ends with its last tick. Middle click still opens a tab.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
-  « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
+  « 10,000+ ». `orders` gives the phone its sort in words, once there are more than ten rows; `size` the rows
+  per page; `searched` how many rows a search reaches, when the list folds some away (the predefined rules). Search, filters and page live in the address. The rows stay the screen's own: a table from
   `lg`, cards below. A short list shows no search and no filter, and a list on another screen is a summary:
   three rows (`SUMMARY_ROWS`, owner 2026-12-30), the last ones when they are dated, then « See all (2,000) », there
   only when rows are left out. A fourth row is behind it too, never an exception. The strip is `SeeAll`: a link
@@ -409,6 +411,10 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   First use beside a table: `/admin` (#1878).
   A list with no row worth a glance on the tab that leads to it is one line there: its name, its count, a chevron
   (Settings « Lists », #1909). `LongList` decides when its search is worth drawing; the page gives its words only.
+  A row that must be seen whatever the order comes first of the three: this session (#1911). A button that acts on
+  the whole list stays beside its title, and leaves while a search hides some of what it would act on. What to do
+  about a row is said above the rows, never under fifty of them.
+- **A moment in a list** is `formatMoment`: « 24 déc., 09:30 », the year only when it is another one.
 - **Editing a row of a long list** is a dialog that holds every field of it, colour included, and one Save. The
   row shows the result, never the controls (nine swatches on each of 200 tags made 24,000 px, #1909). A dialog's
   fields are bound to a draft that is never null: a saved form is reset after its dialog closed.

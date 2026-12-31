@@ -16,6 +16,11 @@ The list shows only the rules you wrote yourself when you arrive. Turn the
 looks through every rule, predefined ones included, whatever the switch says.
 The switch is off again the next time you open the page.
 
+To sort the rules, select **Name**, **Category** or **Status** at the top of
+the table. **Status** puts the rules that run first, then the paused ones, then
+the ones you turned off. On a phone, use the menu beside the count, which
+appears when more than 10 rules are listed.
+
 ![The rules page with predefined rules hidden, showing a single rule of your own](../screenshots/rules/own-rules-only-desktop.png)
 
 ## Write a rule

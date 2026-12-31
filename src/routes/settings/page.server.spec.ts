@@ -52,9 +52,10 @@ const db = vi.hoisted(() => ({
 			updateMany: vi.fn(async () => ({ count: 1 }))
 		},
 		session: {
-			findMany: vi.fn(),
+			findMany: vi.fn(async (_: { where: unknown }): Promise<unknown[]> => []),
 			findUnique: vi.fn(),
 			findFirst: vi.fn(),
+			count: vi.fn(async (_: { where: unknown }) => 0),
 			updateMany: vi.fn()
 		},
 		recoveryCode: {
@@ -152,7 +153,8 @@ vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	recordSecurityEvent: vi.fn(async () => {}),
 	noteFailedSignIn: vi.fn(),
 	pruneSecurityEvents: vi.fn(async () => {}),
-	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
+	readSecurityActivity: vi.fn(async () => []),
+	countSecurityActivity: vi.fn(async () => 0)
 }));
 vi.mock('$lib/server/backup/import', () => backupImport);
 vi.mock('$lib/server/tags/service', () => counts);
@@ -219,7 +221,7 @@ describe('/settings', () => {
 	});
 
 	it('charge uniquement les sessions du user connecté sans exposer token hash ni passwordHash', async () => {
-		expect.assertions(8);
+		expect.assertions(9);
 
 		const token = 'session-courante';
 		const sessionCreatedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -233,22 +235,11 @@ describe('/settings', () => {
 		// Which rows the predicate keeps is asserted against a real engine in
 		// `auth/sessionIdle.db-smoke.ts` and `auth/sessionDevice.db-smoke.ts`; here the fake answers
 		// it, so this test reads only the mapping and the query's scope.
-		db.prisma.session.findMany.mockResolvedValueOnce([
-			{
-				id: 'session-b',
-				createdAt: sessionCreatedAt,
-				lastSeenAt: sessionCreatedAt,
-				browser: null,
-				os: null
-			},
-			{
-				id: 'session-a',
-				createdAt: sessionCreatedAt,
-				lastSeenAt: sessionCreatedAt,
-				browser: 'firefox',
-				os: 'linux'
-			}
-		]);
+		const stored = { createdAt: sessionCreatedAt, lastSeenAt: sessionCreatedAt };
+		db.prisma.session.findMany
+			.mockResolvedValueOnce([{ id: 'session-a', ...stored, browser: 'firefox', os: 'linux' }])
+			.mockResolvedValueOnce([{ id: 'session-b', ...stored, browser: null, os: null }]);
+		db.prisma.session.count.mockResolvedValueOnce(2);
 
 		const result = (await load(buildLoadEvent({ token }) as never)) as {
 			account: { email: string; role: string };
@@ -256,12 +247,13 @@ describe('/settings', () => {
 			sessions: unknown[];
 		};
 
-		// Scoped to the account AND to live sessions, in the one query.
-		expect(db.prisma.session.findMany.mock.calls[0][0].where).toEqual({
-			userId: 'user-a',
-			revokedAt: null,
-			expiresAt: { gt: expect.any(Date) }
-		});
+		// Scoped to the account AND to live sessions, in every read of them.
+		const live = { userId: 'user-a', revokedAt: null, expiresAt: { gt: expect.any(Date) } };
+		expect(db.prisma.session.findMany.mock.calls.map(([asked]) => asked.where)).toEqual([
+			expect.objectContaining(live),
+			expect.objectContaining(live)
+		]);
+		expect(db.prisma.session.count.mock.calls[0][0].where).toEqual(live);
 		expect(db.prisma.session.findFirst.mock.calls[0][0].where).toEqual({ userId: 'user-a' });
 		expect(result.account).toEqual({
 			email: 'user-a@example.test',

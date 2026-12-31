@@ -11,7 +11,8 @@
 	import Switch from '$lib/components/Switch.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import SearchBar from '$lib/components/ui/SearchBar.svelte';
+	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
+	import LongList from '$lib/components/ui/LongList.svelte';
 	import RowActions from '$lib/components/ui/RowActions.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import {
@@ -20,10 +21,10 @@
 		headerActionPair,
 		headerActions,
 		inputBase,
-		tableHead,
 		pageShell,
 		pageTitle,
-		hiddenField
+		hiddenField,
+		transitionHover
 	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TagPicker from '$lib/components/ui/TagPicker.svelte';
@@ -42,14 +43,17 @@
 	import { isTransactionNature } from '$lib/domain/transaction';
 	import * as m from '$lib/paraglide/messages';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { shownCount } from '$lib/domain/paging';
+	import { RULE_SORT } from '$lib/domain/ruleSort';
+	import { parseTableSort, pressedSort, sortParam } from '$lib/domain/tableSort';
+	import { actionHere, listHref } from '$lib/navigation/listAddress';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	type Rule = PageData['rules'][number];
 
-	let searchRules = $state('');
-	// #1295: about 160 predefined rules filled 30 screens at 390; the member's own lead.
-	let showDefaults = $state(false);
 	let createRuleOpen = $state(false);
 	let editingRule: Rule | null = $state(null);
 	let deleteRuleId: string | null = $state(null);
@@ -181,18 +185,54 @@
 		editingRule = rule;
 	}
 
-	let filteredRules = $derived(
-		data.rules
-			// A search reaches the predefined rules too: « why did this get that category? ».
-			.filter((r) => showDefaults || searchRules.trim() !== '' || r.defaultRuleKey === null)
-			.filter(
-				(r) =>
-					searchRules.trim() === '' ||
-					r.name.toLowerCase().includes(searchRules.toLowerCase()) ||
-					r.matchText.toLowerCase().includes(searchRules.toLowerCase()) ||
-					r.targetCategory.toLowerCase().includes(searchRules.toLowerCase())
-			)
+	const sort = $derived(parseTableSort(page.url.searchParams.get('sort'), RULE_SORT));
+	const countLine = $derived(
+		data.paging.total === 1
+			? m.rules_count_one({ count: 1 })
+			: m.rules_count_many({ count: shownCount(data.paging, getLocale()) })
 	);
+	const ORDERS = [
+		{ value: '', label: m.rules_sort_newest() },
+		{ value: 'name:asc', label: m.common_sort_name() },
+		{ value: 'name:desc', label: m.common_sort_name_desc() },
+		{ value: 'category:asc', label: m.rules_sort_category() },
+		{ value: 'category:desc', label: m.rules_sort_category_desc() },
+		{ value: 'status:asc', label: m.rules_sort_status() },
+		{ value: 'status:desc', label: m.rules_sort_status_desc() }
+	];
+	const columns: DataColumn<Rule>[] = [
+		{ key: 'name', label: m.rules_table_name(), cell: nameCell },
+		{ key: 'match', label: m.rules_table_match(), cell: matchCell, width: 'w-40' },
+		{ key: 'category', label: m.rules_table_category(), cell: categoryCell, width: 'w-36' },
+		{ key: 'nature', label: m.rules_table_nature(), cell: natureCell, width: 'w-24' },
+		{ key: 'status', label: m.rules_table_status(), cell: statusCell, width: 'w-44' },
+		{
+			key: 'actions',
+			label: m.rules_table_actions(),
+			cell: actionsCell,
+			width: 'w-24',
+			end: true,
+			titleHidden: true
+		}
+	];
+
+	type PreviewRow = NonNullable<PageData['preview']>['examples'][number] & { id: string };
+	const previewRows = $derived<PreviewRow[]>(
+		(data.preview?.examples ?? []).map((item) => ({ ...item, id: item.transactionId }))
+	);
+	const previewColumns: DataColumn<PreviewRow>[] = [
+		{ key: 'label', label: m.rules_preview_label(), cell: previewLabel },
+		{ key: 'current', label: m.rules_preview_current(), cell: previewCurrent, width: 'w-44' },
+		{ key: 'target', label: m.rules_preview_target(), cell: previewTarget, width: 'w-44' },
+		{ key: 'rule', label: m.rules_preview_rule(), cell: previewRule, width: 'w-52' }
+	];
+
+	// #1295: about 160 predefined rules filled 30 screens at 390; the member's own lead.
+	function showDefaults(on: boolean): void {
+		// The address is this page's own.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void goto(listHref(page.url, { defaults: on ? '1' : '' }), { reset: false, replace: true });
+	}
 
 	function formatNatureLabel(nature: string | null) {
 		return nature && isTransactionNature(nature) ? natureLabel(nature) : m.categories_nature_none();
@@ -204,6 +244,91 @@
 		targetCategoryValue = '';
 	}
 </script>
+
+{#snippet toggle(rule: Rule, forms: Record<string, HTMLFormElement>)}
+	<form
+		method="POST"
+		action={actionHere(page.url, 'toggle')}
+		bind:this={forms[rule.id]}
+		use:enhance={handleToggleSubmit(rule)}
+	>
+		<input type="hidden" name="id" value={rule.id} />
+		<input type="hidden" name="enabled" value={effectiveEnabled(rule) ? 'false' : 'true'} />
+		<Switch
+			checked={effectiveEnabled(rule)}
+			ariaLabel={effectiveEnabled(rule) ? m.rules_status_active() : m.rules_status_inactive()}
+			onchange={() => forms[rule.id]?.requestSubmit()}
+		/>
+	</form>
+{/snippet}
+
+{#snippet nameCell(rule: Rule)}
+	<span class="font-medium break-words">{rule.name}</span>
+	{#if rule.defaultRuleKey !== null}
+		<Badge tone="neutral" shape="rounded">{m.rules_badge_default()}</Badge>
+	{/if}
+{/snippet}
+{#snippet matchCell(rule: Rule)}
+	{@const summary = conditionsSummary(rule)}
+	<div class="text-xs break-words text-zinc-600">
+		<span class="font-mono">{rule.matchText}</span>
+		{#if rule.isRegex}
+			<Badge tone="neutral" shape="rounded">{m.rules_badge_regex()}</Badge>
+		{/if}
+		{#if summary}
+			<span class="mt-0.5 block text-zinc-500">{summary}</span>
+		{/if}
+	</div>
+{/snippet}
+<!-- Tags sit with the category: both are what the rule gives, not when. -->
+{#snippet categoryCell(rule: Rule)}
+	<span class="break-words">{categoryDisplayName(rule.targetCategory)}</span>
+	{#if rule.tagIds.length > 0}
+		<div class="mt-1"><TagChips tags={ruleTagChips(rule)} size="sm" /></div>
+	{/if}
+{/snippet}
+{#snippet natureCell(rule: Rule)}
+	<span class="text-zinc-600">{formatNatureLabel(rule.targetNature)}</span>
+{/snippet}
+{#snippet statusCell(rule: Rule)}
+	{@const paused = pausedCopy(rule)}
+	<div class="-my-2 flex items-center gap-2">
+		{@render toggle(rule, desktopToggleForms)}
+		<!-- The word only where it differs from the switch (#161): a paused rule's switch stays on
+		     while the rule does not fire. Otherwise the switch says it, and « Active » under
+		     « Status » repeated it (owner, #1295). -->
+		{#if paused}
+			<span class="text-xs font-medium whitespace-nowrap text-zinc-500">
+				{m.rules_status_paused()}
+			</span>
+			<InfoTip text={paused} />
+		{/if}
+	</div>
+{/snippet}
+{#snippet actionsCell(rule: Rule)}
+	<div class="-my-2">
+		<RowActions
+			name={rule.name}
+			actions={[
+				{ label: m.common_edit(), icon: 'edit', onSelect: () => openEditRuleModal(rule) },
+				{ label: m.common_delete(), icon: 'delete', onSelect: () => (deleteRuleId = rule.id) }
+			]}
+		/>
+	</div>
+{/snippet}
+
+{#snippet previewLabel(item: PreviewRow)}
+	<span class="font-mono text-xs break-words">{item.labelPreview}</span>
+{/snippet}
+{#snippet previewCurrent(item: PreviewRow)}
+	<span class="break-words text-zinc-600">{categoryDisplayName(item.currentCategory)}</span>
+{/snippet}
+{#snippet previewTarget(item: PreviewRow)}
+	<span class="break-words">{categoryDisplayName(item.targetCategory)}</span>
+{/snippet}
+{#snippet previewRule(item: PreviewRow)}
+	<span class="break-words text-zinc-600">{item.ruleName}</span>
+{/snippet}
 
 <svelte:head>
 	<title>{m.rules_page_title()}</title>
@@ -242,7 +367,7 @@
 				<form
 					id="rule-apply-past"
 					method="POST"
-					action="?/applyRuleToPast"
+					action={actionHere(page.url, 'applyRuleToPast')}
 					class="hidden"
 					use:enhance={() => {
 						applyPastSubmitting = true;
@@ -260,254 +385,19 @@
 			{/if}
 		{/if}
 
-		<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
-		<div class="hidden rounded-lg border border-zinc-200 bg-white lg:block">
-			<div class="space-y-4 p-5">
-				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<h1 class={pageTitle}>{m.rules_heading()}</h1>
-						<p class="mt-1 text-sm text-zinc-500">
-							{m.rules_subtitle()}
-						</p>
-					</div>
-					<div class="flex shrink-0 items-center gap-2">
-						{#if showDefaults}
-							<form
-								method="POST"
-								action="?/restoreDefaults"
-								use:enhance={() => {
-									restoreDefaultsSubmitting = true;
-									return async ({ update }) => {
-										await update();
-										restoreDefaultsSubmitting = false;
-									};
-								}}
-							>
-								<Button type="submit" variant="ghost" size="sm" loading={restoreDefaultsSubmitting}>
-									{m.rules_restore_defaults()}
-								</Button>
-							</form>
-						{/if}
-						<Button href="/rules?preview=1" variant="secondary" size="sm">
-							{m.rules_preview()}
-						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							size="sm"
-							onclick={() => (applyConfirmOpen = true)}
-						>
-							{m.rules_apply()}
-						</Button>
-						<Button type="button" size="sm" onclick={openCreateRuleModal}>{m.rules_new()}</Button>
-					</div>
-				</div>
-
-				{#if data.preview}
-					<div class="rounded-xl border border-zinc-200 bg-zinc-50 p-4">
-						<p class="text-sm font-medium">
-							{m.rules_preview_count({ count: data.preview.count })}
-						</p>
-						{#if data.preview.examples.length > 0}
-							<div class="mt-3 overflow-x-auto">
-								<table class="w-full min-w-[640px] text-left text-sm">
-									<thead class={tableHead}>
-										<tr>
-											<th class="py-2 pr-4">{m.rules_preview_label()}</th>
-											<th class="py-2 pr-4">{m.rules_preview_current()}</th>
-											<th class="py-2 pr-4">{m.rules_preview_target()}</th>
-											<th class="py-2">{m.rules_preview_rule()}</th>
-										</tr>
-									</thead>
-									<tbody>
-										{#each data.preview.examples as item (item.transactionId)}
-											<tr class="border-b border-zinc-100 last:border-0">
-												<td class="py-2 pr-4 font-mono text-xs">{item.labelPreview}</td>
-												<td class="py-2 pr-4 text-zinc-600">
-													{categoryDisplayName(item.currentCategory)}
-												</td>
-												<td class="py-2 pr-4">{categoryDisplayName(item.targetCategory)}</td>
-												<td class="py-2 text-zinc-600">{item.ruleName}</td>
-											</tr>
-										{/each}
-									</tbody>
-								</table>
-							</div>
-						{/if}
-					</div>
-				{/if}
-
-				<RuleSuggestions suggestions={data.suggestions} />
-
-				<div class="flex flex-wrap items-center gap-3">
-					<label for="search-rules" class="sr-only">{m.rules_search_label()}</label>
-					<SearchBar
-						id="search-rules"
-						placeholder={m.rules_search_placeholder()}
-						bind:value={searchRules}
-						clearLabel={m.common_search_clear_aria()}
-						wrapperClass="w-full max-w-sm"
-						inputClass="placeholder:text-zinc-400"
-					/>
-					<label class="flex items-center gap-2 text-sm font-medium text-zinc-700">
-						<Switch
-							checked={showDefaults}
-							ariaLabel={m.rules_toggle_show_defaults()}
-							onchange={(v) => (showDefaults = v)}
-						/>
-						{m.rules_toggle_show_defaults()}
-					</label>
-				</div>
-
-				{#if data.rules.length === 0}
-					<EmptyState
-						card={false}
-						description={m.rules_empty()}
-						ctaLabel={m.rules_create_first()}
-						ctaVariant="secondary"
-						onCtaClick={openCreateRuleModal}
-					/>
-				{:else if filteredRules.length === 0 && !showDefaults && searchRules.trim() === ''}
-					<div class="flex flex-col items-start gap-2 py-6">
-						<p class="text-sm text-zinc-600">{m.rules_defaults_hidden()}</p>
-						<Button
-							type="button"
-							variant="secondary"
-							size="sm"
-							onclick={() => (showDefaults = true)}
-						>
-							{m.rules_toggle_show_defaults()}
-						</Button>
-					</div>
-				{:else if filteredRules.length === 0}
-					<div class="flex items-center gap-3 py-6">
-						<p class="text-sm text-zinc-500">{m.rules_no_match()}</p>
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							class="underline underline-offset-2"
-							onclick={() => (searchRules = '')}
-						>
-							{m.rules_clear_search()}
-						</Button>
-					</div>
-				{:else}
-					<div class="overflow-x-auto">
-						<table class="w-full min-w-[760px] text-left text-sm">
-							<thead class={tableHead}>
-								<tr>
-									<th class="py-2.5 pr-4">{m.rules_table_name()}</th>
-									<th class="py-2.5 pr-4">{m.rules_table_match()}</th>
-									<th class="py-2.5 pr-4">{m.rules_table_category()}</th>
-									<th class="py-2.5 pr-4">{m.rules_table_nature()}</th>
-									<th class="py-2.5 pr-4">{m.rules_table_status()}</th>
-									<th class="sr-only py-2.5 text-right">{m.rules_table_actions()}</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each filteredRules as rule (rule.id)}
-									{@const summary = conditionsSummary(rule)}
-									{@const paused = pausedCopy(rule)}
-									<tr class="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
-										<td class="py-2.5 pr-4 font-medium">
-											{rule.name}
-											{#if rule.defaultRuleKey !== null}
-												<Badge tone="neutral" shape="rounded">{m.rules_badge_default()}</Badge>
-											{/if}
-										</td>
-										<td class="py-2.5 pr-4 text-xs text-zinc-600">
-											<span class="font-mono">{rule.matchText}</span>
-											{#if rule.isRegex}
-												<Badge tone="neutral" shape="rounded">{m.rules_badge_regex()}</Badge>
-											{/if}
-											{#if summary}
-												<span class="mt-0.5 block text-zinc-500">{summary}</span>
-											{/if}
-										</td>
-										<!-- Tags sit with the category: both are what the rule gives, not when. -->
-										<td class="py-2.5 pr-4">
-											{categoryDisplayName(rule.targetCategory)}
-											{#if rule.tagIds.length > 0}
-												<div class="mt-1"><TagChips tags={ruleTagChips(rule)} size="sm" /></div>
-											{/if}
-										</td>
-										<td class="py-2.5 pr-4 text-zinc-600">
-											{formatNatureLabel(rule.targetNature)}
-										</td>
-										<td class="py-2.5 pr-4">
-											<form
-												method="POST"
-												action="?/toggle"
-												bind:this={desktopToggleForms[rule.id]}
-												use:enhance={handleToggleSubmit(rule)}
-												class="flex items-center gap-2"
-											>
-												<input type="hidden" name="id" value={rule.id} />
-												<input
-													type="hidden"
-													name="enabled"
-													value={effectiveEnabled(rule) ? 'false' : 'true'}
-												/>
-												<Switch
-													checked={effectiveEnabled(rule)}
-													ariaLabel={effectiveEnabled(rule)
-														? m.rules_status_active()
-														: m.rules_status_inactive()}
-													onchange={() => desktopToggleForms[rule.id]?.requestSubmit()}
-												/>
-												<!-- The word only where it differs from the switch (#161): a paused rule's switch
-												     stays on while the rule does not fire. Otherwise the switch says it, and
-												     « Active » under « Status » repeated it (owner, #1295). -->
-												{#if paused}
-													<span class="text-xs font-medium whitespace-nowrap text-zinc-500">
-														{m.rules_status_paused()}
-													</span>
-													<InfoTip text={paused} />
-												{/if}
-											</form>
-										</td>
-										<td class="py-2.5 text-right">
-											<RowActions
-												name={rule.name}
-												actions={[
-													{
-														label: m.common_edit(),
-														icon: 'edit',
-														onSelect: () => openEditRuleModal(rule)
-													},
-													{
-														label: m.common_delete(),
-														icon: 'delete',
-														onSelect: () => (deleteRuleId = rule.id)
-													}
-												]}
-											/>
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				{/if}
-			</div>
-		</div>
-
-		<!-- ============ MOBILE (<lg) ============ -->
-		<div class="space-y-4 lg:hidden">
+		<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 			<div>
 				<h1 class={pageTitle}>{m.rules_heading()}</h1>
 				<p class="mt-1 text-sm text-zinc-500">{m.rules_subtitle()}</p>
 			</div>
-
-			<div data-header-actions class={headerActions}>
-				<Button type="button" class={headerAction} onclick={openCreateRuleModal}>
+			<div data-header-actions class="{headerActions} lg:shrink-0">
+				<Button type="button" class="{headerAction} lg:order-last" onclick={openCreateRuleModal}>
 					{m.rules_new()}
 				</Button>
-				{#if showDefaults}
+				{#if data.defaults || data.ruleCount === 0}
 					<form
 						method="POST"
-						action="?/restoreDefaults"
+						action={actionHere(page.url, 'restoreDefaults')}
 						use:enhance={() => {
 							restoreDefaultsSubmitting = true;
 							return async ({ update }) => {
@@ -526,9 +416,15 @@
 						</Button>
 					</form>
 				{/if}
-
 				<div class={headerActionPair}>
-					<Button href="/rules?preview=1" variant="secondary" class={headerAction}>
+					<Button
+						href={listHref(page.url, {
+							preview: '1',
+							page: page.url.searchParams.get('page') ?? ''
+						})}
+						variant="secondary"
+						class={headerAction}
+					>
 						{m.rules_preview()}
 					</Button>
 					<Button
@@ -541,105 +437,95 @@
 					</Button>
 				</div>
 			</div>
+		</div>
 
-			<RuleSuggestions suggestions={data.suggestions} />
-
-			{#if data.preview}
-				<div class="{cardBase} p-5">
-					<p class="text-sm text-zinc-500">
-						{m.rules_preview_heading_mobile()}
-					</p>
-					<p class="mt-2 text-2xl leading-tight font-bold text-zinc-950">
-						{m.rules_preview_count({ count: data.preview.count })}
-					</p>
-					{#if data.preview.examples.length > 0}
-						<div class="mt-4 divide-y divide-zinc-100">
-							{#each data.preview.examples as item (item.transactionId)}
-								<div class="py-3 first:pt-0 last:pb-0">
-									<p class="font-mono text-xs text-zinc-700">{item.labelPreview}</p>
-									<p class="mt-1 text-sm">
-										<span class="text-zinc-400 italic">
-											{categoryDisplayName(item.currentCategory)}
-										</span>
-										<span class="text-zinc-400"> → </span>
-										<span class="font-semibold text-zinc-950">
-											{categoryDisplayName(item.targetCategory)}
-										</span>
-									</p>
-								</div>
-							{/each}
-						</div>
-						{#if data.preview.count > data.preview.examples.length}
-							<p class="mt-1 text-xs text-zinc-400">
-								{m.rules_preview_more({ count: data.preview.count - data.preview.examples.length })}
-							</p>
-						{/if}
+		{#if data.preview}
+			<div class="{cardBase} p-5" data-testid="rules-preview">
+				<p class="text-lg leading-tight font-bold text-zinc-950">
+					{m.rules_preview_count({ count: data.preview.count })}
+				</p>
+				{#if previewRows.length > 0}
+					<div class="-mx-4 mt-3 hidden overflow-x-auto lg:block">
+						<DataTable columns={previewColumns} rows={previewRows} />
+					</div>
+					<div class="mt-4 divide-y divide-zinc-100 lg:hidden">
+						{#each previewRows as item (item.id)}
+							<div class="py-3 first:pt-0 last:pb-0">
+								<p class="font-mono text-xs text-zinc-700">{item.labelPreview}</p>
+								<p class="mt-1 text-sm">
+									<span class="text-zinc-500 italic">
+										{categoryDisplayName(item.currentCategory)}
+									</span>
+									<span class="text-zinc-500"> → </span>
+									<span class="font-semibold text-zinc-950">
+										{categoryDisplayName(item.targetCategory)}
+									</span>
+								</p>
+							</div>
+						{/each}
+					</div>
+					{#if data.preview.count > previewRows.length}
+						<p class="mt-1 text-xs text-zinc-500">
+							{m.rules_preview_more({ count: data.preview.count - previewRows.length })}
+						</p>
 					{/if}
-					<Button
-						variant="secondary"
-						type="button"
-						class="mt-4 h-11 w-full !rounded-xl"
-						onclick={() => (applyConfirmOpen = true)}
-					>
-						{m.rules_apply_confirm_label()}
-					</Button>
-				</div>
-			{/if}
-
-			<div>
-				<label for="search-rules-mobile" class="sr-only">{m.rules_search_label()}</label>
-				<SearchBar
-					id="search-rules-mobile"
-					placeholder={m.rules_search_placeholder()}
-					bind:value={searchRules}
-					clearLabel={m.common_search_clear_aria()}
-					wrapperClass="w-full"
-					inputClass="!bg-zinc-50 placeholder:text-zinc-400"
-				/>
-				<label class="mt-3 flex items-center gap-2 text-sm font-medium text-zinc-700">
-					<Switch
-						checked={showDefaults}
-						ariaLabel={m.rules_toggle_show_defaults()}
-						onchange={(v) => (showDefaults = v)}
-					/>
-					{m.rules_toggle_show_defaults()}
-				</label>
+				{/if}
+				<Button
+					variant="secondary"
+					type="button"
+					class="mt-4 h-11 w-full !rounded-xl lg:hidden"
+					onclick={() => (applyConfirmOpen = true)}
+				>
+					{m.rules_apply_confirm_label()}
+				</Button>
 			</div>
+		{/if}
 
-			{#if data.rules.length === 0}
-				{#snippet emptyIcon()}
-					<Icon name="rules" class="h-5 w-5 text-zinc-400" />
-				{/snippet}
-				<EmptyState
-					icon={emptyIcon}
-					description={m.rules_empty()}
-					ctaLabel={m.rules_create_first()}
-					ctaVariant="secondary"
-					onCtaClick={openCreateRuleModal}
-				/>
-			{:else if filteredRules.length === 0 && !showDefaults && searchRules.trim() === ''}
-				<div class="flex flex-col items-start gap-2 py-6">
-					<p class="text-sm text-zinc-600">{m.rules_defaults_hidden()}</p>
-					<Button type="button" variant="secondary" size="sm" onclick={() => (showDefaults = true)}>
+		<RuleSuggestions suggestions={data.suggestions} />
+
+		{#if data.ruleCount === 0}
+			{#snippet emptyIcon()}
+				<Icon name="rules" class="h-5 w-5 text-zinc-400" />
+			{/snippet}
+			<EmptyState
+				icon={emptyIcon}
+				description={m.rules_empty()}
+				ctaLabel={m.rules_create_first()}
+				ctaVariant="secondary"
+				onCtaClick={openCreateRuleModal}
+			/>
+		{:else}
+			<LongList
+				paging={data.paging}
+				count={countLine}
+				search={m.rules_search_placeholder()}
+				searched={data.ruleCount}
+				orders={ORDERS}
+				size={data.size}
+			>
+				{#snippet actions()}
+					<label class="flex min-h-11 items-center gap-2 text-sm font-medium text-zinc-700">
+						<Switch
+							checked={data.defaults}
+							ariaLabel={m.rules_toggle_show_defaults()}
+							onchange={showDefaults}
+						/>
 						{m.rules_toggle_show_defaults()}
-					</Button>
+					</label>
+				{/snippet}
+				<div class="{cardBase} hidden overflow-x-auto lg:block">
+					<DataTable
+						{columns}
+						rows={data.rules}
+						{sort}
+						sortable={['name', 'category', 'status']}
+						sortHref={(key) =>
+							listHref(page.url, { sort: sortParam(pressedSort(sort, key, RULE_SORT), RULE_SORT) })}
+						row={() => ({ class: `hover:bg-zinc-50 ${transitionHover}` })}
+					/>
 				</div>
-			{:else if filteredRules.length === 0}
-				<div class="flex flex-col items-center gap-2 py-6 text-center">
-					<p class="text-sm text-zinc-500">{m.rules_no_match()}</p>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						class="underline underline-offset-2"
-						onclick={() => (searchRules = '')}
-					>
-						{m.rules_clear_search()}
-					</Button>
-				</div>
-			{:else}
-				<div class="space-y-3">
-					{#each filteredRules as rule (rule.id)}
+				<div class="space-y-3 lg:hidden" data-testid="rule-cards">
+					{#each data.rules as rule (rule.id)}
 						{@const summary = conditionsSummary(rule)}
 						{@const paused = pausedCopy(rule)}
 						<div class={effectiveEnabled(rule) ? '' : 'opacity-60'}>
@@ -655,42 +541,23 @@
 								]}
 							>
 								<div class="flex items-start justify-between gap-3">
-									<p class="min-w-0 font-bold text-zinc-950">
+									<p class="min-w-0 font-bold break-words text-zinc-950">
 										{rule.name}
 										{#if rule.defaultRuleKey !== null}
 											<Badge tone="neutral" shape="rounded">{m.rules_badge_default()}</Badge>
 										{/if}
 									</p>
-									<div class="-my-2.5 flex shrink-0 items-center gap-2">
-										<form
-											method="POST"
-											action="?/toggle"
-											bind:this={mobileToggleForms[rule.id]}
-											use:enhance={handleToggleSubmit(rule)}
-										>
-											<input type="hidden" name="id" value={rule.id} />
-											<input
-												type="hidden"
-												name="enabled"
-												value={effectiveEnabled(rule) ? 'false' : 'true'}
-											/>
-											<Switch
-												checked={effectiveEnabled(rule)}
-												ariaLabel={effectiveEnabled(rule)
-													? m.rules_status_active()
-													: m.rules_status_inactive()}
-												onchange={() => mobileToggleForms[rule.id]?.requestSubmit()}
-											/>
-										</form>
+									<div class="shrink-0">
+										{@render toggle(rule, mobileToggleForms)}
 									</div>
 								</div>
-								<p class="mt-1 font-mono text-xs text-zinc-400 italic">
+								<p class="mt-1 font-mono text-xs break-words text-zinc-500 italic">
 									{rule.matchText}
 									{#if rule.isRegex}
 										<Badge tone="neutral" shape="rounded">{m.rules_badge_regex()}</Badge>
 									{/if}
 								</p>
-								<p class="mt-1 text-sm text-zinc-500">
+								<p class="mt-1 text-sm break-words text-zinc-500">
 									{categoryDisplayName(rule.targetCategory)} · {formatNatureLabel(
 										rule.targetNature
 									)}
@@ -713,8 +580,21 @@
 						</div>
 					{/each}
 				</div>
+			</LongList>
+			{#if data.paging.total === 0 && !data.defaults && !page.url.searchParams.get('q')}
+				<div class="flex flex-col items-start gap-2 py-6">
+					<p class="text-sm text-zinc-600">{m.rules_defaults_hidden()}</p>
+					<Button
+						variant="secondary"
+						size="sm"
+						class="max-lg:h-11"
+						href={listHref(page.url, { defaults: '1' })}
+					>
+						{m.rules_toggle_show_defaults()}
+					</Button>
+				</div>
 			{/if}
-		</div>
+		{/if}
 
 		<!-- Modal: create/edit rule -->
 		<Modal
@@ -732,7 +612,7 @@
 			</p>
 			<form
 				method="POST"
-				action={editingRule ? '?/update' : '?/create'}
+				action={actionHere(page.url, editingRule ? 'update' : 'create')}
 				class="space-y-4"
 				use:enhance={() => {
 					ruleFormSubmitting = true;
@@ -910,7 +790,7 @@
 		<!-- Confirm applying the rules -->
 		<form
 			method="POST"
-			action="?/apply"
+			action={actionHere(page.url, 'apply')}
 			use:enhance={() => {
 				applySubmitting = true;
 				return async ({ result, update }) => {
@@ -940,7 +820,7 @@
 		<!-- Confirm rule deletion -->
 		<form
 			method="POST"
-			action="?/delete"
+			action={actionHere(page.url, 'delete')}
 			use:enhance={() => {
 				deleteSubmitting = true;
 				return async ({ result, update }) => {

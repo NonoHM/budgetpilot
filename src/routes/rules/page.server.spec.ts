@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 const db = vi.hoisted(() => {
 	type Rule = {
@@ -79,6 +80,9 @@ const db = vi.hoisted(() => {
 					rules
 						.filter((rule) => rule.userId === where.userId)
 						.map((rule) => ({ tags: [], ...rule }))
+				),
+				count: vi.fn(
+					async ({ where }) => rules.filter((rule) => rule.userId === where.userId).length
 				),
 				create: vi.fn(async ({ data }) => {
 					const rule = {
@@ -204,10 +208,12 @@ describe('/rules', () => {
 	it('liste uniquement les règles du user courant', async () => {
 		expect.assertions(2);
 
-		const data = (await load({
-			locals: { user: testUser },
-			url: new URL('http://localhost/rules')
-		} as Parameters<typeof load>[0])) as RulesPageData;
+		const data = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url: new URL('http://localhost/rules')
+			}) as Parameters<typeof load>[0]
+		)) as RulesPageData;
 
 		expect(data.rules).toHaveLength(1);
 		expect(data.rules[0].id).toBe('rule-user-a');
@@ -227,10 +233,12 @@ describe('/rules', () => {
 				exponent: 2
 			}
 		] as never);
-		const data = (await load({
-			locals: { user: testUser },
-			url: new URL('http://localhost/rules')
-		} as Parameters<typeof load>[0])) as RulesPageData;
+		const data = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url: new URL('http://localhost/rules')
+			}) as Parameters<typeof load>[0]
+		)) as RulesPageData;
 
 		expect(data.accounts).toEqual([
 			{ id: 'acc-manual', name: m.accounts_manual_entry(), currency: 'EUR', exponent: 2 }
@@ -242,10 +250,12 @@ describe('/rules', () => {
 	// imports just stop being categorised with nothing on any screen to explain it. These assert
 	// the flag the render reads; the render itself is covered end to end in e2e/rules-paused.
 	async function loadRules(): Promise<RulesPageData['rules']> {
-		const data = (await load({
-			locals: { user: testUser },
-			url: new URL('http://localhost/rules')
-		} as Parameters<typeof load>[0])) as RulesPageData;
+		const data = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url: new URL('http://localhost/rules')
+			}) as Parameters<typeof load>[0]
+		)) as RulesPageData;
 		return data.rules;
 	}
 

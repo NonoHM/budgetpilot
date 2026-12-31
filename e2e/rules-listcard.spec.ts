@@ -24,16 +24,15 @@ test.describe('rules mobile ListCard', () => {
 
 	test('the switch stays on the card; edit and delete are in its « ⋮ » menu', async ({ page }) => {
 		await page.goto('/rules');
-		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		// Predefined rules are folded on arrival (#1295); a member with none of their own is led to them.
 		await page
-			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.getByRole('link', { name: m.rules_toggle_show_defaults() })
 			.filter({ visible: true })
 			.click();
 
 		// Scoped to the mobile-only container (desktop renders the same rows in a <table>,
 		// hidden via CSS but still present in the DOM at this viewport).
-		const mobileList = page.locator('div.lg\\:hidden.space-y-4');
-		const firstCard = mobileList.locator('div.space-y-3 > div').first();
+		const firstCard = page.getByTestId('rule-cards').locator('> div').first();
 
 		await expect(firstCard.getByRole('switch')).toBeVisible();
 		// Edit and delete live in the card's « ⋮ » menu (#1295); the switch stays on the card.

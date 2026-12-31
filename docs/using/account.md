@@ -167,12 +167,13 @@ stopped.
 
 ## See where you are signed in
 
-![The Sessions card: one row per active session, each with its device and when it signed in. The others also have a day they were active and a "Log out" button. Below, a "Log out other sessions" button](../screenshots/account/sessions-desktop.png)
+![The Sessions card: up to three active sessions, each with its device and when it signed in. The others also have a day they were active and a "Log out" button. "Log out other sessions" is beside the title](../screenshots/account/sessions-desktop.png)
 
 Each sign-in creates a session that lasts **30 days**, and ends sooner if
 you do not use it for **7 days**. When that happens, the sign-in page tells you
-why. The list shows every active session, the one you are using first, with its
-browser and system, such as **Firefox on Linux**.
+why. The card shows the session you are using and the last two you used, each
+with its browser and system, such as **Firefox on Linux**. **See all** opens the
+whole list, where you can search for a device.
 
 - **Log out** on a row ends that session. The session you are using has no
   button: log out of it from the account menu.
@@ -189,10 +190,12 @@ here until it expires or goes unused for 7 days. **Log out** ends it now.
 
 ## Check your recent security activity
 
-Below the sessions, **Recent security activity** lists the last 20 things that
-changed how you sign in: each sign-in, each wrong password or wrong code, a
+Below the sessions, **Recent security activity** shows the last three things that
+happened to how you sign in, and **See all** opens the rest, as far back as lines
+are kept. There you can keep only the sign-ins, the failed attempts or the other
+events. It holds each sign-in, each wrong password or wrong code, a
 recovery code used, two-factor authentication turned on or off, or removed on the server, a password
-change or reset, an access token created or revoked, sessions you ended from this page,
+change or reset, an access token created or revoked, sessions you ended yourself,
 and alerts sent outside the app turned on, or stopped by a new password or a two-factor change. The changes your scripts made through the
 [API](./api-access.md) are there too. Repeated wrong passwords, and the changes of
 a day, show as one line with a count. Lines are kept for 180 days unless the person who runs the

@@ -1,7 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
+const at = vi.hoisted(() => ({ url: new URL('http://localhost/categories') }));
+vi.mock('$app/state', () => ({ page: at, navigating: { to: null }, updated: { current: false } }));
+
 import '../layout.css';
+import { pageOf } from '$lib/domain/paging';
 import Page from './+page.svelte';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import * as m from '$lib/paraglide/messages';
@@ -12,7 +16,11 @@ import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
 // nothing here drives one — these assertions are about what the list PRINTS.
 vi.mock('$app/forms', () => ({ enhance: () => () => {} }));
 
-function buildData(names: string[]): PageData {
+beforeEach(() => {
+	at.url = new URL('http://localhost/categories');
+});
+
+function buildData(names: string[], total = names.length): PageData {
 	return {
 		categories: names.map((name, index) => ({
 			id: `category-${index}`,
@@ -23,6 +31,8 @@ function buildData(names: string[]): PageData {
 			nature: null,
 			mappingId: null
 		})),
+		paging: pageOf(total, at.url.searchParams.get('page'), 25),
+		size: 25,
 		categoryColors: {},
 		natureOptions: ['income', 'spending', 'transfer', 'investment', 'refund', 'fee'],
 		renamePrompt: null
@@ -191,7 +201,7 @@ describe('/categories at 1280: icons on the row (#1295)', () => {
 		await page.viewport(1280, 900);
 		await render(Page, { data: buildData(['Groceries']), form: null });
 		const reset = [...document.querySelectorAll('button')].filter(
-			(b) => b.checkVisibility() && b.closest('form[action="?/restoreDefaults"]')
+			(b) => b.checkVisibility() && b.closest('form[action$="/restoreDefaults"]')
 		);
 		expect(reset.map((b) => b.textContent?.trim())).toEqual(['Restaurer les défauts']);
 	});
@@ -239,5 +249,36 @@ describe('deleting a category names its budget (#1562)', () => {
 		const dialog = page.getByRole('dialog', { name: m.categories_delete_confirm_title({ name }) });
 		await expect.element(dialog).toBeVisible();
 		expect(dialog.getByText(m.categories_delete_budget_deleted()).elements()).toHaveLength(lines);
+	});
+});
+
+// #1879: the shared table.
+describe('/categories sorted, searched and turned page by page (#1879)', () => {
+	beforeEach(() => page.viewport(1280, 900));
+
+	it('sorts by name and by transactions from the titles', async () => {
+		at.url = new URL('http://localhost/categories?q=ro&page=2');
+		await render(Page, { data: buildData(['Groceries'], 60), form: null });
+		const links = [...document.querySelectorAll<HTMLAnchorElement>('thead a')];
+		expect(links.map((a) => a.getAttribute('href'))).toEqual([
+			'/categories?q=ro&sort=name%3Adesc',
+			'/categories?q=ro&sort=count%3Adesc'
+		]);
+	});
+
+	it('saves a type from where the list stands', async () => {
+		at.url = new URL('http://localhost/categories?sort=count:desc&page=2');
+		await render(Page, { data: buildData(['Groceries'], 60), form: null });
+		expect(document.querySelector('tbody form:has([name="nature"])')!.getAttribute('action')).toBe(
+			'?sort=count%3Adesc&page=2&/updateNature'
+		);
+	});
+
+	it('says that a search found nothing, never that there is no category', async () => {
+		at.url = new URL('http://localhost/categories?q=zzz');
+		await render(Page, { data: buildData([]), form: null });
+		await expect.element(page.getByText(m.common_combobox_no_results())).toBeVisible();
+		expect(page.getByText(m.categories_empty()).query()).toBeNull();
+		await expect.element(page.getByRole('button', { name: m.categories_new() })).toBeVisible();
 	});
 });

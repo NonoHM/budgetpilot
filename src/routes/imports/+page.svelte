@@ -3,9 +3,10 @@
 		headerAction,
 		headerActionPair,
 		headerActions,
-		tableHead,
+		cardBase,
 		pageShell,
-		pageTitle
+		pageTitle,
+		transitionHover
 	} from '$lib/styles';
 	import { enhance } from '$lib/forms/enhance';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -30,11 +31,52 @@
 	import { importProfileLabel } from '$lib/domain/importProfileLabel';
 	import type { CollidingBatchView } from '$lib/domain/importCollision';
 	import Icon from '$lib/components/ui/Icon.svelte';
+	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
+	import LongList from '$lib/components/ui/LongList.svelte';
+	import { navigating, page } from '$app/state';
+	import { IMPORT_SORT } from '$lib/domain/importSort';
+	import { shownCount } from '$lib/domain/paging';
+	import { parseTableSort, pressedSort, sortParam } from '$lib/domain/tableSort';
+	import { actionHere, listHref } from '$lib/navigation/listAddress';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	const collisionPair = $derived(data.collisions[0] ?? null);
 	const otherCollisions = $derived(Math.max(0, data.collisions.length - 1));
+
+	type Batch = PageData['batches'][number];
+
+	const searched = $derived(Boolean(page.url.searchParams.get('q')));
+	const sort = $derived(parseTableSort(page.url.searchParams.get('sort'), IMPORT_SORT));
+	const number = new Intl.NumberFormat(getLocale());
+	const countLine = $derived(
+		data.paging.total === 1
+			? m.imports_count_one({ count: 1 })
+			: m.imports_count_many({ count: shownCount(data.paging, getLocale()) })
+	);
+	const ORDERS = [
+		{ value: '', label: m.imports_sort_newest() },
+		{ value: 'date:asc', label: m.imports_sort_oldest() },
+		{ value: 'file:asc', label: m.imports_sort_file() },
+		{ value: 'file:desc', label: m.imports_sort_file_desc() }
+	];
+	const figure = { width: 'w-24', end: true };
+	const columns: DataColumn<Batch>[] = [
+		{ key: 'date', label: m.imports_table_date(), cell: dateCell, width: 'w-44' },
+		{ key: 'file', label: m.imports_table_file(), cell: fileCell },
+		{ key: 'read', label: m.imports_table_read(), cell: readCell, ...figure },
+		{ key: 'imported', label: m.imports_table_imported(), cell: importedCell, ...figure },
+		{ key: 'duplicates', label: m.imports_table_duplicates(), cell: duplicatesCell, ...figure },
+		{ key: 'invalid', label: m.imports_table_invalid(), cell: invalidCell, ...figure },
+		{
+			key: 'actions',
+			label: m.imports_table_actions(),
+			cell: actionsCell,
+			width: 'w-40',
+			end: true,
+			titleHidden: true
+		}
+	];
 
 	/**
 	 * The import the confirmation is about to destroy, named by the one attribute two candidates do
@@ -135,11 +177,12 @@
 	 * cards exist because the file is already in memory, could never show one.
 	 *
 	 * Scoped to this route, following the pattern `/` and `/upcoming-bills` already use: navigating
-	 * away from this page must not paint a skeleton over the page being left.
+	 * away from this page must not paint a skeleton over the page being left. And to the return from
+	 * a delete: a search, a sort or another page keeps the list, whose field is still typed in.
 	 */
 	const listLoading = createDelayedFlag();
 	$effect(() => {
-		listLoading.set(isOpening('/imports'));
+		listLoading.set(isOpening('/imports') && navigating.to!.url.searchParams.has('cancelled'));
 	});
 	$effect(() => () => listLoading.destroy());
 	// The no-answer timer follows the same discipline as the skeleton's, and it was the one timer in
@@ -155,9 +198,24 @@
 	 */
 	const formatDate = importTimestamp;
 
-	function formatDateOnly(iso: string): string {
-		return new Date(iso).toLocaleDateString(getLocale(), { dateStyle: 'long' });
+	// A day has no time zone: read in the browser's own, west of Greenwich it would be the day before.
+	const long = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
+	const formatDateOnly = (iso: string): string => long.format(new Date(iso));
+
+	/** « June 1 – 30, 2026 », one date when a side is unknown, nothing without any. */
+	function periodOf({ periodStart, periodEnd }: Batch): string {
+		const [from, to] = [periodStart ?? periodEnd, periodEnd ?? periodStart];
+		return from && to ? long.formatRange(new Date(from), new Date(to)) : '';
 	}
+
+	const askToDelete = (batch: Batch) =>
+		(pendingCancel = {
+			id: batch.id,
+			fileName: batch.fileName,
+			transactionCount: batch.transactionCount,
+			lockedRows: batch.lockedRows,
+			createdAt: batch.createdAt
+		});
 
 	/**
 	 * The two imports named, with the figures that make them look alike.
@@ -288,8 +346,66 @@
 						: m.imports_collision_more_many({ count: otherCollisions })}
 				</span>
 			{/if}
+			{#if data.repeated || searched || data.paging.hasNext || data.paging.hasPrevious}
+				<!-- Both are this page's own address. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a
+					href={data.repeated ? listHref(page.url, { repeated: '' }) : '/imports?repeated=1'}
+					class="mt-1 inline-flex min-h-11 items-center underline"
+				>
+					{data.repeated ? m.imports_collision_all() : m.imports_collision_only()}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			{/if}
 		</AlertBanner>
 	{/if}
+{/snippet}
+
+{#snippet dateCell(batch: Batch)}
+	<span class="text-zinc-600" title={batch.createdAt}>{formatDate(batch.createdAt)}</span>
+{/snippet}
+{#snippet fileCell(batch: Batch)}
+	<p class="truncate font-medium" title={batch.fileName}>
+		{batch.fileName ?? m.imports_default_file_name()}
+	</p>
+	<p class="mt-0.5 text-[12.5px] text-zinc-500">
+		{[importProfileLabel(batch.profile), periodOf(batch)].filter(Boolean).join(' · ')}
+	</p>
+	<!-- Which account these rows went into. Absent, not « none », on an import made before that was
+	     recorded: an empty pill would be a claim about where they went. -->
+	{#if batch.accountName}
+		<div class="mt-1" data-testid="import-account-pill">
+			{@render accountPill(batch.accountName)}
+		</div>
+	{/if}
+	{#if batch.columnMapping}
+		<div class="mt-1">{@render recognisedColumns(batch.id, batch.columnMapping)}</div>
+	{/if}
+{/snippet}
+{#snippet figureCell(value: number, tone: string)}
+	<span class="tabular-nums {value > 0 ? tone : 'text-zinc-500'}">{number.format(value)}</span>
+{/snippet}
+{#snippet readCell({ rowCount }: Batch)}{@render figureCell(rowCount, 'text-zinc-700')}{/snippet}
+{#snippet importedCell({ importedRows }: Batch)}
+	{@render figureCell(importedRows, 'text-zinc-700')}
+{/snippet}
+{#snippet duplicatesCell({ duplicateRows }: Batch)}
+	{@render figureCell(duplicateRows, 'text-amber-600')}
+{/snippet}
+{#snippet invalidCell({ invalidRows }: Batch)}
+	{@render figureCell(invalidRows, 'text-rose-600')}
+{/snippet}
+{#snippet actionsCell(batch: Batch)}
+	<div class="-my-1.5 flex items-center justify-end gap-2">
+		<Button
+			variant="secondary"
+			size="sm"
+			href={resolve(`/transactions?importBatch=${batch.id}` as `/transactions?${string}`)}
+		>
+			{m.imports_view()}
+		</Button>
+		<ImportDeleteButton namedAt={formatDate(batch.createdAt)} onPress={() => askToDelete(batch)} />
+	</div>
 {/snippet}
 
 <svelte:head>
@@ -351,7 +467,7 @@
 
 		{#if listLoading.shown}
 			<ImportCardSkeleton />
-		{:else if data.batches.length === 0}
+		{:else if data.paging.total === 0 && !searched}
 			{#snippet emptyIcon()}
 				<Icon name="imports" class="h-5 w-5 text-zinc-400" />
 			{/snippet}
@@ -364,181 +480,79 @@
 				ctaHref="/import"
 			/>
 		{:else}
-			<!-- ============ DESKTOP (≥lg, unchanged) ============ -->
-			<div class="hidden rounded-lg border border-zinc-200 bg-white lg:block">
-				<div class="overflow-x-auto">
-					<table class="w-full min-w-[900px] text-left text-sm">
-						<thead class={tableHead}>
-							<tr>
-								<th class="px-4 py-3">{m.imports_table_date()}</th>
-								<th class="px-4 py-3">{m.imports_table_file()}</th>
-								<th class="px-4 py-3">{m.imports_table_profile()}</th>
-								<th class="px-4 py-3">{m.imports_table_period()}</th>
-								<th class="px-4 py-3 text-right">{m.imports_table_read()}</th>
-								<th class="px-4 py-3 text-right">{m.imports_table_imported()}</th>
-								<th class="px-4 py-3 text-right">{m.imports_table_duplicates()}</th>
-								<th class="px-4 py-3 text-right">{m.imports_table_invalid()}</th>
-								<th class="px-4 py-3 text-right">{m.imports_table_actions()}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each data.batches as batch (batch.id)}
-								<tr class="border-b border-zinc-100 last:border-0 hover:bg-zinc-50">
-									<td class="px-4 py-3 text-zinc-600" title={batch.createdAt}>
-										{formatDate(batch.createdAt)}
-									</td>
-									<td class="px-4 py-3 font-medium">
-										{batch.fileName ?? m.imports_default_file_name()}
-										<!--
-										WHICH ACCOUNT THESE ROWS WENT INTO. Brique 2, under the file name rather
-										than in a column of its own: a column would widen a table #332 froze, and
-										the account is a property of THIS import rather than a dimension the list
-										is read along.
-
-										Absent, not « aucun », on a batch imported before the column existed. An
-										empty pill would be a claim about where those rows went; silence is the
-										honest answer, and the Comptes screen is where the user can look.
-										-->
-										{#if batch.accountName}
-											<div class="mt-1" data-testid="import-account-pill">
-												{@render accountPill(batch.accountName)}
-											</div>
-										{/if}
-										{#if batch.columnMapping}
-											<div class="mt-1 font-normal">
-												{@render recognisedColumns(batch.id, batch.columnMapping)}
-											</div>
-										{/if}
-									</td>
-									<td class="px-4 py-3 text-zinc-700">{importProfileLabel(batch.profile)}</td>
-									<td class="px-4 py-3 text-zinc-500">
-										{batch.periodStart ? formatDateOnly(batch.periodStart) : 'n/a'} –
-										{batch.periodEnd ? formatDateOnly(batch.periodEnd) : 'n/a'}
-									</td>
-									<td
-										class="px-4 py-3 text-right tabular-nums"
-										class:text-zinc-300={batch.rowCount === 0}
-										class:text-zinc-700={batch.rowCount > 0}
-									>
-										{batch.rowCount}
-									</td>
-									<td
-										class="px-4 py-3 text-right tabular-nums"
-										class:text-zinc-300={batch.importedRows === 0}
-										class:text-zinc-700={batch.importedRows > 0}
-									>
-										{batch.importedRows}
-									</td>
-									<td
-										class="px-4 py-3 text-right tabular-nums"
-										class:text-zinc-300={batch.duplicateRows === 0}
-										class:text-amber-600={batch.duplicateRows > 0}
-									>
-										{batch.duplicateRows}
-									</td>
-									<td
-										class="px-4 py-3 text-right tabular-nums"
-										class:text-zinc-300={batch.invalidRows === 0}
-										class:text-rose-600={batch.invalidRows > 0}
-									>
-										{batch.invalidRows}
-									</td>
-									<td class="px-4 py-3 text-right">
-										<div class="flex justify-end gap-2">
-											<Button
-												variant="secondary"
-												size="sm"
-												href={resolve(
-													`/transactions?importBatch=${batch.id}` as `/transactions?${string}`
-												)}
-											>
-												{m.imports_view()}
-											</Button>
-											<!--
-												THE DESKTOP LOSES ITS WORD (Planche 5e). Brique 1's « Remplace » section
-												names imports, bin included, so the mobile chrome was applying the
-												referential and this surface had stayed on a drawing already replaced.
-												A divergence tolerated is a divergence that grows, and this one is the
-												documented origin of the chantier.
-											-->
-											<ImportDeleteButton
-												namedAt={formatDate(batch.createdAt)}
-												onPress={() =>
-													(pendingCancel = {
-														id: batch.id,
-														fileName: batch.fileName,
-														transactionCount: batch.transactionCount,
-														lockedRows: batch.lockedRows,
-														createdAt: batch.createdAt
-													})}
-											/>
-										</div>
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
+			<LongList
+				paging={data.paging}
+				count={countLine}
+				search={m.imports_search()}
+				orders={ORDERS}
+				size={data.size}
+			>
+				<div class="{cardBase} hidden overflow-x-auto lg:block">
+					<DataTable
+						{columns}
+						rows={data.batches}
+						{sort}
+						sortable={['date', 'file']}
+						sortHref={(key) =>
+							listHref(page.url, {
+								sort: sortParam(pressedSort(sort, key, IMPORT_SORT), IMPORT_SORT)
+							})}
+						row={() => ({ class: `hover:bg-zinc-50 ${transitionHover}` })}
+					/>
 				</div>
-			</div>
 
-			<!-- ============ MOBILE (<lg) ============ -->
-			<div class="lg:hidden">
-				<div class="space-y-3">
-					{#each data.batches as batch (batch.id)}
-						<ListCard>
-							<div class="flex items-start justify-between gap-3">
-								<p class="font-bold text-zinc-950" title={batch.createdAt}>
-									{formatDate(batch.createdAt)}
-								</p>
-								<span class="shrink-0">
-									<Badge tone="neutral">{importProfileLabel(batch.profile)}</Badge>
-								</span>
-							</div>
-							{#if batch.accountName}
-								<div class="mt-1" data-testid="import-account-pill">
-									{@render accountPill(batch.accountName)}
+				<!-- ============ MOBILE (<lg) ============ -->
+				<div class="lg:hidden">
+					<div class="space-y-3">
+						{#each data.batches as batch (batch.id)}
+							<ListCard>
+								<div class="flex items-start justify-between gap-3">
+									<p class="font-bold text-zinc-950" title={batch.createdAt}>
+										{formatDate(batch.createdAt)}
+									</p>
+									<span class="shrink-0">
+										<Badge tone="neutral">{importProfileLabel(batch.profile)}</Badge>
+									</span>
 								</div>
-							{/if}
-							<p class="mt-1 truncate text-sm text-zinc-500">
-								{batch.fileName ?? m.imports_default_file_name()}
-							</p>
-							<p class="mt-1 text-sm text-zinc-400">
-								{#if batch.periodStart || batch.periodEnd}
-									{batch.periodStart ? formatDateOnly(batch.periodStart) : 'n/a'} – {batch.periodEnd
-										? formatDateOnly(batch.periodEnd)
-										: 'n/a'}
-								{:else}
-									n/a
+								{#if batch.accountName}
+									<div class="mt-1" data-testid="import-account-pill">
+										{@render accountPill(batch.accountName)}
+									</div>
 								{/if}
-							</p>
-							<p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-600">
-								<span>
-									{m.imports_table_read()}
-									<span class="font-semibold text-zinc-900">{batch.rowCount}</span>
-								</span>
-								<span>
-									{m.imports_table_imported()}
-									<span class="font-semibold text-zinc-900">{batch.importedRows}</span>
-								</span>
-								<span class:text-amber-600={batch.duplicateRows > 0}>
-									{m.imports_table_duplicates()}
-									<span class="font-semibold" class:text-amber-600={batch.duplicateRows > 0}>
-										{batch.duplicateRows}
+								<p class="mt-1 truncate text-sm text-zinc-500">
+									{batch.fileName ?? m.imports_default_file_name()}
+								</p>
+								{#if periodOf(batch)}
+									<p class="mt-1 text-sm text-zinc-500">{periodOf(batch)}</p>
+								{/if}
+								<p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-600">
+									<span>
+										{m.imports_table_read()}
+										<span class="font-semibold text-zinc-900">{batch.rowCount}</span>
 									</span>
-								</span>
-								<span class:text-rose-600={batch.invalidRows > 0}>
-									{m.imports_table_invalid()}
-									<span class="font-semibold" class:text-rose-600={batch.invalidRows > 0}>
-										{batch.invalidRows}
+									<span>
+										{m.imports_table_imported()}
+										<span class="font-semibold text-zinc-900">{batch.importedRows}</span>
 									</span>
-								</span>
-							</p>
-							{#if batch.columnMapping}
-								<div class="mt-3 border-t border-zinc-100 pt-3">
-									{@render recognisedColumns(batch.id, batch.columnMapping)}
-								</div>
-							{/if}
-							<!--
+									<span class:text-amber-600={batch.duplicateRows > 0}>
+										{m.imports_table_duplicates()}
+										<span class="font-semibold" class:text-amber-600={batch.duplicateRows > 0}>
+											{batch.duplicateRows}
+										</span>
+									</span>
+									<span class:text-rose-600={batch.invalidRows > 0}>
+										{m.imports_table_invalid()}
+										<span class="font-semibold" class:text-rose-600={batch.invalidRows > 0}>
+											{batch.invalidRows}
+										</span>
+									</span>
+								</p>
+								{#if batch.columnMapping}
+									<div class="mt-3 border-t border-zinc-100 pt-3">
+										{@render recognisedColumns(batch.id, batch.columnMapping)}
+									</div>
+								{/if}
+								<!--
 								The action row of Planche 5e's anatomy. The destructive control joins the row
 								that already existed, to the right of « Voir », on the far side of the rule
 								that already separates the data from the actions: no new zone to invent, the
@@ -553,33 +567,27 @@
 								leaves 15 px of air and the right column reads as broken. It bites into the
 								card's own 16 px padding and never past it, so the target stays inside the card.
 							-->
-							<div class="mt-3 flex items-center justify-end gap-3 border-t border-zinc-100 pt-3">
-								<a
-									href={resolve(
-										`/transactions?importBatch=${batch.id}` as `/transactions?${string}`
-									)}
-									class="flex min-h-12 items-center px-2 text-sm font-semibold text-zinc-700 hover:text-zinc-900"
-								>
-									{m.imports_view()}
-								</a>
-								<span class="-mr-3">
-									<ImportDeleteButton
-										namedAt={formatDate(batch.createdAt)}
-										onPress={() =>
-											(pendingCancel = {
-												id: batch.id,
-												fileName: batch.fileName,
-												transactionCount: batch.transactionCount,
-												lockedRows: batch.lockedRows,
-												createdAt: batch.createdAt
-											})}
-									/>
-								</span>
-							</div>
-						</ListCard>
-					{/each}
+								<div class="mt-3 flex items-center justify-end gap-3 border-t border-zinc-100 pt-3">
+									<a
+										href={resolve(
+											`/transactions?importBatch=${batch.id}` as `/transactions?${string}`
+										)}
+										class="flex min-h-12 items-center px-2 text-sm font-semibold text-zinc-700 hover:text-zinc-900"
+									>
+										{m.imports_view()}
+									</a>
+									<span class="-mr-3">
+										<ImportDeleteButton
+											namedAt={formatDate(batch.createdAt)}
+											onPress={() => askToDelete(batch)}
+										/>
+									</span>
+								</div>
+							</ListCard>
+						{/each}
+					</div>
 				</div>
-			</div>
+			</LongList>
 		{/if}
 	</section>
 </main>
@@ -589,7 +597,7 @@
 	<form
 		bind:this={cancelFormEl}
 		method="POST"
-		action="?/cancel"
+		action={actionHere(page.url, 'cancel')}
 		use:enhance={() => {
 			deletePhase = 'busy';
 			deleteFailure = null;
