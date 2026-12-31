@@ -15,8 +15,16 @@ describe('resolveTransactionScope', () => {
 		expect(scope.where).toMatchObject({ userId: 'user-a', OR: transactionKindWhere('income').OR });
 	});
 
-	it('returns the scan branch when a search is active, and exposes no property named `where`', async () => {
-		const scope = await resolveTransactionScope('user-a', u('q=cafe'));
+	it('puts a plain search in the predicate, on the folded label and in every variant', async () => {
+		const scope = await resolveTransactionScope('user-a', u('q=%20CAF%C3%89%20&tag=tag-abc123xyz'));
+		if (scope.kind !== 'sql') throw new Error('unreachable');
+		for (const where of [scope.where, scope.whereWithoutTag, scope.whereWithoutSplit]) {
+			expect(where).toMatchObject({ userId: 'user-a', labelFolded: { contains: 'cafe' } });
+		}
+	});
+
+	it('returns the scan branch when a regular expression is active, and exposes no property named `where`', async () => {
+		const scope = await resolveTransactionScope('user-a', u('q=cafe&qMode=regex'));
 		expect(scope.kind).toBe('scan');
 		// The whole point of the union: on this branch the SQL predicate is NOT the answer, so it
 		// does not carry the name a caller would reach for. Reaching for it is a type error, and
@@ -75,7 +83,7 @@ describe('resolveTransactionScope', () => {
 
 	it('carries userId on every branch that exposes a predicate', async () => {
 		const sql = await resolveTransactionScope('user-a', u('tag=tag-abc123xyz'));
-		const scan = await resolveTransactionScope('user-a', u('q=x&tag=tag-abc123xyz'));
+		const scan = await resolveTransactionScope('user-a', u('q=x&qMode=regex&tag=tag-abc123xyz'));
 		if (sql.kind !== 'sql' || scan.kind !== 'scan') throw new Error('unreachable');
 		for (const where of [
 			sql.where,

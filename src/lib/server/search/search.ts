@@ -1,9 +1,8 @@
 import { normalizeForMatch } from '$lib/domain/normalize';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
-import { forEachTransactionBatch } from '$lib/server/transactions/batch';
+import { namedWhenFew } from '$lib/server/transactions/fewMatches';
 import { EFFECTIVE_CATEGORY_SELECT, getEffectiveCategory } from '$lib/server/transactions/nature';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
-import { filterTransactionsByQuery } from '$lib/server/transactions/search';
 import { resolveTransactionType } from '$lib/server/transactions/totals';
 import { prisma } from '$lib/server/db';
 
@@ -46,8 +45,8 @@ export interface FoundTransaction {
 
 /**
  * The latest transactions that the filters in `url` keep, read by the resolver of the Transactions
- * page itself: what the window lists is what « See all » opens. The scan of a text stops at the
- * first row past the limit, or when the reader has moved on: this runs as the member types.
+ * page itself: what the window lists is what « See all » opens. No further read once the reader has
+ * moved on: this runs as the member types.
  */
 export async function searchTransactions(
 	userId: string,
@@ -57,31 +56,26 @@ export async function searchTransactions(
 	const none = { rows: [], more: false };
 	const scope = await resolveTransactionScope(userId, url);
 	// A regular expression is slow to run on every row: this answers while the member types.
-	if (scope.kind === 'invalid' || scope.filters.qMode !== 'contains') return none;
-	const filtered = FILTERS.some((name) => url.searchParams.get(name));
-
-	const ids: string[] = [];
-	if (scope.kind === 'sql') {
-		// No filter at all is not a search.
-		if (!filtered) return none;
-		const found = await prisma.transaction.findMany({
-			where: scope.where,
-			orderBy: [{ date: 'desc' }, { id: 'desc' }],
-			take: SEARCH_TRANSACTION_LIMIT + 1,
-			select: { id: true }
-		});
-		ids.push(...found.map(({ id }) => id));
-	} else {
-		const { query, qMode, whereBeforeQuery } = scope;
-		if (!filtered && normalizeForMatch(query).length < MIN_QUERY_LENGTH) return none;
-		await forEachTransactionBatch(whereBeforeQuery, { id: true, label: true }, (batch) => {
-			if (signal?.aborted) return false;
-			for (const { id } of filterTransactionsByQuery(batch, query, qMode)) {
-				ids.push(id);
-				if (ids.length > SEARCH_TRANSACTION_LIMIT) return false;
-			}
-		});
+	if (scope.kind !== 'sql') return none;
+	const { query } = scope.filters;
+	// No filter at all is not a search.
+	if (
+		!FILTERS.some((name) => url.searchParams.get(name)) &&
+		normalizeForMatch(query).length < MIN_QUERY_LENGTH
+	) {
+		return none;
 	}
+	const count = query ? await prisma.transaction.count({ where: scope.where }) : null;
+	if (signal?.aborted) return none;
+	const where = count === null ? scope.where : await namedWhenFew(userId, scope.where, count);
+	if (signal?.aborted || where === null) return none;
+	const found = await prisma.transaction.findMany({
+		where,
+		orderBy: [{ date: 'desc' }, { id: 'desc' }],
+		take: SEARCH_TRANSACTION_LIMIT + 1,
+		select: { id: true }
+	});
+	const ids = found.map(({ id }) => id);
 	if (signal?.aborted || ids.length === 0) return none;
 
 	const rows = await prisma.transaction.findMany({

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TRANSACTION_CSV_HEADER } from '$lib/server/transactions/exportCsv';
+import { foldForSearch } from '$lib/server/transactions/searchText';
 import { requestEvent } from '$lib/testing/requestEvent';
 
 const db = vi.hoisted(() => ({
 	prisma: {
 		transaction: {
+			count: vi.fn(),
 			findMany: vi.fn()
 		},
 		categoryNatureMapping: {
@@ -81,15 +83,26 @@ function makeTransaction(overrides: Partial<Record<string, unknown>> = {}) {
  * than to approximate.
  */
 function respondWith(rows: Array<Record<string, unknown>>) {
+	// The two conjuncts a plain search is read with (#1904): the folded text, then the ids it named.
+	const matching = (where: { labelFolded?: { contains: string }; id?: { in?: unknown[] } } = {}) =>
+		rows.filter(
+			({ id, label }) =>
+				(!where.labelFolded || foldForSearch(String(label)).includes(where.labelFolded.contains)) &&
+				(!where.id?.in || where.id.in.includes(id))
+		);
+	db.prisma.transaction.count.mockImplementation(({ where }) =>
+		Promise.resolve(matching(where).length)
+	);
 	db.prisma.transaction.findMany.mockImplementation(
-		({ select }: { select?: Record<string, unknown> }) => {
+		({ where, select }: { where?: object; select?: Record<string, unknown> }) => {
+			if (Object.keys(select ?? {}).join() === 'id') return Promise.resolve(matching(where));
 			if (!select?.splits) {
 				throw new Error(
 					'the export must select `splits` — without them every répartition exports as its parent'
 				);
 			}
 			return Promise.resolve(
-				rows.map((row) =>
+				matching(where).map((row) =>
 					Object.fromEntries(Object.keys(select).map((column) => [column, row[column]]))
 				)
 			);
@@ -320,7 +333,7 @@ describe('GET /transactions/export', () => {
 
 		respondWith([
 			makeTransaction({ label: 'Dépenses courantes' }),
-			makeTransaction({ label: 'Salaire' })
+			makeTransaction({ id: 'transaction-2', label: 'Salaire' })
 		]);
 
 		const response = await GET(makeRequest('?q=depenses') as never);
