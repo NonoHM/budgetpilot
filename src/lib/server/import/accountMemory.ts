@@ -1,4 +1,5 @@
 import { prisma } from '$lib/server/db';
+import { namedPage } from '$lib/server/database/longList';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
 import { accountsForPicker, displayAccountName } from '$lib/server/accounts/projection';
 import {
@@ -199,25 +200,37 @@ export interface RememberedAccountRow {
 	rememberedAt: Date;
 }
 
-export async function listRememberedAccounts(userId: string): Promise<RememberedAccountRow[]> {
-	const rows = await prisma.rememberedAccount.findMany({
-		where: { userId },
-		select: {
-			id: true,
-			fragment: true,
-			useCount: true,
-			rememberedAt: true,
-			account: { select: { name: true, nameKey: true, source: true, institution: true } }
-		},
-		orderBy: [{ rememberedAt: 'desc' }, { id: 'asc' }]
+export const countRememberedAccounts = (userId: string, most: number) =>
+	prisma.rememberedAccount.count({ where: { userId }, take: most });
+
+/** One page of them, the last answered first, found by the number or by the account it goes to. */
+export async function rememberedAccountsPage(
+	userId: string,
+	asked: { search: string; page: string | null }
+) {
+	const orderBy = [{ rememberedAt: 'desc' as const }, { id: 'asc' as const }];
+	const named = {
+		id: true,
+		fragment: true,
+		account: { select: { name: true, nameKey: true, source: true, institution: true } }
+	};
+	return namedPage(asked, {
+		count: (most) => countRememberedAccounts(userId, most),
+		names: () => prisma.rememberedAccount.findMany({ where: { userId }, orderBy, select: named }),
+		textsOf: ({ fragment, account }) => [fragment, displayAccountName(account)],
+		read: async (among, window): Promise<RememberedAccountRow[]> => {
+			const rows = await prisma.rememberedAccount.findMany({
+				where: { userId, ...among },
+				orderBy,
+				...window,
+				select: { ...named, useCount: true, rememberedAt: true }
+			});
+			return rows.map(({ account, ...row }) => ({
+				...row,
+				accountName: displayAccountName(account)
+			}));
+		}
 	});
-	return rows.map((row) => ({
-		id: row.id,
-		fragment: row.fragment,
-		accountName: displayAccountName(row.account),
-		useCount: row.useCount,
-		rememberedAt: row.rememberedAt
-	}));
 }
 
 export type ForgetOutcome = 'forgotten' | 'not-found';

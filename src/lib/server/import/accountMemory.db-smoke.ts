@@ -4,7 +4,7 @@ import { prisma } from '$lib/server/db';
 import {
 	accountMemoryKeyOf,
 	forgetRememberedAccount,
-	listRememberedAccounts,
+	rememberedAccountsPage,
 	readRememberedAccount,
 	rememberAnsweredAccount
 } from './accountMemory';
@@ -321,8 +321,8 @@ describe('Settings: listed and forgotten, by the owner only', () => {
 			hasHeaderRow: true
 		});
 
-		const listed = await listRememberedAccounts(mine);
-		expect(listed.map((row) => [row.fragment, row.accountName, row.useCount])).toStrictEqual([
+		const listed = await rememberedAccountsPage(mine, { search: '', page: null });
+		expect(listed.rows.map((row) => [row.fragment, row.accountName, row.useCount])).toStrictEqual([
 			['0185', 'Compte courant', 1]
 		]);
 	});

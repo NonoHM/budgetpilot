@@ -13,7 +13,7 @@
 	 *
 	 * An <a>, not a <button>: the destination is an address, so middle-click and open-in-a-new-tab
 	 * must work. The route is /settings — there is no /parametres and no reroute hook, so the
-	 * design's "/parametres#etiquettes" is spelled /settings?view=data#tags here (tags are on the data tab).
+	 * design's "/parametres#etiquettes" is spelled /settings/tags here.
 	 *
 	 * The second line is what actually answers "comment je supprime". It is NOT aria-hidden: the
 	 * accessible name concatenates both lines, because a row announcing only a destination
@@ -29,7 +29,7 @@
 </script>
 
 <a
-	href="{resolve('/settings')}?view=data#tags"
+	href={resolve('/settings/tags')}
 	class="flex min-h-[56px] items-center justify-between gap-2 border-t border-zinc-200 bg-zinc-50 px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none sm:min-h-12"
 	aria-label={m.tags_manage_footer_aria()}
 >

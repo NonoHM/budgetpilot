@@ -48,6 +48,16 @@ describe('LongList.svelte', () => {
 		expect(page.getByRole('navigation').query()).toBeNull();
 	});
 
+	it('draws the search from the eleventh row, and leaves it there once drawn', async () => {
+		const field = () => page.getByRole('searchbox').query();
+		const { rerender } = await show('', 10, { search: 'Name' });
+		expect(field()).toBeNull();
+		await rerender({ paging: pageOf(11, null) });
+		await expect.element(page.getByRole('searchbox', { name: 'Name' })).toBeVisible();
+		await rerender({ paging: pageOf(2, null) });
+		expect(field()).not.toBeNull();
+	});
+
 	it('turns the page and keeps what was asked', async () => {
 		await show('?q=rent&kind=tags&page=2');
 		await expect

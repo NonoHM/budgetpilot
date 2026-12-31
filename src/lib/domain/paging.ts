@@ -10,6 +10,10 @@ export const SUMMARY_ROWS = 3;
 /** Fewer than this are read at a glance, so nothing is there to search them. */
 export const WORTH_SEARCHING = 10;
 
+/** « 1 234 », or « 10 000+ » past what was counted. */
+export const shownCount = ({ total, more }: Pick<Paging, 'total' | 'more'>, locale: string) =>
+	`${new Intl.NumberFormat(locale).format(total)}${more ? '+' : ''}`;
+
 export interface Paging {
 	page: number;
 	totalPages: number;

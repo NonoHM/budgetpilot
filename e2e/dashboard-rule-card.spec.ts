@@ -156,7 +156,12 @@ test('settings renders no AI control, and does render its other forms', async ({
 	const page = await context.newPage();
 	// Settings is three tabs (#1295): an AI control on any of them is a finding.
 	let forms = 0;
-	for (const path of ['/settings', '/settings?view=account', '/settings?view=data']) {
+	for (const path of [
+		'/settings',
+		'/settings?view=account',
+		'/settings?view=data',
+		'/settings/accounts'
+	]) {
 		const response = await page.goto(path);
 		const html = await page.content();
 		console.log(`rule-card: ${path} answered ${response?.status()}, ${html.length} bytes`);

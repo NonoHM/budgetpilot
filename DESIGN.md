@@ -390,6 +390,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   its rows are each a check to make, it acts on the page in view and says how many (« Link these 50 », #1913).
   An action on one row comes back to the same search and the same page (`actionHere`).
   First use beside a table: `/admin` (#1878).
+  A list with no row worth a glance on the tab that leads to it is one line there: its name, its count, a chevron
+  (Settings « Lists », #1909). `LongList` decides when its search is worth drawing; the page gives its words only.
+- **Editing a row of a long list** is a dialog that holds every field of it, colour included, and one Save. The
+  row shows the result, never the controls (nine swatches on each of 200 tags made 24,000 px, #1909). A dialog's
+  fields are bound to a draft that is never null: a saved form is reset after its dialog closed.
 - **One action, one message** (owner 2026-12-30): fifty rows done at once say it once, with the count. Files
   refused together share one banner, three lines and « See all (50) » (`RefusedFiles`, #1912).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.

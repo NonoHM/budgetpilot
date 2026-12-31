@@ -130,7 +130,7 @@ export function isGenericallyNamed(account: {
 	return key === GENERIC_BUCKET_NAME_KEY;
 }
 
-const GENERIC_BUCKET_NAME_KEY = computeNameKey(GENERIC_BUCKET_STORED_NAME);
+export const GENERIC_BUCKET_NAME_KEY = computeNameKey(GENERIC_BUCKET_STORED_NAME);
 
 /**
  * Whether the « nommez-les comme votre banque les nomme » line has anything to be true about.
@@ -194,7 +194,7 @@ export function accountListRows(
 		discriminant: string | null;
 		netWorthAccountId: string | null;
 		netWorthAccount: { name: string } | null;
-		_count: { transactions: number };
+		transactionCount: number;
 	})[]
 ): AccountListRow[] {
 	return accountsForList(accounts).map((account) => ({
@@ -202,7 +202,7 @@ export function accountListRows(
 		displayName: displayAccountName(account),
 		generic: isGenericallyNamed(account),
 		discriminant: account.discriminant,
-		transactionCount: account._count.transactions,
+		transactionCount: account.transactionCount,
 		archived: account.archivedAt !== null,
 		netWorthAccountId: account.netWorthAccountId,
 		netWorthAccountName: account.netWorthAccount?.name ?? null,

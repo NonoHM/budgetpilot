@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Button from '$lib/components/Button.svelte';
-	import type { Paging } from '$lib/domain/paging';
+	import { WORTH_SEARCHING, type Paging } from '$lib/domain/paging';
 	import { listParams } from '$lib/navigation/listAddress';
 	import * as m from '$lib/paraglide/messages';
 	import Pager from './Pager.svelte';
@@ -36,7 +36,7 @@
 		paging: Paging;
 		/** How many rows, in words. */
 		count: string;
-		/** What the search looks at, for the field's words. */
+		/** What the search looks at, for the field's words. Drawn once the list is worth searching. */
 		search?: string;
 		filters?: Filter[];
 		/** What acts on all that was found, beside the count. */
@@ -50,6 +50,12 @@
 	const chosen = (name: string) => page.url.searchParams.get(name) ?? '';
 	/** Any of them, also one whose control is no longer drawn: the way out is always there. */
 	const narrowed = $derived([...listParams(page.url).keys()].some((name) => name !== 'page'));
+
+	/** Once there, it stays: clearing the field must not take it away. */
+	const field = { shown: false };
+	const searchable = $derived(
+		search !== undefined && (field.shown ||= paging.total > WORTH_SEARCHING || narrowed)
+	);
 
 	/** This address with some of it changed. Anything but another page starts again at the first. */
 	function hrefWith(changes: Record<string, string>): string {
@@ -101,9 +107,9 @@
 {/snippet}
 
 <div class="space-y-3">
-	{#if search || filters.length > 0}
+	{#if searchable || filters.length > 0}
 		<div class="flex flex-col gap-2 lg:flex-row">
-			{#if search}
+			{#if searchable}
 				<!-- Without JavaScript, Enter sends it. -->
 				<form method="GET" role="search" class="lg:flex-1" data-sveltekit-keepfocus>
 					{#each filters as { name } (name)}
