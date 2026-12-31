@@ -60,7 +60,13 @@ import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/s
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { profileRefusal, readProfile, saveProfile, typedProfile } from '$lib/server/auth/profile';
 import { personName } from '$lib/domain/personName';
-import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/authn';
+import {
+	logAccessTokensRevoked,
+	logPasswordChanged,
+	logRateLimited,
+	logSecondFactorChanged,
+	logSessionsRevoked
+} from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
 import { endOtherAlerts } from '$lib/server/auth/otherAlerts';
@@ -252,7 +258,7 @@ export const actions: Actions = {
 
 		// R3 on #841: every session but this one is revoked, and this one's token is replaced in the
 		// same commit (#249), so no token that existed before the new password outlives it.
-		const { tokens, alertAddressErased } = await commitWithRotatedToken(
+		const { count, tokens, alertAddressErased } = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -269,6 +275,8 @@ export const actions: Actions = {
 				return { ...ended, alertAddressErased };
 			}
 		);
+		logPasswordChanged(user.id, 'settings');
+		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return {
@@ -291,7 +299,7 @@ export const actions: Actions = {
 		});
 		if (!reauth.ok) return fail(400, { sessionsError: reauthRefusalMessage(reauth) });
 
-		const tokens = await commitWithRotatedToken(
+		const { count, tokens } = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -301,10 +309,11 @@ export const actions: Actions = {
 				if (ended.count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended', origin);
 				else if (ended.tokens > 0)
 					await recordSecurityEvent(tx, user.id, 'access_token_revoked', origin);
-				return ended.tokens;
+				return ended;
 			},
 			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
 		);
+		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return {
@@ -342,7 +351,7 @@ export const actions: Actions = {
 			return fail(400, { sessionsError: m.settings_error_session_revoke_current() });
 		}
 
-		await commitWithRotatedToken(
+		const count = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -352,9 +361,12 @@ export const actions: Actions = {
 				});
 				// #1192: an already-ended session ends nothing, so it writes no row.
 				if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended', origin);
+				return count;
 			},
 			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
 		);
+
+		logSessionsRevoked(user.id, count);
 
 		return {
 			sessionsSuccess: m.settings_success_session_revoked()
@@ -577,7 +589,7 @@ export const actions: Actions = {
 		const reauth = await reauthenticate('disableTotp', { user, ip, origin, form: formData });
 		if (!reauth.ok) return fail(400, { totpDisableError: reauthRefusalMessage(reauth) });
 
-		const { tokens, alertAddressErased } = await commitWithRotatedToken(
+		const { count, tokens, alertAddressErased } = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -590,6 +602,8 @@ export const actions: Actions = {
 				return { ...ended, alertAddressErased };
 			}
 		);
+		logSecondFactorChanged(user.id, 'disabled');
+		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return { totpDisableSuccess: m.settings_mfa_success_disabled(), alertAddressErased };

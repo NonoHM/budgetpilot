@@ -45,6 +45,7 @@ const REFERENCES = [
 	'import_batch',
 	'account',
 	'net_worth_account',
+	'investment_position',
 	'budget',
 	'savings_goal',
 	'bill_action',
@@ -218,20 +219,22 @@ describe('the registry rows for the authorization events (L4a contract table)', 
 
 	// Separates « dropped by BP_SECURITY_LOG=off and flood-summarised per reason, kind and user »
 	// from any other choice. floodBy is compared as a set: its order carries no meaning.
-	it('authz_fail is WARN, flood-summarised by reason, reference and user, and a security event', () => {
+	it('authz_fail is WARN, flood-summarised by reason, reference, user and token, and a security event', () => {
 		expect(shape(row(EVENT.authzFail))).toEqual({
 			severity: 'WARN',
 			flood: true,
 			floodBy: [
 				'budgetpilot.authz.reason',
 				'budgetpilot.authz.reference',
-				'budgetpilot.user.pseudonym'
+				'budgetpilot.user.pseudonym',
+				'budgetpilot.token.id'
 			].sort(),
 			security: true,
 			// The contract's Levels line: the closed sets Operational, the pseudonym Pseudonymous.
 			attributes: {
 				'budgetpilot.authz.reason': 'Operational',
 				'budgetpilot.authz.reference': 'Operational',
+				'budgetpilot.token.id': 'Operational',
 				'budgetpilot.user.pseudonym': 'Pseudonymous'
 			}
 		});

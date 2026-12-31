@@ -31,6 +31,9 @@ date and rate. `scheduledTransactions` holds the recurring payments you
 declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
 their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo and your font.
 
+In `netWorthAccounts`, an investment account that holds positions also has `positions` and
+`cashCents`, the cash beside them. An account without positions has neither.
+
 `receipts` holds one entry per receipt: its transaction, its name, its format,
 its size and the SHA-256 of its bytes. A receipt that isn't linked yet has no
 transaction, and the date it was added instead. The bytes themselves are only in the zip.
@@ -247,6 +250,7 @@ its limit:
 | Imports                                                      | 20,000           |
 | Categories, tags, rules, receipts                            | 5,000 of each    |
 | Statement accounts, net worth accounts, and bank connections | 1,000 of each    |
+| Positions of one investment account                          | 500              |
 
 Transactions have no limit of their own: the size of the JSON is the limit.
 Nothing is erased when a file is refused.

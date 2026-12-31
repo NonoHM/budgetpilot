@@ -189,10 +189,10 @@ const db = vi.hoisted(() => {
 			},
 			transaction: {
 				count: vi.fn(async () => 0),
-				// The effective-category count (`readEffectiveCategoryCounts`) groups twice, once per
-				// half of the `manualCategory ?? category` precedence. This fake holds no transactions
-				// at all — `count` above already returns 0 for every query in this file — so both
-				// halves are empty, and every category here legitimately reports zero.
+				// The effective-category count (`readEffectiveCategoryCounts`) groups once, by pin
+				// and imported category. This fake holds no transactions at all — `count` above already
+				// returns 0 for every query in this file — so every category here legitimately reports
+				// zero.
 				//
 				// It THROWS on a grouping it does not model rather than returning `[]` for it, because
 				// an empty array is indistinguishable from "no rows matched" and would make a wrong
@@ -200,8 +200,7 @@ const db = vi.hoisted(() => {
 				// predicate it cannot model). The real behaviour lives in
 				// `categories/effectiveCount.db-smoke.ts`, against all three engines.
 				groupBy: vi.fn(async ({ by }: { by: string[] }) => {
-					const modelled = [['manualCategoryKey'], ['categoryId']];
-					if (!modelled.some((shape) => shape.join() === by.join())) {
+					if (by.join() !== 'manualCategoryKey,categoryId') {
 						throw new Error(`transaction.groupBy: unmodelled grouping ${by.join(', ')}`);
 					}
 					return [];

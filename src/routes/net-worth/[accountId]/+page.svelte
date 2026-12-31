@@ -2,6 +2,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import AccountDialog from '$lib/components/net-worth/AccountDialog.svelte';
 	import LoanDetails from '$lib/components/net-worth/LoanDetails.svelte';
+	import Positions from '$lib/components/net-worth/Positions.svelte';
 	import PlanDetails from '$lib/components/net-worth/PlanDetails.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -47,6 +48,8 @@
 				onupdate={() => (editing = { sayToday: true })}
 				onadjust={(planPaymentCents) => (editing = { planPaymentCents })}
 			/>
+		{:else if data.holdings}
+			<Positions denomination={data.account} holdings={data.holdings} />
 		{/if}
 	</section>
 </main>
