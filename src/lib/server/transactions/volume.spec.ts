@@ -101,9 +101,18 @@ const db = vi.hoisted(() => {
 				if (!(value as { in: unknown[] }).in.includes(actual)) return false;
 				continue;
 			}
-			// Where a descending batch starts (`startingAround` in batch.ts).
-			if (key === 'date' && value && typeof value === 'object' && 'lte' in value) {
-				if (row.date > (value as { lte: Date }).lte) return false;
+			// The days a batch reads (batch.ts). Any other key is refused: ignored, it would widen.
+			if (key === 'date' && value && typeof value === 'object' && !(value instanceof Date)) {
+				for (const [bound, at] of Object.entries(value as Record<string, Date>)) {
+					const isBefore = row.date < at;
+					const isAfter = row.date > at;
+					if (bound === 'gte' ? isBefore : bound === 'lte' ? isAfter : false) return false;
+					if (bound === 'gt' && !isAfter) return false;
+					if (bound === 'lt' && !isBefore) return false;
+					if (!['gt', 'gte', 'lt', 'lte'].includes(bound)) {
+						throw new Error(`volume.spec fake prisma: unsupported date filter ${bound}`);
+					}
+				}
 				continue;
 			}
 			if (actual !== value) return false;
@@ -619,9 +628,9 @@ describe('volume equivalence — classifiableCount via forEachTransactionBatch v
 
 		expect(classifiableCount).toBe(naiveClassifiable);
 		expect(classifiableCount).toBeGreaterThan(0);
-		// No call ever fetches more than the requested batch size — memory is bounded.
+		// No call ever fetches more than the batch size and the row it resumes from.
 		const calls = db.prisma.transaction.findMany.mock.calls as Array<[{ take?: number }]>;
-		expect(calls.every(([args]) => args.take === 1_000)).toBe(true);
+		expect(calls.every(([args]) => (args.take ?? Infinity) <= 1_001)).toBe(true);
 	});
 });
 
@@ -784,7 +793,7 @@ describe('boundedness at 50 000 rows — no single Prisma call ever returns an u
 		db.rows.length = 0;
 	});
 
-	it('forEachTransactionBatch scans 50 000 rows using only bounded findMany calls (each <= batchSize)', async () => {
+	it('forEachTransactionBatch scans 50 000 rows using only bounded findMany calls (each <= batchSize + 1)', async () => {
 		expect.assertions(3);
 
 		const dataset = buildDataset(50_000);
@@ -802,12 +811,9 @@ describe('boundedness at 50 000 rows — no single Prisma call ever returns an u
 
 		expect(scanned).toBe(50_000);
 		const calls = db.prisma.transaction.findMany.mock.calls as Array<[{ take?: number }]>;
-		// 50 000 is an exact multiple of the 2 000 batch size: the scan issues 25 full batches, then
-		// one extra bounded call that comes back empty (rows.length === 0) to detect the end — see
-		// forEachTransactionBatch's `rows.length < batchSize` early-return condition. Still strictly
-		// bounded (never a single unbounded findMany), just one more round-trip than the naive
-		// ceil(total / batchSize) count.
-		expect(calls.length).toBe(26);
-		expect(calls.every(([args]) => (args.take ?? 0) <= 2_000)).toBe(true);
+		// The first batch, then at most two calls for each of the 24 others and for the empty one that
+		// ends the scan: the days around the last row, and what is beyond them.
+		expect(calls.length).toBeLessThanOrEqual(1 + 25 * 2);
+		expect(calls.every(([args]) => (args.take ?? Infinity) <= 2_001)).toBe(true);
 	});
 });
