@@ -171,12 +171,8 @@ describe('?ids= propagation through the generated links', () => {
 			.map((tab) => tab.getAttribute('href') ?? '')
 			.filter((href) => !new URLSearchParams(href.split('?')[1]).has('type'));
 
-		// TWO, not one: this page renders a desktop and a mobile copy of the tab bar at the same
-		// time, the same duplication already recorded against /reports and /upcoming-bills. Both
-		// copies are asserted deliberately, so a fix that clears the filter on only one of them
-		// goes red rather than half-passing.
-		expect(allTabHrefs).toHaveLength(2);
-		for (const href of allTabHrefs) expect(href).toBe('/transactions?');
+		// The table's own; a phone clears it from the chip under the search (screen-390).
+		expect(allTabHrefs).toEqual(['/transactions?']);
 	});
 
 	it('drops ids from the focus-mode navigation', async () => {

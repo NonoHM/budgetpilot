@@ -1136,3 +1136,25 @@ describe('PeriodFilter — « Toujours » shows no start date', () => {
 		expect(onApply).toHaveBeenCalledWith({ from: '2026-03-01', to: '2026-06-17' });
 	});
 });
+
+describe('PeriodFilter without a trigger at rest (#1979)', () => {
+	it('draws no trigger, says no value, and opens when asked', async () => {
+		const { component } = await render(PeriodFilter, base({ resting: false }));
+		expect(page.getByRole('button', { name: 'Période' }).elements()).toHaveLength(0);
+		expect(component.valueText()).toBe('');
+
+		component.show();
+		await expect.element(page.getByRole('dialog')).toBeInTheDocument();
+	});
+
+	it('draws it once a period is set, and says that period', async () => {
+		const { component } = await render(
+			PeriodFilter,
+			base({ resting: false, from: '2026-03-01', to: '2026-03-31' })
+		);
+		await expect
+			.element(page.getByRole('button', { name: 'Retirer le filtre par Période' }))
+			.toBeInTheDocument();
+		expect(component.valueText()).toMatch(/mars 2026/i);
+	});
+});

@@ -60,6 +60,7 @@
 		triggerSize = 'filter',
 		allowCustomRung = true,
 		surface = 'desktop',
+		resting = true,
 		clearAriaLabel,
 		onApply,
 		onClear,
@@ -112,6 +113,8 @@
 		 *  relies on is not recoverable. The mobile caller passes `false`. */
 		allowCustomRung?: boolean;
 		surface?: 'desktop' | 'mobile';
+		/** Whether the trigger shows with no period set. Without it, the caller opens with `show()`. */
+		resting?: boolean;
 		clearAriaLabel: string;
 		onApply: (range: { from: string; to: string }) => void;
 		onClear: () => void;
@@ -302,6 +305,15 @@
 		if (restoreFocus) openButtonEl?.focus();
 	}
 
+	/** The period in force as it reads, or nothing. */
+	export function valueText(): string {
+		return isActive ? label.text : '';
+	}
+
+	export function show(): void {
+		if (!open) toggleOpen();
+	}
+
 	function toggleOpen(): void {
 		if (open) {
 			close({ restoreFocus: false });
@@ -420,7 +432,7 @@
 
 <svelte:window onclick={closeIfOutside} />
 
-<div class="relative inline-block" onfocusout={onFocusOut}>
+<div class={resting || isActive ? 'relative inline-block' : 'contents'} onfocusout={onFocusOut}>
 	<!-- Mirrors FilterDropdown's trigger group exactly: 34px desktop / 44px mobile, overflow-hidden
 	     rounded-xl border, and (when active) two ADJOINED buttons rather than one nested inside the
 	     other (nested buttons are invalid HTML).
@@ -581,7 +593,7 @@
 		<Tooltip label={label.full} wrapperClass="relative inline-flex">
 			{@render triggerGroup()}
 		</Tooltip>
-	{:else}
+	{:else if resting || isActive}
 		{@render triggerGroup()}
 	{/if}
 

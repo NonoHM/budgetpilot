@@ -1,6 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { sectionTitle, transitionHover } from '$lib/styles';
+	import {
+		pressSurface,
+		pressTransition,
+		reveal,
+		sectionTitle,
+		transitionHover
+	} from '$lib/styles';
 	import Icon from './Icon.svelte';
 	import InfoTip from './InfoTip.svelte';
 
@@ -16,6 +22,7 @@
 		info,
 		badge,
 		section = false,
+		phoneOnly = false,
 		class: extraClass = ''
 	}: {
 		label: string;
@@ -35,6 +42,11 @@
 		badge?: Snippet;
 		/** Makes it a section's own `h2`, in the section title's type. Only without a `value`. */
 		section?: boolean;
+		/**
+		 * Folds below `lg` only: from there the content always shows, with no heading. The content stays
+		 * mounted, and is no group of its own: from `lg` nothing would name it. With an empty label nothing is there to unfold, and the heading goes.
+		 */
+		phoneOnly?: boolean;
 		class?: string;
 	} = $props();
 
@@ -67,7 +79,21 @@
 	</button>
 {/snippet}
 
-{#if value === undefined}
+{#if phoneOnly}
+	{#if label}
+		<button
+			id="{id}-heading"
+			type="button"
+			aria-expanded={open}
+			aria-controls="{id}-content"
+			class="flex min-h-12 w-full items-center gap-2 text-left text-sm font-semibold text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none lg:hidden {transitionHover} {pressTransition} {pressSurface} {extraClass}"
+			onclick={ontoggle}
+		>
+			<span class="min-w-0">{label}</span>
+			<span class="ml-auto flex text-zinc-500">{@render chevron()}</span>
+		</button>
+	{/if}
+{:else if value === undefined}
 	{#if section}<h2>{@render foldButton()}</h2>{:else}{@render foldButton()}{/if}
 {:else if typeof value !== 'string'}
 	<button
@@ -105,8 +131,13 @@
 		</button>
 	</div>
 {/if}
-<div id="{id}-content" role="group" aria-labelledby="{id}-heading">
-	{#if open}
+<div
+	id="{id}-content"
+	role={phoneOnly ? undefined : 'group'}
+	aria-labelledby={phoneOnly ? undefined : `${id}-heading`}
+	class={phoneOnly ? (open ? reveal : 'max-lg:hidden') : ''}
+>
+	{#if open || phoneOnly}
 		{@render children()}
 	{:else}
 		{@render folded?.()}

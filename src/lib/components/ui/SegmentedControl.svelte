@@ -28,6 +28,9 @@
 		ariaLabel?: string;
 	} = $props();
 
+	/** The keyboard still needs a way in. */
+	const noneChosen = $derived(!options.some((option) => option.value === value));
+
 	function select(next: string): void {
 		value = next;
 		onValueChange?.(next);
@@ -60,7 +63,7 @@
 			role="tab"
 			aria-selected={value === option.value}
 			aria-label={option.ariaLabel ?? option.label}
-			tabindex={value === option.value ? 0 : -1}
+			tabindex={value === option.value || (index === 0 && noneChosen) ? 0 : -1}
 			onclick={() => select(option.value)}
 			onkeydown={(event) => handleKeydown(event, index)}
 			class="relative flex items-center justify-center {icon

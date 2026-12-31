@@ -41,8 +41,10 @@ To find a payment, for example a restaurant from last month, follow these steps:
 
 1. In the search box, enter a word of its label, such as `pizza`.
 2. Select **Search**. The list keeps only the transactions whose label contains it.
-3. Optional: select **Period**, choose a month or a range, and select **Apply**
-   (**Apply the period** on a phone).
+   On a phone, the button appears under the search box when you select the box.
+3. Optional: select **Period**, choose a month or a range, and select **Apply**.
+   On a phone, select **Filters** first, then **Period**, and finish with
+   **Apply the period**.
 4. Select the transaction to open its details.
 5. To see the whole list again, select **Reset filters**.
 
@@ -133,6 +135,9 @@ matching nothing. A search is at most 120 characters in either mode.
 The filter bar sits under the search box. Each filter you set shows its
 value on its own button, with a × to remove just that one.
 
+On a phone, every filter is behind the **Filters** button beside the search box.
+Only the filters you set show under it, each with its ×.
+
 | Filter       | What it does                                                                                             |
 | ------------ | -------------------------------------------------------------------------------------------------------- |
 | **Type**     | All, Expenses, Income. A fourth, **To classify**, appears only while something is waiting for a category |
@@ -160,7 +165,8 @@ The **To classify** type is the pile of transactions with no category
 yet. It is where you go to clean up after an import.
 
 1. On **Transactions**, select **Classify** in the **Transactions to classify**
-   band. The band is there only while something is waiting.
+   band. The band is there only while something is waiting. On a phone, first
+   select the line that says how many are waiting, such as **12 to classify**.
 2. For each row, read the category proposed and where it comes from.
 3. Select **Accept** if the category is right. The row leaves the list.
 4. If the category is wrong or there is **No suggestion**, select the
@@ -305,7 +311,8 @@ twice: once leaving the first account and once arriving in the second.
 When the app finds two such transactions with the same amount, a few days
 apart, it lists them at the top of the screen under **transfers between
 your accounts**. The three most recent are there. To see the others, select
-**See all**.
+**See all**. On a phone, first select the line that says how many are waiting,
+such as **5 transfers to link**.
 
 If the two accounts use different currencies, the amounts need to match
 within 5% at that day's exchange rate, to allow for bank fees. The line
