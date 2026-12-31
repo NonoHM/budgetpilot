@@ -670,7 +670,7 @@ describe('what the settings page is handed', () => {
 			'/login',
 			unrecognised()
 		);
-		const { rows } = await readSecurityActivity(a.id);
+		const rows = await readSecurityActivity(a.id);
 		expect(rows[0]).toMatchObject({
 			kind: 'sign_in',
 			origin: { browser: null, os: null, network: null },
@@ -692,7 +692,7 @@ describe('what the settings page is handed', () => {
 			'/login',
 			laptop()
 		);
-		const { rows } = await readSecurityActivity(a.id);
+		const rows = await readSecurityActivity(a.id);
 		expect(rows).toEqual([
 			{
 				id: expect.any(String),

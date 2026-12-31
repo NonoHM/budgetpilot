@@ -13,6 +13,7 @@ const NET_WORTH: Place = { label: m.nav_net_worth, href: '/net-worth' };
 const IMPORTS: Place = { label: m.nav_imports, href: '/imports' };
 const SETTINGS: Place = { label: m.account_menu_settings, href: '/settings' };
 const SETTINGS_DATA: Place = { label: m.settings_view_data, href: '/settings?view=data' };
+const SETTINGS_ACCOUNT: Place = { label: m.settings_view_account, href: '/settings?view=account' };
 const ADMIN: Place = { label: m.account_menu_admin, href: '/admin' };
 
 /** Where each page below a main screen sits, from the main screen down to its parent. */
@@ -27,10 +28,12 @@ export const TRAILS = {
 		SETTINGS,
 		{ label: m.rates_heading, href: '/settings/exchange-rates' }
 	],
-	'/settings/api': [SETTINGS, { label: m.settings_view_account, href: '/settings?view=account' }],
+	'/settings/sessions': [SETTINGS, SETTINGS_ACCOUNT],
+	'/settings/security-activity': [SETTINGS, SETTINGS_ACCOUNT],
+	'/settings/api': [SETTINGS, SETTINGS_ACCOUNT],
 	'/settings/api/deletions': [
 		SETTINGS,
-		{ label: m.settings_view_account, href: '/settings?view=account' },
+		SETTINGS_ACCOUNT,
 		{ label: m.api_title, href: '/settings/api' }
 	],
 	'/settings/pdf': [SETTINGS, SETTINGS_DATA],
@@ -71,6 +74,8 @@ const NAMES = new Map<string, () => string>([
 	['/settings/alerts', m.nav_alerts],
 	['/settings/exchange-rates', m.rates_heading],
 	['/settings/exchange-rates/typed', m.rates_typed_title],
+	['/settings/sessions', m.settings_sessions_heading],
+	['/settings/security-activity', m.settings_activity_heading],
 	['/settings/api', m.api_title],
 	['/settings/api/deletions', m.api_deletions_title],
 	['/settings/pdf', m.pdf_style_title],

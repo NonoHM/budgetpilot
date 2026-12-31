@@ -215,7 +215,7 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 	),
 	setting(
 		'sessions',
-		'/settings?view=account#sessions-heading',
+		'/settings/sessions',
 		ACCOUNT,
 		m.settings_sessions_heading,
 		m.search_words_sessions
@@ -231,7 +231,7 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 	),
 	setting(
 		'security-activity',
-		'/settings?view=account#security-activity-heading',
+		'/settings/security-activity',
 		ACCOUNT,
 		m.settings_activity_heading,
 		m.search_words_activity

@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import * as m from '$lib/paraglide/messages';
+import { formatMoment } from '$lib/domain/dateFormat';
 import { getLocale } from '$lib/paraglide/runtime';
 import type { PageData } from './$types';
 
@@ -51,9 +52,7 @@ const three = [
 
 const signedIn = (when: Date) =>
 	m.settings_session_signed_in({
-		at: new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
-			when
-		)
+		at: formatMoment(when, getLocale())
 	});
 
 function rows() {
@@ -97,7 +96,7 @@ describe.each([390, 1280])('Settings, the sessions card at %i', (width) => {
 		await page.viewport(width, 844);
 		await render(Page, { params: {}, data: baseData(three), form: null });
 		await expect.poll(() => rows().elements().length).toBe(3);
-		const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(usedAt);
+		const day = formatMoment(usedAt, getLocale(), 'day');
 		expect(
 			rows()
 				.elements()
@@ -165,8 +164,8 @@ describe('Settings, one session only', () => {
 		expect.assertions(2);
 		await render(Page, { params: {}, data: baseData(three.slice(0, 1)), form: null });
 		await expect.poll(() => rows().elements().length).toBe(1);
-		expect(page.getByText(m.settings_logout_other_sessions(), { exact: true }).elements()).toEqual(
-			[]
-		);
+		expect(
+			page.getByRole('button', { name: m.settings_logout_other_sessions() }).elements()
+		).toEqual([]);
 	});
 });
