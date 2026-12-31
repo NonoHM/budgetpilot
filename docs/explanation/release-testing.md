@@ -1,8 +1,8 @@
 # How each release is tested
 
 Every change passes automated checks before it is merged. Before a release, a
-code scan, a penetration test and a blind user test look for what those checks
-cannot see.
+code scan, a penetration test, a blind user test and an update test look for what
+those checks cannot see.
 
 No independent third party takes part in any of this. The maintainer runs it
 all, and the scan, the penetration test and the blind testers are AI agents the
@@ -10,14 +10,17 @@ maintainer directs.
 
 ## Last run
 
-For release 1.6.0. Dates are in UTC.
+For release 1.7.0. Dates are in UTC.
 
-| Pass             | Date       | Code tested                                                                                                                  |
-| ---------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Code scan        | 2026-12-27 | [`98bbb88`](https://github.com/NonoHM/budgetpilot/commit/98bbb8893abeabe9dbeeb9abb3e1284be03cc985), what changed since 1.5.0 |
-| Penetration test | 2026-12-27 | `98bbb88`                                                                                                                    |
-| Blind user test  | 2026-12-27 | `98bbb88`, compared with 1.5.0                                                                                               |
-| Final check      | 2026-12-28 | [`a46aa7b`](https://github.com/NonoHM/budgetpilot/commit/a46aa7b), what the blind test led to fix, and going back to 1.5.0   |
+| Pass             | Date       | Code tested                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code scan        | 2026-12-31 | What changed since 1.6.0: server, database and startup at [`611b3b4`](https://github.com/NonoHM/budgetpilot/commit/611b3b4a), pages, rules, exports and assistant at [`d299ffa`](https://github.com/NonoHM/budgetpilot/commit/d299ffa5). Then what [#1978](https://github.com/NonoHM/budgetpilot/pull/1978) added to the server |
+| Penetration test | 2026-12-31 | `611b3b4`, then `d299ffa` for the prices of cryptocurrencies                                                                                                                                                                                                                                                                    |
+| Blind user test  | 2026-12-31 | `611b3b4`, without 1.6.0 beside it                                                                                                                                                                                                                                                                                              |
+| Update test      | 2026-12-31 | `611b3b4`, from 1.6.0 and back, with the Compose files of the release                                                                                                                                                                                                                                                           |
+
+Interface components, browser tests, documentation and dependencies were left out
+of the scan.
 
 A change merged after the commit in this table went through the automated checks
 below, not through that pass.
@@ -58,10 +61,13 @@ its fix cannot be installed yet. Every one is listed in
   [retest policy](../../SECURITY.md#penetration-testing-and-retest-policy) says
   which changes need this test.
 - **Blind user test.** Testers get goals, such as « keep the invoice of an
-  expense », and no hint of where to click. They try the previous release and
-  the new one, on a phone and a desktop screen size. The database then shows
-  whether each goal was really reached. The
+  expense », and no hint of where to click. They use a phone and a desktop
+  screen size, and the previous release too when a comparison is needed. The
+  database then shows whether each goal was really reached. The
   [protocol](../../.claude/skills/walk/references/blind-test.md) is public.
+- **Update test.** A database of the previous release, filled with made-up data,
+  is updated, compared row by row, then taken back by following
+  [operations](../operations.md).
 
 Findings of the blind test become
 [public issues](https://github.com/NonoHM/budgetpilot/issues). A security flaw
@@ -87,9 +93,10 @@ known without any change to the code.
   read on 2026-12-28).
 - An AI tester that succeeds proves little about a person. One that fails is the
   useful signal.
-- The 1.6.0 blind test ran on SQLite and a production build. The final check ran
-  on SQLite too, in a Docker image built for the test, not the published
-  one. No real bank, phone or screen reader was part of either.
+- For 1.7.0, the penetration test and the blind test ran on SQLite and a
+  production build. The update test ran on SQLite, PostgreSQL and MariaDB, on
+  amd64, in a Docker image built for the test, not the published one. No real
+  bank, mail provider, phone or screen reader was part of any of them.
 - MySQL itself is not tested. MariaDB stands in for it.
 
 The security controls, the self-assessment against OWASP ASVS and the known gaps
