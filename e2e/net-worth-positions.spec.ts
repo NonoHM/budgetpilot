@@ -27,6 +27,7 @@ for (const width of [390, 1280]) {
 		await dialog.locator('input[name=name]').fill('World fund');
 		await dialog.locator('input[name=quantity]').fill('10');
 		await dialog.locator('input[name=price]').fill('60');
+		await dialog.getByRole('button', { name: m.positions_details() }).click();
 		await dialog.locator('input[name=paid]').fill('500');
 		await expect(dialog.locator('input[name=cash]')).toHaveValue(/^400/);
 		await dialog.getByRole('button', { name: m.common_save() }).click();

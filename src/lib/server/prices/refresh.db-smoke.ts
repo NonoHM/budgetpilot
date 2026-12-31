@@ -7,7 +7,8 @@ import { prisma } from '$lib/server/db';
 import { changePositions, readPositions } from '$lib/server/net-worth/positions';
 import { createNetWorthAccount } from '$lib/server/net-worth/service';
 import { readDuePrices } from './refresh';
-import type { QuoteAnswer } from './sources';
+import type { PriceSource } from '$lib/domain/priceSources';
+import { CODES_PER_REQUEST, type QuoteAnswer, type QuotesAnswer } from './sources';
 
 // A refused reference writes `authz_fail`, whose user pseudonym is keyed by this secret.
 env.RATE_LIMIT_HASH_SECRET = 'c7'.repeat(32);
@@ -59,6 +60,7 @@ interface Held {
 	quantity?: string;
 	owner?: string;
 	account?: string;
+	source?: PriceSource;
 }
 
 /** Ten at 50 € and 500 € in cash, unless told otherwise. */
@@ -69,10 +71,11 @@ async function hold({
 	currency = null,
 	quantity = '10',
 	owner = userId,
-	account = accountId
+	account = accountId,
+	source = 'yahoo'
 }: Held = {}) {
 	const { seen } = await readPositions(owner, account);
-	const found = code ? ({ source: 'yahoo', code, day: TODAY } as const) : null;
+	const found = code ? { source, code, day: TODAY } : null;
 	await changePositions(
 		owner,
 		account,
@@ -94,20 +97,32 @@ const quote = (price: string, over: object = {}): QuoteAnswer => ({
 async function run(
 	answers: Record<string, QuoteAnswer> | ((code: string) => QuoteAnswer),
 	at = later(25),
-	setting = 'yahoo'
+	setting = 'yahoo',
+	source: PriceSource = 'yahoo'
 ) {
-	const read = vi.fn(async (_: string, code: string) =>
-		typeof answers === 'function'
-			? answers(code)
-			: (answers[code] ?? { issue: 'not_found' as const })
-	);
-	const result = await readDuePrices({
-		env: { BP_SECURITY_PRICES: setting, BP_EODHD_API_KEY: '' },
+	const read = vi.fn(async (_: string, codes: string[]): Promise<QuotesAnswer> => {
+		const found = new Map<string, Exclude<QuoteAnswer, { down: unknown }>>();
+		for (const code of codes) {
+			const answer =
+				typeof answers === 'function'
+					? answers(code)
+					: (answers[code] ?? { issue: 'not_found' as const });
+			if ('down' in answer) return answer;
+			found.set(code, answer);
+		}
+		return { answers: found };
+	});
+	const result = await readDuePrices(source, {
+		env: { BP_SECURITY_PRICES: setting, BP_EODHD_API_KEY: '', BP_CRYPTO_PRICES: 'coingecko' },
 		now: () => at,
 		read,
 		pause: async () => {}
 	});
-	return { ...result, asked: read.mock.calls.map(([, code]) => code) };
+	return {
+		...result,
+		asked: read.mock.calls.flatMap(([, codes]) => codes),
+		calls: read.mock.calls
+	};
 }
 
 const stored = async (account = accountId) => {
@@ -340,9 +355,38 @@ describe('a source that does not answer', () => {
 		async (down) => {
 			await three();
 			const answer = (code: string): QuoteAnswer => (code === 'D.PA' ? quote('55') : { down });
-			await run(answer, later(25));
-			await run(answer, later(26));
-			for (const day of [49, 73]) expect((await run(answer, later(day))).asked[0]).toBe('D.PA');
+			for (const day of [24, 48, 72]) {
+				await run(answer, later(day + 1));
+				await run(answer, later(day + 2));
+				const last = await prisma.investmentPosition.findFirstOrThrow({
+					where: { userId, priceCode: 'D.PA' }
+				});
+				expect(last.priceAskedAt!.getTime()).toBeGreaterThan(later(day).getTime());
+			}
+		}
+	);
+
+	it.each(['limit', 'status'] as const)(
+		'for more codes than it answers in a day, %s, leaves none out day after day',
+		async (down) => {
+			const codes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name) => `${name}.PA`);
+			for (const code of codes) await hold({ name: code, code });
+			const read = new Set<string>();
+			for (const day of [24, 48, 72]) {
+				let left = 4;
+				for (const hour of [1, 2, 3]) {
+					await run(
+						(code) => {
+							if (left-- <= 0) return { down };
+							read.add(code);
+							return quote('55');
+						},
+						later(day + hour)
+					);
+				}
+				if (day === 24) expect(read.size).toBe(4);
+			}
+			expect([...read].sort()).toEqual(codes);
 		}
 	);
 
@@ -364,9 +408,9 @@ describe('a source that does not answer', () => {
 		const env = { BP_SECURITY_PRICES: 'yahoo' } as unknown as NodeJS.ProcessEnv;
 		const read = vi.fn(async () => {
 			env.BP_SECURITY_PRICES = 'off';
-			return quote('55');
+			return { answers: new Map() };
 		});
-		await readDuePrices({ env, now: () => later(25), read, pause: async () => {} });
+		await readDuePrices('yahoo', { env, now: () => later(25), read, pause: async () => {} });
 		expect(read).toHaveBeenCalledTimes(1);
 	});
 
@@ -376,6 +420,61 @@ describe('a source that does not answer', () => {
 		expect(one).toMatchObject({ outcome: 'status', taken: 3 });
 		const all = await run(() => ({ down: 'unreadable' }), later(50));
 		expect(all.asked).toHaveLength(3);
+	});
+});
+
+describe('the prices of cryptocurrencies', () => {
+	const coin = (name: string, code: string) => hold({ name, code, source: 'coingecko' });
+	const crypto = (
+		answers: Record<string, QuoteAnswer> | ((code: string) => QuoteAnswer),
+		at: Date
+	) => run(answers, at, 'yahoo', 'coingecko');
+
+	it('are asked for in one request, twice a day, whatever becomes of the securities', async () => {
+		await hold();
+		await coin('Bitcoin', 'BITCOIN');
+		await coin('Ether', 'ETHEREUM');
+		const answers = { BITCOIN: quote('55'), ETHEREUM: quote('52') };
+		const midnight = later(24).getTime() - (later(24).getTime() % (24 * HOUR_MS));
+		const at = (hour: number) => new Date(midnight + hour * HOUR_MS);
+		const first = await crypto(answers, at(1));
+		expect(first.calls.map(([source, codes]) => [source, codes.toSorted()])).toEqual([
+			['coingecko', ['BITCOIN', 'ETHEREUM']]
+		]);
+		expect(first).toMatchObject({ outcome: 'done', taken: 2 });
+		expect((await crypto(answers, at(11))).outcome).toBe('not_needed');
+		expect((await crypto(answers, at(13))).asked).toHaveLength(2);
+		// Those of securities are asked once, by their own run.
+		expect((await run({ 'CW8.PA': quote('51') }, at(13))).asked).toEqual(['CW8.PA']);
+		expect((await run({}, at(14))).outcome).toBe('not_needed');
+		expect((await stored()).positions.map(({ price }) => price).sort()).toEqual(['51', '52', '55']);
+	});
+
+	it('past one request, are asked for again when only the first one failed', async () => {
+		const batch = CODES_PER_REQUEST.coingecko;
+		CODES_PER_REQUEST.coingecko = 1;
+		try {
+			await coin('Bitcoin', 'BITCOIN');
+			await coin('Ether', 'ETHEREUM');
+			let calls = 0;
+			await crypto(() => (calls++ === 0 ? { down: 'limit' } : quote('55')), later(25));
+			expect((await crypto(() => quote('55'), later(26))).asked).toHaveLength(1);
+		} finally {
+			CODES_PER_REQUEST.coingecko = batch;
+		}
+	});
+
+	it('take a move that would be a split for a share', async () => {
+		await coin('Bitcoin', 'BITCOIN');
+		await crypto({ BITCOIN: quote('90') }, later(25));
+		expect((await stored()).positions).toMatchObject([{ price: '90', priceIssue: null }]);
+	});
+
+	it('are all asked for again an hour after a request with no answer', async () => {
+		await coin('Bitcoin', 'BITCOIN');
+		await coin('Ether', 'ETHEREUM');
+		expect(await crypto(() => ({ down: 'limit' }), later(25))).toMatchObject({ outcome: 'limit' });
+		expect((await crypto(() => quote('55'), later(26))).asked).toHaveLength(2);
 	});
 });
 

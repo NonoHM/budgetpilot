@@ -17,7 +17,7 @@ import {
 	readPositions,
 	type PositionChange
 } from '$lib/server/net-worth/positions';
-import { activeSource } from '$lib/server/prices/sources';
+import { activeSources } from '$lib/server/prices/sources';
 import { getManualAccountNetWorthLink, readNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -55,7 +55,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			: null,
 		plan,
 		holdings: holds ? await readPositions(user.id, account.id) : null,
-		priceSource: holds ? activeSource() : null,
+		priceSources: holds ? activeSources() : [],
 		today: now.toISOString().slice(0, 10),
 		base,
 		connected: linked === account.id
@@ -89,15 +89,13 @@ const changing =
 /** The fields of the prices window: one per position, named for it. */
 const PRICE_FIELD = 'price:';
 
-/** The code a price was read by. The source is the one in force, and the window says which it saw. */
+/** The code a price was read by. Its source, which the window says, has to be in force still. */
 function readFound(formData: FormData): Extract<PositionChange, { kind: 'save' }>['found'] {
 	if (!formData.has('code')) return null;
 	const code = getFormValue(formData, 'code');
 	if (!code) return 'none';
-	const source = activeSource();
-	if (!source || source !== getFormValue(formData, 'source')) {
-		throw error(409, m.price_error_changed());
-	}
+	const source = activeSources().find((on) => on === getFormValue(formData, 'source'));
+	if (!source) throw error(409, m.price_error_changed());
 	return { source, code, day: getFormValue(formData, 'day') };
 }
 

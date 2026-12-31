@@ -11,7 +11,7 @@ describe('the settings registry', () => {
 	it('declares every setting it is asked about', () => {
 		// The absolute figure beside every « no offenders » below: a registry that lost its entries
 		// would satisfy each of them.
-		expect(entries.length).toBe(101);
+		expect(entries.length).toBe(104);
 	});
 
 	// R13 (#841): a new name starts with `BP_`, and the names that existed before the ruling are
@@ -41,6 +41,7 @@ describe('the settings registry', () => {
 			'RATE_LIMIT_HASH_SECRET_FILE',
 			'BOOTSTRAP_TOKEN_FILE',
 			'BP_EODHD_API_KEY_FILE',
+			'BP_COINGECKO_API_KEY_FILE',
 			'DATABASE_PASSWORD_FILE',
 			'BP_SMTP_PASSWORD_FILE'
 		]);
