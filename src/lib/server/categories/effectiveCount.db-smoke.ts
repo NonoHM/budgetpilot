@@ -321,8 +321,8 @@ describe('the count over a long history (#1907)', () => {
 		const { by, where } = grouped.mock.calls[0][0] as { by: string[]; where: object };
 		const columns = new Set([...Object.keys(where), ...by]);
 		const indexes = await transactionIndexes();
-		// Calibration: the reader sees an index known to be there.
-		expect(indexes).toContainEqual(['userId', 'date']);
+		// Calibration: the reader sees an index known to be there, a rule of the data and not of speed.
+		expect(indexes).toContainEqual(['userId', 'dedupeKeyHash']);
 		expect(
 			indexes.filter(
 				(index) => index[0] === 'userId' && [...columns].every((column) => index.includes(column))
