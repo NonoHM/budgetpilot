@@ -11,25 +11,29 @@ import {
 	findManualAccount,
 	getCurrentMonth,
 	readAccountTransactionSpan,
-	readCarriedSince
+	readCarriedSince,
+	shareDashboardReads
 } from '$lib/server/budget/dashboard';
 import { dashboardBlocks } from '$lib/domain/dashboardLayout';
 import { transactionKindWhere } from '$lib/server/transactions/where';
 import { logSensitiveCreate } from '$lib/server/logging/data';
-import { parseDateRange } from '$lib/server/date-range';
+import { parseDateRange, type DateRange } from '$lib/server/date-range';
 import { readDashboardPeriodData } from '$lib/server/dashboard/periodData';
 import { readMemberDashboardLayout, saveMemberDashboardLayout } from '$lib/server/dashboard/layout';
 import { loadTodos } from '$lib/server/dashboard/todo';
 import { analyzeTransactionNatures } from '$lib/server/transactions/nature';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
-import { loadCashFlowForecast, toDisplayCashFlowForecast } from '$lib/server/forecast';
+import {
+	loadCashFlowForecast,
+	toDisplayCashFlowForecast,
+	type CashFlowForecastView
+} from '$lib/server/forecast';
 import { getRemainingDaysInMonthUtc } from '$lib/domain/forecast';
 import {
 	computeDetectionLookbackStart,
 	loadUpcomingBillsWidget
 } from '$lib/server/upcoming-bills/service';
-import { detectionEndExclusive } from '$lib/domain/forecast';
-import { insightsWindowEnd, insightsWindowStart } from '$lib/server/dashboard/insights';
+import { insightsWindowEnd } from '$lib/server/dashboard/insights';
 import { loadLinkedAccountNames } from '$lib/server/transactions/transferPairs';
 import {
 	countLeftOutBudgets,
@@ -39,7 +43,9 @@ import {
 	totalsCurrency
 } from '$lib/server/money/totalsCurrency';
 import { mergeLeftOut, NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
-import { mergeCoverage } from '$lib/server/money/conversion';
+import { mergeCoverage, NOTHING_FOREIGN, type Coverage } from '$lib/server/money/conversion';
+import type { Denomination } from '$lib/domain/money';
+import type { Prisma } from '$lib/server/database/types';
 import type { PageServerLoad } from './$types';
 
 /** Mirrors MAX_ALERTS in server/dashboard/insights.ts — the dashboard widget stays terse. */
@@ -48,12 +54,12 @@ const MAX_DASHBOARD_GOALS = 2;
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const user = requireUser(locals.user);
 	const period = parseDateRange(url.searchParams);
-	const periodData = await readDashboardPeriodData(user.id, period);
+	const now = new Date();
+	const shared = shareDashboardReads(user.id, sharedWindow(period, now));
+	const periodData = await readDashboardPeriodData(user.id, period, shared.readRange);
 	const { transactions, allocations, budgets, summary, budgetSummaryAvailable } = periodData;
 	const recent = transactions.slice(0, 10);
 	const currency = await totalsCurrency(user.id);
-	const now = new Date();
-	const todayIso = now.toISOString().slice(0, 10);
 	// #1495: the budget card and alerts carry spend from this month on, read for the current month,
 	// which covers a past period's carry too.
 	const currentMonth = getCurrentMonth();
@@ -73,7 +79,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		manualAccount,
 		dashboardLayout
 	] = await Promise.all([
-		loadTodos(user.id, now),
+		loadTodos(user.id, now, shared.readRange),
 		prisma.category.findMany({
 			where: { userId: user.id },
 			orderBy: { name: 'asc' },
@@ -81,20 +87,17 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		}),
 		readSavingsGoals(user.id),
 		loadCashFlowForecast(user.id, getRemainingDaysInMonthUtc(new Date()), {
-			withMonthEndRange: true
+			withMonthEndRange: true,
+			readRange: shared.readRange
 		}).then(toDisplayCashFlowForecast),
-		// Its OWN `readDashboardDataForRange` over a 12-month lookback — the widget does NOT ride
-		// the forecast's query, as the plan's note S3 claimed. This is the third independent
-		// full-year transaction read of a dashboard load. All three run concurrently here, so
-		// latency and correctness are unaffected; the sharing simply does not exist, and a future
-		// consolidation starts by knowing that.
-		loadUpcomingBillsWidget(user.id, parseBillsDays(cookies.get(BILLS_DAYS_COOKIE))),
-		// UNCONDITIONAL, and that is the decision worth defending rather than re-deriving: it
-		// joins six already-concurrent queries here at no serial cost, whereas running it only
-		// when the period turned out empty would add a second round trip to exactly the case
-		// that needs it. Nothing else on this payload can answer "does this account have any
-		// transactions at all" — every other read is period-scoped or lookback-scoped.
-		readAccountTransactionSpan(user.id),
+		loadUpcomingBillsWidget(
+			user.id,
+			parseBillsDays(cookies.get(BILLS_DAYS_COOKIE)),
+			shared.readRange
+		),
+		// Only where the period holds nothing: the page names what the account holds elsewhere then,
+		// and nowhere else, and a count of every row is the slowest read of a long history (#1902).
+		transactions.length === 0 ? readAccountTransactionSpan(user.id) : null,
 		// #1226: a linked leg is out of the tiles but still a row in the recent card, so it names
 		// its partner's account, as /transactions does.
 		loadLinkedAccountNames(
@@ -102,37 +105,12 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			recent.map((transaction) => transaction.id)
 		),
 		// #313: the period's figures are in the totals currency; these are the rows they left out.
-		// Every range a figure on this page reads: the period (tiles, budgets, recent card), the
-		// detector's twelve-month window (forecast, bills widget, changed charge), and the months
-		// the insights compare. OR, so a gap between a past period and the window is not counted.
-		countForeignTransactions(
-			user.id,
-			{
-				OR: [
-					{ date: { gte: period.from, lt: period.to } },
-					{
-						date: { gte: computeDetectionLookbackStart(now), lt: detectionEndExclusive(todayIso) }
-					},
-					{ date: { gte: insightsWindowStart(now), lt: insightsWindowEnd(now) } },
-					...(carrySince
-						? [
-								{
-									AND: [
-										transactionKindWhere('expense'),
-										{
-											date: {
-												gte: new Date(`${carrySince}-01T00:00:00.000Z`),
-												lt: new Date(`${currentMonth}-01T00:00:00.000Z`)
-											}
-										}
-									]
-								}
-							]
-						: [])
-				]
-			},
-			currency
-		),
+		// Every range a figure on this page reads: the shared window (period, detector, insights) and
+		// what is outside it, a past period and the months a carry goes back to.
+		Promise.all([
+			shared.coverage(),
+			countForeignOutside(user.id, period, carrySince, currentMonth, now, currency)
+		]).then((parts) => mergeCoverage(...parts)),
 		budgetSummaryAvailable
 			? countLeftOutBudgets(user.id, currency)
 			: Promise.resolve(NOTHING_LEFT_OUT),
@@ -157,7 +135,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		month: period.budgetMonth,
 		period,
 		budgetSummaryAvailable,
-		transactions,
+		transactionCount: transactions.length,
 		budgets,
 		summary,
 		// Same set as the income and expense tiles above it (#212, #1580). Rows, not allocations:
@@ -178,7 +156,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		dashboardLayout,
 		savingsGoals: savingsGoals.slice(0, MAX_DASHBOARD_GOALS),
 		savingsGoalsOverflowCount: Math.max(0, savingsGoals.length - MAX_DASHBOARD_GOALS),
-		cashFlowForecast,
+		cashFlowForecast: withoutFlows(cashFlowForecast),
 		upcomingBills,
 		accountSpan,
 		...mergeCoverage(
@@ -189,6 +167,63 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		manualEntryCurrency: manualAccount?.currency ?? currency.currency
 	};
 };
+
+/** The card draws the days alone; the flows are the Reports page's, thousands on a long history. */
+function withoutFlows({
+	flows: _flows,
+	...forecast
+}: CashFlowForecastView): Omit<CashFlowForecastView, 'flows'> {
+	return forecast;
+}
+
+/**
+ * What every block of the page reads from (#1902): the detector's twelve months and the months the
+ * insights compare, widened to the period when the two meet. A past period apart from them is read
+ * on its own, since the years in between would be read for nothing.
+ */
+function sharedWindow(period: Pick<DateRange, 'from' | 'to'>, now: Date) {
+	const from = computeDetectionLookbackStart(now);
+	const to = insightsWindowEnd(now);
+	if (period.from > to || period.to < from) return { from, to };
+	return {
+		from: period.from < from ? period.from : from,
+		to: period.to > to ? period.to : to
+	};
+}
+
+/** The foreign rows of the figures read outside `sharedWindow`; OR, so a row is counted once. */
+async function countForeignOutside(
+	userId: string,
+	period: Pick<DateRange, 'from' | 'to'>,
+	carrySince: string | null,
+	currentMonth: string,
+	now: Date,
+	currency: Denomination
+): Promise<Coverage> {
+	const window = sharedWindow(period, now);
+	const parts: Prisma.TransactionWhereInput[] = [];
+	if (period.from < window.from || period.to > window.to) {
+		parts.push({ date: { gte: period.from, lt: period.to } });
+	}
+	const carriedFrom = carrySince && new Date(`${carrySince}-01T00:00:00.000Z`);
+	if (carriedFrom && carriedFrom < window.from) {
+		const currentMonthStart = new Date(`${currentMonth}-01T00:00:00.000Z`);
+		parts.push({
+			AND: [
+				transactionKindWhere('expense'),
+				{
+					date: {
+						gte: carriedFrom,
+						lt: window.from < currentMonthStart ? window.from : currentMonthStart
+					}
+				}
+			]
+		});
+	}
+	return parts.length === 0
+		? NOTHING_FOREIGN
+		: countForeignTransactions(userId, { OR: parts }, currency);
+}
 
 export const actions: Actions = {
 	saveLayout: async ({ locals, request }) => {

@@ -23,6 +23,7 @@ import {
 	validateTransaction
 } from '$lib/domain/transaction';
 import { MAX_NOTE_LENGTH, normalizeNote } from '$lib/domain/transactionNote';
+import { leftOutOf } from '$lib/domain/leftOut';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
 import type { TransactionClient } from '$lib/server/auth';
@@ -41,7 +42,9 @@ import {
 	getEffectiveCategory,
 	mapTransactionAllocations,
 	mapTransactionWithNature,
-	type CategoryNatureMappingRecord
+	type CategoryNatureMappingRecord,
+	type SplitRow,
+	type TransactionRowForMapping
 } from '$lib/server/transactions/nature';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 
@@ -205,10 +208,11 @@ function toIsoDate(value: Date | null): string | null {
 export async function readDashboardData(
 	userId: string,
 	month: string,
-	options: CarryOption = {}
+	options: CarryOption = {},
+	readRange: ReadDashboardRange = readDashboardDataForRange
 ): Promise<DashboardData> {
 	const [year, monthNumber] = month.split('-').map(Number);
-	return readDashboardDataForRange(
+	return readRange(
 		userId,
 		{
 			from: new Date(Date.UTC(year, monthNumber - 1, 1)),
@@ -224,30 +228,57 @@ interface CarryOption {
 	withCarry?: boolean;
 }
 
-export async function readDashboardDataForRange(
+type DashboardRange = Pick<DateRange, 'from' | 'to' | 'budgetMonth'>;
+
+/** Reads one range, on its own or as a part of what `shareDashboardReads` already read. */
+export type ReadDashboardRange = (
 	userId: string,
-	range: Pick<DateRange, 'from' | 'to' | 'budgetMonth'>,
-	{ withCarry = false }: CarryOption = {}
-): Promise<DashboardData> {
+	range: DashboardRange,
+	options?: CarryOption
+) => Promise<DashboardData>;
+
+export const readDashboardDataForRange: ReadDashboardRange = async (
+	userId,
+	range,
+	{ withCarry = false } = {}
+) => {
+	const read = await readRange(userId, range);
+	return dashboardData(
+		read,
+		read.rows,
+		read.leftOut,
+		withCarry
+			? await readCarriedCents(userId, read.budgets, range.budgetMonth, read.currency)
+			: null
+	);
+};
+
+/** One row, resolved for both views, and the two facts the coverage of a range is counted from. */
+interface ReadRow {
+	at: number;
+	/** The currency it was converted from, null for a row in the base. */
+	convertedFrom: string | null;
+	transaction: Transaction;
+	allocations: CategoryAllocation[];
+}
+
+type RangeRead = Awaited<ReturnType<typeof readRange>>;
+
+const NO_SPLITS: SplitRow[] = [];
+
+/** Rows per query: this select carries no to-many relation, so `batch.ts`'s cap does not apply. */
+const ROWS_PER_READ = 10_000;
+
+async function readRange(userId: string, { from, to }: Pick<DateRange, 'from' | 'to'>) {
 	// Every figure this feeds (tiles, budgets, natures, forecast, bills, reports, insights) is a
 	// sum, so every row is returned in the base (#313, #1453): converted at its date, or left out
 	// and counted when it has no rate. The page counts the same rows through
 	// `countForeignTransactions`, which calls the same predicate.
 	const currency = await totalsCurrency(userId);
+	const date = { gte: from, lt: to };
 	const [read, budgets, mappings] = await Promise.all([
-		// Batched (see collectAllTransactions/forEachTransactionBatch), not a plain findMany: this
-		// select spreads EFFECTIVE_CATEGORY_SELECT, whose `splits` relation Prisma resolves with a
-		// second query carrying one host parameter per parent row, and SQLite refuses that query
-		// once the parent count crosses the batch cap. An unbatched findMany here 500'd on any
-		// range wide enough to cross it. `order: 'desc'` matches this read's previous `orderBy`.
 		collectAllTransactions(
-			{
-				userId,
-				date: {
-					gte: range.from,
-					lt: range.to
-				}
-			},
+			{ userId, date },
 			{
 				id: true,
 				date: true,
@@ -259,9 +290,10 @@ export async function readDashboardDataForRange(
 				source: true,
 				natureManual: true,
 				transferPairId: true,
-				...EFFECTIVE_CATEGORY_SELECT
+				manualCategory: true,
+				categoryId: true
 			},
-			{ order: 'desc' }
+			{ order: 'desc', batchSize: ROWS_PER_READ }
 		),
 		prisma.monthlyBudget.findMany({
 			where: { userId, ...inTotalsCurrency(currency) },
@@ -272,34 +304,193 @@ export async function readDashboardDataForRange(
 			orderBy: { categoryName: 'asc' }
 		})
 	]);
+	const resolved = await withCategoriesAndSplits(userId, date, read);
+	const { rows: converted, dropped } = await convertRows(userId, resolved, currency);
 	const mappingMap = buildCategoryNatureMap(mappings);
-	const carried = withCarry
-		? await readCarriedCents(userId, budgets, range.budgetMonth, currency)
-		: budgets.map(() => 0);
-	const { rows: transactions, coverage } = await convertRows(userId, read, currency);
 
 	return {
-		transactions: transactions.map((transaction) => ({
-			...mapTransactionWithNature(transaction, mappingMap),
-			...(transaction.original ? { original: transaction.original } : {})
-		})),
-		allocations: transactions.flatMap((transaction) =>
-			mapTransactionAllocations(transaction, mappingMap)
-		),
-		budgets: budgets.map((budget, index) => ({
+		currency,
+		budgets,
+		mappings,
+		rows: converted.map((row): ReadRow => {
+			const parent = mapTransactionWithNature(row, mappingMap);
+			return {
+				at: row.date.getTime(),
+				convertedFrom: row.original?.currency ?? null,
+				transaction: row.original ? { ...parent, original: row.original } : parent,
+				allocations: mapTransactionAllocations(row, mappingMap, parent)
+			};
+		}),
+		leftOut: dropped.map((row) => ({ at: row.date.getTime(), currency: row.currency }))
+	};
+}
+
+/**
+ * The names and the parts EFFECTIVE_CATEGORY_SELECT would bring, read beside the rows instead of
+ * through them (#1902). As a relation, Prisma reads the parts with one parameter per row, which
+ * holds a batch to 500 rows; asked by date range they take one query, and a member has few names.
+ */
+async function withCategoriesAndSplits<Row extends { id: string; categoryId: string | null }>(
+	userId: string,
+	date: { gte: Date; lt: Date },
+	rows: readonly Row[]
+): Promise<Array<Row & Pick<TransactionRowForMapping, 'category' | 'splits'>>> {
+	if (rows.length === 0) return [];
+	const [categories, parts] = await Promise.all([
+		prisma.category.findMany({ where: { userId }, select: { id: true, name: true } }),
+		prisma.transactionSplit.findMany({
+			where: { transaction: { userId, date } },
+			select: { transactionId: true, amountCents: true, position: true, categoryId: true },
+			orderBy: { position: 'asc' }
+		})
+	]);
+	const categoryOf = new Map(categories.map(({ id, name }) => [id, { name }]));
+	const splitsOf = new Map<string, SplitRow[]>();
+	for (const { transactionId, amountCents, position, categoryId } of parts) {
+		const split = {
+			amountCents,
+			position,
+			// Deleted between the two reads: what the row itself would say of a category that is gone.
+			category: categoryOf.get(categoryId) ?? { name: UNCLASSIFIED_CATEGORY }
+		};
+		const siblings = splitsOf.get(transactionId);
+		if (siblings) siblings.push(split);
+		else splitsOf.set(transactionId, [split]);
+	}
+	// Onto the rows themselves, which only this read holds: a copy of each is a hundred thousand
+	// objects more for a year of a long history.
+	return rows.map((row) =>
+		Object.assign(row, {
+			category: (row.categoryId && categoryOf.get(row.categoryId)) || null,
+			splits: splitsOf.get(row.id) ?? NO_SPLITS
+		})
+	);
+}
+
+/** `rows` and `leftOut` are the part of `read` asked for; `carried` is aligned with its budgets. */
+function dashboardData(
+	read: RangeRead,
+	rows: readonly ReadRow[],
+	leftOut: RangeRead['leftOut'],
+	carried: number[] | null
+): DashboardData {
+	return {
+		transactions: rows.map((row) => row.transaction),
+		allocations: rows.flatMap((row) => row.allocations),
+		budgets: read.budgets.map((budget, index) => ({
 			category: budget.categoryName,
 			limitCents: budget.amountCents,
-			carriedCents: carried[index]
+			carriedCents: carried?.[index] ?? 0
 		})),
-		categoryNatureMappings: mappings.map((mapping) => ({
+		categoryNatureMappings: read.mappings.map((mapping) => ({
 			id: mapping.id,
 			categoryName: mapping.categoryName,
 			nature: mapping.nature,
 			createdAt: mapping.createdAt.toISOString(),
 			updatedAt: mapping.updatedAt.toISOString()
 		})),
-		coverage
+		coverage: coverageOf(rows, leftOut)
 	};
+}
+
+function coverageOf(rows: readonly ReadRow[], leftOut: RangeRead['leftOut']): Coverage {
+	return {
+		converted: leftOutOf(rows.flatMap(({ convertedFrom }) => convertedFrom ?? [])),
+		leftOut: leftOutOf(leftOut.map(({ currency }) => currency))
+	};
+}
+
+export interface SharedDashboardReads {
+	/** Stands in for `readDashboardDataForRange`: the same answer, cut from the one read. */
+	readRange: ReadDashboardRange;
+	/** What the whole window did with rows in another currency. */
+	coverage: () => Promise<Coverage>;
+}
+
+/**
+ * One read of `window` for a page whose blocks each ask for a part of it (#1902). The dashboard read
+ * the current month three times and the last twelve three times.
+ *
+ * Made anew by each request and held by nothing else: what it read is one member's, as of that
+ * request. A range that leaves the window, or another member's, is read on its own as before. The
+ * same range gives the same arrays, so a block must not change the one it is given.
+ */
+export function shareDashboardReads(
+	userId: string,
+	window: Pick<DateRange, 'from' | 'to'>
+): SharedDashboardReads {
+	let whole: Promise<RangeRead> | undefined;
+	const read = () => (whole ??= readRange(userId, window));
+	const parts = new Map<string, Promise<DashboardData>>();
+	const carries = new Map<string, Promise<number[]>>();
+
+	const cut = async (from: number, to: number) => {
+		const all = await read();
+		const inside = ({ at }: { at: number }) => at >= from && at < to;
+		return dashboardData(all, all.rows.filter(inside), all.leftOut.filter(inside), null);
+	};
+	const carriedInto = async (month: string) => {
+		const { budgets, currency } = await read();
+		return readCarriedCents(userId, budgets, month, currency, spending);
+	};
+	/** `readSpendingByMonth`, with the months the window holds whole taken from its rows. */
+	const spending: typeof readSpendingByMonth = async (reader, from, to, currency) => {
+		const { rows } = await read();
+		const firstWhole = monthStartingFrom(window.from);
+		if (from >= firstWhole) return spendingByMonth(rows, from, to);
+		const until = to < firstWhole ? to : firstWhole;
+		const before = await readSpendingByMonth(reader, from, until, currency);
+		return new Map([...before, ...spendingByMonth(rows, until, to)]);
+	};
+
+	return {
+		async readRange(reader, range, options = {}) {
+			if (reader !== userId || range.from < window.from || range.to > window.to) {
+				return readDashboardDataForRange(reader, range, options);
+			}
+			const [from, to] = [range.from.getTime(), range.to.getTime()];
+			const part = await once(parts, `${from}:${to}`, () => cut(from, to));
+			if (!options.withCarry) return part;
+			const carried = await once(carries, range.budgetMonth, () => carriedInto(range.budgetMonth));
+			return {
+				...part,
+				budgets: part.budgets.map((budget, index) => ({ ...budget, carriedCents: carried[index] }))
+			};
+		},
+		async coverage() {
+			const { rows, leftOut } = await read();
+			return coverageOf(rows, leftOut);
+		}
+	};
+}
+
+/** The first day of a month that is not before `date`. */
+function monthStartingFrom(date: Date): Date {
+	const start = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
+	return start < date
+		? new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1))
+		: start;
+}
+
+function spendingByMonth(
+	rows: readonly ReadRow[],
+	from: Date,
+	to: Date
+): Awaited<ReturnType<typeof readSpendingByMonth>> {
+	const byMonth = new Map<string, Map<FoldedCategoryKey, number>>();
+	for (const { at, allocations } of rows) {
+		if (at < from.getTime() || at >= to.getTime()) continue;
+		for (const { kind, date, category, amountCents } of allocations) {
+			if (kind === 'expense') addSpending(byMonth, date.slice(0, 7), category, amountCents);
+		}
+	}
+	return byMonth;
+}
+
+function once<T>(done: Map<string, Promise<T>>, key: string, run: () => Promise<T>): Promise<T> {
+	const known = done.get(key) ?? run();
+	done.set(key, known);
+	return known;
 }
 
 type ManualEntry = Pick<Transaction, 'date' | 'label' | 'amountCents' | 'category'> & {
@@ -786,11 +977,12 @@ async function readCarriedCents(
 	userId: string,
 	budgets: Array<{ categoryName: string; amountCents: number; carryFromMonth: string | null }>,
 	month: string,
-	currency: Denomination
+	currency: Denomination,
+	readSpending = readSpendingByMonth
 ): Promise<number[]> {
 	const earliest = carriedSince(budgets, month);
 	if (!earliest) return budgets.map(() => 0);
-	const byMonth = await readSpendingByMonth(
+	const byMonth = await readSpending(
 		userId,
 		new Date(`${earliest}-01T00:00:00.000Z`),
 		new Date(`${month}-01T00:00:00.000Z`),
@@ -987,8 +1179,6 @@ export async function readSpendingByMonth(
 	const byMonth = new Map<string, Map<FoldedCategoryKey, number>>();
 	for (const tx of transactions) {
 		const month = tx.date.toISOString().slice(0, 7);
-		const spending = byMonth.get(month) ?? new Map<FoldedCategoryKey, number>();
-		byMonth.set(month, spending);
 		const allocated = allocateByCategory(
 			{ category: getEffectiveCategory(tx), amountCents: tx.amountCents },
 			tx.splits.map((split) => ({
@@ -997,11 +1187,22 @@ export async function readSpendingByMonth(
 			}))
 		);
 		for (const entry of allocated) {
-			const key = normalizeForMatch(entry.category) as FoldedCategoryKey;
-			spending.set(key, (spending.get(key) ?? 0) + Math.abs(entry.amountCents));
+			addSpending(byMonth, month, entry.category, entry.amountCents);
 		}
 	}
 	return byMonth;
+}
+
+function addSpending(
+	byMonth: Map<string, Map<FoldedCategoryKey, number>>,
+	month: string,
+	category: string,
+	amountCents: number
+): void {
+	const spending = byMonth.get(month) ?? new Map<FoldedCategoryKey, number>();
+	byMonth.set(month, spending);
+	const key = normalizeForMatch(category) as FoldedCategoryKey;
+	spending.set(key, (spending.get(key) ?? 0) + Math.abs(amountCents));
 }
 
 /**

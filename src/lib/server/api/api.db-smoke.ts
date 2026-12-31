@@ -33,6 +33,7 @@ import {
 } from '$lib/server/transactions/transferPairs';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { prisma } from '$lib/server/db';
+import { underlyingClient } from '$lib/server/database/plainRows';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { requestEvent } from '$lib/testing/requestEvent';
@@ -4002,8 +4003,9 @@ describe('writing', () => {
 					}
 				});
 				const before = await seen(e);
-				const real = prisma.transaction.findMany.bind(prisma.transaction);
-				const spy = vi.spyOn(prisma.transaction, 'findMany');
+				const { transaction } = underlyingClient(prisma);
+				const real = transaction.findMany.bind(transaction);
+				const spy = vi.spyOn(transaction, 'findMany');
 				spy.mockImplementationOnce(((args: Parameters<typeof real>[0]) =>
 					real(args).then(async (rows) => {
 						await prisma.categoryRule.update({
@@ -4047,8 +4049,9 @@ describe('writing', () => {
 				const e = await filed('Mallow');
 				const { id: tokenId, token } = await mint(e.id);
 				const before = await seen(e);
-				const real = prisma.transaction.findMany.bind(prisma.transaction);
-				const spy = vi.spyOn(prisma.transaction, 'findMany');
+				const { transaction } = underlyingClient(prisma);
+				const real = transaction.findMany.bind(transaction);
+				const spy = vi.spyOn(transaction, 'findMany');
 				spy.mockImplementationOnce(((args: Parameters<typeof real>[0]) =>
 					real(args).then(async (rows) => {
 						await revokeAccessToken(e.id, tokenId, null);
@@ -4154,6 +4157,24 @@ describe('writing', () => {
 				expect((await decide(e.token, planned.id, 'paid')).status).toBe(409);
 				expect(await everything(e.id)).toBe(mine);
 				expect(await everything(f.id)).toBe(theirs);
+			});
+
+			it('decides one of two payments of one label, then the other otherwise', async () => {
+				const e = await subscribed('Borage', 'INSURER PREMIUM');
+				await charge(e, 'INSURER PREMIUM', 5_000n, 28);
+				const open = async () =>
+					(await payments(e)).filter(
+						(row) => row.name === one.name && (row.date === one.date || row.date === other.date)
+					);
+				const found = (await payments(e)).filter(
+					({ status, scheduleId }) => !scheduleId && (status === 'upcoming' || status === 'overdue')
+				);
+				const one = found[0];
+				const other = found.find(({ date }) => date !== one.date)!;
+				expect((await decide(e.token, one.id, 'paid')).status).toBe(200);
+				expect((await open()).map(({ status }) => status).sort()).toEqual(['settled', other.status].sort()); // prettier-ignore
+				expect((await decide(e.token, other.id, 'ignored')).status).toBe(200);
+				expect((await open()).map(({ status }) => status).sort()).toEqual(['ignored', 'settled']);
 			});
 
 			it('keeps one of two opposite decisions sent together', async () => {
