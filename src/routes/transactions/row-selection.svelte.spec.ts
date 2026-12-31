@@ -568,6 +568,7 @@ describe('the keys of a file list', () => {
 			new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })
 		);
 		expect(fetch).not.toHaveBeenCalled();
+		document.querySelector<HTMLInputElement>('thead input')!.focus();
 		await userEvent.keyboard('{Control>}a{/Control}');
 		await expect.poll(() => vi.mocked(fetch).mock.calls.length).toBe(1);
 	});

@@ -1826,7 +1826,10 @@
 		if (!selection.on || event.defaultPrevented) return;
 		const every = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a';
 		// In a field it selects the text.
-		if (every && (event.target as Element).closest?.('input:not([type="checkbox"]), textarea'))
+		if (
+			every &&
+			(event.target as Element).closest?.('input:not(table *, [data-pick-row] *), textarea')
+		)
 			return;
 		if (!every && event.key !== 'Escape') return;
 		// This listener runs before those of the dialogs, which have not taken the key yet.
