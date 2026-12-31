@@ -24,6 +24,11 @@ const rateLimit = vi.hoisted(() => ({
 	claimPasswordChange: vi.fn(async (): Promise<{ counter: string } | null> => null)
 }));
 const logRateLimited = vi.hoisted(() => vi.fn());
+const logWriter = vi.hoisted(() => ({ log: vi.fn() }));
+vi.mock('$lib/server/logging', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/logging')>()),
+	log: logWriter.log
+}));
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 // The access tokens an ending of the sessions revokes are asserted in `sessionRotation.db-smoke.ts`;
@@ -72,6 +77,7 @@ vi.mock('$lib/server/auth', async (importOriginal) => {
 
 const { commitWithRotatedToken, hashPassword, SESSION_COOKIE } = await import('$lib/server/auth');
 const { actions, load } = await import('./+page.server');
+const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
 const TEMPORARY = 'kX3v-temporary-Qz81pLw';
 const temporaryHash = await hashPassword(TEMPORARY);
 
@@ -216,7 +222,7 @@ describe('/force-password-change action', () => {
 	});
 
 	it('met à jour le mot de passe, désactive forcePasswordChange, révoque les autres sessions et garde la session courante', async () => {
-		expect.assertions(8);
+		expect.assertions(9);
 
 		tx.user.update.mockResolvedValue({ id: 'user-a' });
 		tx.session.updateMany.mockResolvedValue({ count: 2 });
@@ -253,6 +259,18 @@ describe('/force-password-change action', () => {
 		expect(JSON.stringify(tx.user.update.mock.calls[0][0])).not.toContain(
 			'nouveau-mot-de-passe-solide'
 		);
+		// #938: nothing else in the log said that this change took place.
+		const user = { 'budgetpilot.user.pseudonym': logUserPseudonym('user-a') };
+		expect(logWriter.log.mock.calls.map(([line]) => line)).toEqual([
+			{
+				event: 'authn_password_change',
+				attributes: { ...user, 'budgetpilot.authn.change': 'temporary_password' }
+			},
+			{
+				event: 'budgetpilot.session.revoked',
+				attributes: { ...user, 'budgetpilot.session.count': 2 }
+			}
+		]);
 	});
 
 	// Every write is INSIDE the rotating commit, so a session that ended before it commits sets no
@@ -260,7 +278,7 @@ describe('/force-password-change action', () => {
 	// the new password for a session that is already over. The commit here refuses without running
 	// the change, which is what the real one leaves behind: its compare-and-set rolls the change back.
 	it('a session that ended during the request writes no password', async () => {
-		expect.assertions(2);
+		expect.assertions(3);
 		const ended = new Error('session ended');
 		vi.mocked(commitWithRotatedToken).mockRejectedValueOnce(ended);
 
@@ -271,6 +289,7 @@ describe('/force-password-change action', () => {
 			})
 		).rejects.toBe(ended);
 		expect(tx.user.update).not.toHaveBeenCalled();
+		expect(logWriter.log).not.toHaveBeenCalled();
 	});
 });
 

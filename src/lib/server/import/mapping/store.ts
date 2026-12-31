@@ -1,5 +1,7 @@
 import { SETTINGS } from '$lib/server/env/settings';
+import { rememberedMappingView } from '$lib/domain/rememberedMapping';
 import { prisma } from '$lib/server/db';
+import { namedPage } from '$lib/server/database/longList';
 import { readOperatorBound, reportBoundDeparture } from '$lib/server/env/operatorBound';
 import { candidateFingerprints } from './fingerprint';
 import {
@@ -105,8 +107,9 @@ export async function readColumnMapping(userId: string, headers: string[]) {
 	});
 }
 
-export async function countColumnMappings(userId: string): Promise<number> {
-	return prisma.columnMapping.count({ where: { userId } });
+/** `most`: where to stop counting. The cap on a save counts them all. */
+export async function countColumnMappings(userId: string, most?: number): Promise<number> {
+	return prisma.columnMapping.count({ where: { userId }, take: most });
 }
 
 /**
@@ -176,9 +179,10 @@ export async function recordColumnMappingUse(userId: string, id: string): Promis
 }
 
 /**
- * Every correspondance one user holds, newest first, with how many imports still point at each.
+ * One page of the correspondances one user holds, newest first, with how many imports still point at
+ * each.
  *
- * `_count.importBatches` is what the confirmation needs: deleting a mapping sets those batches'
+ * `importBatchCount` is what the confirmation needs: deleting a mapping sets those batches'
  * `columnMappingId` to NULL (`onDelete: SetNull`), so their « Voir les colonnes » row on
  * `/imports` stops being offered. The transactions are untouched and the batch is untouched — but
  * an old row shows LESS than it did, and a confirmation that does not say so is a surprise the
@@ -187,26 +191,53 @@ export async function recordColumnMappingUse(userId: string, id: string): Promis
  * Ordered by `createdAt` rather than `lastUsedAt`: a mapping that has never been used has a null
  * `lastUsedAt`, and the row a user most wants to delete is often exactly that one.
  */
-export async function listColumnMappings(userId: string) {
-	return prisma.columnMapping.findMany({
-		where: { userId },
-		orderBy: { createdAt: 'desc' },
-		select: {
-			id: true,
-			matchBy: true,
-			dateColumn: true,
-			labelColumn: true,
-			amountColumn: true,
-			categoryColumn: true,
-			dateIndex: true,
-			labelIndex: true,
-			amountIndex: true,
-			categoryIndex: true,
-			columnCount: true,
-			useCount: true,
-			lastUsedAt: true,
-			createdAt: true,
-			_count: { select: { importBatches: true } }
+export async function columnMappingsPage(
+	userId: string,
+	asked: { search: string; page: string | null }
+) {
+	const orderBy = [{ createdAt: 'desc' as const }, { id: 'asc' as const }];
+	const named = { dateColumn: true, labelColumn: true, amountColumn: true, categoryColumn: true };
+	return namedPage(asked, {
+		count: (most) => countColumnMappings(userId, most),
+		names: () =>
+			prisma.columnMapping.findMany({
+				where: { userId },
+				orderBy,
+				select: { id: true, ...named }
+			}),
+		textsOf: (row) => [row.labelColumn, row.dateColumn, row.amountColumn, row.categoryColumn],
+		read: async (among, window) => {
+			const mappings = await prisma.columnMapping.findMany({
+				where: { userId, ...among },
+				orderBy,
+				...window,
+				select: {
+					id: true,
+					matchBy: true,
+					...named,
+					dateIndex: true,
+					labelIndex: true,
+					amountIndex: true,
+					categoryIndex: true,
+					columnCount: true,
+					useCount: true,
+					lastUsedAt: true,
+					createdAt: true
+				}
+			});
+			const batches = await prisma.importBatch.groupBy({
+				by: ['columnMappingId'],
+				where: { userId, columnMappingId: { in: mappings.map(({ id }) => id) } },
+				_count: { _all: true }
+			});
+			const countOf = new Map(
+				batches.map(({ columnMappingId, _count }) => [columnMappingId, _count._all])
+			);
+			// Shaped here rather than in the markup: whether a row can name its columns is a property of
+			// the stored record, and a positional mapping has none to name.
+			return mappings.map((mapping) =>
+				rememberedMappingView({ ...mapping, importBatchCount: countOf.get(mapping.id) ?? 0 })
+			);
 		}
 	});
 }

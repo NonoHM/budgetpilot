@@ -21,6 +21,7 @@
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import GainText from '$lib/components/net-worth/GainText.svelte';
 	import NetWorthChart from '$lib/components/ui/NetWorthChart.svelte';
 	import DonutChart from '$lib/components/ui/DonutChart.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
@@ -285,6 +286,15 @@
 						>
 							{formatCents(account.balanceCents, getLocale(), account)}
 						</div>
+						{#if account.gain}
+							{@const { counted, of } = account.gain}
+							<p class="mt-0.5 text-sm"><GainText gain={account.gain} denomination={account} /></p>
+							{#if counted < of}
+								<p class="mt-0.5 text-xs text-zinc-500">
+									{m.positions_gain_partial({ counted, of })}
+								</p>
+							{/if}
+						{/if}
 						{#if account.type === 'debt' || account.plan || (account.type === 'checking' && account.balanceCents < 0)}
 							{@const standing = account.plan && planStanding(account.plan, data.today)}
 							{@const end = standing ? standing.end : loanEnd(account)}
@@ -312,6 +322,21 @@
 								>
 									<span class="flex items-center gap-1 whitespace-nowrap">
 										{account.plan ? m.plan_open() : followed ? m.loan_schedule() : m.loan_track()}
+										<Icon name="chevron-right" class="h-4 w-4 shrink-0" />
+									</span>
+								</Button>
+							</div>
+						{/if}
+						{#if account.type === 'investment' && (account.hasPositions || !account.synced)}
+							<div class="flex">
+								<Button
+									href={resolve('/net-worth/[accountId]', { accountId: account.id })}
+									variant="ghost"
+									size="sm"
+									class="-ml-3 min-h-11"
+								>
+									<span class="flex items-center gap-1 whitespace-nowrap">
+										{account.hasPositions ? m.positions_open() : m.positions_track()}
 										<Icon name="chevron-right" class="h-4 w-4 shrink-0" />
 									</span>
 								</Button>

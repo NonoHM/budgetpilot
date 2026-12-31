@@ -17,6 +17,9 @@
  */
 const NON_STATEMENT_SOURCES = new Set<string>(['manual']);
 
+/** The same exclusion as a query's `where`, for a list read one page at a time (#1909). */
+export const STATEMENT_ACCOUNTS = { source: { notIn: [...NON_STATEMENT_SOURCES] } };
+
 export function isStatementAccount(account: { source: string }): boolean {
 	return !NON_STATEMENT_SOURCES.has(account.source);
 }

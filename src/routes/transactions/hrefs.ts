@@ -134,3 +134,10 @@ export function buildTransactionsExportHref(filters: TransactionFilters): string
 	const params = baseParams({ ...filters, sort: '' }, true);
 	return `/transactions/export?${params.toString()}`;
 }
+
+/** What « Select all » asks for: every row of the list on screen, whatever its page and order. */
+export function buildSelectionHref(
+	filters: TransactionFilters
+): `/transactions/selection?${string}` {
+	return `/transactions/selection?${baseParams({ ...filters, sort: '' }, true)}`;
+}

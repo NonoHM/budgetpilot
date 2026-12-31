@@ -2071,7 +2071,7 @@
 				{m.import_columns_cap_reached()}
 				{#snippet action()}
 					<a
-						href="{resolve('/settings')}?view=data#column-mappings"
+						href={resolve('/settings/remembered-columns')}
 						class="shrink-0 self-center font-semibold text-amber-900 underline underline-offset-2"
 					>
 						{m.import_columns_cap_reached_action()}
@@ -2503,7 +2503,7 @@
 				{m.import_columns_cap_reached()}
 				{#snippet action()}
 					<a
-						href="{resolve('/settings')}?view=data#column-mappings"
+						href={resolve('/settings/remembered-columns')}
 						class="shrink-0 self-center font-semibold text-amber-900 underline underline-offset-2"
 					>
 						{m.import_columns_cap_reached_action()}

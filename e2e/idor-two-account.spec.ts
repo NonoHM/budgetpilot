@@ -78,9 +78,12 @@ const PROBE = {
 	category: 'IdorProbeCategory',
 	tag: 'idor-probe-tag',
 	netWorth: 'IdorProbeAccount',
+	investment: 'IdorProbeInvestment',
 	goal: 'IdorProbeGoal',
 	rule: 'IdorProbeRule'
 };
+
+const POSITION = { name: 'IdorProbePosition', quantity: '4', price: '100' };
 
 interface VictimIds {
 	transactionId: string;
@@ -88,6 +91,10 @@ interface VictimIds {
 	categoryId: string;
 	budgetId: string;
 	netWorthId: string;
+	investmentId: string;
+	positionId: string;
+	/** The state of the positions, as the owner's page posts it. */
+	positionsSeen: string;
 	goalId: string;
 	ruleId: string;
 	sessionId: string;
@@ -146,6 +153,8 @@ async function whoAmI(context: APIRequestContext): Promise<string> {
 	return backup.userEmail;
 }
 
+const addressOf = ({ path }: Probe) => (typeof path === 'string' ? path : path(ids));
+
 test.beforeAll(async () => {
 	victim = await contextFor(VICTIM);
 	attacker = await contextFor(ATTACKER);
@@ -184,6 +193,7 @@ async function seedVictimRows(): Promise<VictimIds> {
 		transaction: !existing.transactions.some((t) => t.label === PROBE.transactionLabel),
 		budget: !existing.monthlyBudgets.some((b) => b.categoryName === PROBE.category),
 		netWorth: !existing.netWorthAccounts.some((a) => a.name === PROBE.netWorth),
+		investment: !existing.netWorthAccounts.some((a) => a.name === PROBE.investment),
 		goal: !existing.savingsGoals.some((g) => g.name === PROBE.goal),
 		rule: !existing.categoryRules.some((r) => r.name === PROBE.rule)
 	};
@@ -219,6 +229,16 @@ async function seedVictimRows(): Promise<VictimIds> {
 				name: PROBE.netWorth,
 				type: 'savings',
 				balance: '900'
+			})
+		);
+	}
+	if (absent.investment) {
+		assertOk(
+			'probe investment account',
+			await submitForm(victim, '/net-worth?/create', {
+				name: PROBE.investment,
+				type: 'investment',
+				balance: '500'
 			})
 		);
 	}
@@ -282,14 +302,29 @@ async function seedVictimRows(): Promise<VictimIds> {
 	// working rather than a defect.
 	const budget = withTag.monthlyBudgets.find((b) => b.categoryName === PROBE.category);
 	const netWorth = withTag.netWorthAccounts.find((a) => a.name === PROBE.netWorth);
+	const investment = withTag.netWorthAccounts.find((a) => a.name === PROBE.investment);
 	const goal = withTag.savingsGoals.find((g) => g.name === PROBE.goal);
 	const rule = withTag.categoryRules.find((r) => r.name === PROBE.rule);
-	const missing = Object.entries({ tag, budget, netWorth, goal, rule })
+	const missing = Object.entries({ tag, budget, netWorth, investment, goal, rule })
 		.filter(([, row]) => !row)
 		.map(([name]) => name);
 	if (missing.length > 0) {
 		throw new Error(`seedVictimRows: probe rows missing from the export: ${missing.join(', ')}`);
 	}
+
+	const positionsPage = `/net-worth/${investment!.id}`;
+	if (!investment!.positions?.length) {
+		assertOk(
+			'probe position',
+			await submitForm(victim, `${positionsPage}?/savePosition`, {
+				...POSITION,
+				cash: '100',
+				seen: (await positionsData(positionsPage)).seen
+			})
+		);
+	}
+	const held = await positionsData(positionsPage);
+	if (!held.id) throw new Error('seedVictimRows: the probe position is not on its page');
 
 	return {
 		transactionId: transaction.id,
@@ -297,10 +332,21 @@ async function seedVictimRows(): Promise<VictimIds> {
 		categoryId: category.id,
 		budgetId: budget!.id,
 		netWorthId: netWorth!.id,
+		investmentId: investment!.id,
+		positionId: held.id,
+		positionsSeen: held.seen,
 		goalId: goal!.id,
 		ruleId: rule!.id,
 		sessionId: await secondVictimSessionId()
 	};
+}
+
+/** What only the page of the positions is sent: their digest, and the id of the probe position. */
+async function positionsData(path: string) {
+	const data = await (await victim.get(`${path}/__data.json`)).text();
+	const seen = /"([0-9a-f]{64})"/.exec(data)?.[1];
+	if (!seen) throw new Error(`positionsData: no state in the data of ${path}`);
+	return { seen, id: new RegExp(`"([^"]+)","${POSITION.name}"`).exec(data)?.[1] };
 }
 
 /**
@@ -325,7 +371,7 @@ interface BackupShape {
 	categories: { id: string; name: string }[];
 	tags: { id: string; name: string }[];
 	monthlyBudgets: { id: string; categoryName: string }[];
-	netWorthAccounts: { id: string; name: string }[];
+	netWorthAccounts: { id: string; name: string; positions?: unknown[] }[];
 	savingsGoals: { id: string; name: string }[];
 	categoryRules: { id: string; name: string }[];
 }
@@ -354,7 +400,7 @@ type AttackerOutcome =
 
 interface Probe {
 	label: string;
-	path: string;
+	path: string | ((ids: VictimIds) => string);
 	outcome: AttackerOutcome;
 	/**
 	 * `poster` is whichever account fires the leg. Only `revokeSession` reads it: it re-authenticates
@@ -370,25 +416,19 @@ const PROBES: Probe[] = [
 	// ORDER IS LOAD-BEARING, and only for the owner leg: several of these actions destroy the
 	// precondition of a later one when they succeed. Measured, not anticipated. The first version
 	// ran `saveTags` first, which REPLACES a transaction's whole tag set and prunes the orphan, so
-	// the probe tag was gone before renameTag/recolorTag/deleteTag reached it and three owner legs
+	// the probe tag was gone before editTag/deleteTag reached it and their owner legs
 	// reported 404 against an application that was working. The attacker leg is order-independent
 	// (nothing it fires succeeds), so this sequence exists entirely for the calibration.
 	{
-		label: 'renameTag',
+		label: 'editTag',
 		outcome: 'refused-404',
-		path: '/settings?/renameTag',
-		fields: (i) => ({ id: i.tagId, newName: 'hacked' })
-	},
-	{
-		label: 'recolorTag',
-		outcome: 'refused-404',
-		path: '/settings?/recolorTag',
-		fields: (i) => ({ id: i.tagId, colorToken: 'azure' })
+		path: '/settings/tags?/editTag',
+		fields: (i) => ({ id: i.tagId, newName: 'hacked', colorToken: 'azure' })
 	},
 	{
 		label: 'deleteTag',
 		outcome: 'refused-404',
-		path: '/settings?/deleteTag',
+		path: '/settings/tags?/deleteTag',
 		fields: (i) => ({ id: i.tagId })
 	},
 	{
@@ -483,6 +523,30 @@ const PROBES: Probe[] = [
 			loanRate: '18'
 		})
 	},
+	// The first two change nothing for the owner, so the state they were opened on is still the
+	// right one for the third.
+	{
+		label: 'position-save',
+		outcome: 'refused-404',
+		path: (i) => `/net-worth/${i.investmentId}?/savePosition`,
+		fields: (i) => ({ ...POSITION, id: i.positionId, cash: '100', seen: i.positionsSeen })
+	},
+	{
+		label: 'position-prices',
+		outcome: 'refused-404',
+		path: (i) => `/net-worth/${i.investmentId}?/updatePrices`,
+		fields: (i) => ({
+			[`price:${i.positionId}`]: POSITION.price,
+			cash: '100',
+			seen: i.positionsSeen
+		})
+	},
+	{
+		label: 'position-remove',
+		outcome: 'refused-404',
+		path: (i) => `/net-worth/${i.investmentId}?/removePosition`,
+		fields: (i) => ({ id: i.positionId, cash: '500', seen: i.positionsSeen })
+	},
 	{
 		label: 'savingsGoal-update',
 		outcome: 'refused-404',
@@ -547,6 +611,12 @@ const PROBES: Probe[] = [
 		fields: (i) => ({ id: i.netWorthId })
 	},
 	{
+		label: 'investment-delete',
+		outcome: 'refused-404',
+		path: '/net-worth?/delete',
+		fields: (i) => ({ id: i.investmentId })
+	},
+	{
 		label: 'savingsGoal-delete',
 		outcome: 'refused-404',
 		path: '/net-worth?/deleteSavingsGoal',
@@ -604,7 +674,7 @@ test.describe('two-account authorization battery', () => {
 
 		const observed: Record<string, string> = {};
 		for (const probe of PROBES) {
-			const result = await submitForm(attacker, probe.path, probe.fields(ids, ATTACKER));
+			const result = await submitForm(attacker, addressOf(probe), probe.fields(ids, ATTACKER));
 			observed[probe.label] = classify(result);
 		}
 
@@ -631,7 +701,7 @@ test.describe('two-account authorization battery', () => {
 	test('calibration: the OWNER can perform every one of those actions on their own rows', async () => {
 		const failures: string[] = [];
 		for (const probe of PROBES) {
-			const result = await submitForm(victim, probe.path, probe.fields(ids, VICTIM));
+			const result = await submitForm(victim, addressOf(probe), probe.fields(ids, VICTIM));
 			if (result.type !== 'success' && result.type !== 'redirect') {
 				failures.push(`${probe.label} -> ${result.type} ${result.status}`);
 			}

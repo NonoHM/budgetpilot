@@ -224,7 +224,10 @@
 					onfocus={() => (overflowOpen = true)}
 					onblur={() => (overflowOpen = false)}
 					onkeydown={(event) => {
-						if (event.key === 'Escape') overflowOpen = false;
+						if (event.key !== 'Escape' || !overflowOpen) return;
+						overflowOpen = false;
+						// The page may leave a mode on the same key.
+						event.stopPropagation();
 					}}
 				>
 					{m.tags_chips_overflow_label({ n: hidden.length })}

@@ -7,7 +7,11 @@ import Page from './+page.svelte';
 import { formatAmountRangeBounds, toBillRowDomKey } from '$lib/domain/upcomingBills';
 import { formatCents } from '$lib/domain/budget';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
-import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
+import type {
+	UpcomingBillRowView,
+	UpcomingBillsMonthView
+} from '$lib/server/upcoming-bills/service';
+import { monthPage } from './monthPage';
 import * as m from '$lib/paraglide/messages';
 import type { PageData } from './$types';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
@@ -89,26 +93,32 @@ function buildRow(overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRow
 	};
 }
 
-function buildData(overrides: Partial<PageData['bills']> = {}): PageData {
+function buildData(
+	overrides: Partial<UpcomingBillsMonthView> = {},
+	address?: URLSearchParams
+): PageData {
 	return {
 		converted: { count: 0, currencies: [] },
 		leftOut: { count: 0, currencies: [] },
-		bills: {
-			month: '2026-07',
-			todayIso: TODAY_ISO,
-			isCurrentMonth: true,
-			isFutureMonth: false,
-			// 12 months before TODAY_ISO, i.e. the month the detection window starts in.
-			oldestNavigableMonth: '2025-07',
-			streamCount: 1,
-			emptyState: null,
-			remainingExpenseCents: 1349,
-			expectedIncomeCents: 0,
-			rows: [buildRow()],
-			observationCandidates: [],
-			excludedStreams: [],
-			...overrides
-		}
+		bills: monthPage(
+			{
+				month: '2026-07',
+				todayIso: TODAY_ISO,
+				isCurrentMonth: true,
+				isFutureMonth: false,
+				// 12 months before TODAY_ISO, i.e. the month the detection window starts in.
+				oldestNavigableMonth: '2025-07',
+				streamCount: 1,
+				emptyState: null,
+				remainingExpenseCents: 1349,
+				expectedIncomeCents: 0,
+				rows: [buildRow()],
+				observationCandidates: [],
+				excludedStreams: [],
+				...overrides
+			},
+			address
+		)
 	} as unknown as PageData;
 }
 
@@ -1197,6 +1207,69 @@ describe('/upcoming-bills page', () => {
 		// "Rétablir" alone would name both rows identically.
 		expect(forms[0].textContent).toContain('Rétablir la détection de Netflix');
 		expect(forms[1].textContent).toContain('Rétablir la détection de Spotify');
+	});
+
+	it('draws fifty late payments of a long month, counts them all, and links to the next page', async () => {
+		const rows = Array.from({ length: 120 }, (_, i) =>
+			buildRow({ rowKey: `late:${i}`, status: 'overdue', daysLate: 3 })
+		);
+		const { container } = await render(Page, { data: buildData({ rows }) });
+		const group = container.querySelector('section:has(> div > #bills-group-overdue)')!;
+
+		expect(group.querySelectorAll('[role=listitem]')).toHaveLength(50);
+		expect(group.querySelector('h2')?.textContent).toContain('120');
+		const links = [...group.querySelectorAll('nav a[href]')].map((link) =>
+			link.getAttribute('href')
+		);
+		expect(links).toHaveLength(1);
+		expect(links[0]).toMatch(/\?overdue=2#bills-group-overdue$/);
+	});
+
+	it('draws no pager for fifty', async () => {
+		const rows = Array.from({ length: 50 }, (_, i) =>
+			buildRow({ rowKey: `late:${i}`, status: 'overdue' })
+		);
+		const { container } = await render(Page, { data: buildData({ rows }) });
+		expect(container.querySelectorAll('#bills-list [role=listitem]')).toHaveLength(50);
+		expect(container.querySelector('#bills-list nav')).toBeNull();
+	});
+
+	it('opens the settled payments when the address names a page of them, folded otherwise', async () => {
+		const rows = Array.from({ length: 60 }, (_, i) =>
+			buildRow({ rowKey: `paid:${i}`, status: 'settled', settledKind: 'auto' })
+		);
+		const shown = (container: Element) =>
+			container.querySelectorAll('#bills-list [role=listitem]').length;
+		const folded = await render(Page, { data: buildData({ rows }) });
+		expect(shown(folded.container)).toBe(3);
+		expect(folded.container.querySelector('#bills-list nav')).toBeNull();
+		// Fifty of them open, not the 57 others.
+		expect(folded.container.textContent).toContain(m.common_see_all({ count: 60 }));
+		folded.unmount();
+
+		const { container } = await render(Page, {
+			data: buildData({ rows }, new URLSearchParams('settled=2'))
+		});
+		expect(shown(container)).toBe(10);
+	});
+
+	it('keeps the settled payments open when another group turns its page', async () => {
+		const rows = [
+			...Array.from({ length: 60 }, (_, i) => buildRow({ rowKey: `late:${i}`, status: 'overdue' })),
+			...Array.from({ length: 5 }, (_, i) =>
+				buildRow({ rowKey: `paid:${i}`, status: 'settled', settledKind: 'auto' })
+			)
+		];
+		const { container } = await render(Page, { data: buildData({ rows }) });
+		const next = () =>
+			container
+				.querySelector('nav[aria-labelledby="bills-group-overdue"] a[href]')
+				?.getAttribute('href');
+		expect(next()).toMatch(/\?overdue=2#/);
+		await userEvent.click(
+			page.getByRole('button', { name: m.bills_settled_show_more_many({ count: 2 }) })
+		);
+		expect(next()).toMatch(/\?settled=1&overdue=2#/);
 	});
 
 	it('shows three excluded streams once open, and the others on demand', async () => {

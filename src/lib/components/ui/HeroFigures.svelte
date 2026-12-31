@@ -78,7 +78,7 @@
 			{#if lead.note}<dd class="mt-1 text-[13px] text-zinc-500">{lead.note}</dd>{/if}
 		</div>
 		{#each figures as figure (figure.label)}
-			<div>
+			<div class="relative">
 				<dt class="max-w-56 truncate text-[13px] text-zinc-500">{figure.label}</dt>
 				<dd
 					class="mt-0.5 text-(length:--figure-size) leading-[1.5556] font-semibold @[52rem]:text-[min(1.375rem,calc((100cqi-10rem)*var(--row-figure)))] {'text' in
@@ -93,7 +93,15 @@
 							text={format(figure.cents)}
 						/>{/if}
 				</dd>
-				{#if figure.note}<dd class="text-xs text-zinc-500">{figure.note}</dd>{/if}
+				<!-- On one row with the main figure, a note is level with its note. Without one it leaves the
+				     flow, so the figures stay level whether they have a note or not. -->
+				{#if figure.note}<dd
+						class="text-xs text-zinc-500 {lead.note
+							? ''
+							: 'whitespace-nowrap @[52rem]:absolute @[52rem]:top-full'}"
+					>
+						{figure.note}
+					</dd>{/if}
 			</div>
 		{/each}
 	</dl>

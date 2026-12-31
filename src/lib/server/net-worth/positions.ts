@@ -1,0 +1,335 @@
+import { createHash } from 'node:crypto';
+import { error } from '@sveltejs/kit';
+import type { Denomination } from '$lib/domain/money';
+import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
+import {
+	gainOf,
+	MAX_POSITION_NAME_LENGTH,
+	MAX_POSITIONS,
+	positionValueCents,
+	positionsBalanceCents,
+	QUANTITY,
+	readTypedDecimal,
+	UNIT_PRICE,
+	type Gain
+} from '$lib/domain/positions';
+import * as m from '$lib/paraglide/messages';
+import type { TransactionClient } from '$lib/server/auth';
+import { prisma } from '$lib/server/db';
+import { logReferenceRefused } from '$lib/server/logging/authz';
+import { computeNameKey } from '$lib/server/naming/nameKey';
+import { lockMember } from '$lib/server/receipts/removals';
+import { normalizeId } from '$lib/server/transactions/where';
+import { recordBalanceWithin } from './service';
+
+/** The positions of an investment account (#1460), and the only writer of them but the restore. */
+
+/** As typed: each text is read here. */
+export type PositionChange =
+	| {
+			kind: 'save';
+			/** Null for a new position. */
+			id: string | null;
+			name: string;
+			quantity: string;
+			price: string;
+			/** Empty: not known. Null when the form has no such field: as it was. */
+			paid: string | null;
+	  }
+	/** None for the cash alone. */
+	| { kind: 'prices'; prices: { id: string; price: string }[] }
+	| { kind: 'remove'; id: string };
+
+export interface PositionsForm {
+	change: PositionChange;
+	/** Posted by every window, which shows it: the balance is written from it. */
+	cash: string;
+	/** `AccountPositions.seen` of the page the window was opened on. */
+	seen: string;
+}
+
+interface Position {
+	id: string;
+	name: string;
+	quantity: string;
+	price: string;
+	pricedOn: string;
+	paidCents: number | null;
+}
+
+export interface AccountPositions {
+	positions: (Position & { valueCents: number })[];
+	/** Null without positions. */
+	cashCents: number | null;
+	balanceCents: number;
+	/** The balance less the positions and the cash. An older version leaves some, or a backup. */
+	gapCents: number;
+	/** What this state is, for a form to say which one it was opened on. */
+	seen: string;
+}
+
+const POSITION = {
+	id: true,
+	name: true,
+	quantity: true,
+	price: true,
+	pricedOn: true,
+	paidCents: true
+} as const;
+
+export async function readPositions(userId: string, accountId: string): Promise<AccountPositions> {
+	const account = await ownAccount(prisma, userId, accountId);
+	// Named one by one: a row of the database carries a symbol, which no page can be sent.
+	const positions = account.positions.map(({ id, name, quantity, price, pricedOn, paidCents }) => ({
+		id,
+		name,
+		quantity,
+		price,
+		pricedOn,
+		paidCents,
+		// Never null for a stored one: both writers refuse a value past the bound.
+		valueCents: positionValueCents({ quantity, price }, account) ?? 0
+	}));
+	const { cashCents, balanceCents } = account;
+	const held = positions.reduce((sum, { valueCents }) => sum + valueCents, cashCents ?? 0);
+	return {
+		positions,
+		cashCents,
+		balanceCents,
+		gapCents: positions.length > 0 ? balanceCents - held : 0,
+		seen: stateOf(account)
+	};
+}
+
+/** The gain of each open account where a price paid is known, by account. */
+export async function readGains(userId: string): Promise<Map<string, Gain>> {
+	const accounts = await prisma.netWorthAccount.findMany({
+		where: {
+			userId,
+			deletedAt: null,
+			type: 'investment',
+			positions: { some: { userId, paidCents: { not: null } } }
+		},
+		select: {
+			id: true,
+			currency: true,
+			exponent: true,
+			positions: { where: { userId }, select: { quantity: true, price: true, paidCents: true } }
+		}
+	});
+	const gains = new Map<string, Gain>();
+	for (const account of accounts) {
+		const gain = gainOf(account.positions, account);
+		if (gain) gains.set(account.id, gain);
+	}
+	return gains;
+}
+
+/** One change of a window: the positions, the cash and the balance, all or none. */
+export async function changePositions(
+	userId: string,
+	accountId: string,
+	{ change, cash, seen }: PositionsForm,
+	locale: string
+): Promise<void> {
+	await prisma.$transaction(async (tx) => {
+		await lockMember(tx, userId);
+		const account = await ownAccount(tx, userId, accountId);
+		if (account.type !== 'investment') throw error(400, m.positions_error_type());
+		// Positions already there win over a bank that comes back (`recordSyncedBalance`).
+		if (account.positions.length === 0 && account.accounts.length > 0) {
+			throw error(409, m.positions_error_synced());
+		}
+
+		const cashCents = parseNetWorthBalanceCents(cash, account);
+		if (cashCents === null) throw error(400, m.positions_error_cash());
+		const now = new Date();
+		const today = now.toISOString().slice(0, 10);
+		const fresh = seen === stateOf(account);
+		const positions = changed(userId, account, change, { locale, today, fresh });
+		if (positions.length > MAX_POSITIONS) {
+			throw error(400, m.positions_error_too_many({ max: MAX_POSITIONS }));
+		}
+		const balanceCents = positionsBalanceCents(positions, cashCents, account);
+		if (balanceCents === null) throw error(400, m.positions_error_too_large());
+
+		const next = {
+			positions,
+			balanceCents,
+			// Without a position the account is one balance again, which the cash now is.
+			cashCents: positions.length > 0 ? cashCents : null
+		};
+		// The same form again, after a lost answer or a double click: it is done, and says so.
+		if (stateOf(next) === stateOf(account)) return;
+		if (!fresh) throw error(409, m.positions_error_stale());
+
+		await writePositions(tx, userId, account.id, account.positions, positions);
+		await tx.netWorthAccount.updateMany({
+			where: { id: account.id, userId },
+			data: { cashCents: next.cashCents }
+		});
+		await recordBalanceWithin(tx, userId, account, {
+			type: 'investment',
+			balanceCents,
+			fromPositions: true
+		});
+	});
+}
+
+async function ownAccount(
+	tx: Pick<TransactionClient, 'netWorthAccount'>,
+	userId: string,
+	accountId: string
+) {
+	const id = normalizeId(accountId);
+	const account =
+		id &&
+		(await tx.netWorthAccount.findFirst({
+			where: { id, userId, deletedAt: null },
+			select: {
+				id: true,
+				type: true,
+				balanceCents: true,
+				cashCents: true,
+				currency: true,
+				exponent: true,
+				positions: {
+					where: { userId },
+					orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+					select: POSITION
+				},
+				accounts: { where: { userId, bankConnectionId: { not: null } }, select: { id: true } }
+			}
+		}));
+	if (!account) {
+		logReferenceRefused(userId, 'net_worth_account');
+		throw error(404, m.net_worth_error_not_found());
+	}
+	return account;
+}
+
+/** A position not stored yet has no id. */
+type Draft = Omit<Position, 'id'> & { id: string | null };
+
+function changed(
+	userId: string,
+	account: Denomination & { positions: Position[] },
+	change: PositionChange,
+	{ locale, today, fresh }: { locale: string; today: string; fresh: boolean }
+): Draft[] {
+	const own = (id: string) => {
+		const position = account.positions.find((held) => held.id === id);
+		if (!position) {
+			// Removed since the window opened: out of date, and no stranger's reference.
+			if (!fresh) throw error(409, m.positions_error_stale());
+			logReferenceRefused(userId, 'investment_position');
+			throw error(404, m.positions_error_not_found());
+		}
+		return position;
+	};
+	const priced = (typed: string, before?: Position) => {
+		const price = readTypedDecimal(typed, locale, UNIT_PRICE);
+		if (price === null) throw error(400, m.positions_error_price());
+		// A price left as it was shown says nothing of today.
+		return { price, pricedOn: before?.price === price ? before.pricedOn : today };
+	};
+
+	switch (change.kind) {
+		case 'remove':
+			// Sent again, it finds the position already gone: the same result.
+			if (fresh) own(change.id);
+			return account.positions.filter((held) => held.id !== change.id);
+		case 'prices': {
+			const prices = new Map(
+				change.prices.map(({ id, price }) => [id, priced(price, own(id))] as const)
+			);
+			return account.positions.map((held) => ({ ...held, ...prices.get(held.id) }));
+		}
+		case 'save': {
+			const name = change.name.trim();
+			if (!name || name.length > MAX_POSITION_NAME_LENGTH) {
+				throw error(400, m.positions_error_name());
+			}
+			const quantity = readTypedDecimal(change.quantity, locale, QUANTITY);
+			if (quantity === null) throw error(400, m.positions_error_quantity());
+			const before = change.id === null ? undefined : own(change.id);
+			const paid = change.paid?.trim();
+			const paidCents = paid
+				? parseNetWorthBalanceCents(paid, account)
+				: paid === undefined
+					? (before?.paidCents ?? null)
+					: null;
+			if ((paid && paidCents === null) || (paidCents ?? 0) < 0) {
+				throw error(400, m.positions_error_paid());
+			}
+
+			const nameKey = computeNameKey(name);
+			const namesake = account.positions.find(
+				(held) => held.id !== before?.id && computeNameKey(held.name) === nameKey
+			);
+			const saved = { name, quantity, paidCents, ...priced(change.price, before ?? namesake) };
+			if (namesake) {
+				// From a window that already shows it, it is a second one, whose value left the cash.
+				const same =
+					!fresh &&
+					!before &&
+					namesake.name === name &&
+					namesake.quantity === quantity &&
+					namesake.price === saved.price &&
+					namesake.paidCents === paidCents;
+				if (!same) throw error(400, m.positions_error_duplicate_name());
+				return account.positions;
+			}
+			return before
+				? account.positions.map((held) => (held.id === before.id ? { ...held, ...saved } : held))
+				: [...account.positions, { id: null, ...saved }];
+		}
+	}
+}
+
+async function writePositions(
+	tx: TransactionClient,
+	userId: string,
+	accountId: string,
+	before: Position[],
+	after: Draft[]
+): Promise<void> {
+	const kept = new Set(after.map(({ id }) => id));
+	const removed = before.filter(({ id }) => !kept.has(id)).map(({ id }) => id);
+	if (removed.length > 0) {
+		await tx.investmentPosition.deleteMany({ where: { id: { in: removed }, userId, accountId } });
+	}
+	const known = new Map(before.map((position) => [position.id, JSON.stringify(position)]));
+	for (const position of after) {
+		const { id, ...values } = position;
+		const data = { ...values, nameKey: computeNameKey(position.name) };
+		if (id === null) {
+			await tx.investmentPosition.create({ data: { ...data, userId, accountId } });
+		} else if (known.get(id) !== JSON.stringify(position)) {
+			await tx.investmentPosition.updateMany({ where: { id, userId, accountId }, data });
+		}
+	}
+}
+
+/** A digest of everything a window shows, so any change since it opened gives another one. */
+function stateOf({
+	positions,
+	cashCents,
+	balanceCents
+}: {
+	positions: Draft[];
+	cashCents: number | null;
+	balanceCents: number;
+}): string {
+	const rows = positions.map(({ id, name, quantity, price, pricedOn, paidCents }) => [
+		id,
+		name,
+		quantity,
+		price,
+		pricedOn,
+		paidCents
+	]);
+	return createHash('sha256')
+		.update(JSON.stringify([balanceCents, cashCents, rows]))
+		.digest('hex');
+}

@@ -1,5 +1,6 @@
 import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
+import { namedPage } from '$lib/server/database/longList';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import {
@@ -141,6 +142,31 @@ export async function recolorTag(
 	return result.count === 0 ? 'not-found' : 'ok';
 }
 
+/**
+ * What the « Edit » dialog saves (#1909): the name, its key and the colour in ONE update, so a name
+ * already taken leaves the colour as it was. Refusals as in `renameTag` and `recolorTag`.
+ */
+export async function editTag(
+	userId: string,
+	tagId: string,
+	{ name: rawName, colorToken }: { name: string; colorToken: string }
+): Promise<'ok' | 'not-found' | 'duplicate' | 'empty-name' | 'invalid-color'> {
+	const name = normalizeTagName(rawName);
+	if (!name) return 'empty-name';
+	if (!isTagColorToken(colorToken)) return 'invalid-color';
+
+	try {
+		const { count } = await prisma.tag.updateMany({
+			where: { id: tagId, userId },
+			data: { name, nameKey: computeNameKey(name), colorToken }
+		});
+		return count === 0 ? 'not-found' : 'ok';
+	} catch (caught) {
+		if (isUniqueConstraintViolation(caught)) return 'duplicate';
+		throw caught;
+	}
+}
+
 export async function deleteTag(
 	userId: string,
 	tagId: string,
@@ -151,30 +177,49 @@ export async function deleteTag(
 	return result.count === 0 ? 'not-found' : 'ok';
 }
 
-export async function listTagsWithCounts(
-	userId: string
-): Promise<
-	Array<{ id: string; name: string; colorToken: TagColorToken; transactionCount: number }>
-> {
-	const tags = await prisma.tag.findMany({
-		where: { userId },
-		orderBy: { name: 'asc' },
-		select: {
-			id: true,
-			name: true,
-			colorToken: true,
-			_count: { select: { transactions: true } }
+export const countTags = (userId: string, most: number) =>
+	prisma.tag.count({ where: { userId }, take: most });
+
+export interface TagRow {
+	id: string;
+	name: string;
+	colorToken: TagColorToken;
+	transactionCount: number;
+}
+
+/** One page of the member's tags, by name (#1909). */
+export async function tagsPage(userId: string, asked: { search: string; page: string | null }) {
+	const orderBy = [{ name: 'asc' as const }, { id: 'asc' as const }];
+	return namedPage(asked, {
+		count: (most) => countTags(userId, most),
+		names: () =>
+			prisma.tag.findMany({ where: { userId }, orderBy, select: { id: true, name: true } }),
+		textsOf: ({ name }) => [name],
+		read: async (among, window): Promise<TagRow[]> => {
+			const tags = await prisma.tag.findMany({
+				where: { userId, ...among },
+				orderBy,
+				...window,
+				select: { id: true, name: true, colorToken: true }
+			});
+			// Never `_count` on the tags: Prisma then counts the rows of every tag before it keeps fifty.
+			const counts = await prisma.transactionTag.groupBy({
+				by: ['tagId'],
+				where: { tagId: { in: tags.map(({ id }) => id) } },
+				_count: { _all: true }
+			});
+			const countOf = new Map(counts.map(({ tagId, _count }) => [tagId, _count._all]));
+			return tags.map((tag) => ({
+				id: tag.id,
+				name: tag.name,
+				// The column is a plain String; the closed set lives in the domain. Anything outside it
+				// cannot have been written by this app, so falling back keeps the type honest without
+				// throwing on a row a future migration might touch.
+				colorToken: isTagColorToken(tag.colorToken) ? tag.colorToken : 'clay',
+				transactionCount: countOf.get(tag.id) ?? 0
+			}));
 		}
 	});
-	return tags.map((tag) => ({
-		id: tag.id,
-		name: tag.name,
-		// The column is a plain String; the closed set lives in the domain. Anything outside it
-		// cannot have been written by this app, so falling back keeps the type honest without
-		// throwing on a row a future migration might touch.
-		colorToken: isTagColorToken(tag.colorToken) ? tag.colorToken : 'clay',
-		transactionCount: tag._count.transactions
-	}));
 }
 
 /**

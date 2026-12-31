@@ -31,10 +31,17 @@ tab only.
 | Spent per day | Expenses spread over the days the period covers   | no         |
 
 The three comparisons appear only when the period is **This month** or
-**Last month**. They compare with the previous calendar month, which the
-balance names in the form `{change} vs {month}`; income and expenses show the
-change alone. For any other period no comparison is
-shown.
+**Last month**, and compare it with the month before. While a month is not
+over, only the same days of the month before are read: on August 3, July 1 to 3.
+On March 30, all of February. From the month's last day on, both months are
+compared whole. A transaction dated after today counts in the figures and not in
+the change. The balance names what it is compared with, in the form
+`{change} vs {month}` or `{change} vs {days}`; income and expenses show the
+change alone.
+
+No comparison is shown for any other period, when the days compared with hold no
+transaction, or when a transaction of either period was left out for want of a
+rate.
 
 **Linked transfers count in none of these figures**, nor in the spending
 charts and tables below them. A linked transfer is two transactions, one

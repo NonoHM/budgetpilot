@@ -160,7 +160,10 @@
 			onfocus={() => (open = true)}
 			onblur={() => (open = false)}
 			onkeydown={(event) => {
-				if (event.key === 'Escape') open = false;
+				if (event.key !== 'Escape' || !open) return;
+				open = false;
+				// The page may leave a mode on the same key.
+				event.stopPropagation();
 			}}
 		>
 			{label}

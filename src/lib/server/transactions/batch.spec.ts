@@ -256,9 +256,8 @@ describe('forEachTransactionBatch', () => {
 	});
 
 	/**
-	 * `order: 'asc'` is genuinely new production behaviour — `readTransactionsForRange` is the only
-	 * caller that needs it — and nothing exercised it: every other test in this file pins the
-	 * default `desc`, so an `order` that was accepted and then ignored would have shipped.
+	 * Every other test in this file pins the default `desc`, so an `order` that was accepted and then
+	 * ignored would ship.
 	 */
 	it('walks ascending when asked to, across batch boundaries', async () => {
 		expect.assertions(2);

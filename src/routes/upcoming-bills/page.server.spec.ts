@@ -1,3 +1,4 @@
+import type { BillsMonthPage } from './monthPage';
 import { error } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -113,6 +114,27 @@ describe('/upcoming-bills load', () => {
 
 		expect(service.readBillsMonth).toHaveBeenCalledWith(testUser.id, '2026-08');
 		expect(data.bills.month).toBe('2026-08');
+	});
+
+	it('gives the page of a group the address names, counted over the whole group', async () => {
+		const month = await service.readBillsMonth('', '2026-07');
+		const rows = Array.from({ length: 60 }, (_, i) => ({
+			rowKey: `late:${i}`,
+			status: 'overdue',
+			dateIso: '2026-07-01',
+			direction: 'expense',
+			averageAmountCents: 100
+		}));
+		service.readBillsMonth.mockResolvedValueOnce({
+			...month,
+			bills: { ...month.bills, rows: rows as never[] }
+		});
+		const { bills } = (await loadWith('?overdue=2')) as unknown as { bills: BillsMonthPage };
+
+		expect(bills.groups).toMatchObject([{ id: 'overdue', count: 60 }]);
+		expect(bills.groups[0].rows.map(({ rowKey }) => rowKey)).toEqual(
+			rows.slice(50).map(({ rowKey }) => rowKey)
+		);
 	});
 
 	it('redirects an unauthenticated visitor to /login without touching the service', async () => {

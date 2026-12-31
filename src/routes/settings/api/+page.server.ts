@@ -76,12 +76,12 @@ export const actions: Actions = {
 		if (!reauth.ok) return fail(400, { tokenError: reauthRefusalMessage(reauth) });
 
 		try {
-			const { token } = await commitWithRotatedToken(user, cookies, async (tx) => {
+			const { id, token } = await commitWithRotatedToken(user, cookies, async (tx) => {
 				const created = await createAccessToken(tx, user.id, { name, days, scopes });
 				await recordSecurityEvent(tx, user.id, 'access_token_created', origin);
 				return created;
 			});
-			logAccessTokenCreated(ip, user.id);
+			logAccessTokenCreated(ip, user.id, id);
 			// The one time the token leaves the server.
 			return { token, exampleRoute: firstRouteOf(scopes) };
 		} catch (caught) {
@@ -103,7 +103,7 @@ export const actions: Actions = {
 			logReferenceRefused(user.id, 'access_token');
 			return fail(404, { tokenError: m.api_error_revoke() });
 		}
-		logAccessTokensRevoked(user.id, 'member', 1);
+		logAccessTokensRevoked(user.id, 'member', 1, id);
 		return { revoked: true };
 	}
 };

@@ -13,6 +13,8 @@ const tx = vi.hoisted(() => ({
 		findFirst: vi.fn()
 	},
 	savingsGoal: { updateMany: vi.fn() },
+	// No account here holds positions: `positions.db-smoke.ts` answers for those that do.
+	investmentPosition: { findFirst: vi.fn(async () => null), deleteMany: vi.fn() },
 	netWorthSnapshot: {
 		create: vi.fn(),
 		/**
@@ -694,7 +696,7 @@ describe('deleteNetWorthAccount', () => {
 
 		expect(tx.netWorthAccount.updateMany).toHaveBeenCalledWith({
 			where: { id: 'acc-00000001', userId, deletedAt: null },
-			data: { deletedAt: expect.any(Date) }
+			data: { deletedAt: expect.any(Date), cashCents: null }
 		});
 	});
 

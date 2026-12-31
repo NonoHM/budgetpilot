@@ -44,8 +44,8 @@ const HELD = '00012344417';
 const NAMED = '00012340185';
 
 /** « 30 septembre », as the page formats the day the answer was given (`accountMemoryLabel`). */
-const today = () =>
-	new Intl.DateTimeFormat(E2E_LOCALE, { day: 'numeric', month: 'long' }).format(new Date());
+const today = (month: 'long' | 'short' = 'long') =>
+	new Intl.DateTimeFormat(E2E_LOCALE, { day: 'numeric', month }).format(new Date());
 
 async function shoot(page: Page, name: string) {
 	const dir = process.env.BP_E2E_SHOTS_DIR;
@@ -153,12 +153,13 @@ test('an answered account is remembered, shown, forgotten, and asked again', asy
 	await shoot(page, '2-remembered');
 
 	// 4. Settings lists it, by its last four and the account's name.
-	await page.goto('/settings?view=data');
-	const card = page.locator('#remembered-accounts');
-	const row = card.locator('li').first();
+	await page.goto('/settings/remembered-accounts');
+	const card = page.locator('#main-content');
+	// The page's trail is a list too.
+	const row = card.locator('li').filter({ hasText: '0185' });
 	await expect(row.locator('p').first()).toHaveText('···0185 Compte courant');
 	await expect(row.locator('p').nth(1)).toHaveText(
-		`${m.settings_remembered_accounts_remembered_on({ date: today() })} · ${m.settings_remembered_accounts_used_one({ count: 1 })}`
+		`${m.settings_remembered_accounts_remembered_on({ date: today('short') })} · ${m.settings_remembered_accounts_used_one({ count: 1 })}`
 	);
 	await row.scrollIntoViewIfNeeded();
 	await shoot(page, '3-settings');

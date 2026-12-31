@@ -26,15 +26,7 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 		sessions: [],
 		securityActivity: [],
 		securityActivityRetentionDays: 180,
-		tags: [],
-		columnMappings: [],
-		accounts: [],
-		accountsInvitation: false,
-		accountNameMaxLength: 120,
-		linkableNetWorthAccounts: [],
 		missingReceipts: { sizes: [], transactionIds: [] },
-		columnMappingCap: 50,
-		rememberedAccounts: [],
 		baseCurrency: 'JPY',
 		...overrides
 	} as PageData;

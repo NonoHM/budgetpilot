@@ -5,7 +5,11 @@ import { render } from 'vitest-browser-svelte';
 import MonthStrip from './MonthStrip.svelte';
 import { amountsHidden, toggleAmounts } from '$lib/money/amountsHidden.svelte';
 import { HIDDEN_AMOUNT } from '$lib/money/display';
-import type { UpcomingBillRowView } from '$lib/server/upcoming-bills/service';
+import type {
+	UpcomingBillRowView,
+	UpcomingBillsMonthView
+} from '$lib/server/upcoming-bills/service';
+import { monthPage } from './monthPage';
 
 let key = 0;
 function row(day: string, overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRowView {
@@ -23,7 +27,9 @@ function row(day: string, overrides: Partial<UpcomingBillRowView> = {}): Upcomin
 }
 
 async function strip(rows: UpcomingBillRowView[], todayIso = '2026-02-14') {
-	const { container } = await render(MonthStrip, { bills: { month: '2026-02', todayIso, rows } });
+	const { container } = await render(MonthStrip, {
+		bills: monthPage({ month: '2026-02', todayIso, rows } as UpcomingBillsMonthView)
+	});
 	const bar = (day: number) =>
 		container.querySelector<HTMLElement>(`[data-day="${day}"] [data-bar]`);
 	return {
