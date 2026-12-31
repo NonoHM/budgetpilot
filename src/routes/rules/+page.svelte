@@ -193,8 +193,8 @@
 	);
 	const ORDERS = [
 		{ value: '', label: m.rules_sort_newest() },
-		{ value: 'name:asc', label: m.rules_sort_name() },
-		{ value: 'name:desc', label: m.rules_sort_name_desc() },
+		{ value: 'name:asc', label: m.common_sort_name() },
+		{ value: 'name:desc', label: m.common_sort_name_desc() },
 		{ value: 'category:asc', label: m.rules_sort_category() },
 		{ value: 'status:asc', label: m.rules_sort_status() }
 	];

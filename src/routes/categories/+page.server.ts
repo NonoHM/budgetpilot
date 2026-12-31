@@ -31,6 +31,11 @@ import {
 	planDefaultCategoryRenames,
 	type CategoryRenamePlan
 } from '$lib/server/categories/renamePrompt';
+import { CATEGORY_SORT } from '$lib/domain/categorySort';
+import { parseRowsPerPage, ROWS_PER_PAGE_COOKIE } from '$lib/domain/rowsPerPage';
+import { parseTableSort } from '$lib/domain/tableSort';
+import { categoriesPage } from '$lib/server/categories/categoriesPage';
+import { askedOf } from '$lib/server/database/longList';
 import type { PageServerLoad } from './$types';
 import { lockMember } from '$lib/server/receipts/removals';
 import { withMemberLock } from '$lib/server/database/memberTransaction';
@@ -55,8 +60,9 @@ export type CategoryRow = {
 	mappingId: string | null;
 };
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	const user = requireUser(locals.user);
+	const size = parseRowsPerPage(cookies.get(ROWS_PER_PAGE_COOKIE));
 
 	const [categories, mappings, rules, dismissal, effectiveCounts, budgets] = await Promise.all([
 		prisma.category.findMany({
@@ -108,12 +114,18 @@ export const load: PageServerLoad = async ({ locals }) => {
 		ruleCountByKey.set(key, (ruleCountByKey.get(key) ?? 0) + 1);
 	}
 
-	const categoryRows: CategoryRow[] = categories.map((cat) => {
+	const countOf = ({ id }: { id: string }) => effectiveCounts.get(id) ?? 0;
+	const { rows: shown, paging } = await categoriesPage(categories, countOf, {
+		...askedOf(url),
+		perPage: size,
+		sort: parseTableSort(url.searchParams.get('sort'), CATEGORY_SORT)
+	});
+	const categoryRows: CategoryRow[] = shown.map((cat) => {
 		const mapping = mappingByName.get(cat.name) ?? null;
 		return {
 			id: cat.id,
 			name: cat.name,
-			transactionCount: effectiveCounts.get(cat.id) ?? 0,
+			transactionCount: countOf(cat),
 			pausedRuleCount: ruleCountByKey.get(computeNameKey(cat.name)) ?? 0,
 			hasBudget: budgetKeys.has(computeNameKey(cat.name)),
 			nature: mapping ? mapping.nature : null,
@@ -139,6 +151,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	return {
 		categories: categoryRows,
+		paging,
+		size,
 		categoryColors: await readCategoryColors(user.id),
 		natureOptions: TRANSACTION_NATURES,
 		renamePrompt

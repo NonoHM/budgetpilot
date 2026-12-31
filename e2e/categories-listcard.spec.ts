@@ -24,7 +24,7 @@ test.describe('categories mobile ListCard', () => {
 	}) => {
 		await page.goto('/categories');
 
-		const mobileList = page.locator('section.lg\\:hidden div.space-y-3');
+		const mobileList = page.getByTestId('category-cards');
 		const firstCard = mobileList.locator('> div').first();
 
 		await expect(
@@ -48,7 +48,7 @@ test.describe('categories mobile ListCard', () => {
 	test('each row menu has a distinct, per-category accessible name', async ({ page }) => {
 		await page.goto('/categories');
 
-		const mobileList = page.locator('section.lg\\:hidden div.space-y-3');
+		const mobileList = page.getByTestId('category-cards');
 		const cards = mobileList.locator('> div');
 
 		const deletePrefix = prefixOf(m.common_actions_for({ name: '' }));

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requestEvent } from '$lib/testing/requestEvent';
 import { overwriteGetLocale } from '$lib/paraglide/runtime';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 // Compared against the message FUNCTION, never a copied literal: a spec that retypes the sentence
@@ -743,7 +744,9 @@ describe('load — rules a delete would pause', () => {
 	});
 
 	async function loadCategories() {
-		const data = (await load({ locals: { user: testUser } } as Parameters<typeof load>[0])) as {
+		const data = (await load(
+			requestEvent({ locals: { user: testUser } }) as Parameters<typeof load>[0]
+		)) as {
 			categories: Array<{ name: string; pausedRuleCount: number }>;
 		};
 		return new Map(data.categories.map((category) => [category.name, category.pausedRuleCount]));
@@ -805,7 +808,9 @@ describe('load — the rename prompt (#162)', () => {
 	});
 
 	async function loadPrompt() {
-		const data = (await load({ locals: { user: testUser } } as Parameters<typeof load>[0])) as {
+		const data = (await load(
+			requestEvent({ locals: { user: testUser } }) as Parameters<typeof load>[0]
+		)) as {
 			renamePrompt: { count: number; blockedByExistingName: number } | null;
 		};
 		return data.renamePrompt;
