@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { env } from '$env/dynamic/private';
 import { prisma } from '$lib/server/db';
 import { createManualTransaction } from '$lib/server/budget/dashboard';
+import { saveNote } from '$lib/server/transactions/note';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { GET } from '../transactions/export/+server';
 import { actions } from './+page.server';
@@ -71,6 +72,30 @@ async function exportText(userId: string, format: 'ofx' | 'qif'): Promise<string
 
 beforeAll(() => {
 	env.RATE_LIMIT_HASH_SECRET = 'b2'.repeat(32);
+});
+
+// #1939. Not the QIF, which carries the note: see « asks before adding one » below.
+it.each([
+	['releve.ofx', BANK_OFX],
+	['releve.csv', BANK_CSV],
+	['releve.qif', BANK_QIF]
+])('keeps the note of the member, and adds nothing: %s', async (name, bankFile) => {
+	const userId = await freshUser();
+	await importFile(userId, bankFile, name);
+	const rows = await prisma.transaction.findMany({ where: { userId }, select: { id: true } });
+	for (const { id } of rows) await saveNote(userId, id, 'Pour Marie,\nà rembourser');
+
+	const files = [
+		[bankFile, name],
+		[await exportText(userId, 'ofx'), 'export.ofx']
+	];
+	for (const [content, fileName] of files) {
+		const { importResult } = await importFile(userId, content, fileName);
+		expect(importResult).toMatchObject({ importedRows: 0, duplicateRows: rows.length });
+	}
+	expect(
+		await prisma.transaction.count({ where: { userId, memberNote: 'Pour Marie,\nà rembourser' } })
+	).toBe(rows.length);
 });
 
 describe('importing again what was exported', () => {

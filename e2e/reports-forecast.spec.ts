@@ -31,7 +31,7 @@ test('the forecast covers three months until another length is chosen, and keeps
 		await categoryInput.pressSequentially(SEEDED_BUDGET_CATEGORY, { delay: 20 });
 		await page.getByRole('option', { name: SEEDED_BUDGET_CATEGORY, exact: true }).click();
 
-		await dialog.getByRole('button', { name: m.dashboard_submit_add() }).click();
+		await dialog.getByRole('button', { name: m.dashboard_submit_add(), exact: true }).click();
 		await expect(dialog).toBeHidden();
 	}
 

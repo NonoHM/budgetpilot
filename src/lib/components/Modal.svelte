@@ -32,7 +32,9 @@
 		// mobile header in `children` instead — and rounds the panel like the app's
 		// cards. Callers that don't pass it are unaffected — default renders exactly
 		// as before at all breakpoints.
-		variant?: 'default' | 'compact';
+		// 'reading' is the same panel for a window that is only read: it keeps this header, its
+		// title and its cross, at every width. A form stays 'compact', with « Cancel » by its submit.
+		variant?: 'default' | 'compact' | 'reading';
 		// Keeps Modal's own header sr-only at ALL breakpoints, not just below lg like
 		// 'compact' already does. For callers (e.g. TransactionFocusOverlay) whose custom
 		// header replaces Modal's on desktop too, not just on mobile — same "one visible
@@ -172,7 +174,7 @@
 			out:scale={{ duration: motionDuration(MOTION.overlayOutMs), start: 0.97, easing: easeIn }}
 			class={mobileFullscreen
 				? `h-full w-full overflow-y-auto rounded-none border-0 bg-white p-6 shadow-2xl lg:h-auto lg:rounded-md lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl ${widthClass || 'lg:max-w-lg'}`
-				: variant === 'compact'
+				: variant !== 'default'
 					? `max-h-full w-full max-w-lg overflow-y-auto rounded-3xl border-0 bg-white p-6 shadow-2xl lg:rounded-xl lg:border lg:border-zinc-200 lg:p-5 lg:shadow-xl${widthClass ? ` ${widthClass}` : ''}`
 					: `max-h-full w-full max-w-lg overflow-y-auto rounded-md border border-zinc-200 bg-white p-5 shadow-xl${widthClass ? ` ${widthClass}` : ''}`}
 		>
@@ -181,7 +183,7 @@
 					? 'sr-only'
 					: variant === 'compact'
 						? 'sr-only lg:not-sr-only lg:flex lg:items-start lg:justify-between lg:gap-4 lg:border-b lg:border-zinc-200 lg:pb-4'
-						: 'flex items-start justify-between gap-4 border-b border-zinc-200 pb-4'}
+						: `flex items-start justify-between gap-4 border-zinc-200 ${variant === 'reading' ? 'lg:border-b lg:pb-4' : 'border-b pb-4'}`}
 			>
 				<div class="min-w-0">
 					<h2 id={titleId} class="text-lg font-bold wrap-anywhere text-zinc-950">{title}</h2>
@@ -193,10 +195,11 @@
 				</div>
 
 				<!-- -my-2 centers the 44px close button's glyph on the text-lg title
-				     line (28px) without inflating the header row. -->
+				     line (28px) without inflating the header row. A window to read has
+				     nothing else at that edge on a phone, so the glyph itself lines up with the text. -->
 				{#if !stayOpen}
 					<IconButton
-						class="-my-2"
+						class="-my-2 {variant === 'reading' ? 'max-lg:-mr-3' : ''}"
 						label={m.common_modal_close_aria()}
 						softDisabled={busy}
 						onclick={onClose}

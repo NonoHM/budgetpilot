@@ -9,6 +9,8 @@ import {
 import type { DeclaredSchedule } from './scheduledTransactions';
 import {
 	computeMonthEndRange,
+	forecastLookbackStart,
+	rangeNeedsOlderPast,
 	roundRangeOutward,
 	timesInTen,
 	type MonthEndRange
@@ -214,6 +216,71 @@ describe('computeMonthEndRange', () => {
 		const imported = row('2026-03-25', 'DENTIST', -30_000);
 		expect(applyKindSign(imported.amountCents, 'expense')).toBe(-30_000);
 		expect(asRange(compute([...regular(18), imported])).highCents.at(-1)).toBe(100_000);
+	});
+});
+
+describe('rangeNeedsOlderPast', () => {
+	// #1902: the page reads its second year only when this says so, so « no » must mean that the last
+	// twelve months give the answer the whole two years would.
+	const asked = (
+		transactions: ForecastInputTransaction[],
+		over: Partial<Parameters<typeof computeMonthEndRange>[0]> = {}
+	) => {
+		const input = {
+			schedules: [],
+			todayIso: TODAY,
+			projectedCents: projected,
+			balanceBehindSince: null,
+			...over
+		};
+		const year = transactions.filter(({ date }) => date >= forecastLookbackStart(TODAY));
+		return {
+			needed: rangeNeedsOlderPast({ ...input, transactions: year }),
+			fromYear: computeMonthEndRange({ ...input, transactions: year }),
+			fromAll: computeMonthEndRange({ ...input, transactions })
+		};
+	};
+	const many = (count: number, date: string) =>
+		Array.from({ length: count }, () => row(date, 'SHOP', -100));
+
+	it('asks for it to replay the past months', () => {
+		const { needed, fromYear, fromAll } = asked([
+			...regular(24),
+			row('2026-03-25', 'DENTIST', -30_000)
+		]);
+		expect(needed).toBe(true);
+		expect(fromYear).not.toEqual(fromAll);
+	});
+
+	it.each([
+		['the balance is behind', regular(24), { balanceBehindSince: '2026-11-01' }, 'balance-behind'],
+		['no day is left to project', regular(24), { projectedCents: [100_000] }, undefined],
+		[
+			'the last twelve months are past the limit',
+			[...regular(24), ...many(20_001, TODAY)],
+			{},
+			'too-many-movements'
+		]
+	])('does without it when %s', (_name, transactions, over, state) => {
+		const { needed, fromYear, fromAll } = asked(transactions, over);
+		expect(needed).toBe(false);
+		expect(fromYear).toEqual(fromAll);
+		expect(fromAll?.state).toBe(state);
+	});
+
+	// Past the limit, but silent for 14 days: only an older silence as long says it is a habit.
+	it('asks for it when only an older silence can tell whether the movements are behind', () => {
+		const busy = [
+			...many(20_001, '2026-11-01'),
+			...Array.from({ length: 60 }, (_, back) =>
+				row(epochToIso(toEpochDay('2026-11-01') - back * 6), 'SHOP', -100)
+			)
+		];
+		const older = [row('2025-09-01', 'SHOP', -100), row('2025-09-20', 'SHOP', -100)];
+		const { needed, fromYear, fromAll } = asked([...older, ...busy]);
+		expect(fromYear?.state).toBe('movements-behind');
+		expect(needed).toBe(true);
+		expect(fromAll?.state).toBe('too-many-movements');
 	});
 });
 

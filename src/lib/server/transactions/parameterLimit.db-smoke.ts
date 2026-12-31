@@ -286,8 +286,8 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 				locals: { user: authUser() },
 				url: new URL('http://localhost/')
 			})
-		)) as { transactions: unknown[] };
-		expect(dashboardPage.transactions).toHaveLength(ROWS_PER_MONTH);
+		)) as { transactionCount: number };
+		expect(dashboardPage.transactionCount).toBe(ROWS_PER_MONTH);
 
 		// --- /reports, the default "this month" period (exercises readTransactionsForRange over the
 		// PREVIOUS month, the one unbounded findMany reports/+page.server.ts carried before the fix) -

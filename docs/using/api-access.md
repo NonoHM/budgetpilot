@@ -601,8 +601,8 @@ curl -X PATCH https://budget.example.com/api/v1/recurring/<id> \
   -d '{"status": "paid"}'
 ```
 
-A payment marked as paid stays so. Send `ignored` to skip it this time: it is brought back in the app,
-on **Upcoming**.
+Send `ignored` to skip it this time. To put back a payment marked as paid or ignored, open
+**Upcoming** in the app.
 
 ## Plan a payment
 

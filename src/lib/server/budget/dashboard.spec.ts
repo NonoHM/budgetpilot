@@ -38,7 +38,10 @@ const db = vi.hoisted(() => ({
 	}
 }));
 
-vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+vi.mock('$lib/server/db', async () => {
+	const { withStoredRelations } = await import('$lib/testing/storedRelations');
+	return { prisma: withStoredRelations(db.prisma) };
+});
 db.prisma.$transaction.mockImplementation((write: (tx: unknown) => unknown) => write(db.prisma));
 
 // The L4b-2 block reads the `sensitive_delete` lines a merging edit writes.
