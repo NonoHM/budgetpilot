@@ -96,7 +96,7 @@ export async function readDuePrices(
 	if (failures === FAILURES_IN_A_ROW || answers.size === 0) again.push(...failed);
 	if (again.length > 0) {
 		// Due again at the next check, after every other code. Before them, three codes the source always
-		// refuses would end each run there.
+		// refuses would end each run of the day there.
 		await prisma.investmentPosition.updateMany({
 			where: { priceSource: source, priceCode: { in: again }, priceAskedAt: now },
 			data: { priceAskedAt: toRetry(source, now) }
@@ -114,9 +114,11 @@ export async function readDuePrices(
 const since = (source: PriceSource, now: Date) =>
 	new Date(now.getTime() - (now.getTime() % EVERY_MS[source]));
 
-/** Due from then on, and known from a time by its last millisecond before noon or midnight. */
+/**
+ * Due from then on, and after the others until the period ends. In the next one it is the oldest and
+ * goes first: always last, a daily limit would never reach it.
+ */
 const toRetry = (source: PriceSource, now: Date) => new Date(since(source, now).getTime() - 1);
-const isRetry = (at: number) => at % HALF_DAY_MS === HALF_DAY_MS - 1;
 
 const notAskedSince = (source: PriceSource, now: Date) => ({
 	OR: [
@@ -150,7 +152,7 @@ async function dueCodes(source: PriceSource, now: Date): Promise<string[]> {
 	const inTurn = due.map(({ userId, code }) => {
 		const turn = turns.get(userId) ?? 0;
 		turns.set(userId, turn + 1);
-		return { code, turn, retry: Number(isRetry(at(code))) };
+		return { code, turn, retry: Number(at(code) === toRetry(source, now).getTime()) };
 	});
 	inTurn.sort((a, b) => a.retry - b.retry || a.turn - b.turn);
 	return [...new Set(inTurn.map(({ code }) => code))].slice(0, MAX_CODES);

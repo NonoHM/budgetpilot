@@ -355,9 +355,38 @@ describe('a source that does not answer', () => {
 		async (down) => {
 			await three();
 			const answer = (code: string): QuoteAnswer => (code === 'D.PA' ? quote('55') : { down });
-			await run(answer, later(25));
-			await run(answer, later(26));
-			for (const day of [49, 73]) expect((await run(answer, later(day))).asked[0]).toBe('D.PA');
+			for (const day of [24, 48, 72]) {
+				await run(answer, later(day + 1));
+				await run(answer, later(day + 2));
+				const last = await prisma.investmentPosition.findFirstOrThrow({
+					where: { userId, priceCode: 'D.PA' }
+				});
+				expect(last.priceAskedAt!.getTime()).toBeGreaterThan(later(day).getTime());
+			}
+		}
+	);
+
+	it.each(['limit', 'status'] as const)(
+		'for more codes than it answers in a day, %s, leaves none out day after day',
+		async (down) => {
+			const codes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name) => `${name}.PA`);
+			for (const code of codes) await hold({ name: code, code });
+			const read = new Set<string>();
+			for (const day of [24, 48, 72]) {
+				let left = 4;
+				for (const hour of [1, 2, 3]) {
+					await run(
+						(code) => {
+							if (left-- <= 0) return { down };
+							read.add(code);
+							return quote('55');
+						},
+						later(day + hour)
+					);
+				}
+				if (day === 24) expect(read.size).toBe(4);
+			}
+			expect([...read].sort()).toEqual(codes);
 		}
 	);
 
