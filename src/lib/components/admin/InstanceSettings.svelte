@@ -16,7 +16,7 @@
 		SECURITY_SETTINGS,
 		type InstanceSettingName
 	} from '$lib/domain/instanceSettings';
-	import { isPriceSource, PRICE_SOURCE_NAMES } from '$lib/domain/priceSources';
+	import { CRYPTO_SOURCE, isPriceSource, PRICE_SOURCE_NAMES } from '$lib/domain/priceSources';
 	import type { AccessMethod } from '$lib/domain/reauthFields';
 	import { createDelayedFlag } from '$lib/delayedFlag.svelte';
 	import { createFlash } from '$lib/flash.svelte';
@@ -160,7 +160,7 @@
 					: [m.admin_settings_outcome_tokens_read(), losses.BP_API.read_only];
 			return tokens > 0 ? [{ what, becomes: count(String(tokens)) }] : [];
 		}
-		if (row.name === 'BP_SECURITY_PRICES') {
+		if (row.name === 'BP_SECURITY_PRICES' || row.name === 'BP_CRYPTO_PRICES') {
 			if (!isPriceSource(value)) return [];
 			const source = PRICE_SOURCE_NAMES[value];
 			return [
@@ -168,11 +168,17 @@
 					what: m.admin_settings_prices_sent({ source }),
 					becomes: m.admin_settings_prices_sent_what()
 				},
-				{
-					what: m.admin_settings_prices_terms({ source }),
-					becomes:
-						value === 'yahoo' ? m.admin_settings_prices_yahoo() : m.admin_settings_prices_eodhd()
-				}
+				...(value === CRYPTO_SOURCE
+					? []
+					: [
+							{
+								what: m.admin_settings_prices_terms({ source }),
+								becomes:
+									value === 'yahoo'
+										? m.admin_settings_prices_yahoo()
+										: m.admin_settings_prices_eodhd()
+							}
+						])
 			];
 		}
 		if (row.name === 'BP_API_TOKEN_MAX_DAYS') {
@@ -479,7 +485,7 @@
 					minutes: quantity(rows.BP_ACCESS_CONFIRMATION_MINUTES.value, 'minute')
 				})}
 		confirmLabel={m.admin_settings_apply()}
-		tone={consequences.length > 0 && row.name !== 'BP_SECURITY_PRICES' ? 'danger' : 'default'}
+		tone={consequences.length > 0 && !row.name.endsWith('_PRICES') ? 'danger' : 'default'}
 		{access}
 		full={security ? { asksCode } : undefined}
 		fields={{ name: row.name, value }}

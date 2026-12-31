@@ -69,9 +69,9 @@ the balance from them.
 2. Select **Add**.
 3. Enter a **Name**, the **Quantity** and the **Price** of one unit. Your bank or
    broker shows both.
-4. To see your gain, enter the **Total price paid** for the whole quantity. You can
-   add it later.
-5. Check **Cash left**, then select **Save**.
+4. To see your gain, open **Cash and price paid**, then enter the **Total price paid** for
+   the whole quantity. You can add it later.
+5. Check the cash left, shown beside **Cash and price paid**, then select **Save**.
 
 A new position comes out of the balance you already had, so the account keeps the
 same value. What is left is in **Cash and other**: the money not invested yet, and
@@ -97,7 +97,7 @@ account was worth on a past day, select **Edit** in the menu of its card, then *
 past balance**.
 
 After you buy or sell, edit the position to change its quantity. Correct the price
-paid and the cash in the same window. When you delete a position, its value goes to
+paid and the cash under **Cash and price paid**. When you delete a position, its value goes to
 the cash.
 
 To go back to a single balance, delete every position.
@@ -106,17 +106,23 @@ To go back to a single balance, delete every position.
 
 If your administrator turned on
 [a source of prices](../configuration.md#prices-of-investments), the app can read the
-price of a listed share or fund once a day.
+price of a listed share or fund, or of a cryptocurrency, every day.
 
 1. In the position's window, select **Automatic price**.
 2. In **Code or ISIN**, enter the code your bank or broker shows, such as
    `FR0010315770`, then select **Find**.
 3. If several securities come up, select yours. The same fund can be listed in several
    places, each with its own currency.
-4. Check the price, then select **Save**.
+4. Check the price and enter the quantity if it's missing, then select **Save**.
 
-Only the code is sent to the source, never the quantity, an amount or a name. To enter
-the price yourself again, edit the position and select **Type it**.
+A new position with no name takes the one of the security. **Back** returns to the window
+without a price.
+
+For a cryptocurrency, select **Crypto** if the window asks, then enter its symbol, such as
+`BTC`, or its name in one word. Several coins can share a symbol: check the name.
+
+Only what you enter there is sent to the source, never the quantity, an amount or the
+position's name. To enter the price yourself again, edit the position and select **Type it**.
 
 When a new price can't be used, the position says so and keeps the last one. Edit it to
 see why. **Price to check** often means that the share was split: correct the quantity,
