@@ -4,7 +4,7 @@ import * as m from '$lib/paraglide/messages';
 import { requestEvent } from '$lib/testing/requestEvent';
 
 const sources = vi.hoisted(() => ({
-	activeSource: vi.fn(),
+	activeSources: vi.fn(),
 	findListings: vi.fn(),
 	readQuote: vi.fn()
 }));
@@ -31,7 +31,7 @@ const quote = { price: '716.25', currency: 'EUR', day: '2026-12-31' };
 
 beforeEach(() => {
 	vi.resetAllMocks();
-	sources.activeSource.mockReturnValue('yahoo');
+	sources.activeSources.mockReturnValue(['yahoo']);
 	claimPriceLookup.mockResolvedValue(null);
 });
 
@@ -52,12 +52,12 @@ it('sends nothing for a visitor, another account, no source, or a text that is n
 	await expect(ask({ q: 'CW8.PA' }, null)).rejects.toMatchObject({ status: expect.any(Number) });
 	expect(await said({ q: 'my savings' })).toEqual({ error: m.price_error_code() });
 	expect(await said({})).toEqual({ error: m.price_error_code() });
-	sources.activeSource.mockReturnValue(null);
+	sources.activeSources.mockReturnValue([]);
 	expect(await said({ q: 'CW8.PA' })).toEqual({ error: m.price_error_off() });
 	// Turned on since the window opened, which says that Yahoo receives the code.
-	sources.activeSource.mockReturnValue('eodhd');
+	sources.activeSources.mockReturnValue(['eodhd']);
 	expect(await said({ q: 'CW8.PA' })).toEqual({ error: m.price_error_changed() });
-	sources.activeSource.mockReturnValue('yahoo');
+	sources.activeSources.mockReturnValue(['yahoo']);
 	positionsCurrency.mockImplementation(() => error(404, 'gone'));
 	await expect(ask({ q: 'CW8.PA' })).rejects.toMatchObject({ status: 404 });
 	expect(claimPriceLookup).not.toHaveBeenCalled();
@@ -86,4 +86,14 @@ it.each([
 it('says that nothing was found', async () => {
 	sources.findListings.mockResolvedValue({ listings: [] });
 	expect(await said({ q: 'NOPE' })).toEqual({ error: m.price_error_none({ source }) });
+});
+
+it('asks the source the window names when two are on, each with its own words', async () => {
+	sources.activeSources.mockReturnValue(['yahoo', 'coingecko']);
+	sources.findListings.mockResolvedValue({ listings: [{ code: 'BITCOIN', name: 'Bitcoin' }] });
+	await said({ q: 'btc', source: 'coingecko' });
+	expect(sources.findListings.mock.calls).toEqual([['coingecko', 'btc']]);
+	expect(await said({ q: 'usd coin', source: 'coingecko' })).toEqual({
+		error: m.price_error_code_crypto()
+	});
 });

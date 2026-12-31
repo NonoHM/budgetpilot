@@ -449,7 +449,7 @@ application's own origin.
 | Push service           | `POST`, one per message           | the topic, key or token the member gave; how many alerts are new; with the member's « Alert details », each alert's kind, the account, category or bank name, and the app's address | Secret, Operational; with details, Financial |
 | Browser's push service | `POST`, one per message           | the browser's address, in the path; the message encrypted for that browser (RFC 8291); an ES256 token with `aud`, `exp` and the project's public page as `sub`                      | Secret, Operational                          |
 | Mail server            | SMTP, one per message             | the account's name and password; the sender's and the recipient's address; a test, a code, or the alerts as for the push service                                                    | Secret, Personal, Operational                |
-| Price source           | `GET`, one per code or search     | the code of a security, or the code a member looks for; for EODHD, the instance's key                                                                                               | Financial, Secret                            |
+| Price source           | `GET`, one per code or search     | the code of a security, or the code a member looks for; for CoinGecko, up to 100 codes of coins; for EODHD and CoinGecko, the instance's key                                        | Financial, Secret                            |
 | Ollama                 | `GET /api/version`                | nothing: no body and no query string                                                                                                                                                | none                                         |
 | Ollama                 | `POST /api/chat`                  | a caller's prompt, the model name, the caller's JSON schema, `temperature` and `num_predict`; no caller in 1.3                                                                      | none in 1.3                                  |
 
@@ -465,9 +465,9 @@ in `BP_ALERT_PUSH_ORIGINS`, and refuses every redirect. A bank label is never se
 quote an amount. The browser's push service (#1734) is the one its browser named, among the origins in
 `BP_ALERT_BROWSER_ORIGINS`; it cannot read the message.
 
-The price source (`src/lib/server/prices/sources.ts`, #1955) is Yahoo Finance or EODHD, off until an
-administrator picks one. A code is Financial, because it says what somebody on the instance holds. It
-is sent alone: no quantity, amount, name or member goes with it, and a code two members hold is asked
+The price source (`src/lib/server/prices/sources.ts`, #1955) is Yahoo Finance or EODHD, and
+CoinGecko for cryptocurrencies, each off until an administrator picks it. A code is Financial, because it says what somebody on the instance holds. Codes
+are sent alone, with the instance's key if there is one: no quantity, amount, name or member goes with them, and a code two members hold is asked
 for once. A text that does not look like a code is refused before it is sent. The code is never
 logged, and the browser posts it rather than putting it in an address.
 

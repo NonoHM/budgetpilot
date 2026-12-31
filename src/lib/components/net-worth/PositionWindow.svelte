@@ -17,7 +17,9 @@
 		title,
 		seen,
 		worthCents,
+		valueCents,
 		waiting = false,
+		step = false,
 		denomination,
 		onClose,
 		children
@@ -28,8 +30,12 @@
 		seen: string;
 		/** Null while a field cannot be read. */
 		worthCents: number | null;
+		/** What the one position in it is worth, above the account. */
+		valueCents?: number | null;
 		/** What it is worth is being looked for: nothing to save yet. */
 		waiting?: boolean;
+		/** One thing asked on the way, with its own way back: no total and nothing to save. */
+		step?: boolean;
 		denomination: Denomination;
 		onClose: () => void;
 		children: Snippet;
@@ -37,6 +43,15 @@
 
 	const send = submitting(() => onClose());
 </script>
+
+{#snippet total(label: string, cents: number | null, weight = '')}
+	<div class="flex items-baseline justify-between gap-4">
+		<span class="text-zinc-500">{label}</span>
+		<output class="tabular-nums {weight}">
+			{cents === null ? '–' : formatCents(cents, getLocale(), denomination)}
+		</output>
+	</div>
+{/snippet}
 
 <Modal open {title} variant="compact" startInField busy={send.busy} {onClose}>
 	<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
@@ -46,24 +61,26 @@
 		<input type="hidden" name="seen" value={seen} />
 		<input type="hidden" name="worth" value={worthCents ?? ''} />
 		{@render children()}
-		<div class="flex items-baseline justify-between gap-4 border-t border-zinc-100 pt-3 text-sm">
-			<span class="text-zinc-500">{m.positions_account_value()}</span>
-			<output class="font-semibold tabular-nums">
-				{worthCents === null ? '–' : formatCents(worthCents, getLocale(), denomination)}
-			</output>
-		</div>
-		{#if send.error}
+		{#if !step}
+			<div class="space-y-2 border-t border-zinc-100 pt-3 text-sm">
+				{#if valueCents !== undefined}{@render total(m.positions_value(), valueCents)}{/if}
+				{@render total(m.positions_account_value(), worthCents, 'font-semibold')}
+			</div>
+		{/if}
+		{#if send.error && !step}
 			<AlertBanner variant="error">{send.error}</AlertBanner>
 		{/if}
-		<div
-			class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
-		>
-			<TapLink class="flex-1 justify-center lg:flex-none" onclick={onClose} disabled={send.busy}>
-				{m.common_cancel()}
-			</TapLink>
-			<Button type="submit" class="flex-1 lg:flex-none" loading={send.busy} disabled={waiting}>
-				{m.common_save()}
-			</Button>
-		</div>
+		{#if !step}
+			<div
+				class="flex gap-2 border-t border-zinc-100 pt-3 lg:items-center lg:justify-end lg:border-0 lg:pt-1"
+			>
+				<TapLink class="flex-1 justify-center lg:flex-none" onclick={onClose} disabled={send.busy}>
+					{m.common_cancel()}
+				</TapLink>
+				<Button type="submit" class="flex-1 lg:flex-none" loading={send.busy} disabled={waiting}>
+					{m.common_save()}
+				</Button>
+			</div>
+		{/if}
 	</form>
 </Modal>

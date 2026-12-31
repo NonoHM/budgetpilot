@@ -95,6 +95,12 @@ export const SETTING_ROWS: Record<InstanceSettingName, SettingRowText> = {
 		show: (value) =>
 			isPriceSource(value) ? PRICE_SOURCE_NAMES[value] : m.admin_settings_disabled()
 	},
+	BP_CRYPTO_PRICES: {
+		label: m.admin_settings_crypto,
+		info: m.admin_settings_crypto_info,
+		show: onOff,
+		toggle: ['coingecko', 'off']
+	},
 	BP_ALERT_BROWSER: {
 		label: m.admin_settings_browser,
 		info: m.admin_settings_browser_info,

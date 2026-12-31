@@ -1346,8 +1346,8 @@ Severity INFO.
 | `budgetpilot.prices.taken`   | Operational |
 | `budgetpilot.prices.refused` | Operational |
 
-Written once per run that asked for a price, at most one an hour, and never when
-`BP_SECURITY_PRICES=off`. `limit` means the source takes no more requests for now, and `refused` that
+Written once per run of a source that asked for a price, at most one an hour for each, and never when
+`BP_SECURITY_PRICES` and `BP_CRYPTO_PRICES` are `off`. `limit` means the source takes no more requests for now, and `refused` that
 it turned the request down, for EODHD most often because of its key. The other codes wait for the next
 check, and the last prices stay. The line never carries a code, a price or an address.
 
