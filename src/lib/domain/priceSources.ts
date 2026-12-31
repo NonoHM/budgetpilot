@@ -5,12 +5,15 @@ import { parseDecimal, UNIT_PRICE } from './positions';
  * Where the price of a position can come from without being typed (#1955). A code belongs to the
  * source it was found in: another one names the same security otherwise, or another security.
  */
-export const PRICE_SOURCES = ['yahoo', 'eodhd'] as const;
+export const PRICE_SOURCES = ['yahoo', 'eodhd', 'coingecko'] as const;
 export type PriceSource = (typeof PRICE_SOURCES)[number];
 export const PRICE_SOURCE_NAMES: Record<PriceSource, string> = {
 	yahoo: 'Yahoo Finance',
-	eodhd: 'EODHD'
+	eodhd: 'EODHD',
+	coingecko: 'CoinGecko'
 };
+/** Cryptocurrencies have a source of their own, on beside the one of securities. */
+export const CRYPTO_SOURCE = 'coingecko' satisfies PriceSource;
 
 export const isPriceSource = (value: string | null | undefined): value is PriceSource =>
 	(PRICE_SOURCES as readonly string[]).includes(value ?? '');
@@ -88,8 +91,10 @@ export function decimalOf(value: number, shift = 0): string | null {
 /**
  * Half as much again as the last price, or a third less: a split, which changes the quantity too, or
  * another unit. The member decides, because the value of the position would be wrong and look right.
+ * A coin has no split and such moves are ordinary: five times, up or down.
  */
-export function isUnlikelyMove(last: string, next: string): boolean {
+export function isUnlikelyMove(last: string, next: string, source?: string | null): boolean {
 	const [from, to] = [Number(last), Number(next)];
+	if (source === CRYPTO_SOURCE) return from > 0 && (to >= from * 5 || to * 5 <= from);
 	return from > 0 && (to * 2 >= from * 3 || to * 3 <= from * 2);
 }

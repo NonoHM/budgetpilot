@@ -402,7 +402,7 @@
 										class="font-semibold {isMuted(option) ? '' : 'text-zinc-900'}"
 									>
 										{option.currency}
-									</span>&#32;·&#32;{/if}{secondaryOf(option)}
+									</span>{` · ${secondaryOf(option)}`}{:else}{secondaryOf(option)}{/if}
 							</span>
 							{#if inline && option.id === selectedId}
 								<!-- As on the sign step (critique A2): the ring alone reads « selected », this says it

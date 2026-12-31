@@ -105,7 +105,7 @@ updates:
       # itself is bumped to a newer LTS.
       - dependency-name: '@types/node'
         versions: ['>=27.0.0']
-      # typescript-eslint caps its peer range at ">=4.8.4 <6.1.0" (8.77.0, read 2026-12-27), so
+      # typescript-eslint caps its peer range at ">=4.8.4 <6.1.0" (8.79.0, read 2026-12-31), so
       # TypeScript 7 would leave `npm run lint` without a supported parser. svelte-check accepts
       # 7.1 since 4.8.2. Lift with #1445.
       - dependency-name: 'typescript'
