@@ -7,6 +7,7 @@ import type { RequestHandler } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { API_SCOPES, ASSISTANT_CLIENT, type ApiScope } from '$lib/domain/accessTokens';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import { ROWS_PER_PAGE } from '$lib/domain/paging';
 import { createAccessToken, revokeAccessToken } from '$lib/server/auth/accessTokens';
 import { revokeAllAccessTokens } from '$lib/server/auth/endAccess';
@@ -2333,7 +2334,8 @@ describe('writing', () => {
 		const named = lines.filter((line) =>
 			JSON.stringify(line).includes(`"budgetpilot.token.id":"${id}"`)
 		);
-		expect(named).toHaveLength(4);
+		// The four changes, and the first use of the token.
+		expect(named).toHaveLength(5);
 		expect(logged()).not.toContain(token);
 	});
 
@@ -4875,7 +4877,8 @@ describe('writing', () => {
 			const named = lines.filter((line) =>
 				JSON.stringify(line).includes(`"budgetpilot.token.id":"${id}"`)
 			);
-			expect(named).toHaveLength(3);
+			// The three changes, and the first use of the token.
+			expect(named).toHaveLength(4);
 			expect(logged()).not.toContain(token);
 		});
 	});
@@ -5014,6 +5017,12 @@ describe('the page', () => {
 		expect(logged()).toContain('authz_fail');
 		expect(other).toMatchObject({ status: 404 });
 		expect(other).toEqual(await revoke('cnothingofthekind00000000'));
+		const own = await mint(a.id);
+		expect(await revoke(own.id)).toEqual({ revoked: true });
+		expect(lines).toContainEqual({
+			event: 'authn_token_revoked',
+			attributes: expect.objectContaining({ 'budgetpilot.token.id': own.id })
+		});
 		expect((await get(b, '/api/v1/accounts')).status).toBe(200);
 
 		const page = await load(
@@ -5021,6 +5030,46 @@ describe('the page', () => {
 		);
 		expect(JSON.stringify(page)).not.toContain(id);
 		expect(JSON.stringify(page)).not.toMatch(/bp_pat_|[0-9a-f]{64}/);
+	});
+
+	it('names the token it creates in the log, and neither its value nor the name given', async () => {
+		const { actions } = await import('../../../routes/settings/api/+page.server');
+		const { createSession, hashPassword, readSessionUser } = await import('$lib/server/auth');
+		const c = await member('Hawthorn');
+		const password = 'a password of the page';
+		await prisma.user.update({
+			where: { id: c.id },
+			data: { passwordHash: await hashPassword(password) }
+		});
+		let session = '';
+		const cookies = {
+			get: () => session,
+			set: (_: string, value: string) => void (session = value)
+		} as unknown as Parameters<typeof createSession>[1];
+		await createSession(c.id, cookies, null);
+		const body = new FormData();
+		body.set('name', 'Hawthorn at home');
+		body.set('days', '30');
+		body.set('scope', 'accounts:read');
+		body.set(REAUTH_FIELDS.password, password);
+		const answer = await actions.createAccessToken(
+			requestEvent({
+				cookies,
+				request: new Request('http://localhost/settings/api', { method: 'POST', body }),
+				locals: { user: await readSessionUser(session) }
+			}) as Parameters<typeof actions.createAccessToken>[0]
+		);
+		const { token } = answer as { token: string };
+		expect(token).toMatch(/^bp_pat_/);
+		const { id } = await prisma.personalAccessToken.findFirstOrThrow({
+			where: { userId: c.id, name: 'Hawthorn at home' }
+		});
+		expect(lines).toContainEqual({
+			event: 'authn_token_created',
+			attributes: expect.objectContaining({ 'budgetpilot.token.id': id })
+		});
+		expect(JSON.stringify(lines)).not.toContain(token);
+		expect(JSON.stringify(lines)).not.toContain('Hawthorn');
 	});
 
 	it("keeps what is asked of the member's own deletions, and answers another member's like none", async () => {
@@ -5348,7 +5397,79 @@ describe('the gate', () => {
 		await prisma.personalAccessToken.update({ where: { id }, data: { revokedAt: now } });
 		await send({ path: '/api/v1/accounts', headers: bearer(token) });
 		expect(logged()).toContain('authn_token_reuse');
+		expect(logged()).toContain(id);
 		expect(logged()).not.toContain(token);
+	});
+
+	/** #1951: from a line of the log to the token behind it, and to an assistant or not. */
+	describe('in the log', () => {
+		type Line = { event: string; attributes: Record<string, unknown> };
+		const those = (name: string) =>
+			(lines as Line[])
+				.filter(({ event }) => event === name)
+				.map(({ attributes }) => [
+					attributes['budgetpilot.token.id'],
+					attributes['budgetpilot.api.client'] ?? attributes['budgetpilot.api.reason']
+				]);
+		const tag = (token: string, headers: Record<string, string>) =>
+			send({
+				path: '/api/v1/tags',
+				method: 'POST',
+				headers: {
+					...bearer(token),
+					'content-type': 'application/json',
+					'idempotency-key': randomUUID(),
+					...headers
+				},
+				body: JSON.stringify({ name: `Tag ${randomUUID()}` })
+			});
+
+		it('names the token and who holds it on its use and on a change', async () => {
+			for (const [headers, client] of [
+				[{}, 'other'],
+				[ASSISTANT, 'assistant']
+			] as const) {
+				lines.length = 0;
+				const { id, token } = await mint(a.id);
+				expect((await tag(token, headers)).status).toBe(201);
+				expect(those('budgetpilot.authn.token_used')).toEqual([[id, client]]);
+				expect(those('sensitive_create')).toEqual([[id, client]]);
+				expect(logged()).not.toContain(token);
+			}
+		});
+
+		it('names the token of a refusal', async () => {
+			const { id, token } = await mint(a.id, ['accounts:read']);
+			expect((await tag(token, {})).status).toBe(403);
+			expect(those('authz_fail')).toEqual([[id, undefined]]);
+			await prisma.personalAccessToken.update({
+				where: { id },
+				data: { expiresAt: new Date(now.getTime() - 1000) }
+			});
+			expect((await tag(token, {})).status).toBe(401);
+			expect(those('budgetpilot.authn.token_refused')).toEqual([[id, undefined]]);
+		});
+
+		it('says which setting turned a request away', async () => {
+			const { id, token } = await mint(a.id);
+			try {
+				for (const [setting, value, headers, status, known, reason] of [
+					['BP_API', 'off', {}, 404, undefined, 'api_off'],
+					['BP_API', 'read_only', {}, 403, id, 'api_read_only'],
+					['BP_API', 'read_only', ASSISTANT, 403, id, 'api_read_only'],
+					['BP_API_ASSISTANT', 'off', ASSISTANT, 403, undefined, 'assistants_off'],
+					['BP_API_ASSISTANT', 'read_only', ASSISTANT, 403, id, 'assistants_read_only']
+				] as const) {
+					lines.length = 0;
+					vi.stubEnv(setting, value);
+					expect((await tag(token, headers)).status).toBe(status);
+					expect(those('budgetpilot.api.refused')).toEqual([[known, reason]]);
+					vi.unstubAllEnvs();
+				}
+			} finally {
+				vi.unstubAllEnvs();
+			}
+		});
 	});
 });
 

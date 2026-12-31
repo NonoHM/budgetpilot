@@ -2,6 +2,7 @@ import { log } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from './names.ts';
 import { logUserPseudonym } from './pseudonym.ts';
 import type {
+	ApiClient,
 	CountBucket,
 	CountedCreateOperation,
 	CountedDeleteOperation,
@@ -214,6 +215,13 @@ export function logSensitiveCreate(
 	});
 }
 
+/** The token a change was made with (#1731) and who held it (#1951), unknown once nobody is asking. */
+export type ApiActor = { tokenId: string; client?: ApiClient };
+const actor = ({ tokenId, client }: ApiActor) => ({
+	[A.tokenId]: tokenId,
+	...(client && { [A.apiClient]: client })
+});
+
 /** Something added through the API: the token's row id says which one to revoke (#1731). */
 export function logApiCreate(
 	userId: string,
@@ -231,7 +239,7 @@ export function logApiCreate(
 		| 'ignore_bill_occurrence'
 		| 'create_member_rate'
 		| 'attach_receipt',
-	tokenId: string
+	by: ApiActor
 ): void {
 	log({
 		event: E.sensitiveCreate,
@@ -239,7 +247,7 @@ export function logApiCreate(
 			...user(userId),
 			[A.dataOperation]: operation,
 			[A.dataScope]: CREATE_SCOPE[operation],
-			[A.tokenId]: tokenId
+			...actor(by)
 		}
 	});
 }
@@ -258,7 +266,7 @@ export function logApiDelete(
 		| 'delete_rule'
 		| 'delete_scheduled_transaction'
 		| 'delete_member_rate',
-	tokenId: string
+	by: ApiActor
 ): void {
 	log({
 		event: E.sensitiveDelete,
@@ -267,7 +275,7 @@ export function logApiDelete(
 			[A.dataOperation]: operation,
 			[A.dataScope]: SCOPE[operation],
 			...(operation === 'delete_transaction' && { [A.dataTransactionsDeleted]: bucket(1) }),
-			[A.tokenId]: tokenId
+			...actor(by)
 		}
 	});
 }
@@ -276,7 +284,7 @@ export function logApiDelete(
 export function logSensitiveUpdate(
 	userId: string,
 	operation: SensitiveUpdateOperation,
-	tokenId?: string
+	by?: ApiActor
 ): void {
 	log({
 		event: E.sensitiveUpdate,
@@ -284,7 +292,7 @@ export function logSensitiveUpdate(
 			...user(userId),
 			[A.dataOperation]: operation,
 			[A.dataScope]: UPDATE_SCOPE[operation],
-			...(tokenId ? { [A.tokenId]: tokenId } : {})
+			...(by && actor(by))
 		}
 	});
 }

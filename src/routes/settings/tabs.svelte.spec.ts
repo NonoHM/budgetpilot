@@ -24,20 +24,14 @@ function data(view: SettingsView): PageData {
 		sessions: [],
 		securityActivity: [],
 		securityActivityRetentionDays: 180,
-		tags: [],
-		columnMappings: [],
-		accounts: [],
 		exportAccounts: [
 			{ id: 'account-1', name: 'Livret A' },
 			{ id: 'account-2', name: 'Compte joint' }
 		],
 		todayIso: '2026-12-28',
-		accountsInvitation: false,
-		accountNameMaxLength: 120,
-		linkableNetWorthAccounts: [],
-		missingReceipts: { sizes: [], transactionIds: [] },
-		columnMappingCap: 50,
-		rememberedAccounts: []
+		lists:
+			view === 'data' ? { tags: 0, accounts: 0, columnMappings: 0, rememberedAccounts: 0 } : null,
+		missingReceipts: { sizes: [], transactionIds: [] }
 	} as unknown as PageData;
 }
 
@@ -106,12 +100,11 @@ describe('/settings — one tab at a time (#1295)', () => {
 		}
 	});
 
-	it('shows backup, accounts and tags on data', async () => {
+	it('shows the backup and the lists on data', async () => {
 		await render(Page, { params: {}, data: data('data'), form: null });
 
 		await expect.element(heading(m.settings_backup_heading())).toBeVisible();
-		await expect.element(heading(m.accounts_settings_heading())).toBeVisible();
-		await expect.element(heading(m.settings_mappings_heading())).toBeVisible();
+		await expect.element(heading(m.settings_lists_heading())).toBeVisible();
 		expect(heading(m.settings_security_heading()).elements()).toHaveLength(0);
 		expect(heading(m.settings_language_heading()).elements()).toHaveLength(0);
 	});

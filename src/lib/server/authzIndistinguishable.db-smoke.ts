@@ -194,14 +194,14 @@ describe('L4a: a foreign reference and a missing one are indistinguishable, answ
 			select: { id: true }
 		});
 
-		const { actions } = await import('../../routes/settings/+page.server');
-		const rename = actions.renameTag as unknown as (event: unknown) => Promise<unknown>;
+		const { actions } = await import('../../routes/settings/tags/+page.server');
+		const rename = actions.editTag as unknown as (event: unknown) => Promise<unknown>;
 		const post = (id: string) =>
 			attempt(() =>
 				rename(
 					requestEvent({
 						locals: { user: a },
-						request: form({ id, newName: 'Espagne' }, '/settings')
+						request: form({ id, newName: 'Espagne', colorToken: 'azure' }, '/settings/tags')
 					})
 				)
 			);

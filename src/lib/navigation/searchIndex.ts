@@ -258,24 +258,24 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 		m.settings_backup_heading,
 		m.search_words_backup
 	),
-	setting('tags', '/settings?view=data#tags', DATA, m.tags_settings_heading, m.search_words_tags),
+	setting('tags', '/settings/tags', DATA, m.tags_settings_heading, m.search_words_tags),
 	setting(
 		'accounts',
-		'/settings?view=data#comptes',
+		'/settings/accounts',
 		DATA,
 		m.accounts_settings_heading,
 		m.search_words_accounts
 	),
 	setting(
 		'remembered-columns',
-		'/settings?view=data#column-mappings',
+		'/settings/remembered-columns',
 		DATA,
 		m.settings_mappings_heading,
 		m.search_words_columns
 	),
 	setting(
 		'remembered-accounts',
-		'/settings?view=data#remembered-accounts',
+		'/settings/remembered-accounts',
 		DATA,
 		m.settings_remembered_accounts_heading,
 		m.search_words_remembered_accounts
