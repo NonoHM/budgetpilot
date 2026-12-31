@@ -1010,7 +1010,7 @@ What the requests send and read:
 - A code held by several members is asked for once. The source can still tell which
   securities someone on your server holds.
 - The app checks every hour and asks for each code once a day, counted in UTC. When the
-  source stops answering, it tries again an hour later.
+  source stops answering, it tries again an hour later, after the codes that still wait.
 - With EODHD's free plan, 20 requests a day are for everyone on your server: 20 codes at
   most, and fewer on a day when members look for new ones, which takes up to two
   requests each.

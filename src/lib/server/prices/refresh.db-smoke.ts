@@ -335,6 +335,24 @@ describe('a source that does not answer', () => {
 		}
 	});
 
+	it.each(['status', 'refused'] as const)(
+		'for three codes, %s, never ends the runs before the others',
+		async (down) => {
+			await three();
+			const answer = (code: string): QuoteAnswer => (code === 'D.PA' ? quote('55') : { down });
+			await run(answer, later(25));
+			await run(answer, later(26));
+			for (const day of [49, 73]) expect((await run(answer, later(day))).asked[0]).toBe('D.PA');
+		}
+	);
+
+	it('at the end of a run is asked again an hour later', async () => {
+		await three();
+		await run((code) => (code > 'B.PA' ? { down: 'network' } : quote('55')));
+		const { asked } = await run(() => quote('55'), later(26));
+		expect(asked.sort()).toEqual(['C.PA', 'D.PA']);
+	});
+
 	it('for the only code is asked again at the next check', async () => {
 		await hold();
 		await run(() => ({ down: 'network' }));

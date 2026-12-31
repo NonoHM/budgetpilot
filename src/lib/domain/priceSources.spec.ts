@@ -65,7 +65,7 @@ it('sends a code or an ISIN, never a name with a space nor a path', () => {
 		'4242-4242-4242-4242',
 		'06-12-34-56-78',
 		'06.12.34.56.78',
-		'BE68-5390-0754-7034'
+		'BE00-1111-2222-3333'
 	])
 		expect([code, isPriceCode(code)]).toEqual([code, false]);
 });

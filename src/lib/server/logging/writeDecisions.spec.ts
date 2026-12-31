@@ -429,7 +429,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 4,
 		decisions: [
 			'covered: #1080, the positions of a net worth line edited (#1460)',
-			'logged: budgetpilot.prices.fetch, the prices read once a day (#1955)'
+			'logged: budgetpilot.prices.fetch'
 		]
 	},
 	'src/lib/server/net-worth/service.ts': {

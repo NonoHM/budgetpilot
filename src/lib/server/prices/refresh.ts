@@ -12,12 +12,15 @@ import { activeSource, readQuote, type QuoteAnswer, type SourceFailure } from '.
  */
 
 const PERIOD_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * PERIOD_MS;
 /** Between two requests: a source refuses a burst. */
 const PAUSE_MS = 1500;
 /** The rest goes on at the next check. */
 const MAX_CODES = 200;
 /** Never at the first: one code the source always refuses would then stop every other one. */
 const FAILURES_IN_A_ROW = 3;
+/** Failures that say nothing of the code asked. */
+const NOT_THE_CODE: readonly string[] = ['network', 'limit'];
 
 export type PricesRun =
 	| { outcome: 'off' | 'not_needed' }
@@ -66,11 +69,12 @@ export async function readDuePrices(options: RunOptions = {}): Promise<PricesRun
 		failed = [];
 		answers.set(priceKey(source, code), answer);
 	}
-	if (failed.length === FAILURES_IN_A_ROW || answers.size === 0 || outcome === 'limit') {
-		// The source answers nobody any more: not asked after all, and the first ones of the next check.
+	if (failed.length === FAILURES_IN_A_ROW || answers.size === 0 || NOT_THE_CODE.includes(outcome)) {
+		// The source answers nobody any more: due again at the next check, after every other code. Before
+		// them, three codes it always refuses would end each run there.
 		await prisma.investmentPosition.updateMany({
 			where: { priceSource: source, priceCode: { in: failed }, priceAskedAt: now },
-			data: { priceAskedAt: null }
+			data: { priceAskedAt: toRetry(now) }
 		});
 	}
 
@@ -83,6 +87,10 @@ export async function readDuePrices(options: RunOptions = {}): Promise<PricesRun
 
 /** The day in UTC, which is also how EODHD counts its daily limit. */
 const dayStart = (now: Date) => new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+
+/** Due on that day, and known from a time by its last millisecond before midnight. */
+const toRetry = (now: Date) => new Date(dayStart(now).getTime() - 1);
+const isRetry = (at: number) => at % DAY_MS === DAY_MS - 1;
 
 const notAskedOn = (now: Date) => ({
 	OR: [
@@ -116,9 +124,9 @@ async function dueCodes(source: PriceSource, now: Date): Promise<string[]> {
 	const inTurn = due.map(({ userId, code }) => {
 		const turn = turns.get(userId) ?? 0;
 		turns.set(userId, turn + 1);
-		return { code, turn };
+		return { code, turn, retry: Number(isRetry(at(code))) };
 	});
-	inTurn.sort((a, b) => a.turn - b.turn);
+	inTurn.sort((a, b) => a.retry - b.retry || a.turn - b.turn);
 	return [...new Set(inTurn.map(({ code }) => code))].slice(0, MAX_CODES);
 }
 
