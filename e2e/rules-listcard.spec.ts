@@ -24,9 +24,9 @@ test.describe('rules mobile ListCard', () => {
 
 	test('the switch stays on the card; edit and delete are in its « ⋮ » menu', async ({ page }) => {
 		await page.goto('/rules');
-		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		// Predefined rules are folded on arrival (#1295); a member with none of their own is led to them.
 		await page
-			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.getByRole('link', { name: m.rules_toggle_show_defaults() })
 			.filter({ visible: true })
 			.click();
 

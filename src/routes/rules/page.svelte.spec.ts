@@ -102,6 +102,11 @@ describe('/rules — predefined rules folded (#1295)', () => {
 			.toBeChecked();
 	});
 
+	it('still offers to restore them when no rule is left at all', async () => {
+		await render(Page, { data: data([], 0), form: null });
+		await expect.poll(() => seen(m.rules_restore_defaults())).toBe(1);
+	});
+
 	// One rule of their own is not worth a search, but 160 hidden ones are.
 	it('searches the predefined rules while they are folded', async () => {
 		await render(Page, { data: data([rule('a', 'Mine', null)], 160), form: null });

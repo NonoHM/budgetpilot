@@ -469,6 +469,8 @@ covered, and the four counts.
   phone, use the menu beside the count.
 - To see more runs per page, use the menu under the list. It appears when
   there are more than 25 runs.
+- When BudgetPilot warns that two imports may hold the same statement, select
+  **Show only these imports** to see them side by side.
 
 Imports made before accounts existed simply show no account, rather than a blank
 one. Most of them are filled in automatically the first time BudgetPilot starts

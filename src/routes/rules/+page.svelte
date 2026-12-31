@@ -196,19 +196,21 @@
 		{ value: 'name:asc', label: m.common_sort_name() },
 		{ value: 'name:desc', label: m.common_sort_name_desc() },
 		{ value: 'category:asc', label: m.rules_sort_category() },
-		{ value: 'status:asc', label: m.rules_sort_status() }
+		{ value: 'category:desc', label: m.rules_sort_category_desc() },
+		{ value: 'status:asc', label: m.rules_sort_status() },
+		{ value: 'status:desc', label: m.rules_sort_status_desc() }
 	];
 	const columns: DataColumn<Rule>[] = [
 		{ key: 'name', label: m.rules_table_name(), cell: nameCell },
-		{ key: 'match', label: m.rules_table_match(), cell: matchCell, width: 'w-48' },
-		{ key: 'category', label: m.rules_table_category(), cell: categoryCell, width: 'w-40' },
-		{ key: 'nature', label: m.rules_table_nature(), cell: natureCell, width: 'w-28' },
+		{ key: 'match', label: m.rules_table_match(), cell: matchCell, width: 'w-40' },
+		{ key: 'category', label: m.rules_table_category(), cell: categoryCell, width: 'w-36' },
+		{ key: 'nature', label: m.rules_table_nature(), cell: natureCell, width: 'w-24' },
 		{ key: 'status', label: m.rules_table_status(), cell: statusCell, width: 'w-44' },
 		{
 			key: 'actions',
 			label: m.rules_table_actions(),
 			cell: actionsCell,
-			width: 'w-28',
+			width: 'w-24',
 			end: true,
 			titleHidden: true
 		}
@@ -392,7 +394,7 @@
 				<Button type="button" class="{headerAction} lg:order-last" onclick={openCreateRuleModal}>
 					{m.rules_new()}
 				</Button>
-				{#if data.defaults}
+				{#if data.defaults || data.ruleCount === 0}
 					<form
 						method="POST"
 						action={actionHere(page.url, 'restoreDefaults')}

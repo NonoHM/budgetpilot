@@ -13,9 +13,9 @@ test.describe('rules default catalog (extended)', () => {
 	}) => {
 		const start = Date.now();
 		await page.goto('/rules');
-		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		// Predefined rules are folded on arrival (#1295); a member with none of their own is led to them.
 		await page
-			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.getByRole('link', { name: m.rules_toggle_show_defaults() })
 			.filter({ visible: true })
 			.click();
 		const table = page.locator('table');
@@ -36,9 +36,9 @@ test.describe('rules default catalog (extended)', () => {
 
 	test('label filter stays responsive against the full catalog', async ({ page }) => {
 		await page.goto('/rules');
-		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		// Predefined rules are folded on arrival (#1295); a member with none of their own is led to them.
 		await page
-			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.getByRole('link', { name: m.rules_toggle_show_defaults() })
 			.filter({ visible: true })
 			.click();
 		await expect(page.locator('table')).toBeVisible();
@@ -55,9 +55,9 @@ test.describe('rules default catalog (extended)', () => {
 	test('mobile cards come a page at a time', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto('/rules');
-		// Predefined rules are folded on arrival (#1295); the switch shows them.
+		// Predefined rules are folded on arrival (#1295); a member with none of their own is led to them.
 		await page
-			.getByRole('switch', { name: m.rules_toggle_show_defaults() })
+			.getByRole('link', { name: m.rules_toggle_show_defaults() })
 			.filter({ visible: true })
 			.click();
 

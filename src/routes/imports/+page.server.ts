@@ -21,12 +21,6 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	const user = requireUser(locals.user);
 	const cancelled = url.searchParams.get('cancelled') === '1';
 	const size = parseRowsPerPage(cookies.get(ROWS_PER_PAGE_COOKIE));
-	const { rows: batches, paging } = await importsPage(user.id, {
-		...askedOf(url),
-		perPage: size,
-		sort: parseTableSort(url.searchParams.get('sort'), IMPORT_SORT)
-	});
-
 	/**
 	 * Imports that already doubled, found by comparing what is stored rather than what arrives.
 	 *
@@ -39,17 +33,26 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 	 * Read on the ordinary load rather than behind an action: a warning the user has to ask for is a
 	 * warning for people who already suspect.
 	 */
-	const [collisions, lockedRows] = await Promise.all([
-		findCollidingPairs(user.id),
-		lockedRowsByImport(
-			user.id,
-			batches.map(({ id }) => id)
-		)
-	]);
+	const collisions = await findCollidingPairs(user.id);
+	// The warning names imports that may be pages away: this shows them alone. Once none is left, all.
+	const repeated = url.searchParams.get('repeated') === '1' && collisions.length > 0;
+	const { rows: batches, paging } = await importsPage(user.id, {
+		...askedOf(url),
+		perPage: size,
+		sort: parseTableSort(url.searchParams.get('sort'), IMPORT_SORT),
+		only: repeated
+			? [...new Set(collisions.flatMap(({ first, second }) => [first.batchId, second.batchId]))]
+			: undefined
+	});
+	const lockedRows = await lockedRowsByImport(
+		user.id,
+		batches.map(({ id }) => id)
+	);
 
 	return {
 		cancelled,
 		collisions,
+		repeated,
 		paging,
 		size,
 		batches: batches.map((batch) => ({

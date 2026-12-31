@@ -3,7 +3,8 @@ import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/imports') }));
-vi.mock('$app/state', () => ({ page: at, navigating: { to: null }, updated: { current: false } }));
+const going = vi.hoisted(() => ({ to: null as { url: URL } | null }));
+vi.mock('$app/state', () => ({ page: at, navigating: going, updated: { current: false } }));
 
 import '../layout.css';
 import { pageOf } from '$lib/domain/paging';
@@ -30,25 +31,55 @@ const batch = (n: number, changes: object = {}) => ({
 	columnMapping: null,
 	...changes
 });
-const show = async (query = '', counted = 60, changes: object = {}) => {
+const dataOf = (counted: number, changes: object, more: object) =>
+	({
+		cancelled: false,
+		collisions: [],
+		paging: pageOf(counted, at.url.searchParams.get('page'), 25),
+		size: 25,
+		batches: Array.from({ length: Math.min(counted, 2) }, (_, n) => batch(n, changes)),
+		...more
+	}) as unknown as PageData;
+const show = async (query = '', counted = 60, changes: object = {}, more: object = {}) => {
 	at.url = new URL(`http://localhost/imports${query}`);
-	const batches = Array.from({ length: Math.min(counted, 2) }, (_, n) => batch(n, changes));
-	return render(Page, {
-		data: {
-			cancelled: false,
-			collisions: [],
-			paging: pageOf(counted, at.url.searchParams.get('page'), 25),
-			size: 25,
-			batches
-		} as unknown as PageData,
-		form: null
-	});
+	return render(Page, { data: dataOf(counted, changes, more), form: null });
 };
 const seen = (selector: string) =>
 	[...document.querySelectorAll<HTMLElement>(selector)].filter((el) => el.checkVisibility());
 
 describe('the imports history as a long table (#1879)', () => {
-	beforeEach(() => page.viewport(1280, 900));
+	beforeEach(async () => {
+		going.to = null;
+		await page.viewport(1280, 900);
+	});
+
+	// The placeholder rows took the field away while it was typed in.
+	it('keeps the search field while a slow search, sort or page is on its way', async () => {
+		going.to = { url: new URL('http://localhost/imports?q=rel') };
+		await show();
+		await new Promise((done) => setTimeout(done, 500));
+		await expect
+			.element(page.getByRole('searchbox', { name: m.imports_search() }))
+			.toBeInTheDocument();
+	});
+
+	it('leads from the warning to the two imports it names, however far, and back', async () => {
+		const one = { ...batch(1), batchId: 'batch-1', debitCents: 1, creditCents: 0 };
+		const alike = {
+			collisions: [
+				{ first: { ...one, denomination: { currency: 'EUR', exponent: 2 } }, second: one }
+			]
+		};
+		const { rerender } = await show('', 60, {}, alike);
+		await expect
+			.element(page.getByRole('link', { name: m.imports_collision_only() }))
+			.toHaveAttribute('href', '/imports?repeated=1');
+		at.url = new URL('http://localhost/imports?repeated=1');
+		await rerender({ data: dataOf(2, {}, { ...alike, repeated: true }), form: null });
+		await expect
+			.element(page.getByRole('link', { name: m.imports_collision_all() }))
+			.toHaveAttribute('href', '/imports?');
+	});
 
 	it('sorts by date and by file from the titles, and keeps the search', async () => {
 		await show('?q=releve&page=2');

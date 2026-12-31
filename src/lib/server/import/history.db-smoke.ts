@@ -103,6 +103,16 @@ describe('importsPage', () => {
 		expect(files(await ask({ search: 'epargne' }))).toEqual(['statement-4.csv']);
 	});
 
+	it('shows the imports it is told to, and those alone, by date and by file', async () => {
+		const [newest] = (await ask()).rows;
+		const oldest = (await ask({ sort: { key: 'date', dir: 'asc' } })).rows[0];
+		const only = [oldest.id, newest.id];
+		expect((await ask({ only })).rows.map(({ id }) => id)).toEqual([newest.id, oldest.id]);
+		const byFile = await ask({ only, sort: { key: 'file', dir: 'asc' } });
+		expect(byFile.paging.total).toBe(2);
+		expect((await ask({ only: [] })).paging.total).toBe(0);
+	});
+
 	it('counts the rows held by each import now', async () => {
 		expect.assertions(1);
 		const { rows } = await ask();

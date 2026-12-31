@@ -151,6 +151,19 @@ beforeEach(async () => {
 });
 
 describe('/categories — the count is the EFFECTIVE category, not categoryId alone', () => {
+	it('sorts the page by that count, and searches it by name (#1879)', async () => {
+		await makeTransaction({ label: 'A', categoryId: unclassifiedId, manualCategory: 'Loisirs' });
+		const names = async (query: string) =>
+			(
+				(await load(
+					requestEvent({ locals, url: new URL(`http://localhost/categories${query}`) })
+				)) as { categories: { name: string }[] }
+			).categories.map(({ name }) => name);
+		expect((await names('?sort=count:desc'))[0]).toBe('Loisirs');
+		expect((await names('?sort=count:asc')).at(-1)).toBe('Loisirs');
+		expect(await names('?q=LOISIR')).toEqual(['Loisirs']);
+	});
+
 	it('counts a transaction a rule categorised, which never touches categoryId', async () => {
 		expect.assertions(2);
 

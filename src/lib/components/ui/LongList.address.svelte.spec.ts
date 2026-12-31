@@ -80,3 +80,14 @@ it('follows an address that something else moved', async () => {
 	await new Promise((done) => setTimeout(done, 400));
 	expect(nav.went).toHaveLength(1);
 });
+
+it('sends along with Enter all that was chosen, but not the page', async () => {
+	nav.land('/list?folded=1&sort=name:desc&page=3&preview=1');
+	await vi.waitFor(() =>
+		expect(
+			[...document.querySelectorAll<HTMLInputElement>('form[role=search] [type=hidden]')].map(
+				({ name, value }) => `${name}=${value}`
+			)
+		).toEqual(['folded=1', 'sort=name:desc'])
+	);
+});

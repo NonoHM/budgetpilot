@@ -66,6 +66,10 @@
 	const asked = $derived(
 		[...listParams(page.url).keys()].filter((name) => name !== 'page' && name !== 'sort')
 	);
+	/** What the search form sends along: all the member chose, but the page. */
+	const kept = $derived(
+		[...new Map(listParams(page.url))].filter(([name]) => name !== 'q' && name !== 'page')
+	);
 	const narrowed = $derived(asked.length > 0);
 	const filtered = $derived(asked.some((name) => name !== 'q'));
 
@@ -122,10 +126,7 @@
 			{#if searchable}
 				<!-- Without JavaScript, Enter sends it. -->
 				<form method="GET" role="search" class="lg:flex-1" data-sveltekit-keepfocus>
-					{#each filters as { name } (name)}
-						{#if chosen(name)}<input type="hidden" {name} value={chosen(name)} />{/if}
-					{/each}
-					{#if chosen('sort')}<input type="hidden" name="sort" value={chosen('sort')} />{/if}
+					{#each kept as [name, value] (name)}<input type="hidden" {name} {value} />{/each}
 					<SearchBar
 						name="q"
 						bind:value={words}

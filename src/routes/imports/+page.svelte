@@ -33,7 +33,7 @@
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
 	import LongList from '$lib/components/ui/LongList.svelte';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { IMPORT_SORT } from '$lib/domain/importSort';
 	import { shownCount } from '$lib/domain/paging';
 	import { parseTableSort, pressedSort, sortParam } from '$lib/domain/tableSort';
@@ -177,11 +177,12 @@
 	 * cards exist because the file is already in memory, could never show one.
 	 *
 	 * Scoped to this route, following the pattern `/` and `/upcoming-bills` already use: navigating
-	 * away from this page must not paint a skeleton over the page being left.
+	 * away from this page must not paint a skeleton over the page being left. And to the return from
+	 * a delete: a search, a sort or another page keeps the list, whose field is still typed in.
 	 */
 	const listLoading = createDelayedFlag();
 	$effect(() => {
-		listLoading.set(isOpening('/imports'));
+		listLoading.set(isOpening('/imports') && navigating.to!.url.searchParams.has('cancelled'));
 	});
 	$effect(() => () => listLoading.destroy());
 	// The no-answer timer follows the same discipline as the skeleton's, and it was the one timer in
@@ -344,6 +345,17 @@
 						? m.imports_collision_more_one({ count: otherCollisions })
 						: m.imports_collision_more_many({ count: otherCollisions })}
 				</span>
+			{/if}
+			{#if data.repeated || searched || data.paging.hasNext || data.paging.hasPrevious}
+				<!-- Both are this page's own address. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a
+					href={data.repeated ? listHref(page.url, { repeated: '' }) : '/imports?repeated=1'}
+					class="mt-1 inline-flex min-h-11 items-center underline"
+				>
+					{data.repeated ? m.imports_collision_all() : m.imports_collision_only()}
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
 		</AlertBanner>
 	{/if}

@@ -48,25 +48,33 @@ const HISTORY_SELECT = {
  */
 export function importsPage(
 	userId: string,
-	asked: { search: string; page: string | null; perPage: number; sort: ImportSort }
+	asked: {
+		search: string;
+		page: string | null;
+		perPage: number;
+		sort: ImportSort;
+		/** These imports alone. */
+		only?: string[];
+	}
 ) {
 	const { key, dir } = asked.sort;
+	const where = { userId, ...(asked.only && { AND: { id: { in: asked.only } } }) };
 	const way = key === 'date' ? dir : 'desc';
 	const collator = new Intl.Collator(getLocale(), { numeric: true, sensitivity: 'base' });
 	const nameOf = (batch: { fileName: string | null }) =>
 		batch.fileName ?? m.imports_default_file_name();
 	return namedPage(asked, {
-		count: (take) => prisma.importBatch.count({ where: { userId }, take }),
+		count: (take) => prisma.importBatch.count({ where, take }),
 		names: () =>
 			prisma.importBatch.findMany({
-				where: { userId },
+				where,
 				orderBy: creationOrder(false, way),
 				select: { id: true, fileName: true, account: HISTORY_SELECT.account }
 			}),
 		textsOf: (batch) => [nameOf(batch), batch.account && displayAccountName(batch.account)],
 		read: async (among, window, more) => {
 			const batches = await prisma.importBatch.findMany({
-				where: { userId, ...among },
+				where: { ...where, ...among },
 				orderBy: creationOrder(more, way),
 				...window,
 				select: HISTORY_SELECT
