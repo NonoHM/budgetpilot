@@ -33,6 +33,7 @@ import {
 } from '$lib/server/transactions/transferPairs';
 import { readSavingsGoals } from '$lib/server/savings-goals/service';
 import { prisma } from '$lib/server/db';
+import { underlyingClient } from '$lib/server/database/plainRows';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { requestEvent } from '$lib/testing/requestEvent';
@@ -4001,8 +4002,9 @@ describe('writing', () => {
 					}
 				});
 				const before = await seen(e);
-				const real = prisma.transaction.findMany.bind(prisma.transaction);
-				const spy = vi.spyOn(prisma.transaction, 'findMany');
+				const { transaction } = underlyingClient(prisma);
+				const real = transaction.findMany.bind(transaction);
+				const spy = vi.spyOn(transaction, 'findMany');
 				spy.mockImplementationOnce(((args: Parameters<typeof real>[0]) =>
 					real(args).then(async (rows) => {
 						await prisma.categoryRule.update({
@@ -4046,8 +4048,9 @@ describe('writing', () => {
 				const e = await filed('Mallow');
 				const { id: tokenId, token } = await mint(e.id);
 				const before = await seen(e);
-				const real = prisma.transaction.findMany.bind(prisma.transaction);
-				const spy = vi.spyOn(prisma.transaction, 'findMany');
+				const { transaction } = underlyingClient(prisma);
+				const real = transaction.findMany.bind(transaction);
+				const spy = vi.spyOn(transaction, 'findMany');
 				spy.mockImplementationOnce(((args: Parameters<typeof real>[0]) =>
 					real(args).then(async (rows) => {
 						await revokeAccessToken(e.id, tokenId, null);

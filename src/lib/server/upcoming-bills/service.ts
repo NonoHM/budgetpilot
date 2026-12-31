@@ -4,7 +4,6 @@ import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import {
 	detectionEndExclusive,
-	detectRecurringFlows,
 	getCadencePeriodDays,
 	getFlowAmountVariability,
 	feedsCashFlowProjection,
@@ -41,7 +40,8 @@ import {
 	type TransactionNature
 } from '$lib/domain/transaction';
 import { splitIndicatorsByTransactionId, type SplitIndicator } from '$lib/domain/allocation';
-import { readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import { readDashboardDataForRange, type ReadDashboardRange } from '$lib/server/budget/dashboard';
+import { recurrenceOf } from '$lib/server/forecast/recurrence';
 import {
 	countForeignTransactions,
 	countLeftOutSchedules,
@@ -493,7 +493,7 @@ export async function loadUpcomingBillsMonth(
 	// The member's declarations join the detected flows (#189), on the same pinned set.
 	const flows = await withMemberDeclaredFlows(
 		userId,
-		absorbChangedCharges(detectRecurringFlows(detectionTransactions), detectionTransactions),
+		absorbChangedCharges(recurrenceOf(detectionTransactions)),
 		detectionTransactions,
 		todayIso
 	);
@@ -579,14 +579,20 @@ export async function readBillsMonth(
 
 export async function loadUpcomingBillsWidget(
 	userId: string,
-	daysAhead: BillsDays
+	daysAhead: BillsDays,
+	/** The page's shared read, where other blocks read the same months. */
+	readRange: ReadDashboardRange = readDashboardDataForRange
 ): Promise<UpcomingBillsWidgetView> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
 	const fromIso = addDaysIso(todayIso, -WIDGET_LATE_DAYS);
 	const toIsoExclusive = addDaysIso(todayIso, daysAhead);
 
-	const { transactions, allocations, actions, flows } = await readMemberFlows(userId, now);
+	const { transactions, allocations, actions, flows } = await readMemberFlows(
+		userId,
+		now,
+		readRange
+	);
 	const splitIndicators = splitIndicatorsByTransactionId(allocations);
 	const occurrences = buildBillOccurrences({
 		flows,
@@ -628,12 +634,12 @@ export async function loadUpcomingBillsWidget(
  * The widget's detection over its fixed 12 months, with the member's declarations and changed
  * charges: one stage the widget and « Fill from history » (#1522) both read, so neither drifts.
  */
-async function readMemberFlows(userId: string, now: Date) {
+async function readMemberFlows(userId: string, now: Date, readRange: ReadDashboardRange) {
 	const todayIso = toIsoDate(now);
 	const lookbackStart = computeDetectionLookbackStart(now);
 
 	const [{ transactions, allocations }, actionRows] = await Promise.all([
-		readDashboardDataForRange(userId, {
+		readRange(userId, {
 			from: lookbackStart,
 			// Pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
 			// forecast use — never `today + daysAhead` (the rolling window's own end). The window still
@@ -649,7 +655,7 @@ async function readMemberFlows(userId: string, now: Date) {
 	const actions = toStreamActionInputs(actionRows);
 	const flows = await withMemberDeclaredFlows(
 		userId,
-		absorbChangedCharges(detectRecurringFlows(transactions), transactions),
+		absorbChangedCharges(recurrenceOf(transactions)),
 		transactions,
 		todayIso
 	);
@@ -666,7 +672,11 @@ async function readMemberFlows(userId: string, now: Date) {
 export async function loadLiveExpenseFlows(userId: string): Promise<RecurringFlow[]> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
-	const { allocations, actions, flows } = await readMemberFlows(userId, now);
+	const { allocations, actions, flows } = await readMemberFlows(
+		userId,
+		now,
+		readDashboardDataForRange
+	);
 	const split = splitIndicatorsByTransactionId(allocations);
 	return applyStreamExclusions(flows, actions).filter(
 		(flow) =>
@@ -685,12 +695,13 @@ export type ChangedRecurringChargeView = Omit<ChangedChargeTodo, 'kind'>;
  * the one the Upcoming bills card shows, exclusions included.
  */
 export async function loadChangedRecurringCharge(
-	userId: string
+	userId: string,
+	readRange: ReadDashboardRange = readDashboardDataForRange
 ): Promise<ChangedRecurringChargeView | null> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
 	const [{ transactions }, actionRows] = await Promise.all([
-		readDashboardDataForRange(userId, {
+		readRange(userId, {
 			from: computeDetectionLookbackStart(now),
 			to: detectionEndExclusive(todayIso),
 			budgetMonth: todayIso.slice(0, 7)
@@ -702,7 +713,8 @@ export async function loadChangedRecurringCharge(
 		transactions,
 		actions: toStreamActionInputs(actionRows),
 		monthStartIso: `${todayIso.slice(0, 7)}-01`,
-		todayIso
+		todayIso,
+		recurrence: recurrenceOf(transactions)
 	});
 	if (!charge) return null;
 	return {

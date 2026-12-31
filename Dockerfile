@@ -271,6 +271,7 @@ COPY --from=builder /app/src/lib/server/database/adapter.ts \
 	/app/src/lib/server/database/client.ts \
 	/app/src/lib/server/database/minorUnits.ts \
 	/app/src/lib/server/database/moneyColumns.ts \
+	/app/src/lib/server/database/plainRows.ts \
 	/app/src/lib/server/database/serializedSqliteAdapter.ts \
 	/app/src/lib/server/database/types.ts \
 	/app/src/lib/server/database/updateCopy.ts \
