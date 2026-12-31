@@ -36,7 +36,23 @@ const row = (label: string) =>
 		.find((dt) => dt.textContent?.includes(label))
 		?.nextElementSibling?.textContent?.replace(/\s/g, ' ');
 
+const pickType = async (name: string) => {
+	await page.getByRole('combobox', { name: 'Type' }).click();
+	await page.getByRole('option', { name }).click();
+};
+
 describe('AccountDialog, how a debt is repaid', () => {
+	it('looks for no payment where a loan cannot be entered', async () => {
+		const findLoanPayment = vi.fn(async () => null);
+		const savings = { ...loan, type: 'savings', debt: null };
+		const screen = await open({ account: savings, findLoanPayment });
+		await expect.element(page.getByRole('combobox', { name: 'Type' })).toBeVisible();
+		await screen.unmount();
+		await open({ account: { ...loan, synced: true }, findLoanPayment });
+		await expect.element(section()).toBeVisible();
+		expect(findLoanPayment).not.toHaveBeenCalled();
+	});
+
 	it('is not for savings, and a balance stated by a bank only takes a plan', async () => {
 		const screen = await open({ account: { ...loan, type: 'savings', debt: null } });
 		expect(section().elements()).toHaveLength(0);
@@ -83,12 +99,15 @@ describe('AccountDialog, how a debt is repaid', () => {
 	});
 
 	it('finds the rate of a new loan from its last payment, on the payment detected', async () => {
-		await open({
-			account: null,
-			detected: { label: 'PRET IMMO', amountCents: 110_920 }
-		});
-		await page.getByRole('combobox', { name: 'Type' }).click();
-		await page.getByRole('option', { name: 'Dette' }).click();
+		const findLoanPayment = vi.fn(async () => ({ label: 'PRET IMMO', amountCents: 110_920 }));
+		await open({ account: null, findLoanPayment });
+		// Reading a year of transactions is for a debt only, and once per dialog.
+		expect(findLoanPayment).not.toHaveBeenCalled();
+		await pickType('Dette');
+		await expect.poll(() => findLoanPayment.mock.calls.length).toBe(1);
+		await pickType('Épargne');
+		await pickType('Dette');
+		expect(findLoanPayment).toHaveBeenCalledTimes(1);
 		await page.getByLabelText(m.loan_balance_label()).fill('200000');
 		await section().click();
 		await page.getByRole('button', { name: m.loan_detected_use() }).click();
