@@ -1918,6 +1918,18 @@ const GROUPS = {
 			element: '[role="dialog"]:visible'
 		},
 		{
+			file: 'transactions/note-desktop.png',
+			url: '/transactions?q=DECATHLON',
+			before: async (page) => {
+				await openTransaction(page, 'Decathlon');
+				const field = page.getByRole('textbox', { name: 'Note' }).locator('visible=true').first();
+				await field.fill('Running shoes, two years of warranty.');
+				await showInPanel(page, field);
+			},
+			element: 'role=group[name="Note"] >> visible=true',
+			elementPad: MARGIN
+		},
+		{
 			file: 'transactions/export-formats-desktop.png',
 			url: '/transactions',
 			before: async (page) => {

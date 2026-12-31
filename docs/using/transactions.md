@@ -250,6 +250,8 @@ To write, change, or remove the note of a transaction, follow these steps:
 2. Under **Note**, type up to 500 characters. To remove the note, empty the field.
 3. Select **Save**.
 
+![The Note field of the details, with a note typed and the Save button under it](../screenshots/transactions/note-desktop.png)
+
 You can also add a note when you
 [add a transaction by hand](./dashboard.md): select **Add a note** in the form.
 
