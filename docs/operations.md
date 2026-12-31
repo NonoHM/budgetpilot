@@ -508,23 +508,24 @@ tracker before trying again. A restore you understand beats a migration you don'
 
 ### Before you upgrade to 1.7.0
 
-**With Docker, nothing to change in `.env` or in the Compose files.** 1.7.0 adds
-fifteen migrations, sixteen on SQLite and on MySQL. No transaction, budget or
+**With Docker, nothing to change in `.env`, nor in the Compose files unless you use
+the local AI overlay.** 1.7.0 adds fifteen migrations, sixteen on SQLite and on MySQL. No transaction, budget or
 balance is rewritten. Take the database backup as usual: it is what
 [going back to 1.6](#going-back-to-16) needs.
 
 **Check these before you upgrade:**
 
-| If you                                       | Do this                                                                                                                                                                               |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Use Docker with SQLite                       | Keep twice the size of the database free on its volume. The app now [copies the database](#the-copy-made-before-an-update) before the update, and without room it does not start      |
-| Use PostgreSQL or MySQL                      | Make a dump yourself. The app makes no copy of these databases                                                                                                                        |
-| Run several app containers on one database   | Stop every older one before you start 1.7.0. The search misses what an older one adds later, until the next start                                                                     |
-| Run a script that exports often              | Stay under 30 exports per member in 15 minutes, every format and the backup together, or raise [`BP_EXPORTS_PER_15_MINUTES`](./configuration.md#how-many-exports-one-member-can-make) |
-| Read the API with a strict client            | Accept new fields: transactions gain `transferPairId`, categories gain `nature`. None is removed                                                                                      |
-| Match the log against a fixed list of events | Add the new ones, listed in [the log reference](./logging.md). No event is renamed                                                                                                    |
-| Manage every setting in `.env`               | Add `BP_ADMIN_SETTINGS=off`. The admin page can now change more settings                                                                                                              |
-| Want no AI assistant connected               | Add `BP_API_ASSISTANT=off`. None can connect until a member creates a token                                                                                                           |
+| If you                                             | Do this                                                                                                                                                                                |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Use Docker with SQLite                             | Keep twice the size of the database free on its volume. The app now [copies the database](#the-copy-made-before-an-update) before the update, and without room it does not start       |
+| Use PostgreSQL or MySQL                            | Make a dump yourself. The app makes no copy of these databases                                                                                                                         |
+| Use the local AI overlay (`docker-compose.ai.yml`) | Download the new file. It moves Ollama from 0.32.5 to 0.40.26, which fixes a critical flaw ([CVE-2026-103663](https://nvd.nist.gov/vuln/detail/CVE-2026-103663)). Your models are kept |
+| Run several app containers on one database         | Stop every older one before you start 1.7.0. The search misses what an older one adds later, until the next start                                                                      |
+| Run a script that exports often                    | Stay under 30 exports per member in 15 minutes, every format and the backup together, or raise [`BP_EXPORTS_PER_15_MINUTES`](./configuration.md#how-many-exports-one-member-can-make)  |
+| Read the API with a strict client                  | Accept new fields: transactions gain `transferPairId`, categories gain `nature`. None is removed                                                                                       |
+| Match the log against a fixed list of events       | Add the new ones, listed in [the log reference](./logging.md). No event is renamed                                                                                                     |
+| Manage every setting in `.env`                     | Add `BP_ADMIN_SETTINGS=off`. The admin page can now change more settings                                                                                                               |
+| Want no AI assistant connected                     | Add `BP_API_ASSISTANT=off`. None can connect until a member creates a token                                                                                                            |
 
 **On a long history, the first start takes longer, once.** The app prepares the
 search of every transaction before it answers. With 1,000,000 transactions it took
