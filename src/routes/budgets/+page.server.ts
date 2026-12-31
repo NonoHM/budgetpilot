@@ -2,7 +2,6 @@ import { userFacingErrorMessage } from '$lib/server/errors';
 import { fail, isHttpError, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
-import { prisma } from '$lib/server/db';
 import { money, toInputValue, type Denomination } from '$lib/domain/money';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
@@ -20,15 +19,9 @@ import { DEFAULT_PREFILL_WINDOW, parsePrefillWindow } from '$lib/domain/budgetPr
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const user = requireUser(locals.user);
-	const [{ month, currency, budgets, otherBudgets, coverage }, categoryOptions, categories] =
-		await Promise.all([
-			readBudgetMonth(user.id),
-			readBudgetCategoryOptions(user.id),
-			prisma.category.findMany({
-				where: { userId: user.id },
-				select: { name: true }
-			})
-		]);
+	const [{ month, currency, budgets, otherBudgets, coverage }, categoryOptions] = await Promise.all(
+		[readBudgetMonth(user.id), readBudgetCategoryOptions(user.id)]
+	);
 	// #1522: the proposal on request (`?fill=`), and unasked on a page with nothing listed yet.
 	const requested = parsePrefillWindow(url.searchParams.get('fill'));
 	const listed = budgets.length > 0 || otherBudgets.length > 0;
@@ -41,7 +34,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		})),
 		otherBudgets,
 		categoryOptions,
-		categories,
 		currentMonth: month,
 		prefill: prefillWindow
 			? {

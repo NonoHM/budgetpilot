@@ -165,27 +165,63 @@ describe.each(['desc', 'asc'] as const)('a batched read, %s', (order) => {
 		expect(seen).toEqual(await idsInOrder(userId, order));
 	});
 
-	it('keeps the filter of its caller in every batch, its own OR and dates included', async () => {
+	/**
+	 * Past the days around its last row a batch goes by the date alone (#1959), as the larger ones here
+	 * do, among rows in their usual form, a year MariaDB reads back as another, and on SQLite the same
+	 * days written another way.
+	 */
+	it.each([1, 5, 8, 11])('reads every row once and in order, %i at a time', async (batchSize) => {
+		const userId = await seedMember(12);
+		const old = (await idsInOrder(userId, 'desc')).slice(3, 9);
+		await prisma.transaction.updateMany({
+			where: { id: { in: old } },
+			data: { date: new Date('0050-01-08T00:00:00.000Z') }
+		});
+		if ((process.env.DATABASE_PROVIDER ?? 'sqlite') === 'sqlite') {
+			await prisma.$executeRaw`UPDATE "Transaction" SET "date" = replace("date", '+00:00', 'Z') WHERE "userId" = ${userId} AND "source" = 'manual'`;
+		}
+
+		const seen: string[] = [];
+		await forEachTransactionBatch(
+			{ userId },
+			{ id: true },
+			(rows) => {
+				seen.push(...rows.map(({ id }) => id));
+				if (seen.length > 40) return false;
+			},
+			{ batchSize, order }
+		);
+
+		expect(seen).toHaveLength(36);
+		expect(seen).toEqual(await idsInOrder(userId, order));
+	});
+
+	it.each([
+		{ shape: 'top', isDeleted: true },
+		{ shape: 'top', isDeleted: false },
+		{ shape: 'nested', isDeleted: false }
+	])('keeps the filter of its caller in every batch: $shape, $isDeleted', async (plan) => {
 		const [mine, other] = [await seedMember(6), await seedMember(6)];
-		const where = {
-			userId: mine,
-			date: { gte: day(1), lt: day(5) },
-			OR: [{ source: 'csv' }, { label: 'Row 7' }]
-		};
+		const date = { gte: day(1), lt: day(5) };
+		const OR = [{ source: 'csv' }, { label: 'Row 7' }];
+		const where =
+			plan.shape === 'top' ? { userId: mine, date, OR } : { AND: [{ userId: mine, date }, { OR }] };
 		const expected = await prisma.transaction.findMany({
 			where,
 			orderBy: [{ date: order }, { id: order }],
 			select: { id: true, userId: true }
 		});
 
-		// Each last row deleted, so that every batch resumes from a position and not from a row.
+		// With each last row deleted, every batch resumes from a position and not from a row.
 		const rows: Array<{ id: string; userId: string }> = [];
 		await forEachTransactionBatch(
 			where,
 			{ id: true, userId: true },
 			async (batch) => {
 				rows.push(...batch);
-				await prisma.transaction.delete({ where: { id: batch[batch.length - 1].id } });
+				if (plan.isDeleted) {
+					await prisma.transaction.delete({ where: { id: batch[batch.length - 1].id } });
+				}
 			},
 			{ batchSize: 2, order }
 		);
@@ -194,6 +230,20 @@ describe.each(['desc', 'asc'] as const)('a batched read, %s', (order) => {
 		// Rows 3 to 14 hold six even ones, and row 7.
 		expect(expected).toHaveLength(7);
 		expect(rows.map(({ id }) => id)).toEqual(expected.map(({ id }) => id));
+	});
+
+	it('stops at the day its caller asked for', async () => {
+		const userId = await seedMember(5);
+		const seen: string[] = [];
+		await forEachTransactionBatch(
+			{ userId, date: { equals: day(2) } },
+			{ id: true },
+			(rows) => {
+				seen.push(...rows.map(({ id }) => id));
+			},
+			{ batchSize: 2, order }
+		);
+		expect(seen).toHaveLength(3);
 	});
 });
 

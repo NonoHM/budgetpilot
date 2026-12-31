@@ -28,6 +28,8 @@ import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
 import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
+import { Prisma } from '$lib/server/database/generated/sqlite/client';
+import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { normalizeId, transactionKindWhere } from '$lib/server/transactions/where';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
 import {
@@ -38,7 +40,6 @@ import {
 import { convertRows, type Coverage } from '$lib/server/money/conversion';
 import {
 	buildCategoryNatureMap,
-	EFFECTIVE_CATEGORY_SELECT,
 	getEffectiveCategory,
 	mapTransactionAllocations,
 	mapTransactionWithNature,
@@ -145,7 +146,7 @@ export interface MonthlyBudgetRecord {
  * The month the app means by "now" — UTC, because every clock read it is compared against is UTC.
  *
  * It used to read the server's LOCAL month, and it is the only one that did. `readDashboardData`
- * builds its range with `Date.UTC`, `readCurrentMonthSpending` bounds its own with `getUTCMonth`,
+ * builds its range with `Date.UTC`, `readBudgetMonth` bounds its own in UTC,
  * the forecast's `todayIso` is a `toISOString` slice, and `getCurrentBillsMonth` is UTC with its
  * own docstring saying why. A local month therefore disagreed with the figures it labelled for up
  * to two hours a month at CEST and up to fourteen at UTC+14.
@@ -199,6 +200,17 @@ export async function readAccountTransactionSpan(userId: string): Promise<Accoun
 		firstDate: toIsoDate(aggregate._min.date),
 		lastDate: toIsoDate(aggregate._max.date)
 	};
+}
+
+/** `firstDate` of the span above alone, for a reader that needs no count: the count reads the whole
+ *  history (#1907). */
+export async function readFirstTransactionDate(userId: string): Promise<string | null> {
+	const first = await prisma.transaction.findFirst({
+		where: { userId },
+		orderBy: { date: 'asc' },
+		select: { date: true }
+	});
+	return toIsoDate(first?.date ?? null);
 }
 
 function toIsoDate(value: Date | null): string | null {
@@ -403,6 +415,8 @@ function coverageOf(rows: readonly ReadRow[], leftOut: RangeRead['leftOut']): Co
 export interface SharedDashboardReads {
 	/** Stands in for `readDashboardDataForRange`: the same answer, cut from the one read. */
 	readRange: ReadDashboardRange;
+	/** Stands in for `readSpendingByMonth`, for the months the window holds. */
+	spendingByMonth: typeof readSpendingByMonth;
 	/** What the whole window did with rows in another currency. */
 	coverage: () => Promise<Coverage>;
 }
@@ -435,6 +449,7 @@ export function shareDashboardReads(
 	};
 	/** `readSpendingByMonth`, with the months the window holds whole taken from its rows. */
 	const spending: typeof readSpendingByMonth = async (reader, from, to, currency) => {
+		if (reader !== userId || to > window.to) return readSpendingByMonth(reader, from, to, currency);
 		const { rows } = await read();
 		const firstWhole = monthStartingFrom(window.from);
 		if (from >= firstWhole) return spendingByMonth(rows, from, to);
@@ -457,6 +472,7 @@ export function shareDashboardReads(
 				budgets: part.budgets.map((budget, index) => ({ ...budget, carriedCents: carried[index] }))
 			};
 		},
+		spendingByMonth: spending,
 		async coverage() {
 			const { rows, leftOut } = await read();
 			return coverageOf(rows, leftOut);
@@ -720,7 +736,9 @@ export async function saveBudgetLimits(
 
 export async function readMonthlyBudgets(
 	userId: string,
-	month: string = getCurrentMonth()
+	month: string = getCurrentMonth(),
+	/** Where the spend behind a carry comes from, for a page that has already read it. */
+	readSpending = readSpendingByMonth
 ): Promise<MonthlyBudgetRecord[]> {
 	// A budget's limit is compared with spend in the totals currency, so a budget in another
 	// currency is left out and counted (`countLeftOutBudgets`), never compared at 1:1 (#313).
@@ -729,7 +747,7 @@ export async function readMonthlyBudgets(
 		where: { userId, ...inTotalsCurrency(currency) },
 		orderBy: { categoryName: 'asc' }
 	});
-	const carried = await readCarriedCents(userId, budgets, month, currency);
+	const carried = await readCarriedCents(userId, budgets, month, currency, readSpending);
 
 	return budgets.map((budget, index) => ({
 		id: budget.id,
@@ -813,23 +831,40 @@ export async function readBudgetCategoryOptions(userId: string): Promise<string[
 			orderBy: { name: 'asc' },
 			select: { name: true }
 		}),
-		prisma.transaction.findMany({
-			where: {
-				userId,
-				manualCategory: { not: null }
-			},
-			distinct: ['manualCategory'],
-			orderBy: { manualCategory: 'asc' },
-			select: { manualCategory: true }
-		})
+		readManualCategoryNames(userId)
 	]);
 
 	return [
 		...new Set([
 			...categories.map((item) => item.name),
-			...manualCategories.flatMap((item) => (item.manualCategory ? [item.manualCategory] : []))
+			...manualCategories.filter((name) => name !== '')
 		])
 	].sort((left, right) => left.localeCompare(right, 'fr'));
+}
+
+/**
+ * Every spelling a member's transactions are pinned to, asked of the database as distinct values: with
+ * `distinct`, Prisma reads one row per pinned transaction and compares them itself (#1907).
+ *
+ * MariaDB's own comparison ignores case, accents and trailing spaces, so there the bytes and the
+ * length are compared: « Food » and « food » stay two spellings, as on the other engines.
+ */
+async function readManualCategoryNames(userId: string): Promise<string[]> {
+	const rows = await prisma.$queryRaw<{ name: string }[]>(
+		resolveDatabaseProvider(process.env) === 'mysql'
+			? Prisma.sql`
+				select distinct \`manualCategory\` collate utf8mb4_bin as name,
+					char_length(\`manualCategory\`) as size
+				from \`Transaction\`
+				where \`userId\` = ${userId} and \`manualCategory\` is not null
+				order by name, size`
+			: Prisma.sql`
+				select distinct "manualCategory" as name
+				from "Transaction"
+				where "userId" = ${userId} and "manualCategory" is not null
+				order by name`
+	);
+	return rows.map(({ name }) => name);
 }
 
 /**
@@ -1084,7 +1119,8 @@ function isValidMonth(value: string): boolean {
 }
 
 /**
- * Per-category spending for the CURRENT calendar month, KEYED BY THE FOLDED CATEGORY NAME.
+ * Expense spend per UTC month (`YYYY-MM`) and category over `[from, to)`, KEYED BY THE FOLDED CATEGORY
+ * NAME.
  *
  * The fold is not decoration. `manualCategory` is free text a user types, so "Transport" and
  * "transport" reach this map as two effective categories while every other reader in the app —
@@ -1104,19 +1140,14 @@ function isValidMonth(value: string): boolean {
  * 1704450`, a runtime surprise in a file about something else entirely. With the brand it would
  * have been a compile error naming that line.
  *
- * Two things about it that are easy to miss, both pre-existing and both left as they are:
- *
- *  - It reads the WALL CLOCK, so it is the one aggregate here that cannot be pinned by passing a
- *    range. Anything measuring this function (a golden master, a fixture) has to seed against the
- *    real current month or accept that its output moves.
- *  - It asks for the kind through `transactionKindWhere`, the same predicate /transactions uses.
- *    It used to select `type: 'expense'` directly, and it was the only money read in the app that
- *    did: every other one resolves the kind through getTransactionKind and falls back to the SIGN
- *    when `type` is null, so a negative transaction with no stored type counted as an expense
- *    everywhere else and was invisible here (#201). The predicate stays in SQL rather than moving
- *    to a JS filter, because `transactionKindWhere` already expresses the fallback as a
- *    where-clause and totals.db-smoke.ts asserts it agrees with the JS resolution over the full
- *    type x sign matrix on all three engines.
+ * It asks for the kind through `transactionKindWhere`, the same predicate /transactions uses.
+ * It used to select `type: 'expense'` directly, and it was the only money read in the app that
+ * did: every other one resolves the kind through getTransactionKind and falls back to the SIGN
+ * when `type` is null, so a negative transaction with no stored type counted as an expense
+ * everywhere else and was invisible here (#201). The predicate stays in SQL rather than moving
+ * to a JS filter, because `transactionKindWhere` already expresses the fallback as a
+ * where-clause and totals.db-smoke.ts asserts it agrees with the JS resolution over the full
+ * type x sign matrix on all three engines.
  *
  * It attributes through `allocateByCategory` rather than through `allocationsOf`, and that is the
  * one place in the app where the two differ. It asks only WHERE THE MONEY WENT: it selects neither
@@ -1124,60 +1155,47 @@ function isValidMonth(value: string): boolean {
  * through the full allocation would mean an extra query and inventing a Transaction to throw away.
  * The remainder rule is the same function in both paths, which is the property that matters.
  */
-export async function readCurrentMonthSpending(userId: string): Promise<CategorySpending> {
-	const month = getCurrentMonth();
-	const currency = await totalsCurrency(userId);
-	const byMonth = await readSpendingByMonth(
-		userId,
-		new Date(`${month}-01T00:00:00.000Z`),
-		getNextMonthStart(month),
-		currency
-	);
-	return byMonth.get(month) ?? new Map();
-}
-
-/**
- * Expense spend per UTC month (`YYYY-MM`) and folded category over `[from, to)`. The one body of
- * `readCurrentMonthSpending`, widened to several months for the carry (#1456).
- */
 export async function readSpendingByMonth(
 	userId: string,
 	from: Date,
 	to: Date,
 	currency: Denomination
 ): Promise<Map<string, CategorySpending>> {
-	// Batched, same reason as readDashboardDataForRange above: this select also spreads
-	// EFFECTIVE_CATEGORY_SELECT. Order is irrelevant here — the result is only ever summed into a
-	// Map — so the default direction is left unspecified.
-	// In the base (#1453): each row converted at its date, a row with no rate left out. The carry
-	// reads past months through here too, so a carried amount converts the same way; /budgets counts
-	// both through `countForeignTransactions` over the same window.
+	return (await readSpendingAndCoverage(userId, from, to, currency)).byMonth;
+}
+
+/** `readSpendingByMonth`, with what it did with the rows in another currency (#1453). */
+export async function readSpendingAndCoverage(
+	userId: string,
+	from: Date,
+	to: Date,
+	currency: Denomination
+): Promise<{ byMonth: Map<string, CategorySpending>; coverage: Coverage }> {
+	const date = { gte: from, lt: to };
+	// The kind is a function of `type` AND `amountCents`, not a predicate on one column, which is why
+	// it cannot be written inline here. `transactionKindWhere` is the proven SQL twin of the JS
+	// resolution (totals.ts), and ANDing it rather than spreading it keeps its `OR` from colliding
+	// with anything beside it.
 	const read = await collectAllTransactions(
+		{ AND: [{ userId, date }, transactionKindWhere('expense')] },
 		{
-			AND: [
-				{
-					userId,
-					date: { gte: from, lt: to }
-				},
-				// The kind is a function of `type` AND `amountCents`, not a predicate on one
-				// column, which is why it cannot be written inline here. `transactionKindWhere` is
-				// the proven SQL twin of the JS resolution (totals.ts), and ANDing it rather than
-				// spreading it keeps its `OR` from colliding with anything beside it.
-				transactionKindWhere('expense')
-			]
-		},
-		{
+			id: true,
 			date: true,
 			amountCents: true,
 			currency: true,
 			exponent: true,
-			...EFFECTIVE_CATEGORY_SELECT
-		}
+			manualCategory: true,
+			categoryId: true
+		},
+		{ batchSize: ROWS_PER_READ }
 	);
-	const { rows: transactions } = await convertRows(userId, read, currency);
+	const resolved = await withCategoriesAndSplits(userId, date, read);
+	// In the base (#1453): each row converted at its date, a row with no rate left out. The carry
+	// reads past months through here too, so a carried amount converts the same way.
+	const { rows, coverage } = await convertRows(userId, resolved, currency);
 
 	const byMonth = new Map<string, Map<FoldedCategoryKey, number>>();
-	for (const tx of transactions) {
+	for (const tx of rows) {
 		const month = tx.date.toISOString().slice(0, 7);
 		const allocated = allocateByCategory(
 			{ category: getEffectiveCategory(tx), amountCents: tx.amountCents },
@@ -1190,7 +1208,7 @@ export async function readSpendingByMonth(
 			addSpending(byMonth, month, entry.category, entry.amountCents);
 		}
 	}
-	return byMonth;
+	return { byMonth, coverage };
 }
 
 function addSpending(
@@ -1216,11 +1234,11 @@ function addSpending(
 declare const FOLDED_CATEGORY_KEY: unique symbol;
 export type FoldedCategoryKey = string & { readonly [FOLDED_CATEGORY_KEY]: true };
 
-/** `readCurrentMonthSpending`'s result: folded keys, read through `spentCentsFor` and nothing else. */
+/** One month of `readSpendingByMonth`: folded keys, read through `spentCentsFor` and nothing else. */
 export type CategorySpending = ReadonlyMap<FoldedCategoryKey, number>;
 
 /**
- * The ONLY supported read of `readCurrentMonthSpending`'s result.
+ * The ONLY supported read of a `CategorySpending`.
  *
  * It exists because the defect it closes was invisible at the call site: a `Map<string, number>`
  * says nothing about its key convention, so `/budgets` looked up with a raw `budget.categoryName`

@@ -52,7 +52,7 @@ own message.
 | Lifetime    | **30 days** from sign-in, `SESSION_TTL_DAYS`                                           |
 | Unused      | ends **7 days** after the last use, `BP_SESSION_IDLE_TIMEOUT_HOURS`                    |
 | Created     | one per sign-in                                                                        |
-| Shown       | each active session: device and sign-in time; the others also a day they were active   |
+| Shown       | three in Settings, each active one under **See all**: device, sign-in, last active day |
 | Current one | listed first, with no day; log out of it from the account menu                         |
 | Its cookie  | replaced by every change that needs a confirmation                                     |
 | Logging out | asks for the password or a code, then not for 15 min, `BP_ACCESS_CONFIRMATION_MINUTES` |
@@ -100,7 +100,7 @@ session open behind it.
 
 |                 |                                                                                          |
 | --------------- | ---------------------------------------------------------------------------------------- |
-| Lines shown     | the last **20**                                                                          |
+| Lines shown     | the last **3** in Settings, all of them under **See all**                                |
 | Kept            | **180 days**, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                        |
 | Device          | browser and system, the same hint as in the sessions list                                |
 | IPv4 address    | first three numbers, shown as `203.0.113.x`                                              |

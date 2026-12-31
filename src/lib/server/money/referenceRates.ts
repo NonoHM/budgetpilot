@@ -76,7 +76,11 @@ export async function readNeed(): Promise<Date | null> {
 		prisma.monthlyBudget.findFirst({ where: beyondEuro, select: { id: true } }),
 		prisma.savingsGoal.findFirst({ where: beyondEuro, select: { id: true } }),
 		prisma.scheduledTransaction.findFirst({ where: beyondEuro, select: { id: true } }),
-		prisma.alertSettings.findFirst({ where: beyondEuro, select: { userId: true } })
+		prisma.alertSettings.findFirst({ where: beyondEuro, select: { userId: true } }),
+		prisma.investmentPosition.findFirst({
+			where: { quotedCurrency: { not: null } },
+			select: { id: true }
+		})
 	]);
 	if (found.every((row) => row === null)) return null;
 
@@ -249,12 +253,14 @@ let lastRequest = 0;
  * Asks for a run without waiting for it: one at a time, and at most one an hour that reaches the
  * ECB. A run that asked nobody (all EUR, or up to date) holds nothing back. Called at start, every
  * six hours, and when a screen that shows rates is opened, so a new currency gets its rates without
- * the member waiting for the next period (1452-note-1, F5). Returns the run, or nothing if skipped.
+ * the member waiting for the next period (1452-note-1, F5). Returns the run, the one going on if there
+ * is one, or nothing if skipped.
  */
 export function requestReferenceRefresh(
 	options: RefreshOptions = {}
 ): Promise<RefreshOutcome> | undefined {
-	if (inFlight || Date.now() - lastRequest < MIN_INTERVAL_MS) return;
+	if (inFlight) return inFlight;
+	if (Date.now() - lastRequest < MIN_INTERVAL_MS) return;
 	const started = Date.now();
 	inFlight = refreshReferenceRates(options)
 		.then((result) => {

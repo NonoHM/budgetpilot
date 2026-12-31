@@ -11,7 +11,13 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { money, toInputValue, type Denomination } from '$lib/domain/money';
-	import { gainOf, type Gain, type Holding } from '$lib/domain/positions';
+	import {
+		gainOf,
+		type Exchange,
+		type FoundExchange,
+		type Gain,
+		type Holding
+	} from '$lib/domain/positions';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents, formatChangePercent, formatHolding } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
@@ -33,7 +39,8 @@
 	/** What an investment account holds (#1460): its positions, then its cash, which add up to it. */
 	let {
 		denomination,
-		holdings
+		holdings,
+		findExchange
 	}: {
 		denomination: Denomination;
 		holdings: {
@@ -42,7 +49,10 @@
 			balanceCents: number;
 			gapCents: number;
 			seen: string;
+			exchanges: Record<string, Exchange>;
 		};
+		/** Today's rates for a price in another currency, or the currency that has none. */
+		findExchange: (currency: string) => Promise<FoundExchange | null>;
 	} = $props();
 
 	type Row = {
@@ -53,7 +63,7 @@
 		position: Position | null;
 	};
 
-	const { positions, balanceCents, gapCents, seen } = $derived(holdings);
+	const { positions, balanceCents, gapCents, seen, exchanges } = $derived(holdings);
 	/** Before the first position, the whole balance. */
 	const cashCents = $derived(holdings.cashCents ?? balanceCents);
 	const rows = $derived<Row[]>([
@@ -225,6 +235,8 @@
 		{cashCents}
 		{seen}
 		{denomination}
+		{exchanges}
+		{findExchange}
 		onClose={close}
 	/>
 {:else if dialog?.kind === 'prices' || dialog?.kind === 'cash'}
@@ -234,6 +246,7 @@
 		{cashCents}
 		{seen}
 		{denomination}
+		{exchanges}
 		onClose={close}
 	/>
 {:else if dialog?.kind === 'remove'}

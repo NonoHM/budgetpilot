@@ -216,7 +216,15 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				positions: {
 					where: { userId },
 					orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-					select: { name: true, quantity: true, price: true, pricedOn: true, paidCents: true }
+					select: {
+						name: true,
+						quantity: true,
+						price: true,
+						pricedOn: true,
+						paidCents: true,
+						quotedPrice: true,
+						quotedCurrency: true
+					}
 				}
 			}
 		}),
@@ -464,7 +472,14 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		categoryNatureMappings,
 		netWorthAccounts: netWorthAccounts.map(({ cashCents, positions, ...account }) => ({
 			...account,
-			...(positions.length > 0 && { cashCents: cashCents ?? 0, positions }),
+			...(positions.length > 0 && {
+				cashCents: cashCents ?? 0,
+				// A price in the account's currency has nothing beside it.
+				positions: positions.map(({ quotedPrice, quotedCurrency, ...position }) => ({
+					...position,
+					...(quotedPrice && quotedCurrency && { quotedPrice, quotedCurrency })
+				}))
+			}),
 			type: account.type as NetWorthAccountTypeExport,
 			deletedAt: account.deletedAt ? account.deletedAt.toISOString() : null
 		})),

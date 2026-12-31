@@ -34,9 +34,9 @@ const holds = (texts: readonly (string | null)[], wanted: string) =>
 /**
  * One page of a list of names a member gave (#1909). Without a search, the database reads the page.
  * With one, the names alone are read whole and compared here, so that capitals and accents count for
- * as little on every engine, then the rows of the page: for a list made by hand, never for
- * transactions. An `order` no engine gives alike (a name, read as a person sorts it) reads the names
- * whole too.
+ * as little on every engine, then the rows of the page: for a list made by hand or short by nature
+ * (open sessions), never for transactions. An `order` no engine gives alike (a name, read as a person
+ * sorts it) reads the names whole too.
  */
 export async function namedPage<Name extends { id: string }, Row extends { id: string }>(
 	asked: { search: string; page: string | null; perPage?: number },

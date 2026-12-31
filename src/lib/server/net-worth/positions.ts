@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { error } from '@sveltejs/kit';
+import { denominationOf } from '$lib/domain/currencies';
 import type { Denomination } from '$lib/domain/money';
 import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 import {
+	accountPrice,
 	gainOf,
+	isShownPrice,
 	MAX_POSITION_NAME_LENGTH,
 	MAX_POSITIONS,
 	positionValueCents,
@@ -11,12 +14,16 @@ import {
 	QUANTITY,
 	readTypedDecimal,
 	UNIT_PRICE,
+	isExchange,
+	type Exchange,
+	type FoundExchange,
 	type Gain
 } from '$lib/domain/positions';
 import * as m from '$lib/paraglide/messages';
 import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { logReferenceRefused } from '$lib/server/logging/authz';
+import { readExchanges } from '$lib/server/money/exchange';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { lockMember } from '$lib/server/receipts/removals';
 import { normalizeId } from '$lib/server/transactions/where';
@@ -33,10 +40,14 @@ export type PositionChange =
 			name: string;
 			quantity: string;
 			price: string;
+			/** What the price is in. Null when the form has no such field: the account's. */
+			currency: string | null;
+			/** The same price, at today's rate. */
+			reprice?: boolean;
 			/** Empty: not known. Null when the form has no such field: as it was. */
 			paid: string | null;
 	  }
-	/** None for the cash alone. */
+	/** None for the cash alone. Each price is in the currency its position shows it in. */
 	| { kind: 'prices'; prices: { id: string; price: string }[] }
 	| { kind: 'remove'; id: string };
 
@@ -46,6 +57,8 @@ export interface PositionsForm {
 	cash: string;
 	/** `AccountPositions.seen` of the page the window was opened on. */
 	seen: string;
+	/** The balance the window said it would write, in minor units. Null when it said none. */
+	worth: string | null;
 }
 
 interface Position {
@@ -54,6 +67,8 @@ interface Position {
 	quantity: string;
 	price: string;
 	pricedOn: string;
+	quotedPrice: string | null;
+	quotedCurrency: string | null;
 	paidCents: number | null;
 }
 
@@ -64,6 +79,8 @@ export interface AccountPositions {
 	balanceCents: number;
 	/** The balance less the positions and the cash. An older version leaves some, or a backup. */
 	gapCents: number;
+	/** Today's rates of the currencies the prices are in, those that have one. */
+	exchanges: Record<string, Exchange>;
 	/** What this state is, for a form to say which one it was opened on. */
 	seen: string;
 }
@@ -74,21 +91,25 @@ const POSITION = {
 	quantity: true,
 	price: true,
 	pricedOn: true,
+	quotedPrice: true,
+	quotedCurrency: true,
 	paidCents: true
 } as const;
 
 export async function readPositions(userId: string, accountId: string): Promise<AccountPositions> {
 	const account = await ownAccount(prisma, userId, accountId);
 	// Named one by one: a row of the database carries a symbol, which no page can be sent.
-	const positions = account.positions.map(({ id, name, quantity, price, pricedOn, paidCents }) => ({
-		id,
-		name,
-		quantity,
-		price,
-		pricedOn,
-		paidCents,
+	const positions = account.positions.map((position) => ({
+		id: position.id,
+		name: position.name,
+		quantity: position.quantity,
+		price: position.price,
+		pricedOn: position.pricedOn,
+		quotedPrice: position.quotedPrice,
+		quotedCurrency: position.quotedCurrency,
+		paidCents: position.paidCents,
 		// Never null for a stored one: both writers refuse a value past the bound.
-		valueCents: positionValueCents({ quantity, price }, account) ?? 0
+		valueCents: positionValueCents(position, account) ?? 0
 	}));
 	const { cashCents, balanceCents } = account;
 	const held = positions.reduce((sum, { valueCents }) => sum + valueCents, cashCents ?? 0);
@@ -97,8 +118,19 @@ export async function readPositions(userId: string, accountId: string): Promise<
 		cashCents,
 		balanceCents,
 		gapCents: positions.length > 0 ? balanceCents - held : 0,
+		exchanges: Object.fromEntries(
+			[...(await readExchanges(userId, currenciesOf(positions), account))].flatMap(
+				([code, found]) => (isExchange(found) ? [[code, found]] : [])
+			)
+		),
 		seen: stateOf(account)
 	};
+}
+
+/** What the account's own prices are in. */
+export async function positionsCurrency(userId: string, accountId: string): Promise<Denomination> {
+	const { currency, exponent } = await ownAccount(prisma, userId, accountId);
+	return { currency, exponent };
 }
 
 /** The gain of each open account where a price paid is known, by account. */
@@ -129,9 +161,18 @@ export async function readGains(userId: string): Promise<Map<string, Gain>> {
 export async function changePositions(
 	userId: string,
 	accountId: string,
-	{ change, cash, seen }: PositionsForm,
+	{ change, cash, seen, worth }: PositionsForm,
 	locale: string
 ): Promise<void> {
+	// Read before the member's lock: what changes in between is out of date, and refused as such.
+	const before = await ownAccount(prisma, userId, accountId);
+	const exchanges = await readExchanges(
+		userId,
+		change.kind === 'save' && change.currency
+			? [change.currency]
+			: currenciesOf(change.kind === 'prices' ? before.positions : []),
+		before
+	);
 	await prisma.$transaction(async (tx) => {
 		await lockMember(tx, userId);
 		const account = await ownAccount(tx, userId, accountId);
@@ -146,7 +187,12 @@ export async function changePositions(
 		const now = new Date();
 		const today = now.toISOString().slice(0, 10);
 		const fresh = seen === stateOf(account);
-		const positions = changed(userId, account, change, { locale, today, fresh });
+		const positions = changed(userId, account, change, {
+			locale,
+			today,
+			fresh,
+			exchanges
+		});
 		if (positions.length > MAX_POSITIONS) {
 			throw error(400, m.positions_error_too_many({ max: MAX_POSITIONS }));
 		}
@@ -162,6 +208,10 @@ export async function changePositions(
 		// The same form again, after a lost answer or a double click: it is done, and says so.
 		if (stateOf(next) === stateOf(account)) return;
 		if (!fresh) throw error(409, m.positions_error_stale());
+		// What the window showed is what is stored: a rate can move, or arrive, while it is open.
+		if (worth !== null && worth !== String(balanceCents)) {
+			throw error(409, m.positions_error_rate_moved());
+		}
 
 		await writePositions(tx, userId, account.id, account.positions, positions);
 		await tx.netWorthAccount.updateMany({
@@ -211,11 +261,22 @@ async function ownAccount(
 /** A position not stored yet has no id. */
 type Draft = Omit<Position, 'id'> & { id: string | null };
 
+interface Changing {
+	locale: string;
+	today: string;
+	/** The window shows the account as it is stored. */
+	fresh: boolean;
+	exchanges: ReadonlyMap<string, FoundExchange>;
+}
+
+const currenciesOf = (positions: readonly Position[]) =>
+	positions.flatMap(({ quotedCurrency }) => quotedCurrency ?? []);
+
 function changed(
 	userId: string,
 	account: Denomination & { positions: Position[] },
 	change: PositionChange,
-	{ locale, today, fresh }: { locale: string; today: string; fresh: boolean }
+	{ locale, today, fresh, exchanges }: Changing
 ): Draft[] {
 	const own = (id: string) => {
 		const position = account.positions.find((held) => held.id === id);
@@ -227,11 +288,27 @@ function changed(
 		}
 		return position;
 	};
-	const priced = (typed: string, before?: Position) => {
-		const price = readTypedDecimal(typed, locale, UNIT_PRICE);
-		if (price === null) throw error(400, m.positions_error_price());
-		// A price left as it was shown says nothing of today.
-		return { price, pricedOn: before?.price === price ? before.pricedOn : today };
+	const priced = (text: string, currency: string, before?: Position, reprice = false) => {
+		const said = readTypedDecimal(text, locale, UNIT_PRICE);
+		if (said === null) throw error(400, m.positions_error_price());
+		if (!denominationOf(currency)) throw error(400, m.money_error_currency_not_listed());
+		const quoted =
+			currency === account.currency
+				? { quotedPrice: null, quotedCurrency: null }
+				: { quotedPrice: said, quotedCurrency: currency };
+		// A price left as it was shown says nothing of today, nor does today's rate of it.
+		const typed = { price: said, currency };
+		const kept = !reprice && before && isShownPrice(before, typed, account);
+		const found = exchanges.get(currency);
+		const exchange = isExchange(found) ? found : null;
+		if (!kept && quoted.quotedCurrency && !exchange) {
+			const missing = found && 'missing' in found ? found.missing : currency;
+			if (!fresh) throw error(409, m.positions_error_stale());
+			throw error(400, m.positions_error_rate({ currency: missing }));
+		}
+		const price = accountPrice(typed, account, exchange, kept ? before : null);
+		if (price === null) throw error(400, m.positions_error_too_large());
+		return { ...quoted, price, pricedOn: kept ? before.pricedOn : today };
 	};
 
 	switch (change.kind) {
@@ -241,7 +318,10 @@ function changed(
 			return account.positions.filter((held) => held.id !== change.id);
 		case 'prices': {
 			const prices = new Map(
-				change.prices.map(({ id, price }) => [id, priced(price, own(id))] as const)
+				change.prices.map(({ id, price }) => {
+					const held = own(id);
+					return [id, priced(price, held.quotedCurrency ?? account.currency, held)] as const;
+				})
 			);
 			return account.positions.map((held) => ({ ...held, ...prices.get(held.id) }));
 		}
@@ -267,7 +347,18 @@ function changed(
 			const namesake = account.positions.find(
 				(held) => held.id !== before?.id && computeNameKey(held.name) === nameKey
 			);
-			const saved = { name, quantity, paidCents, ...priced(change.price, before ?? namesake) };
+			const saved = {
+				name,
+				quantity,
+				paidCents,
+				...priced(
+					change.price,
+					change.currency ?? account.currency,
+					before ?? namesake,
+					// Sent again, the one it made is there: at that day's rate already.
+					change.reprice && before !== undefined
+				)
+			};
 			if (namesake) {
 				// From a window that already shows it, it is a second one, whose value left the cash.
 				const same =
@@ -276,6 +367,7 @@ function changed(
 					namesake.name === name &&
 					namesake.quantity === quantity &&
 					namesake.price === saved.price &&
+					namesake.quotedCurrency === saved.quotedCurrency &&
 					namesake.paidCents === paidCents;
 				if (!same) throw error(400, m.positions_error_duplicate_name());
 				return account.positions;
@@ -321,13 +413,15 @@ function stateOf({
 	cashCents: number | null;
 	balanceCents: number;
 }): string {
-	const rows = positions.map(({ id, name, quantity, price, pricedOn, paidCents }) => [
-		id,
-		name,
-		quantity,
-		price,
-		pricedOn,
-		paidCents
+	const rows = positions.map((position) => [
+		position.id,
+		position.name,
+		position.quantity,
+		position.price,
+		position.pricedOn,
+		position.quotedPrice,
+		position.quotedCurrency,
+		position.paidCents
 	]);
 	return createHash('sha256')
 		.update(JSON.stringify([balanceCents, cashCents, rows]))

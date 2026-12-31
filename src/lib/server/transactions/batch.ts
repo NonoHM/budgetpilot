@@ -49,7 +49,7 @@ export interface ForEachTransactionBatchOptions {
  * `onBatch` is called once per batch; return `false` from it to stop early. Other requests are served
  * between two batches, on every engine, so never call this inside a transaction.
  *
- * The batch size is also the bound described at DEFAULT_BATCH_SIZE above: every caller of this
+ * The batch size, plus the row it resumes from, is also the bound described at DEFAULT_BATCH_SIZE above: every caller of this
  * function shares that cap, whether or not its own `select` currently carries `splits`, so a
  * `select` gaining that relation later is protected without anyone having to remember to lower a
  * batch size at the new call site.
@@ -77,27 +77,57 @@ export async function forEachTransactionBatch<Select extends Prisma.TransactionS
 	}: ForEachTransactionBatchOptions = typeof options === 'number'
 		? { batchSize: options }
 		: options;
-	const read = async (from: Pick<Prisma.TransactionFindManyArgs, 'where' | 'cursor' | 'skip'>) =>
+	const read = async (
+		from: Pick<Prisma.TransactionFindManyArgs, 'where' | 'cursor' | 'skip'>,
+		take = batchSize
+	) =>
 		withPlainMoney(
 			await underlyingClient(prisma).transaction.findMany({
 				...from,
 				select: { ...select, date: true, id: true } as Select,
 				orderBy: [{ date: order }, { id: order }],
-				take: batchSize
+				take
 			}),
 			'Transaction'
 		);
+
+	/**
+	 * What follows a row, in two reads: the days around it, with a cursor, then all that is beyond them,
+	 * with a bound on the date alone. A cursor over the whole range is an `OR`, for which SQLite can
+	 * choose to sort all that is left, at every batch (#1959).
+	 *
+	 * The first read starts with the row itself, which proves that it still stands where it was read and
+	 * that its stored date is the one it reads back as. `null` when it does not: see `afterLast`.
+	 */
+	const afterNear = async (last: Position) => {
+		const days = daysAround(last);
+		if (!days) return null;
+		const near = await read({ where: within(where, days), cursor: { id: last.id } }, batchSize + 1);
+		const first = near[0] as unknown as Position | undefined;
+		if (first?.id !== last.id || first.date.getTime() !== last.date.getTime()) return null;
+		const rows = near.slice(1);
+		if (rows.length === batchSize) return rows;
+		const beyond = within(where, order === 'desc' ? { lt: days.gte } : { gt: days.lte });
+		return rows.concat(await read({ where: beyond }, batchSize - rows.length));
+	};
+
+	/** The same for a row that was deleted, moved or left the filter, or whose date reads back wrong. */
+	const afterLast = async (last: Position) => {
+		const days = order === 'desc' ? daysAround(last) : null;
+		const from = days ? { AND: [where, { date: { lte: days.lte } }] } : where;
+		const rows = await read({ where: from, cursor: { id: last.id }, skip: 1 });
+		// Asked after the read, so that a change just before it is seen.
+		if (await isStillAt(where, last)) return rows;
+		// AND, never a spread: the caller's own `date` or `OR` must hold in every batch.
+		return read({ where: { AND: [from, afterPosition(last, order)] } });
+	};
+
 	let last: Position | undefined;
 
 	for (;;) {
-		const from: Prisma.TransactionWhereInput =
-			last && order === 'desc' ? { AND: [where, startingAround(last)] } : where;
-		let rows = await read(last ? { where: from, cursor: { id: last.id }, skip: 1 } : { where });
-		// Asked after the read, so that a change just before it is seen.
-		if (last && !(await isStillAt(where, last))) {
-			// AND, never a spread: the caller's own `date` or `OR` must hold in every batch.
-			rows = await read({ where: { AND: [from, afterPosition(last, order)] } });
-		}
+		const rows = last
+			? ((await afterNear(last)) ?? (await afterLast(last)))
+			: await read({ where });
 
 		if (rows.length === 0) return;
 
@@ -152,17 +182,50 @@ function afterPosition(
 const DAY_MS = 86_400_000;
 
 /**
- * Where a descending batch starts, for the index only: the cursor alone decides which rows come.
- * Prisma compares a cursor with a subquery, and SQLite then walks the index from its first row, which
- * made each batch slower than the one before (184 s for a million rows).
- *
- * One day wide, since SQLite compares dates as text and one instant can be written in two ways.
- * Nothing at the two ends of the calendar, where the text of a year sorts differently or no date can
- * be built. Not for an ascending scan: a year MariaDB reads back as a later one would skip rows.
+ * The day before a row to the day after it. A day wide on each side, since SQLite compares dates as
+ * text and one instant can be written in two ways. None at the two ends of the calendar, where the
+ * text of a year sorts differently or no date can be built.
  */
-function startingAround({ date }: Position): Prisma.TransactionWhereInput {
+function daysAround({ date }: Position): { gte: Date; lte: Date } | null {
 	const year = date.getUTCFullYear();
-	return year >= 1 && year < 9999 ? { date: { lte: new Date(date.getTime() + DAY_MS) } } : {};
+	if (!(year > 1 && year < 9998)) return null;
+	return { gte: new Date(date.getTime() - DAY_MS), lte: new Date(date.getTime() + DAY_MS) };
+}
+
+/**
+ * The caller's filter within `bounds`, less the bounds of its own that are wider and so say nothing
+ * more. SQLite starts from one lower and one upper bound: given two, it can take the wider and walk the
+ * whole range, or choose a slower index (#1959).
+ */
+function within(where: Prisma.TransactionWhereInput, bounds: Bounds): Prisma.TransactionWhereInput {
+	return { AND: [withoutWider(where, bounds), { date: bounds }] };
+}
+
+type Bounds = { gte?: Date; gt?: Date; lt?: Date; lte?: Date };
+
+/** On the filter's own `date` and inside its `AND`, never inside an `OR` or a `NOT`. */
+function withoutWider(
+	where: Prisma.TransactionWhereInput,
+	bounds: Bounds
+): Prisma.TransactionWhereInput {
+	const { date, AND } = where;
+	const from = bounds.gte ?? bounds.gt;
+	const to = bounds.lte ?? bounds.lt;
+	const isWider = ([key, own]: [string, unknown]) => {
+		if (!(own instanceof Date)) return false;
+		if (key === 'gte' || key === 'gt') return from !== undefined && own < from;
+		if (key === 'lte' || key === 'lt') return to !== undefined && own > to;
+		return false;
+	};
+	return {
+		...where,
+		...(date &&
+			!(date instanceof Date) &&
+			typeof date === 'object' && {
+				date: Object.fromEntries(Object.entries(date).filter((entry) => !isWider(entry)))
+			}),
+		...(AND && { AND: [AND].flat().map((clause) => withoutWider(clause, bounds)) })
+	};
 }
 
 /**

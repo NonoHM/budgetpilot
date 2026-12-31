@@ -3,11 +3,13 @@
 	import { enhance } from '$lib/forms/enhance';
 	import { tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import ProfileDialog from '$lib/components/ProfileDialog.svelte';
 	import RecoveryCodes from '$lib/components/RecoveryCodes.svelte';
 	import TotpSetupFields from '$lib/components/TotpSetupFields.svelte';
 	import SecurityActivityList from '$lib/components/SecurityActivityList.svelte';
+	import SessionList from '$lib/components/SessionList.svelte';
+	import EndSessionDialog, { type EndedSession } from '$lib/components/EndSessionDialog.svelte';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
 	import ReceiptReturn from '$lib/components/ReceiptReturn.svelte';
 	import {
 		BACKUP_JSON_NAME,
@@ -42,8 +44,6 @@
 	} from '$lib/styles';
 	import { pageOf, shownCount } from '$lib/domain/paging';
 	import Badge from '$lib/components/ui/Badge.svelte';
-	import { deviceKind } from '$lib/domain/sessionDevice';
-	import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
 	import { resolve } from '$app/paths';
 	import { getEmailInitials } from '$lib/domain/initials';
 	import { nameInitials } from '$lib/domain/personName';
@@ -112,8 +112,8 @@
 	let chosenTheme = $derived(data.theme);
 	let lighterPhotos = $derived(data.lighterPhotos);
 
+	const shown = (count: number) => shownCount(pageOf(count, null), getLocale());
 	const listRows = (counts: NonNullable<PageProps['data']['lists']>) => {
-		const shown = (count: number) => shownCount(pageOf(count, null), getLocale());
 		return [
 			{
 				id: 'tags',
@@ -147,15 +147,10 @@
 		timeStyle: 'short'
 	});
 
-	const dayFormatter = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
-
 	function formatDate(value: Date | string | null): string {
 		if (!value) return '—';
 		return dateTimeFormatter.format(new Date(value));
 	}
-
-	const sameDevice = (device: string) =>
-		data.sessions.filter((session) => sessionDeviceLabel(session) === device).length > 1;
 
 	// Password modal
 	let passwordModalOpen = $state(false);
@@ -266,11 +261,7 @@
 		if (form?.totpDisableSuccess) mfaDisableModalOpen = false;
 	});
 
-	// Revoking asks for one factor (#253, R3 on #841), so each revoke control opens one dialog instead
-	// of posting straight away. One dialog for both actions: they differ only by what they end.
-	let revokeTarget:
-		{ kind: 'one'; session: PageProps['data']['sessions'][number] } | { kind: 'others' } | null =
-		$state(null);
+	let ending = $state<EndedSession>(null);
 
 	// Danger zone (controlled button, not <details>/<summary>)
 	let dangerOpen = $state(false);
@@ -830,9 +821,23 @@
 
 			<!-- SESSIONS (#1640): one row per live session, the same at every width -->
 			<section class={card} aria-labelledby="sessions-heading">
-				<h2 id="sessions-heading" class="{sectionTitle} text-zinc-900">
-					{m.settings_sessions_heading()}
-				</h2>
+				<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+					<h2 id="sessions-heading" class="{sectionTitle} text-zinc-900">
+						{m.settings_sessions_heading()}
+					</h2>
+					{#if data.sessions.length > 1}
+						<Button
+							type="button"
+							variant="secondary"
+							size="sm"
+							class="max-lg:h-11"
+							aria-label={m.settings_logout_other_sessions()}
+							onclick={() => (ending = 'others')}
+						>
+							{m.settings_logout_others()}
+						</Button>
+					{/if}
+				</div>
 
 				{#if form?.sessionsSuccess}
 					<AlertBanner variant="success" class="mt-3">{form.sessionsSuccess}</AlertBanner>
@@ -841,65 +846,12 @@
 					<AlertBanner variant="error" class="mt-3">{form.sessionsError}</AlertBanner>
 				{/if}
 
-				<ul class="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
-					{#each data.sessions as session, index (session.id)}
-						{@const device = sessionDeviceLabel(session)}
-						<li class="flex items-center gap-3 px-4 py-3">
-							<Icon name={deviceKind(session.os)} class="h-5 w-5 shrink-0 text-zinc-500" />
-							<div class="min-w-0 flex-1">
-								<p class="text-sm font-medium text-zinc-900" data-session-device>{device}</p>
-								<!-- On a phone, only where the device alone does not tell two rows apart; the dialog
-								     always gives it. -->
-								<p
-									id="session-signed-in-{index}"
-									class="mt-0.5 text-xs text-zinc-500 tabular-nums {sameDevice(device)
-										? ''
-										: 'hidden sm:block'}"
-									data-session-signed-in
-								>
-									{m.settings_session_signed_in({ at: formatDate(session.createdAt) })}
-								</p>
-								{#if session.isCurrent}
-									<p class="mt-0.5 text-xs font-medium text-zinc-900">
-										{m.settings_this_session()}
-									</p>
-								{:else}
-									<!-- « Active on », never « last used »: a use is recorded at most once an hour. -->
-									<p class="mt-0.5 text-xs text-zinc-500 tabular-nums">
-										{m.settings_session_active_on({
-											day: dayFormatter.format(new Date(session.lastSeenAt))
-										})}
-									</p>
-								{/if}
-							</div>
-							{#if !session.isCurrent}
-								<Button
-									type="button"
-									variant="secondary"
-									size="sm"
-									class="min-h-11 shrink-0 lg:min-h-0"
-									aria-label={m.settings_end_session_aria({ device })}
-									aria-describedby="session-signed-in-{index}"
-									data-session-id={session.id}
-									onclick={() => (revokeTarget = { kind: 'one', session })}
-								>
-									{m.settings_revoke_session()}
-								</Button>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-
-				{#if data.sessions.length > 1}
-					<Button
-						type="button"
-						variant="secondary"
-						class="mt-3 min-h-11 w-full lg:min-h-0"
-						onclick={() => (revokeTarget = { kind: 'others' })}
-					>
-						{m.settings_logout_other_sessions()}
-					</Button>
-				{/if}
+				<div class="mt-3 overflow-hidden rounded-xl border border-zinc-200">
+					<SessionList sessions={data.sessions} onEnd={(session) => (ending = session)} />
+					{#if data.sessionCount > data.sessions.length}
+						<SeeAll foot href={resolve('/settings/sessions')} count={shown(data.sessionCount)} />
+					{/if}
+				</div>
 			</section>
 
 			<!-- API ACCESS (#1523): tokens, on a page of their own -->
@@ -924,7 +876,7 @@
 
 			<!-- ACTIVITÉ DE SÉCURITÉ RÉCENTE (#1192) -->
 			<section class={card} aria-labelledby="security-activity-heading">
-				<div class="flex items-baseline justify-between gap-3">
+				<div class="flex flex-wrap items-baseline justify-between gap-x-3">
 					<h2 id="security-activity-heading" class="{sectionTitle} text-zinc-900">
 						{m.settings_activity_heading()}
 					</h2>
@@ -933,7 +885,16 @@
 					</span>
 				</div>
 				{#if data.securityActivity.length > 0}
-					<SecurityActivityList rows={data.securityActivity} {formatDate} />
+					<div class="mt-3 overflow-hidden rounded-xl border border-zinc-200">
+						<SecurityActivityList rows={data.securityActivity} />
+						{#if data.securityActivityCount > data.securityActivity.length}
+							<SeeAll
+								foot
+								href={resolve('/settings/security-activity')}
+								count={shown(data.securityActivityCount)}
+							/>
+						{/if}
+					</div>
 					<p class="mt-3 text-xs text-zinc-500">{m.settings_activity_advice()}</p>
 				{:else}
 					<p class="mt-3 text-sm text-zinc-500">{m.settings_activity_empty()}</p>
@@ -1281,28 +1242,11 @@
 	source={{ kind: 'choose', accounts: data.exportAccounts, todayIso: data.todayIso }}
 />
 
-<!-- Revoke one session, or every other one: one factor first (#253) -->
-<AccessConfirmDialog
-	open={revokeTarget !== null}
-	action={revokeTarget?.kind === 'one'
-		? '?view=account&/revokeSession'
-		: '?view=account&/revokeOtherSessions'}
-	errorKey="sessionsError"
-	title={revokeTarget?.kind === 'one'
-		? m.settings_revoke_session_confirm_title()
-		: m.settings_logout_other_sessions_confirm_title()}
-	description={revokeTarget?.kind === 'one'
-		? `${sessionDeviceLabel(revokeTarget.session)}\n${m.settings_session_signed_in({ at: formatDate(revokeTarget.session.createdAt) })}${data.accessTokens > 0 ? `\n${m.settings_access_tokens_kept_notice()}` : ''}`
-		: data.accessTokens > 0
-			? m.settings_access_tokens_revoked_notice()
-			: undefined}
-	confirmLabel={revokeTarget?.kind === 'one'
-		? m.settings_revoke_session()
-		: m.settings_logout_other_sessions()}
-	tone="danger"
+<EndSessionDialog
+	bind:ending
+	here={{ search: '?view=account' }}
 	access={data.access}
-	fields={revokeTarget?.kind === 'one' ? { sessionId: revokeTarget.session.id } : {}}
-	onClose={() => (revokeTarget = null)}
+	accessTokens={data.accessTokens}
 />
 
 <ProfileDialog open={profileOpen} profile={data.account} onClose={() => (profileOpen = false)} />

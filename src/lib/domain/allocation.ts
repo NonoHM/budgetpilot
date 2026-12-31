@@ -179,7 +179,7 @@ export interface CategoryAmount {
  *   with the trailing element dropped when its amount is 0 and there is something left to return.
  *
  * `allocationsOf` below is this function plus identity and nature. It is factored out because
- * `readCurrentMonthSpending` asks only "where did the money go" — it selects neither the columns a
+ * `readSpendingByMonth` asks only "where did the money go" — it selects neither the columns a
  * Transaction needs nor the nature mappings — and the alternative was for it to spell the rule out
  * a second time. A per-category read that re-derives the remainder is exactly the duplicated
  * decision this whole design exists to remove, so the rule lives here and both callers descend

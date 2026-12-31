@@ -411,6 +411,10 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   First use beside a table: `/admin` (#1878).
   A list with no row worth a glance on the tab that leads to it is one line there: its name, its count, a chevron
   (Settings « Lists », #1909). `LongList` decides when its search is worth drawing; the page gives its words only.
+  A row that must be seen whatever the order comes first of the three: this session (#1911). A button that acts on
+  the whole list stays beside its title, and leaves while a search hides some of what it would act on. What to do
+  about a row is said above the rows, never under fifty of them.
+- **A moment in a list** is `formatMoment`: « 24 déc., 09:30 », the year only when it is another one.
 - **Editing a row of a long list** is a dialog that holds every field of it, colour included, and one Save. The
   row shows the result, never the controls (nine swatches on each of 200 tags made 24,000 px, #1909). A dialog's
   fields are bound to a draft that is never null: a saved form is reset after its dialog closed.
