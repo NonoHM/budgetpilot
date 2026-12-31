@@ -6,6 +6,7 @@ import * as m from '$lib/paraglide/messages';
 
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { pageOf } from '$lib/domain/paging';
 
 /** The first line of the dialog's outcome list: what goes, and what becomes of it. */
 function firstOutcome(): (string | null | undefined)[] {
@@ -92,6 +93,8 @@ function batch(id: string, createdAt: string) {
 const DATA = {
 	cancelled: false,
 	collisions: [],
+	paging: pageOf(2, null),
+	size: 25,
 	batches: [batch('batch-newer', NEWER_AT), batch('batch-older', OLDER_AT)]
 } as unknown as PageData;
 

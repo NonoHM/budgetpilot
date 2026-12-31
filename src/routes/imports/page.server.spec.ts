@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GENERIC_BUCKET_STORED_NAME } from '$lib/domain/account';
 import * as m from '$lib/paraglide/messages';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 const db = vi.hoisted(() => {
 	const batches = [
@@ -63,6 +64,9 @@ const db = vi.hoisted(() => {
 		transactions,
 		prisma: {
 			importBatch: {
+				count: vi.fn(
+					async ({ where }) => batches.filter((batch) => batch.userId === where.userId).length
+				),
 				findMany: vi.fn(async ({ where }) =>
 					batches.filter((batch) => batch.userId === where.userId)
 				),
@@ -77,6 +81,7 @@ const db = vi.hoisted(() => {
 				})
 			},
 			transaction: {
+				groupBy: vi.fn(async () => [{ importBatchId: 'batch-123456', _count: { _all: 2 } }]),
 				deleteMany: vi.fn(async ({ where }) => {
 					const before = transactions.length;
 					for (let index = transactions.length - 1; index >= 0; index -= 1) {
@@ -140,10 +145,12 @@ describe('/imports', () => {
 		// chromes and passes them a name; that says nothing about whether the load computes one, and
 		// the break matrix confirmed it: removing the projection reddens nothing over there.
 		expect.assertions(3);
-		const result = (await load({
-			locals: { user: testUser },
-			url: new URL('http://localhost/imports')
-		} as unknown as Parameters<typeof load>[0])) as {
+		const result = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url: new URL('http://localhost/imports')
+			}) as Parameters<typeof load>[0]
+		)) as {
 			batches: { accountName: string | null }[];
 		};
 		expect(result.batches).toHaveLength(1);
@@ -156,10 +163,12 @@ describe('/imports', () => {
 	it('affiche l’historique des imports', async () => {
 		expect.assertions(4);
 
-		const data = (await load({
-			locals: { user: testUser },
-			url: new URL('http://localhost/imports')
-		} as Parameters<typeof load>[0])) as TestImportsPageData;
+		const data = (await load(
+			requestEvent({
+				locals: { user: testUser },
+				url: new URL('http://localhost/imports')
+			}) as Parameters<typeof load>[0]
+		)) as TestImportsPageData;
 
 		expect(data.batches).toHaveLength(1);
 		expect(data.batches[0]).toMatchObject({

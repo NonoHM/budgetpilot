@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
+import { pageOf } from '$lib/domain/paging';
 
 /**
  * WHICH ACCOUNT AN IMPORT LANDED IN, on the list that records imports.
@@ -51,6 +52,8 @@ function batch(id: string, accountName: string | null) {
 const DATA = {
 	cancelled: false,
 	collisions: [],
+	paging: pageOf(2, null),
+	size: 25,
 	batches: [batch('batch-named', NAMED), batch('batch-legacy', null)]
 } as unknown as PageData;
 
