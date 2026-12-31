@@ -113,7 +113,8 @@ price of a listed share or fund, or of a cryptocurrency, every day.
 For a cryptocurrency, select **Crypto** if the window asks, then enter its symbol, such as
 `BTC`, or its name in one word. Several coins can share a symbol: check the name.
 
-Only the code is sent to the source, never the quantity, an amount or a name. To enter
+Only what you enter there is sent to the source, never the quantity, an amount or the
+position's name. To enter
 the price yourself again, edit the position and select **Type it**.
 
 When a new price can't be used, the position says so and keeps the last one. Edit it to

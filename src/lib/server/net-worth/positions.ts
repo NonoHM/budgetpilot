@@ -510,7 +510,7 @@ function repriced(
 	if (pricedOn < held.pricedOn || (pricedOn === held.pricedOn && said === last.price)) {
 		return kept(null);
 	}
-	if (isUnlikelyMove(last.price, said)) return kept('jump');
+	if (isUnlikelyMove(last.price, said, held.priceSource)) return kept('jump');
 	const found = exchanges.get(currency);
 	const price = accountPrice({ price: said, currency }, account, isExchange(found) ? found : null);
 	if (price === null) return kept('rate');

@@ -466,8 +466,8 @@ quote an amount. The browser's push service (#1734) is the one its browser named
 `BP_ALERT_BROWSER_ORIGINS`; it cannot read the message.
 
 The price source (`src/lib/server/prices/sources.ts`, #1955) is Yahoo Finance or EODHD, and
-CoinGecko for cryptocurrencies, each off until an administrator picks it. A code is Financial, because it says what somebody on the instance holds. It
-is sent alone: no quantity, amount, name or member goes with it, and a code two members hold is asked
+CoinGecko for cryptocurrencies, each off until an administrator picks it. A code is Financial, because it says what somebody on the instance holds. Codes
+are sent alone, with the instance's key if there is one: no quantity, amount, name or member goes with them, and a code two members hold is asked
 for once. A text that does not look like a code is refused before it is sent. The code is never
 logged, and the browser posts it rather than putting it in an address.
 

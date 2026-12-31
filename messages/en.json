@@ -1323,6 +1323,7 @@
 	"price_auto": "Automatic price",
 	"price_code": "Code or ISIN",
 	"price_code_crypto": "Symbol or name",
+	"price_code_crypto_info": "Only this text and the server's address are sent to {source}. Never the quantity, an amount or the name of the position. The price is then read twice a day.",
 	"price_kind": "Kind of position",
 	"price_kind_security": "Securities",
 	"price_kind_crypto": "Crypto",

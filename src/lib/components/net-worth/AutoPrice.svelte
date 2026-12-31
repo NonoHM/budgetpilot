@@ -76,8 +76,9 @@
 		if (mine !== turn) return;
 		busy = null;
 		if (answer && 'listings' in answer) {
-			// One answer is the one asked for.
-			if (answer.listings.length === 1) return pick(answer.listings[0].code);
+			// One answer is the one asked for. Not among coins: several share a symbol, and one the app
+			// cannot ask for is left out.
+			if (!crypto && answer.listings.length === 1) return pick(answer.listings[0].code);
 			listings = answer.listings;
 			// Read out and picked with the keyboard from here.
 			await tick();
@@ -129,25 +130,33 @@
 	{:else}
 		<div class="space-y-2">
 			{#if sources.length > 1}
-				<SegmentedControl
-					ariaLabel={m.price_kind()}
-					value={source}
-					options={sources.map((on) => ({
-						value: on,
-						label: on === CRYPTO_SOURCE ? m.price_kind_crypto() : m.price_kind_security()
-					}))}
-					onValueChange={(on) => {
-						chosen = on;
-						turn++;
-						busy = null;
-						listings = [];
-						failure = '';
-					}}
-				/>
+				<div class="pb-2">
+					<SegmentedControl
+						ariaLabel={m.price_kind()}
+						value={source}
+						options={sources.map((on) => ({
+							value: on,
+							label: on === CRYPTO_SOURCE ? m.price_kind_crypto() : m.price_kind_security()
+						}))}
+						onValueChange={(on) => {
+							chosen = on;
+							turn++;
+							busy = null;
+							listings = [];
+							failure = '';
+						}}
+					/>
+				</div>
 			{/if}
 			<div class="flex items-center text-xs font-medium text-zinc-600">
 				<label for="{id}-code">{crypto ? m.price_code_crypto() : m.price_code()}</label>
-				<span class="-my-3"><InfoTip text={m.price_code_info({ source: name })} /></span>
+				<span class="-my-3">
+					<InfoTip
+						text={crypto
+							? m.price_code_crypto_info({ source: name })
+							: m.price_code_info({ source: name })}
+					/>
+				</span>
 				<TapLink class="-my-3 ml-auto" onclick={onstop}>{m.price_stop()}</TapLink>
 			</div>
 			<div class="flex gap-2">
@@ -193,9 +202,9 @@
 						</li>
 					{/each}
 				</ul>
-				{#if crypto}<PoweredByCoinGecko class="-my-2" />{/if}
 			{/if}
 		</div>
 	{/if}
+	{#if crypto && (code !== null || listings.length > 0)}<PoweredByCoinGecko class="-mb-3" />{/if}
 	<p class="text-xs text-rose-600 not-empty:mt-1.5" role="status">{failure}</p>
 </div>

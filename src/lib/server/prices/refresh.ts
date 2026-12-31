@@ -66,6 +66,8 @@ export async function readDuePrices(
 	/** The last requests, with no answer since. */
 	let failures = 0;
 	let failed: string[] = [];
+	/** Not asked after all: what failed was the source, or a request for many. */
+	const again: string[] = [];
 	const size = CODES_PER_REQUEST[source];
 	for (let i = 0; i < codes.length; i += size) {
 		if (i > 0) await pause();
@@ -83,7 +85,7 @@ export async function readDuePrices(
 		const answer = await read(source, asked);
 		if ('down' in answer) {
 			outcome = answer.down;
-			failed.push(...asked);
+			(size > 1 || NOT_THE_CODE.includes(answer.down) ? again : failed).push(...asked);
 			if (++failures === FAILURES_IN_A_ROW) break;
 			continue;
 		}
@@ -91,11 +93,12 @@ export async function readDuePrices(
 		failed = [];
 		for (const [code, one] of answer.answers) answers.set(priceKey(source, code), one);
 	}
-	if (failures === FAILURES_IN_A_ROW || answers.size === 0 || NOT_THE_CODE.includes(outcome)) {
-		// The source answers nobody any more: due again at the next check, after every other code. Before
-		// them, three codes it always refuses would end each run there.
+	if (failures === FAILURES_IN_A_ROW || answers.size === 0) again.push(...failed);
+	if (again.length > 0) {
+		// Due again at the next check, after every other code. Before them, three codes the source always
+		// refuses would end each run there.
 		await prisma.investmentPosition.updateMany({
-			where: { priceSource: source, priceCode: { in: failed }, priceAskedAt: now },
+			where: { priceSource: source, priceCode: { in: again }, priceAskedAt: now },
 			data: { priceAskedAt: toRetry(source, now) }
 		});
 	}

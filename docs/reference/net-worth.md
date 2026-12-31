@@ -70,12 +70,12 @@ of trading. The app reads each price once a day, counted in UTC, and that of a c
 position and the balance, never the cash, and the curve gets a new point. It
 keeps the last price, and the position shows why, in these cases:
 
-| Shown                | Why                                                                                      |
-| -------------------- | ---------------------------------------------------------------------------------------- |
-| **Code not found**   | The source has no price for the code                                                     |
-| **Currency changed** | The source gives the price in another currency than before                               |
-| **Price to check**   | The price rose by half or fell by a third, or more, since the last one, as after a split |
-| **No exchange rate** | The price is in another currency, and no rate is in force                                |
+| Shown                | Why                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Code not found**   | The source has no price for the code                                                                                                       |
+| **Currency changed** | The source gives the price in another currency than before                                                                                 |
+| **Price to check**   | The price rose by half or fell by a third, or more, since the last one, as after a split; for a cryptocurrency, five times higher or lower |
+| **No exchange rate** | The price is in another currency, and no rate is in force                                                                                  |
 
 A price in another currency is converted into the account's currency once, at the
 [rate](./currencies.md) in force on the day it is entered, and rounded to 18

@@ -91,8 +91,10 @@ export function decimalOf(value: number, shift = 0): string | null {
 /**
  * Half as much again as the last price, or a third less: a split, which changes the quantity too, or
  * another unit. The member decides, because the value of the position would be wrong and look right.
+ * A coin has no split and such moves are ordinary: five times, up or down.
  */
-export function isUnlikelyMove(last: string, next: string): boolean {
+export function isUnlikelyMove(last: string, next: string, source?: string | null): boolean {
 	const [from, to] = [Number(last), Number(next)];
+	if (source === CRYPTO_SOURCE) return from > 0 && (to >= from * 5 || to * 5 <= from);
 	return from > 0 && (to * 2 >= from * 3 || to * 3 <= from * 2);
 }

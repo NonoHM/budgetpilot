@@ -612,6 +612,19 @@ describe('the automatic price', () => {
 				[{ source: 'coingecko', code: 'BITCOIN' }]
 			]);
 			expect(posted()).toMatchObject({ code: 'BITCOIN', source: 'coingecko' });
+			expect(credit()).toHaveLength(1);
+		});
+
+		it('is never picked for the member, even alone', async () => {
+			findPrice.mockResolvedValueOnce({ listings: [listings[0]] });
+			await show({}, 'coingecko');
+			await act(m.common_edit(), 'ETF Monde');
+			await open(m.price_auto());
+			await field(m.price_code_crypto()).fill('BTC');
+			await userEvent.keyboard('{Enter}');
+			await expect.element(page.getByRole('button', { name: 'Bitcoin BITCOIN BTC' })).toHaveFocus();
+			expect(findPrice).toHaveBeenCalledTimes(1);
+			expect(credit()).toHaveLength(1);
 		});
 
 		it('offers no choice of kind with one source on', async () => {

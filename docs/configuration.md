@@ -1028,7 +1028,8 @@ What the requests send and read:
 
 A new price is left aside, and the position says why, when the code is not found, when
 the currency changed, when the price rose by half or fell by a third or more since the last one, or when
-there is no exchange rate for it. If the source does not answer, the last prices stay.
+there is no exchange rate for it. For a cryptocurrency, the price has to be five times
+higher or lower. If the source does not answer, the last prices stay.
 Each run writes one `budgetpilot.prices.fetch` line to the
 [log](logging.md#budgetpilotpricesfetch), without the codes.
 

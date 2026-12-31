@@ -8,7 +8,7 @@ import { changePositions, readPositions } from '$lib/server/net-worth/positions'
 import { createNetWorthAccount } from '$lib/server/net-worth/service';
 import { readDuePrices } from './refresh';
 import type { PriceSource } from '$lib/domain/priceSources';
-import type { QuoteAnswer, QuotesAnswer } from './sources';
+import { CODES_PER_REQUEST, type QuoteAnswer, type QuotesAnswer } from './sources';
 
 // A refused reference writes `authz_fail`, whose user pseudonym is keyed by this secret.
 env.RATE_LIMIT_HASH_SECRET = 'c7'.repeat(32);
@@ -419,6 +419,26 @@ describe('the prices of cryptocurrencies', () => {
 		expect((await run({ 'CW8.PA': quote('51') }, at(13))).asked).toEqual(['CW8.PA']);
 		expect((await run({}, at(14))).outcome).toBe('not_needed');
 		expect((await stored()).positions.map(({ price }) => price).sort()).toEqual(['51', '52', '55']);
+	});
+
+	it('past one request, are asked for again when only the first one failed', async () => {
+		const batch = CODES_PER_REQUEST.coingecko;
+		CODES_PER_REQUEST.coingecko = 1;
+		try {
+			await coin('Bitcoin', 'BITCOIN');
+			await coin('Ether', 'ETHEREUM');
+			let calls = 0;
+			await crypto(() => (calls++ === 0 ? { down: 'limit' } : quote('55')), later(25));
+			expect((await crypto(() => quote('55'), later(26))).asked).toHaveLength(1);
+		} finally {
+			CODES_PER_REQUEST.coingecko = batch;
+		}
+	});
+
+	it('take a move that would be a split for a share', async () => {
+		await coin('Bitcoin', 'BITCOIN');
+		await crypto({ BITCOIN: quote('90') }, later(25));
+		expect((await stored()).positions).toMatchObject([{ price: '90', priceIssue: null }]);
 	});
 
 	it('are all asked for again an hour after a request with no answer', async () => {

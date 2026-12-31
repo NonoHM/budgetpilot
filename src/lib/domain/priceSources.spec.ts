@@ -77,4 +77,6 @@ it('tells a move no market makes in a day', () => {
 	);
 	expect(moves).toEqual([true, false, true, false, true, false]);
 	expect(isUnlikelyMove('0', '3')).toBe(false);
+	const coin = (to: string) => isUnlikelyMove('100', to, 'coingecko');
+	expect(['500', '499', '20', '21'].map(coin)).toEqual([true, false, true, false]);
 });

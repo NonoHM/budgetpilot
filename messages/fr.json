@@ -1323,6 +1323,7 @@
 	"price_auto": "Cours automatique",
 	"price_code": "Code ou ISIN",
 	"price_code_crypto": "Symbole ou nom",
+	"price_code_crypto_info": "Seuls ce texte et l'adresse du serveur sont envoyés à {source}. Jamais la quantité, un montant ni le nom de la position. Le cours est ensuite lu deux fois par jour.",
 	"price_kind": "Type de position",
 	"price_kind_security": "Bourse",
 	"price_kind_crypto": "Crypto",
