@@ -85,6 +85,14 @@ describe('#1087: createTransaction writes sensitive_create', () => {
 		]);
 	});
 
+	it('hands the note over with the transaction', async () => {
+		await createTransaction({ ...FIELDS, note: 'Pour Léa' });
+		expect(dashboard.createManualTransaction).toHaveBeenCalledWith(
+			testUser.id,
+			expect.objectContaining({ note: 'Pour Léa' })
+		);
+	});
+
 	// Green today; separates "line after the create returned" from "line before the call".
 	it('a refused transaction writes none', async () => {
 		dashboard.createManualTransaction.mockRejectedValueOnce(new Error('invalid amount'));

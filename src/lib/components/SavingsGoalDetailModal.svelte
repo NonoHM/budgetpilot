@@ -7,7 +7,6 @@
 	import { fitFontSize } from '$lib/domain/textFit';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import Modal from './Modal.svelte';
-	import Button from './Button.svelte';
 	import Badge from './ui/Badge.svelte';
 	import TapLink from './ui/TapLink.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -112,11 +111,7 @@
 	);
 </script>
 
-<Modal open={true} title={goal.name} variant="compact" {onClose}>
-	<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
-		{goal.name}
-	</p>
-
+<Modal open={true} title={goal.name} variant="reading" {onClose}>
 	<div class="space-y-4">
 		<div>
 			<Badge
@@ -222,12 +217,6 @@
 		<div class="flex items-center justify-between border-t border-zinc-100 pt-3 text-sm">
 			<TapLink onclick={onEdit}>{m.savings_goal_edit()}</TapLink>
 			<TapLink onclick={onDelete} tone="danger">{m.savings_goal_delete()}</TapLink>
-		</div>
-
-		<div class="flex justify-end lg:hidden">
-			<Button type="button" variant="secondary" class="w-full" onclick={onClose}>
-				{m.common_close()}
-			</Button>
 		</div>
 	</div>
 </Modal>

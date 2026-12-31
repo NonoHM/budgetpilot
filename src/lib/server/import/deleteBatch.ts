@@ -33,7 +33,7 @@ import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/re
  * ## What it destroys beyond the rows
  *
  * `TransactionSplit`, `TransactionTag` and `Receipt` cascade from `Transaction`, so the user's own
- * splits, tags and receipts on those rows go with them. That was accepted for a deletion the user asks for, where a
+ * splits, tags, notes and receipts on those rows go with them. That was accepted for a deletion the user asks for, where a
  * confirmation names it. Every caller therefore has to have said so in words BEFORE calling, and
  * the replace path says it on the correction notice's control rather than in a dialog that path
  * never shows.

@@ -150,35 +150,19 @@ describe('searchTransactions', () => {
 		});
 	});
 
-	it('lets other requests in during a long read, and stops there once the reader has gone', async () => {
-		// The only match sits past the first batch of 500. Without a pause between two batches the
-		// reader's leaving is heard after the last one, and the row is found.
-		const long = await member('long');
-		const match = await long.row('PLUS ANCIENNE', 1);
-		const { accountId, categoryId } = await prisma.transaction.findUniqueOrThrow({
-			where: { id: match.id, userId: long.id }
-		});
-		await prisma.transaction.createMany({
-			data: Array.from({ length: 1200 }, (_, row) => ({
-				userId: long.id,
-				accountId,
-				categoryId,
-				date: new Date(Date.UTC(2026, 7, 1)),
-				label: `Row ${row}`,
-				amountCents: -100,
-				currency: 'EUR',
-				exponent: 2,
-				type: 'expense',
-				source: 'csv'
-			}))
-		});
-		expect((await searchTransactions(long.id, at({ q: 'ancienne' }))).rows).toHaveLength(1);
-
-		const reader = new AbortController();
-		setImmediate(() => reader.abort());
-		expect(await searchTransactions(long.id, at({ q: 'ancienne' }), reader.signal)).toEqual({
+	it('finds nothing for a word no label holds', async () => {
+		expect(await searchTransactions(mine.id, at({ q: 'nothing holds this' }))).toEqual({
 			rows: [],
 			more: false
 		});
+	});
+
+	it('reads nothing more once the reader has gone', async () => {
+		// The reader leaves while the matches are counted: the answer is empty, though there is one.
+		const reader = new AbortController();
+		const answer = searchTransactions(mine.id, at({ q: 'cafe du port' }), reader.signal);
+		reader.abort();
+		expect(await answer).toEqual({ rows: [], more: false });
+		expect((await searchTransactions(mine.id, at({ q: 'cafe du port' }))).rows).not.toEqual([]);
 	});
 });

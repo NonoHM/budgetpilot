@@ -34,23 +34,30 @@ vi.mock('node:fs', async (importOriginal) => {
 // "a client was wrapped, and here is the one that was", and the tests unwrap. What the extension
 // actually does to a read is not knowable from a fake at all, and is asserted against a real
 // engine in moneyColumns.db-smoke.ts.
-const { FakeSqliteClient, FakePostgresqlClient, FakeMysqlClient } = vi.hoisted(() => ({
-	FakeSqliteClient: class FakeSqliteClient {
-		$extends(_extension: unknown) {
-			return { base: this };
+const { FakeSqliteClient, FakePostgresqlClient, FakeMysqlClient } = vi.hoisted(() => {
+	// Two extensions are applied, one over the other (#1904): the wrapper can be extended in turn.
+	const extended = (base: unknown): { base: unknown; $extends: () => unknown } => ({
+		base,
+		$extends: () => extended(base)
+	});
+	return {
+		FakeSqliteClient: class FakeSqliteClient {
+			$extends(_extension: unknown) {
+				return extended(this);
+			}
+		},
+		FakePostgresqlClient: class FakePostgresqlClient {
+			$extends(_extension: unknown) {
+				return extended(this);
+			}
+		},
+		FakeMysqlClient: class FakeMysqlClient {
+			$extends(_extension: unknown) {
+				return extended(this);
+			}
 		}
-	},
-	FakePostgresqlClient: class FakePostgresqlClient {
-		$extends(_extension: unknown) {
-			return { base: this };
-		}
-	},
-	FakeMysqlClient: class FakeMysqlClient {
-		$extends(_extension: unknown) {
-			return { base: this };
-		}
-	}
-}));
+	};
+});
 
 /** The generated client `createPrismaClient` wrapped, which is what the dispatch tests assert on. */
 function wrappedClient(value: unknown): unknown {

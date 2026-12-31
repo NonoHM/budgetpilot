@@ -15,6 +15,7 @@ import { textStream } from './textStream';
 const select = {
 	...TRANSACTION_ROW_SELECT,
 	notes: true,
+	memberNote: true,
 	splits: {
 		...TRANSACTION_ROW_SELECT.splits,
 		select: { ...TRANSACTION_ROW_SELECT.splits.select, ...NOTE_ROW_SELECT.splits.select }
@@ -45,7 +46,12 @@ export const writeJson: ExportWriter['write'] = async (userId, scope) => {
 
 	function* notes() {
 		for (const row of transactions)
-			if (row.notes !== null || row.splits.some(({ note }) => note !== null)) yield noteRow(row);
+			if (
+				row.notes !== null ||
+				row.memberNote !== null ||
+				row.splits.some(({ note }) => note !== null)
+			)
+				yield noteRow(row);
 	}
 	function* rows() {
 		for (const row of transactions) yield transactionRow(row, natures);

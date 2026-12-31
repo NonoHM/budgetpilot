@@ -404,6 +404,12 @@ const PROBES: Probe[] = [
 		fields: (i) => ({ transactionId: i.transactionId, tags: 'HACKED' })
 	},
 	{
+		label: 'saveNote',
+		outcome: 'refused-404',
+		path: '/transactions?/saveNote',
+		fields: (i) => ({ transactionId: i.transactionId, note: 'HACKED' })
+	},
+	{
 		label: 'saveManualCategory',
 		outcome: 'refused-404',
 		path: '/transactions?/saveManualCategory',

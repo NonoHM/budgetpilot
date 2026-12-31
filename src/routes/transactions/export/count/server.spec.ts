@@ -34,8 +34,8 @@ describe('GET /transactions/export/count', () => {
 		expect([where.userId, where.accountId]).toEqual(['user-a', 'account-1']);
 	});
 
-	it('counts no row on a search, and reads only the rows with a receipt', async () => {
-		const response = await read('?q=epicerie');
+	it('counts no row on a regular expression, and reads only the rows with a receipt', async () => {
+		const response = await read('?q=epicerie&qMode=regex');
 		expect(await response.json()).toEqual({
 			count: null,
 			receipts: { count: 0, photos: 0, heic: 0, bytes: 0 }
@@ -47,6 +47,13 @@ describe('GET /transactions/export/count', () => {
 				{ receipts: { some: {} } }
 			]);
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledOnce();
+	});
+
+	it('counts the rows of a plain search', async () => {
+		expect(await (await read('?q=Epicerie')).json()).toMatchObject({ count: 42 });
+		expect(db.prisma.transaction.count).toHaveBeenCalledExactlyOnceWith({
+			where: { userId: 'user-a', labelFolded: { contains: 'epicerie' } }
+		});
 	});
 
 	it('refuses a period that is not one', async () => {
