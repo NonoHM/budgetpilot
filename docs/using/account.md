@@ -224,11 +224,12 @@ where you manage them.
 You do not create accounts here. Your first import makes the first one, and
 later imports either reuse it or ask you which one to use.
 
-![The Accounts card: the heading Accounts above "The accounts your statements come from", an invitation reading "These accounts came from your imports. Name them the way your bank names them.", and one row reading CSV import with 13 transactions, Rename and Archive buttons, and a "Tracked in net worth" selector reading None](../screenshots/account/accounts-desktop.png)
+![The Accounts page: a table with one row per account, its last statement, the net worth line it is linked to, and a menu](../screenshots/account/accounts-desktop.png)
 
 Each row shows the account's name, the last four digits of its number when your
 bank printed them, and how many transactions it holds. The count is handy when
-two accounts at the same bank have similar names.
+two accounts at the same bank have similar names. The actions below are in the
+menu at the end of the row (**⋮**).
 
 ### Rename
 
@@ -246,15 +247,15 @@ you to give them your own names, and the invitation goes away once you have.
 Its transactions stay where they are and stay visible. Use it for an account you
 have closed, so it stops being offered every time you import.
 
-**Reactivate** on the same row brings it back.
+**Reactivate**, in the menu of the same row, brings it back.
 
 An archived account keeps its name and its number, so you cannot reuse either
 for a new account while the old one exists.
 
 ### Tracked in net worth
 
-Each row has a selector linking the account to a line on your [net worth
-page](./net-worth.md), or to none.
+**Tracked in net worth** links the account to a line on your [net worth
+page](./net-worth.md), or to none. It is offered once you have a line to link to.
 
 Link them and the two become one thing: the balance you track and the statements
 you import are about the same account, rather than two separate records of it.
@@ -264,9 +265,9 @@ you import are about the same account, rather than two separate records of it.
 A missing import, a duplicate or a bank fee shows up as a difference between
 the balance on your statement and the one your transactions add up to.
 
-1. Go to **Settings > Data > Accounts** and select **Check a statement** on
-   the account. The same link is on the **Net worth** page, on the card of an
-   account it is linked to.
+1. Go to **Settings > Data > Accounts** and select the account. The **Net
+   worth** page has a **Check a statement** link on the card of an account it is
+   linked to.
 2. Enter the **Statement date** and the **Statement balance**. If the account
    is synced with your bank, the balance the bank last sent is already filled in.
 3. Select **Save** the first time, **Compare** after that.

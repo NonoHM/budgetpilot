@@ -22,7 +22,6 @@
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import UndoButton from '$lib/components/ui/UndoButton.svelte';
-	import { WORTH_SEARCHING } from '$lib/domain/paging';
 	import { listParams } from '$lib/navigation/listAddress';
 	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
@@ -47,9 +46,6 @@
 	const total = $derived(data.waiting.paging.total);
 	const countLine = $derived(m.receipts_waiting_heading({ count: total }));
 	const narrowed = $derived(Boolean(page.url.searchParams.get('q')));
-	/** Once there, it stays: clearing the field must not take it away. */
-	const field = { shown: false };
-	const searchable = $derived((field.shown ||= total > WORTH_SEARCHING || narrowed));
 
 	/** The newest come first: what was just added is on the first page, whatever was searched for. */
 	function showNewest() {
@@ -199,11 +195,7 @@
 				aria-label={countLine}
 				class="focus:outline-none"
 			>
-				<LongList
-					paging={data.waiting.paging}
-					count={countLine}
-					search={searchable ? m.receipts_search() : undefined}
-				>
+				<LongList paging={data.waiting.paging} count={countLine} search={m.receipts_search()}>
 					<div class="{cardBase} px-4 py-2" data-testid="receipts-waiting">
 						<ReceiptRows
 							receipts={data.waiting.receipts}

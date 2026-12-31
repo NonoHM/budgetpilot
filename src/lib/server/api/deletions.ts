@@ -61,7 +61,7 @@ async function askToDelete(
 ) {
 	const { userId, tokenId, scopes } = caller;
 	if (force && !scopes.includes(FORCE_DELETION)) {
-		logScopeRefused(userId);
+		logScopeRefused(caller);
 		throw new ApiRefusal(
 			403,
 			`The access token cannot skip the wait: it was created without ${FORCE_DELETION}.`,
@@ -124,9 +124,9 @@ async function askToDelete(
 		},
 		'api_delete'
 	);
-	if (noted) logSensitiveUpdate(userId, 'ask_deletion', tokenId);
+	if (noted) logSensitiveUpdate(userId, 'ask_deletion', caller);
 	if (logIt) {
-		logIt(tokenId);
+		logIt(caller);
 		await flushReceiptRemovals();
 	}
 	return answer;
@@ -386,7 +386,7 @@ async function carryOut(
 			return remove(tx, userId, found.id, prepared);
 		}, LONG_TRANSACTION_OPTIONS)
 	);
-	logIt?.(tokenId);
+	logIt?.({ tokenId });
 }
 
 function logFailure(caught: unknown): void {

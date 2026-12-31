@@ -317,7 +317,7 @@ export async function addOnce(
 			return id;
 		}
 	);
-	if (isFirst) logApiCreate(userId, operation, caller.tokenId);
+	if (isFirst) logApiCreate(userId, operation, caller);
 	return { data: { id } };
 }
 
@@ -418,7 +418,7 @@ export async function changeTransaction(
 		if (!body.tags) return 0;
 		return pruneOrphanTagsWithin(tx, userId, await replaceTags(tx, userId, row.id, body.tags));
 	});
-	logSensitiveUpdate(userId, 'update_transaction', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_transaction', caller);
 	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_tags');
 	return { data: { id: id as string } };
 }
@@ -493,7 +493,7 @@ export async function changeBudget(
 			}
 		});
 	});
-	logSensitiveUpdate(userId, 'update_budget', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_budget', caller);
 	return { data: { id: id as string } };
 }
 
@@ -592,7 +592,7 @@ export async function changeNetWorthAccount(
 			await recordBalanceWithin(tx, userId, account, checked);
 		}
 	});
-	logSensitiveUpdate(userId, 'update_net_worth_account', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_net_worth_account', caller);
 	return { data: { id: id as string } };
 }
 
@@ -689,7 +689,7 @@ export async function changeCategory(
 		const affected = await filedUnder(tx, userId, { id: category.id, name });
 		return { id: category.id, affected, cleared };
 	});
-	logSensitiveUpdate(userId, 'update_category', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_category', caller);
 	if (cleared) logSensitiveDelete(userId, 'delete_nature_mapping');
 	return { data };
 }
@@ -827,7 +827,7 @@ export async function changeTag(
 			if (recolored === 'not-found') throw new ApiRefusal(404, NO_TAG);
 		}
 	});
-	logSensitiveUpdate(userId, 'update_tag', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_tag', caller);
 	return { data: { id: id as string } };
 }
 
@@ -900,7 +900,7 @@ export async function changeAccount(
 			if (name !== undefined) await renameStatementAccountWithin(tx, { userId, accountId, name });
 		});
 	});
-	logSensitiveUpdate(userId, 'update_statement_account', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_statement_account', caller);
 	return { data: { id: id as string } };
 }
 

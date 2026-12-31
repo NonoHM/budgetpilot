@@ -154,7 +154,7 @@ export async function changeRule(
 		});
 		return pruneOrphanTagsWithin(tx, userId, removed);
 	});
-	logSensitiveUpdate(userId, 'update_rule', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_rule', caller);
 	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_tags');
 	return { data: { id: id as string } };
 }
@@ -363,7 +363,7 @@ export async function applyRules(
 		}
 	};
 	const { result: changed, isFirst } = await run();
-	if (isFirst) logSensitiveUpdate(userId, 'apply_rules', caller.tokenId);
+	if (isFirst) logSensitiveUpdate(userId, 'apply_rules', caller);
 	return { data: { changed, repeated: !isFirst } };
 }
 

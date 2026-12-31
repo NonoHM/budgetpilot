@@ -30,6 +30,7 @@ describe('an unexpected failure', () => {
 			userId: 'someone',
 			tokenId: 'token',
 			tokenName: 'script',
+			client: 'other',
 			scopes: ['accounts:read']
 		};
 		const route = apiRoute('/api/v1/accounts', () => Promise.reject(failure));
@@ -65,6 +66,7 @@ describe('an answer', () => {
 			userId: 'someone',
 			tokenId: 'token',
 			tokenName: 'script',
+			client: 'other',
 			scopes: ['accounts:read']
 		};
 		expect(await (await route(event)).json()).toEqual({ data: [row] });

@@ -123,17 +123,23 @@ export const ATTRIBUTE = {
 	authnFactor: 'budgetpilot.authn.factor',
 	authnMethod: 'budgetpilot.authn.method',
 	authnAction: 'budgetpilot.authn.action',
+	// What changed in how an account signs in (#938, #1082).
+	authnChange: 'budgetpilot.authn.change',
 	// How many access tokens an event ended, and what ended them (#1523).
 	tokenCount: 'budgetpilot.token.count',
-	// The access token behind a change made through the API (#1731): its row id, never the token.
+	// The access token a line is about (#1731, #1951): its row id, never the token nor its name.
 	tokenId: 'budgetpilot.token.id',
 	tokenRevokedBy: 'budgetpilot.token.revoked_by',
+	// Who says it holds the token (#1951), and which setting turned a request away.
+	apiClient: 'budgetpilot.api.client',
+	apiReason: 'budgetpilot.api.reason',
 	// When the operator reset a password on the server (#1792): the line can come much later.
 	authnResetAt: 'budgetpilot.authn.password_reset_at',
 	authnFactorResetAt: 'budgetpilot.authn.two_factor_reset_at',
 	rateLimitKind: 'budgetpilot.ratelimit.kind',
 	rateLimitCounter: 'budgetpilot.ratelimit.counter',
 	sessionReason: 'budgetpilot.session.reason',
+	sessionCount: 'budgetpilot.session.count',
 	// How many stored sessions the startup step shortened to the settings in force (#1087).
 	sessionShortened: 'budgetpilot.session.shortened',
 	cryptPurpose: 'budgetpilot.crypt.purpose',
@@ -234,6 +240,10 @@ export const EVENT = {
 	authnRegisterFail: 'budgetpilot.authn.register_fail',
 	authnReauthSuccess: 'budgetpilot.authn.reauth_success',
 	authnReauthFail: 'budgetpilot.authn.reauth_fail',
+	// #938 and #1082: a change to how an account signs in. The vocabulary names the first alone. Its
+	// key leaves the word « password » out, for the reason given below.
+	authnMainFactorChange: 'authn_password_change',
+	authnSecondFactorChange: 'budgetpilot.authn.second_factor_change',
 	// Access tokens (#1523): three names of the vocabulary, and two it has none for.
 	authnTokenCreated: 'authn_token_created',
 	authnTokenRevoked: 'authn_token_revoked',
@@ -246,11 +256,14 @@ export const EVENT = {
 	authnFactorResetOnServer: 'budgetpilot.authn.two_factor_reset_on_server',
 	authnResetLogFailed: 'budgetpilot.authn.password_reset_log_failed',
 	sessionInvalid: 'budgetpilot.session.invalid',
+	sessionsRevoked: 'budgetpilot.session.revoked',
 	sessionSettingsApplied: 'budgetpilot.session.settings_applied',
 
 	// OWASP Logging Vocabulary, authorization, without the user the vocabulary appends (L4a).
 	authzFail: 'authz_fail',
 	authzAdmin: 'authz_admin',
+	// The API, or assistants on it, turned off or read-only (#1951): nobody's right is in question.
+	apiRefused: 'budgetpilot.api.refused',
 
 	// Control bypass (L4b). The vocabulary has no name for a refused redirect.
 	redirectRefused: 'budgetpilot.redirect.refused',

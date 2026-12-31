@@ -9,7 +9,7 @@ import {
 	COLUMN_MAPPINGS_PER_USER_ENV,
 	countColumnMappings,
 	deleteColumnMapping,
-	listColumnMappings,
+	columnMappingsPage,
 	readColumnMapping,
 	recordColumnMappingUse,
 	saveColumnMapping
@@ -299,6 +299,7 @@ describe('forgetting a correspondance', () => {
 
 	it('lists a user their own correspondances and nobody else s, with the batch count', async () => {
 		const stamp = `${Date.now()}-list`;
+		const FIRST = { search: '', page: null };
 		const saved = await saveUnlabelled(alice, fingerprintFor([stamp], 'name'), MAPPING);
 		expect(saved.ok).toBe(true);
 		const mappingId = saved.ok ? saved.id : '';
@@ -312,12 +313,12 @@ describe('forgetting a correspondance', () => {
 			}
 		});
 
-		const mine = await listColumnMappings(alice);
-		const theirs = await listColumnMappings(bob);
+		const mine = (await columnMappingsPage(alice, FIRST)).rows;
+		const theirs = (await columnMappingsPage(bob, FIRST)).rows;
 
 		const row = mine.find((entry) => entry.id === mappingId);
 		expect(row).toBeDefined();
-		expect(row?._count.importBatches).toBe(1);
+		expect(row?.importBatchCount).toBe(1);
 		expect(theirs.some((entry) => entry.id === mappingId)).toBe(false);
 	});
 });

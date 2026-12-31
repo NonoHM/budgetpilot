@@ -416,25 +416,19 @@ const PROBES: Probe[] = [
 	// ORDER IS LOAD-BEARING, and only for the owner leg: several of these actions destroy the
 	// precondition of a later one when they succeed. Measured, not anticipated. The first version
 	// ran `saveTags` first, which REPLACES a transaction's whole tag set and prunes the orphan, so
-	// the probe tag was gone before renameTag/recolorTag/deleteTag reached it and three owner legs
+	// the probe tag was gone before editTag/deleteTag reached it and their owner legs
 	// reported 404 against an application that was working. The attacker leg is order-independent
 	// (nothing it fires succeeds), so this sequence exists entirely for the calibration.
 	{
-		label: 'renameTag',
+		label: 'editTag',
 		outcome: 'refused-404',
-		path: '/settings?/renameTag',
-		fields: (i) => ({ id: i.tagId, newName: 'hacked' })
-	},
-	{
-		label: 'recolorTag',
-		outcome: 'refused-404',
-		path: '/settings?/recolorTag',
-		fields: (i) => ({ id: i.tagId, colorToken: 'azure' })
+		path: '/settings/tags?/editTag',
+		fields: (i) => ({ id: i.tagId, newName: 'hacked', colorToken: 'azure' })
 	},
 	{
 		label: 'deleteTag',
 		outcome: 'refused-404',
-		path: '/settings?/deleteTag',
+		path: '/settings/tags?/deleteTag',
 		fields: (i) => ({ id: i.tagId })
 	},
 	{

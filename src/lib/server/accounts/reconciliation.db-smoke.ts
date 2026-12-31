@@ -5,7 +5,7 @@ import { applyKindSign, getTransactionKind } from '$lib/domain/transaction';
 import { prisma } from '$lib/server/db';
 import { EVENT } from '$lib/server/logging/names';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { load as settingsLoad } from '../../../routes/settings/+page.server';
+import { load as accountsLoad } from '../../../routes/settings/accounts/+page.server';
 import { loadTransferProposalView } from '$lib/server/transactions/transferPairs';
 import { adjustGap, readReconciliation, startOver, stateBalance } from './reconciliation';
 import { requestEvent } from '$lib/testing/requestEvent';
@@ -453,11 +453,10 @@ describe('the accounts list', () => {
 		await state(accountId, '2026-01-31', '800,00');
 		await addRow(accountId, '2026-01-20', 2_500, 'expense');
 
-		const data = (await settingsLoad(
+		const data = (await accountsLoad(
 			requestEvent({
-				cookies: { get: () => undefined },
 				locals: { user: { id: userId, email: 'x@budgetpilot.invalid', role: 'USER' } },
-				url: new URL('http://localhost/settings?view=data')
+				url: new URL('http://localhost/settings/accounts')
 			})
 		)) as unknown as { accounts: { id: string; lastStatement: unknown }[] };
 

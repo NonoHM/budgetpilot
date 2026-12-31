@@ -92,7 +92,7 @@ describe('a token resolves to its member, and only while it is live', () => {
 		expect(JSON.stringify(row)).not.toContain(token);
 		expect(await verifyAccessToken(token)).toMatchObject({
 			ok: true,
-			caller: {
+			token: {
 				userId: a,
 				tokenId: expect.any(String),
 				tokenName: 'script',
@@ -117,10 +117,15 @@ describe('a token resolves to its member, and only while it is live', () => {
 		expect({ ...answers, forced: await verifyAccessToken(live.token) }).toStrictEqual({
 			unknown: { ok: false, reason: 'unknown' },
 			malformed: { ok: false, reason: 'malformed' },
-			expired: { ok: false, reason: 'expired', userId: a },
+			expired: { ok: false, reason: 'expired', userId: a, tokenId: live.id },
 			lastMoment: true,
-			revoked: { ok: false, reason: 'revoked', userId: a },
-			forced: { ok: false, reason: 'password_change_required', userId: a }
+			revoked: { ok: false, reason: 'revoked', userId: a, tokenId: revoked.id },
+			forced: {
+				ok: false,
+				reason: 'password_change_required',
+				userId: a,
+				tokenId: live.id
+			}
 		});
 	});
 

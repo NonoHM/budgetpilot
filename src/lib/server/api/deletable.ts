@@ -8,7 +8,7 @@ import { deleteBudget } from '$lib/server/budget/dashboard';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { deleteCategoryWithin } from '$lib/server/categories/service';
 import { deleteRuleWithin } from '$lib/server/categorization/deleteRule';
-import { logApiDelete, logSensitiveDelete } from '$lib/server/logging/data';
+import { logApiDelete, logSensitiveDelete, type ApiActor } from '$lib/server/logging/data';
 import type { AuthzReference } from '$lib/server/logging/events';
 import { removeMemberRate } from '$lib/server/money/memberRates';
 import { computeNameKey } from '$lib/server/naming/nameKey';
@@ -65,7 +65,7 @@ interface Deletable<Id extends RouteWith<'DELETE'> = RouteWith<'DELETE'>> {
 		userId: string,
 		id: string,
 		prepared: string | undefined
-	): Promise<(tokenId: string) => void>;
+	): Promise<(by: ApiActor) => void>;
 	/** What has to exist before the transaction starts. */
 	prepare?(userId: string): Promise<string>;
 }
@@ -107,7 +107,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await deleteTransactionWithin(tx, userId, id);
-			return (tokenId) => logApiDelete(userId, 'delete_transaction', tokenId);
+			return (by) => logApiDelete(userId, 'delete_transaction', by);
 		}
 	}),
 	receipts: define<'/api/v1/receipts/[id]'>({
@@ -129,7 +129,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await deleteReceiptWithin(tx, userId, id);
-			return (tokenId) => logApiDelete(userId, 'delete_receipt', tokenId);
+			return (by) => logApiDelete(userId, 'delete_receipt', by);
 		}
 	}),
 	categories: define<'/api/v1/categories/[id]'>({
@@ -159,7 +159,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id, fallbackId) {
 			await deleteCategoryWithin(tx, userId, id, fallbackId!);
-			return (tokenId) => logApiDelete(userId, 'delete_category', tokenId);
+			return (by) => logApiDelete(userId, 'delete_category', by);
 		}
 	}),
 	tags: define<'/api/v1/tags/[id]'>({
@@ -177,7 +177,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await deleteTag(userId, id, tx);
-			return (tokenId) => logApiDelete(userId, 'delete_tag', tokenId);
+			return (by) => logApiDelete(userId, 'delete_tag', by);
 		}
 	}),
 	budgets: define<'/api/v1/budgets/[id]'>({
@@ -191,7 +191,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await deleteBudget(userId, id, tx);
-			return (tokenId) => logApiDelete(userId, 'delete_budget', tokenId);
+			return (by) => logApiDelete(userId, 'delete_budget', by);
 		}
 	}),
 	'net-worth': define<'/api/v1/net-worth/accounts/[id]'>({
@@ -215,7 +215,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await deleteNetWorthAccountWithin(tx, userId, id);
-			return (tokenId) => logApiDelete(userId, 'delete_net_worth_account', tokenId);
+			return (by) => logApiDelete(userId, 'delete_net_worth_account', by);
 		}
 	}),
 	goals: define<'/api/v1/goals/[id]'>({
@@ -229,7 +229,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await deleteSavingsGoal(userId, id, tx);
-			return (tokenId) => logApiDelete(userId, 'delete_savings_goal', tokenId);
+			return (by) => logApiDelete(userId, 'delete_savings_goal', by);
 		}
 	}),
 	rules: define<'/api/v1/rules/[id]'>({
@@ -243,8 +243,8 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			const prunedTags = await deleteRuleWithin(tx, userId, id);
-			return (tokenId) => {
-				logApiDelete(userId, 'delete_rule', tokenId);
+			return (by) => {
+				logApiDelete(userId, 'delete_rule', by);
 				if (prunedTags) logSensitiveDelete(userId, prunedTags, 'prune_tags');
 			};
 		}
@@ -260,7 +260,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await deleteScheduledTransaction(userId, id, tx);
-			return (tokenId) => logApiDelete(userId, 'delete_scheduled_transaction', tokenId);
+			return (by) => logApiDelete(userId, 'delete_scheduled_transaction', by);
 		}
 	}),
 	'exchange-rates': define<'/api/v1/exchange-rates/[id]'>({
@@ -280,7 +280,7 @@ export const DELETABLE = {
 		},
 		async remove(tx, userId, id) {
 			await removeMemberRate(userId, id, tx);
-			return (tokenId) => logApiDelete(userId, 'delete_member_rate', tokenId);
+			return (by) => logApiDelete(userId, 'delete_member_rate', by);
 		}
 	})
 } satisfies Record<DeletableKind, Deletable<never>>;

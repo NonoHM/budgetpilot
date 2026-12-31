@@ -2,6 +2,7 @@ import { log } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from './names.ts';
 import { logUserPseudonym } from './pseudonym.ts';
 import type {
+	ApiRefusalReason,
 	AuthzReference,
 	TargetedAdminAction,
 	UntargetedAdminAction,
@@ -57,8 +58,25 @@ export function logRoleRefused(userId: string): void {
 }
 
 /** An access token called an API route its scopes do not list (#1523). */
-export function logScopeRefused(userId: string): void {
-	log({ event: E.authzFail, attributes: { ...user(userId), [A.authzReason]: 'scope_missing' } });
+export function logScopeRefused({ userId, tokenId }: { userId: string; tokenId: string }): void {
+	log({
+		event: E.authzFail,
+		attributes: { ...user(userId), [A.authzReason]: 'scope_missing', [A.tokenId]: tokenId }
+	});
+}
+
+/** A setting of the instance refused an API request (#1951). The caller once its token was checked. */
+export function logApiRefused(
+	reason: ApiRefusalReason,
+	caller?: { userId: string; tokenId: string }
+): void {
+	log({
+		event: E.apiRefused,
+		attributes: {
+			[A.apiReason]: reason,
+			...(caller ? { ...user(caller.userId), [A.tokenId]: caller.tokenId } : {})
+		}
+	});
 }
 
 /** An admin action committed. The target is required for the three targeted actions, forbidden otherwise. */

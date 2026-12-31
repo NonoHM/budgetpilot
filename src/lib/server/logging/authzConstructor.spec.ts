@@ -10,7 +10,7 @@ import { EVENT } from './names';
  * the generated Paraglide catalogue or a generated client, through `git ls-files`, which is what a
  * fresh clone has. Same population as `authnConstructor.spec.ts`.
  *
- * (a) ONE CONSTRUCTOR. `logging/authz.ts` is the only code that builds `authz_fail` or `authz_admin`,
+ * (a) ONE CONSTRUCTOR. `logging/authz.ts` is the only code that builds `authz_fail`, `authz_admin` or `budgetpilot.api.refused`,
  * because it is where the pseudonyms are taken: a route building the event itself could put a raw id
  * under a pseudonym's name. The calibration is the real constructor, found by the same detector.
  *
@@ -45,8 +45,8 @@ describe('the authorization events have one constructor (L4a invariant 5)', () =
 		'src/lib/server/logging/events.ts',
 		'src/lib/server/logging/names.ts'
 	]);
-	const KEYS = ['authzFail', 'authzAdmin'] as const;
-	const WIRE = ['authz_fail', 'authz_admin'];
+	const KEYS = ['authzFail', 'authzAdmin', 'apiRefused'] as const;
+	const WIRE = ['authz_fail', 'authz_admin', 'budgetpilot.api.refused'];
 
 	/** The wire names of the authorization events a source builds, by key or by literal. */
 	function mentions(source: string): string[] {
@@ -59,16 +59,17 @@ describe('the authorization events have one constructor (L4a invariant 5)', () =
 		return [...new Set([...byKey, ...byLiteral])].sort();
 	}
 
-	it('reads the files and the two event names it is about', () => {
+	it('reads the files and the three event names it is about', () => {
 		expect([files.length > 100, KEYS.map((key) => EVENT[key])]).toEqual([true, WIRE]);
 	});
 
-	// Red until authz.ts builds both events: the seam mentions neither. Separates « the detector can
+	// Separates « the detector can
 	// see a constructor » from a detector that matches nothing and reports every file clean below.
-	it('finds both events in the real constructor with the same detector (calibration)', () => {
+	it('finds all three in the real constructor with the same detector (calibration)', () => {
 		expect(mentions(read('src/lib/server/logging/authz.ts'))).toEqual([
 			'authz_admin',
-			'authz_fail'
+			'authz_fail',
+			'budgetpilot.api.refused'
 		]);
 	});
 
@@ -246,14 +247,15 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 97 -> 99: #1759, a receipt that no longer waits, and one to let go of its transaction.
 	// 99 -> 102: #1837, a category or a budget deleted since the page found it (all exempt: the member's own row a moment ago).
 	// 102 -> 101: #1912, one refusal for the goals a banner names, where one goal had two.
-	// 101 -> 102: #1939, a note on a transaction that is not the member's (logged).
-	// 102 -> 104: #1460, an account and a position of its own.
-	it('reads every file and the 104 lines of the 404 class', () => {
+	// 101 -> 99: #1909, one refusal for a tag where renaming, recolouring and deleting had one each.
+	// 99 -> 100: #1939, a note on a transaction that is not the member's (logged).
+	// 100 -> 102: #1460, an account and a position of its own.
+	it('reads every file and the 102 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 104, filesWith404: 34 });
+		}).toEqual({ filesRead: true, lines404: 102, filesWith404: 37 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

@@ -22,7 +22,7 @@ describe('ManageTagsFooter', () => {
 		const link = page.getByRole('link', { name: m.tags_manage_footer_aria() });
 		await expect.element(link).toBeInTheDocument();
 		// Tags live on the « data » tab of Settings (#1295).
-		expect(link.element().getAttribute('href')).toBe('/settings?view=data#tags');
+		expect(link.element().getAttribute('href')).toBe('/settings/tags');
 	});
 
 	it('renders the second line visibly, since that is what answers "how do I delete"', async () => {
