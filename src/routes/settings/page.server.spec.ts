@@ -300,7 +300,11 @@ describe('/settings', () => {
 		expect(db.prisma.session.findFirst.mock.calls[0][0].where).toEqual({ userId: 'user-a' });
 		expect(result.account).toEqual({
 			email: 'user-a@example.test',
-			role: 'USER'
+			role: 'USER',
+			name: null,
+			firstName: '',
+			lastName: '',
+			birthDate: ''
 		});
 		expect(result.sessions).toEqual([
 			{
@@ -2981,6 +2985,55 @@ describe('setTheme', () => {
 		expect(result.status).toBe(400);
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
+});
+
+// #1905. What is stored, and on whose row, is `auth/profile.db-smoke.ts`'s.
+describe('saveProfile', () => {
+	const save = (fields: Record<string, string>) => {
+		db.prisma.user.update.mockReset();
+		return invokeAction('saveProfile', {
+			cookies: { get: vi.fn(() => undefined), delete: vi.fn() },
+			request: buildRequest(fields),
+			locals: {
+				user: {
+					id: 'user-a',
+					email: 'user-a@example.test',
+					role: 'USER' as const,
+					sessionId: 'session-a'
+				}
+			}
+		});
+	};
+
+	it('writes the three parts on the signed-in member, whatever else is posted', async () => {
+		const posted = { firstName: 'Paul', lastName: 'Mercier', birthDate: '1985-03-12' };
+		expect(await save({ ...posted, userId: 'user-b', role: 'ADMIN' })).toEqual({
+			profileSaved: true
+		});
+		expect(db.prisma.user.update.mock.calls).toEqual([
+			[
+				{
+					where: { id: 'user-a' },
+					data: { ...posted, birthDate: new Date('1985-03-12T00:00:00.000Z') }
+				}
+			]
+		]);
+	});
+
+	it.each([
+		['firstName', '--', m.profile_error_name({ max: 100 })],
+		['lastName', '--', m.profile_error_name({ max: 100 })],
+		['birthDate', '9000-01-01', m.profile_error_birth_date()]
+	])(
+		'says why it refuses the %s %j, and writes nothing',
+		async (profileField, typed, profileError) => {
+			expect(await save({ [profileField]: typed })).toMatchObject({
+				status: 400,
+				data: { profileError, profileField }
+			});
+			expect(db.prisma.user.update).not.toHaveBeenCalled();
+		}
+	);
 });
 
 // #1451. The base currency: the ISO 4217 table in `setBaseCurrency` is the control.

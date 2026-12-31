@@ -71,5 +71,5 @@ you gave. It uses no AI and sends nothing to another service.
 **Recent** holds the last three lines you opened from the search, transactions
 aside. This browser remembers them, not your account.
 
-If you [hide the amounts](./account.md#hide-the-amounts), the search hides them
+If you [turn on discreet mode](./account.md#use-discreet-mode), the search hides the amounts
 too.

@@ -93,7 +93,10 @@ function toEpochMs(iso: string): number {
 }
 
 /**
- * Stream identity for a persisted action. Anchor transaction ids come first and are authoritative:
+ * Stream identity for an « exclude », which stops detecting a label: any shared anchor or the same
+ * label. A paid or ignored occurrence belongs to one payment only, see `decisionsByFlow`.
+ *
+ * Anchor transaction ids come first and are authoritative:
  * they survive a label the detector later re-reads from a more recent occurrence. The normalized
  * label + direction pair is the fallback for a stream whose historical transactions have since
  * rolled out of the lookback window.
@@ -114,6 +117,106 @@ export function actionMatchesFlow(
 	return action.normalizedLabel === normalizeStoredRecurringLabel(flow.label);
 }
 
+/**
+ * The « paid » and « ignore » decisions about each flow. A decision is about ONE payment, even when
+ * the bank gives two the same label (#1841): the flow holding the newest of its anchors.
+ *
+ * When no flow holds any, or the one that does has stopped, the flow of that label and direction due
+ * the closest to it: the same payment declared since, or at a new amount. A flow already paid when
+ * the decision was taken is another payment, unless its transactions are gone and nothing says so.
+ *
+ * `flows` is every flow, excluded ones too, or the decision of an excluded payment would pass to the
+ * other one of its label.
+ */
+export function decisionsByFlow(
+	actions: readonly StreamActionInput[],
+	flows: readonly RecurringFlow[],
+	transactions: readonly Pick<ForecastInputTransaction, 'id' | 'date'>[],
+	todayIso: string
+): Map<RecurringFlow, StreamActionInput[]> {
+	const holder = new Map(flows.flatMap((flow) => flow.occurrenceIds.map((id) => [id, flow])));
+	const dateById = new Map(transactions.map((transaction) => [transaction.id, transaction.date]));
+	const closest = closestFlowFinder(flows, dateById);
+	const decisions = new Map<RecurringFlow, StreamActionInput[]>();
+
+	for (const action of actions) {
+		if (action.kind === 'exclude' || action.dueDate === null) continue;
+		const newestHeld = action.anchorTransactionIds.findLast((id) => holder.has(id));
+		const held = newestHeld === undefined ? undefined : holder.get(newestHeld);
+		const flow =
+			held && !isStreamStale(held, todayIso) ? held : (closest(action, action.dueDate) ?? held);
+		if (!flow) continue;
+		const known = decisions.get(flow);
+		if (known) known.push(action);
+		else decisions.set(flow, [action]);
+	}
+
+	return decisions;
+}
+
+/**
+ * Finds the flow of a label with an occurrence the closest to a day, or none when two are as close:
+ * a payment open again is seen, the wrong one settled is not. The last real one counts: a payment
+ * that has arrived keeps its decision instead of passing it to its neighbour. Each label's days are
+ * worked out once, whatever the number of decisions: a restored backup can hold a thousand of them
+ * on hundreds of flows of one label.
+ */
+function closestFlowFinder(flows: readonly RecurringFlow[], dateById: ReadonlyMap<string, string>) {
+	const keyOf = (direction: FlowDirection, label: string) => `${direction}:${label}`;
+	const byLabel = new Map<string, RecurringFlow[]>();
+	const firstSeen = new Map<RecurringFlow, string>();
+	for (const flow of flows) {
+		const key = keyOf(flow.direction, normalizeStoredRecurringLabel(flow.label));
+		const same = byLabel.get(key);
+		if (same) same.push(flow);
+		else byLabel.set(key, [flow]);
+		for (const id of flow.occurrenceIds) {
+			const date = dateById.get(id);
+			if (date && date < (firstSeen.get(flow) ?? '9999')) firstSeen.set(flow, date);
+		}
+	}
+	const daysByLabel = new Map<string, Map<number, Set<RecurringFlow>>>();
+	const daysOf = (key: string, same: readonly RecurringFlow[]) => {
+		const known = daysByLabel.get(key);
+		if (known) return known;
+		const days = new Map<number, Set<RecurringFlow>>();
+		for (const flow of same) {
+			const coming = projectFlowOccurrences(flow, flow.lastDate, Number.POSITIVE_INFINITY);
+			for (const date of [flow.lastDate, ...coming.map((occurrence) => occurrence.date)]) {
+				const day = toEpochMs(date) / MS_PER_DAY;
+				const due = days.get(day);
+				if (due) due.add(flow);
+				else days.set(day, new Set([flow]));
+			}
+		}
+		daysByLabel.set(key, days);
+		return days;
+	};
+
+	return (action: StreamActionInput, dueDate: string): RecurringFlow | undefined => {
+		const lastSeen = action.anchorTransactionIds.findLast((id) => dateById.has(id));
+		const decidedAfter = lastSeen === undefined ? undefined : dateById.get(lastSeen);
+		const canBeIt = (flow: RecurringFlow) => {
+			const first = firstSeen.get(flow);
+			return decidedAfter === undefined || first === undefined || first > decidedAfter;
+		};
+
+		const key = keyOf(action.direction, action.normalizedLabel);
+		const same = byLabel.get(key) ?? [];
+		if (same.length < 2) return same.find(canBeIt);
+		const days = daysOf(key, same);
+		const due = toEpochMs(dueDate) / MS_PER_DAY;
+		for (let away = 0; away <= MAX_ACTION_WINDOW_DAYS; away += 1) {
+			const near = new Set<RecurringFlow>();
+			for (const day of [due - away, due + away]) {
+				for (const flow of days.get(day) ?? []) if (canBeIt(flow)) near.add(flow);
+			}
+			if (near.size > 0) return near.size === 1 ? [...near][0] : undefined;
+		}
+		return undefined;
+	};
+}
+
 /** Drops every flow the user has excluded from the upcoming-bills view entirely. */
 export function applyStreamExclusions(
 	flows: readonly RecurringFlow[],
@@ -129,6 +232,9 @@ export function applyStreamExclusions(
 	);
 }
 
+/** The widest window `occurrenceActionWindowDays` grants. */
+const MAX_ACTION_WINDOW_DAYS = 15;
+
 /**
  * Tolerance, in days, between a stored action's `dueDate` and a projected occurrence date for the
  * action to still be considered for that occurrence. Half the cadence absorbs the projection drift
@@ -142,7 +248,7 @@ export function applyStreamExclusions(
 export function occurrenceActionWindowDays(
 	flow: Pick<RecurringFlow, 'medianIntervalDays'>
 ): number {
-	return Math.min(Math.max(Math.floor(flow.medianIntervalDays / 2), 1), 15);
+	return Math.min(Math.max(Math.floor(flow.medianIntervalDays / 2), 1), MAX_ACTION_WINDOW_DAYS);
 }
 
 /**
@@ -177,9 +283,9 @@ export interface BuildBillOccurrencesInput {
 }
 
 /**
- * Resolves each `kind` action of this flow to AT MOST ONE of the flow's projected dates: the
- * closest one inside the window, earliest on a tie. Resolving per action (rather than asking each
- * occurrence whether some action is near enough) is what makes "one action, one occurrence" true —
+ * Resolves each `kind` action of this flow (one of `decisionsByFlow`) to AT MOST ONE of its
+ * projected dates: the closest one inside the window, earliest on a tie. Resolving per action
+ * (rather than asking each occurrence whether some action is near enough) is what makes "one action, one occurrence" true —
  * a `dueDate` exactly midway between two occurrences is inside both windows, so a per-occurrence
  * test would settle two months of a bill from a single tap. `dates` is in ascending order, so the
  * strict `<` on distance keeps the earlier occurrence when two are equidistant.
@@ -199,7 +305,6 @@ function assignActionsToOccurrences(
 
 	for (const action of actions) {
 		if (action.kind !== kind || action.dueDate === null) continue;
-		if (!actionMatchesFlow(action, flow)) continue;
 
 		let bestDate: string | null = null;
 		let bestDistance = Number.POSITIVE_INFINITY;
@@ -228,6 +333,7 @@ function assignActionsToOccurrences(
  */
 export function buildBillOccurrences(input: BuildBillOccurrencesInput): BillOccurrence[] {
 	const flows = applyStreamExclusions(input.flows, input.actions);
+	const decisions = decisionsByFlow(input.actions, input.flows, input.transactions, input.todayIso);
 	const horizonDays = Math.max(
 		0,
 		Math.floor((toEpochMs(input.toIsoExclusive) - toEpochMs(input.fromIso)) / MS_PER_DAY)
@@ -284,8 +390,9 @@ export function buildBillOccurrences(input: BuildBillOccurrencesInput): BillOccu
 		const projectedDates = projectFlowOccurrences(flow, input.fromIso, horizonDays)
 			.map((projected) => projected.date)
 			.filter((date) => date < input.toIsoExclusive);
-		const paidByDate = assignActionsToOccurrences(input.actions, 'paid', flow, projectedDates);
-		const ignoredByDate = assignActionsToOccurrences(input.actions, 'ignore', flow, projectedDates);
+		const decided = decisions.get(flow) ?? [];
+		const paidByDate = assignActionsToOccurrences(decided, 'paid', flow, projectedDates);
+		const ignoredByDate = assignActionsToOccurrences(decided, 'ignore', flow, projectedDates);
 
 		for (const date of projectedDates) {
 			const paid = paidByDate.get(date);

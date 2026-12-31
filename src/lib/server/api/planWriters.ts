@@ -304,7 +304,7 @@ export async function decidePayment(
 			now === 'settled'
 				? 'status: this payment is among the transactions already.'
 				: now === 'paid'
-					? 'status: this payment is marked as paid, for good.'
+					? 'status: this payment is marked as paid. Mark it as unpaid in the app first.'
 					: 'status: this payment is ignored. Bring it back in the app first.'
 		);
 	}
@@ -348,7 +348,7 @@ export async function decidePayment(
 
 export async function changeAlertChoices(
 	caller: ApiCaller,
-	{ currency, ...body }: ApiBody<'/api/v1/alerts/settings', 'PATCH'>,
+	{ currency, unusualSpending, ...body }: ApiBody<'/api/v1/alerts/settings', 'PATCH'>,
 	event: RequestEvent
 ): Promise<ApiAnswer<'/api/v1/alerts/settings', 'PATCH'>> {
 	const { userId } = caller;
@@ -369,6 +369,7 @@ export async function changeAlertChoices(
 				largeCharge: kept(stored.largeChargeCents),
 				lowBalance: kept(stored.lowBalanceCents),
 				...body,
+				unusual: unusualSpending,
 				currency: unit.currency,
 				// `1234.500` is a decimal number in the API, never 1,234,500.
 				allowThousandsSeparator: false

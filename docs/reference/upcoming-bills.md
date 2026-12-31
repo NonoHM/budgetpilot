@@ -55,11 +55,11 @@ instead, payments marked as paid by hand included.
 This is the figure most likely to be read as disagreeing with another, so
 all three are stated together:
 
-| Where                               | Window                       |
-| ----------------------------------- | ---------------------------- |
-| This page's headline                | The displayed calendar month |
-| The dashboard's Upcoming bills card | A rolling 30 days from today |
-| The cash-flow forecast              | To the end of the month      |
+| Where                               | Window                                                    |
+| ----------------------------------- | --------------------------------------------------------- |
+| This page's headline                | The displayed calendar month                              |
+| The dashboard's Upcoming bills card | A rolling 30 days from today, or 7 or 90 if you choose so |
+| The cash-flow forecast              | To the end of the month                                   |
 
 They answer different questions and are not expected to agree. On the
 seeded instance two of them read −€993.99, which is a coincidence of when
@@ -76,6 +76,14 @@ the bills fall, not a rule.
 | Delete this recurring payment | A declared payment; no transaction changes |
 
 A declared payment with no linked transaction offers only **Delete**.
+
+A row marked as paid by hand offers **Mark unpaid**, and an ignored one offers **Restore**. A row
+that a transaction settled has no action.
+
+When two payments have the same label, marking or ignoring one leaves the other as it is.
+If the transactions of the one you marked are deleted, its mark goes to the closest payment left with
+that label.
+**Stop detecting this flow** applies to every payment with that label.
 
 ## Declared recurring payments
 
@@ -124,5 +132,5 @@ not counted.
 
 - [Reports](./reports.md), whose Detected flows table lists the same flows
   with their cadence and confidence.
-- [The dashboard](./dashboard.md), whose card is the rolling-30-day view of
+- [The dashboard](./dashboard.md), whose card is the rolling view of
   this page.

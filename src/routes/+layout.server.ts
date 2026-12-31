@@ -24,7 +24,8 @@ export const load: LayoutServerLoad = async ({ cookies, locals, url }) => {
 		user: locals.user
 			? {
 					email: locals.user.email,
-					role: locals.user.role
+					role: locals.user.role,
+					...(member?.name && { name: member.name })
 				}
 			: null,
 		// #1451: every screen formats its totals in the member's base (`$lib/money/baseDenomination`).

@@ -42,8 +42,7 @@ describe('the typed rates on the rates screen', () => {
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		return render(Page, { data: data as any, form: null, params: {} });
 	};
-	const seeAll = (count: string) =>
-		page.getByRole('link', { name: m.rates_typed_see_all({ count }) });
+	const seeAll = (count: string) => page.getByRole('link', { name: m.common_see_all({ count }) });
 
 	it('leads to all of them, and says how many', async () => {
 		await show(3, 2000);

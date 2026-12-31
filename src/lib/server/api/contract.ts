@@ -10,7 +10,7 @@ import { NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
 import { isStorableIsoDate, TRANSACTION_NATURES } from '$lib/domain/transaction';
 import type { ApiScope } from '$lib/domain/accessTokens';
 import { SCHEDULE_CADENCES } from '$lib/domain/forecast';
-import { CONSENT_SOON_DAYS } from '$lib/domain/alerts';
+import { CONSENT_SOON_DAYS, UNUSUAL_PERCENTS } from '$lib/domain/alerts';
 import { RECEIPT_FORMATS } from '$lib/domain/receipts/file';
 import { MAX_RULE_FIELD_LENGTH } from '$lib/domain/ruleConditions';
 import { SAVINGS_GOAL_STATUSES } from '$lib/domain/savingsGoal';
@@ -344,6 +344,11 @@ const positiveAmount = z
 	.string()
 	.regex(/^\d{1,15}(\.\d{1,6})?$/, 'Not a decimal number such as 250.00.')
 	.describe('A decimal number as text, without a sign: `250.00`. Not zero.');
+const unusualPercent = z
+	.literal(UNUSUAL_PERCENTS)
+	.describe('How far above its usual month a category goes, in percent.');
+const UNUSUAL_SPENDING =
+	'The category the to-do list of the dashboard names, once it has spent `from` or more. Never an alert. Null: off.';
 const newGoalCurrent = positiveAmount.describe(
 	'What is saved so far, as text. Not for a goal that follows a net worth account.'
 );
@@ -1063,7 +1068,7 @@ export const API_ROUTES = {
 				status: z
 					.enum(['paid', 'ignored'])
 					.describe(
-						'`paid`: listed as `settled` from then on, for good. `ignored`: brought back in the app.'
+						'`paid`: listed as `settled` from then on. The member can take either back in the app.'
 					)
 			}),
 			response: written
@@ -1115,6 +1120,10 @@ export const API_ROUTES = {
 					budgetLimit: z.boolean(),
 					largeCharge: amount.nullable().describe('From this amount. Null: off.'),
 					lowBalance: amount.nullable().describe('Under this amount. Null: off.'),
+					unusualSpending: z
+						.object({ percent: unusualPercent, from: amount })
+						.nullable()
+						.describe(UNUSUAL_SPENDING),
 					currency
 				})
 			})
@@ -1136,6 +1145,11 @@ export const API_ROUTES = {
 						.nullable()
 						.optional()
 						.describe('Under this amount, as text. Null: off.'),
+					unusualSpending: z
+						.strictObject({ percent: unusualPercent, from: positiveAmount })
+						.nullable()
+						.optional()
+						.describe(UNUSUAL_SPENDING),
 					currency: z
 						.string()
 						.max(3)
@@ -1146,8 +1160,8 @@ export const API_ROUTES = {
 				})
 				.refine(({ currency: _, ...choices }) => namesAField(choices), NO_FIELD)
 				.refine(
-					({ currency, largeCharge, lowBalance }) =>
-						currency !== undefined || (!largeCharge && !lowBalance),
+					({ currency, largeCharge, lowBalance, unusualSpending }) =>
+						currency !== undefined || (!largeCharge && !lowBalance && !unusualSpending),
 					'currency: send the one the amounts are in.'
 				),
 			response: z.object({ data: z.object({}).describe('Empty: the change is made.') })

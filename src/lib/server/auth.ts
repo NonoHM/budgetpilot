@@ -8,6 +8,7 @@ import { prisma } from '$lib/server/db';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Role, TransactionClient } from './database/types.ts';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
+import { personName } from '$lib/domain/personName';
 import { readDevice } from '$lib/domain/sessionDevice';
 import {
 	ALERT_DEVICE_COOKIE,
@@ -51,6 +52,8 @@ export interface AuthUser {
 	forcePasswordChange: boolean;
 	/** What `twoFactorPolicy.ts` judges, read again at each request. */
 	totpEnabled: boolean;
+	/** What the member asked to be called (#1905), absent without a name. */
+	name?: string;
 	/**
 	 * The `Session` row this request was authenticated by, set only by `readSessionUser`. It is what
 	 * the re-authentication counter is keyed by (#879), so it comes from the row the hook resolved
@@ -473,7 +476,9 @@ export async function readSessionUser(token: string | undefined): Promise<AuthUs
 					email: true,
 					role: true,
 					forcePasswordChange: true,
-					totpEnabled: true
+					totpEnabled: true,
+					firstName: true,
+					lastName: true
 				}
 			}
 		}
@@ -482,7 +487,9 @@ export async function readSessionUser(token: string | undefined): Promise<AuthUs
 	if (!safeEqual(tokenHash, session.tokenHash)) return null;
 
 	await recordUse(session, now);
-	return { ...session.user, sessionId: session.id };
+	const { firstName, lastName, ...account } = session.user;
+	const name = personName({ firstName, lastName });
+	return { ...account, ...(name && { name }), sessionId: session.id };
 }
 
 /**

@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => ({
 	prisma: {
 		// #1451: the base currency is read per member; none stored reads as EUR.
-		user: { findUnique: vi.fn(async () => null) },
+		user: {
+			findUnique: vi.fn(async () => null),
+			// The member's lock.
+			updateMany: vi.fn(async () => ({ count: 1 }))
+		},
 		transaction: {
 			findMany: vi.fn()
 		},
@@ -16,6 +20,7 @@ const db = vi.hoisted(() => ({
 		// #189: no declared schedule unless a test stores one.
 		scheduledTransaction: { findMany: vi.fn(async () => []) },
 		recurringStreamAction: {
+			findFirst: vi.fn(),
 			findMany: vi.fn(),
 			count: vi.fn(),
 			create: vi.fn(),
@@ -743,7 +748,7 @@ describe('loadUpcomingBillsWidget', () => {
 	it('keeps only the open, reliable occurrences of the rolling window', async () => {
 		mockRead([...RENT, ...SUBSCRIPTION, ...SALARY, ...UTILITY]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.todayIso).toBe('2026-07-14');
 		expect(view.hasStreams).toBe(true);
@@ -761,12 +766,25 @@ describe('loadUpcomingBillsWidget', () => {
 		expect(view.remainingExpenseCents).toBe(1_399 + 80_000 + 1_399);
 	});
 
+	// 28 days separates 7 from 30, 34 and more separate 30 from 90; what is late does not depend on it.
+	it('looks as far ahead as asked, rows and total alike (#1739)', async () => {
+		mockRead([...RENT, ...SUBSCRIPTION, ...SALARY]);
+		const [week, quarter] = [
+			await loadUpcomingBillsWidget(userId, 7),
+			await loadUpcomingBillsWidget(userId, 90)
+		];
+		expect(week.rows.map((row) => row.dateIso)).toEqual(['2026-07-10']);
+		expect(week).toMatchObject({ daysAhead: 7, overdueCount: 1, remainingExpenseCents: 1_399 });
+		expect(quarter).toMatchObject({ daysAhead: 90, overdueCount: 1 });
+		expect(quarter.remainingExpenseCents).toBe(4 * 1_399 + 3 * 80_000);
+	});
+
 	// The widget's other tests assert outcomes only, so its isolation would rest on sharing a
 	// helper with the month describe. Asserted here on its own queries.
 	it('scopes both its queries on userId', async () => {
 		mockRead(SUBSCRIPTION);
 
-		await loadUpcomingBillsWidget(userId);
+		await loadUpcomingBillsWidget(userId, 30);
 
 		expect(db.prisma.transaction.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({ where: expect.objectContaining({ userId }) })
@@ -785,7 +803,7 @@ describe('loadUpcomingBillsWidget', () => {
 		);
 		mockRead([...weekly, ...RENT, ...SUBSCRIPTION]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.rows).toHaveLength(5);
 		expect(view.rows.map((row) => row.dateIso)).toEqual([
@@ -811,7 +829,7 @@ describe('loadUpcomingBillsWidget', () => {
 	it('empties the card for a cancelled subscription without announcing lateness', async () => {
 		mockRead(STOPPED_SUBSCRIPTION);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(false);
 		expect(view.emptyState).toBe('all-stale');
@@ -825,7 +843,7 @@ describe('loadUpcomingBillsWidget', () => {
 			storedAction({ kind: 'EXCLUDE', dueDate: null, id: 'action-exclude' })
 		]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(false);
 		expect(view.emptyState).toBe('none-detected');
@@ -842,7 +860,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 		expect.assertions(2);
 		mockRead(RENT);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(true);
 		expect(view.emptyState).toBeNull();
@@ -852,7 +870,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 		expect.assertions(2);
 		mockRead(STOPPED_SUBSCRIPTION);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(false);
 		expect(view.emptyState).toBe('all-stale');
@@ -864,7 +882,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 		expect.assertions(2);
 		mockRead([...RENT, ...STOPPED_SUBSCRIPTION]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.hasStreams).toBe(true);
 		expect(view.emptyState).toBeNull();
@@ -882,7 +900,7 @@ describe('widget hasStreams/emptyState: live vs stale, task 2026-08-02', () => {
 
 		for (const fixture of fixtures) {
 			mockRead(fixture);
-			const view = await loadUpcomingBillsWidget(userId);
+			const view = await loadUpcomingBillsWidget(userId, 30);
 			expect(view.hasStreams).toBe(view.emptyState === null);
 		}
 	});
@@ -927,7 +945,7 @@ describe('detection window pinned to 12 months', () => {
 		// 2025-07 is the first month that reaches BEHIND the lookback start (2025-07-14), which is
 		// exactly where the old widening began.
 		const past = await loadUpcomingBillsMonth(userId, '2025-07');
-		const widget = await loadUpcomingBillsWidget(userId);
+		const widget = await loadUpcomingBillsWidget(userId, 30);
 
 		// The old month's FETCH still reaches the pre-window transaction — the row source is untouched
 		// and it is the detection input that is pinned. Without this, a narrowed fetch would produce
@@ -1069,7 +1087,7 @@ describe('detection window upper bound pinned to today', () => {
 		// immediately before, then asserting exactly one call afterward, fails LOUDLY instead of
 		// mis-targeting if that ever happens.
 		db.prisma.transaction.findMany.mockClear();
-		await loadUpcomingBillsWidget(userId);
+		await loadUpcomingBillsWidget(userId, 30);
 		const widgetCalls = db.prisma.transaction.findMany.mock.calls;
 		expect(widgetCalls).toHaveLength(1);
 		const widgetQuery = widgetCalls[0][0] as TransactionQuery;
@@ -1451,6 +1469,20 @@ describe('recordStreamAction', () => {
 		expect(db.prisma.recurringStreamAction.create).not.toHaveBeenCalled();
 	});
 
+	// #1841: two payments of one label due the same week. Read as the first one's, the second
+	// decision was never stored.
+	it('stores a decision on another payment of the same label', async () => {
+		db.prisma.transaction.findMany.mockResolvedValue(owned(['b-0', 'b-1', 'b-2']));
+		db.prisma.recurringStreamAction.findMany.mockResolvedValue([storedAction()]);
+
+		const result = await recordStreamAction(
+			userId,
+			input({ dueDate: '2026-07-12', anchorTransactionIds: ['b-0', 'b-1', 'b-2'] })
+		);
+
+		expect(result).toEqual({ actionId: 'created-1' });
+	});
+
 	it('inserts when the existing action targets a different occurrence of the same stream', async () => {
 		db.prisma.transaction.findMany.mockResolvedValue(owned(['sub-0']));
 		db.prisma.recurringStreamAction.findMany.mockResolvedValue([storedAction()]);
@@ -1647,20 +1679,31 @@ describe('recordStreamAction', () => {
 });
 
 describe('undoStreamAction', () => {
-	it('deletes scoped on userId', async () => {
-		db.prisma.recurringStreamAction.deleteMany.mockResolvedValue({ count: 1 });
+	it('deletes scoped on userId, with what else was decided about that payment', async () => {
+		const stored = storedAction({ kind: 'PAID' });
+		db.prisma.recurringStreamAction.findFirst.mockResolvedValue(stored);
+		db.prisma.recurringStreamAction.findMany.mockResolvedValue([
+			stored,
+			storedAction({ id: 'same-payment', anchorTransactionIds: JSON.stringify(['sub-2']) }),
+			storedAction({ id: 'other-payment', anchorTransactionIds: JSON.stringify(['b-2']) })
+		]);
 
 		await undoStreamAction(userId, actionId);
 
+		expect(db.prisma.recurringStreamAction.findFirst.mock.calls[0][0].where).toEqual({
+			id: actionId,
+			userId
+		});
 		expect(db.prisma.recurringStreamAction.deleteMany).toHaveBeenCalledWith({
-			where: { id: actionId, userId }
+			where: { userId, id: { in: [actionId, 'same-payment'] } }
 		});
 	});
 
 	it('returns 404 for an action belonging to someone else', async () => {
-		db.prisma.recurringStreamAction.deleteMany.mockResolvedValue({ count: 0 });
+		db.prisma.recurringStreamAction.findFirst.mockResolvedValue(null);
 
 		await expectHttpError(undoStreamAction(userId, 'action-someone-else'), 404);
+		expect(db.prisma.recurringStreamAction.deleteMany).not.toHaveBeenCalled();
 	});
 
 	it('returns 404 without a query for a malformed id', async () => {
@@ -1806,7 +1849,7 @@ describe('a charge on time at a changed amount settles its occurrence (#1364)', 
 		vi.setSystemTime(new Date('2026-11-07T09:00:00.000Z'));
 		mockRead([...USUAL, CHANGED]);
 
-		const view = await loadUpcomingBillsWidget(userId);
+		const view = await loadUpcomingBillsWidget(userId, 30);
 
 		expect(view.overdueCount).toBe(0);
 	});

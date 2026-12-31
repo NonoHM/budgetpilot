@@ -1,10 +1,11 @@
 import { COUNTED_ROWS, pageOf, type Paging } from '$lib/domain/paging';
+import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { creationOrder, searchedText } from '$lib/server/database/longList';
 import type { Prisma } from '$lib/server/database/types';
 import { prisma } from '$lib/server/db';
 
 export interface MemberFilter {
-	/** Part of an email. */
+	/** Parts of an email or of a name (#1905). */
 	search: string;
 	role?: 'ADMIN' | 'USER';
 }
@@ -12,6 +13,9 @@ export interface MemberFilter {
 export interface MemberRow {
 	id: string;
 	email: string;
+	firstName: string | null;
+	lastName: string | null;
+	birthDate: Date | null;
 	role: 'ADMIN' | 'USER';
 	createdAt: Date;
 	/** The last use of a session still on record, null when none is. */
@@ -36,13 +40,33 @@ export function readMemberFilter(params: URLSearchParams): MemberFilter {
 	};
 }
 
+/** « Paul Mercier » is held by two columns, so each word is searched on its own. */
+const searchedWords = (search: string) => [...new Set(search.split(/\s+/))].slice(0, 5);
+
+/** An email is stored in small letters, a name as it was typed: its capitals are ignored too. */
+function holding(word: string): Prisma.UserWhereInput {
+	// MariaDB ignores them by itself. SQLite does for a to z only, hence the capital of « Élodie ».
+	const anyCase =
+		resolveDatabaseProvider(process.env) === 'postgresql' ? { mode: 'insensitive' } : {};
+	const spellings = new Set([word, word.charAt(0).toUpperCase() + word.slice(1)]);
+	return {
+		OR: [
+			{ email: { contains: word } },
+			...[...spellings].flatMap((contains) => [
+				{ firstName: { contains, ...anyCase } },
+				{ lastName: { contains, ...anyCase } }
+			])
+		]
+	};
+}
+
 /** One page of the accounts of the instance, the oldest first. For an administrator only. */
 export async function listMembers(
 	{ search, role }: MemberFilter,
 	page: string | null
 ): Promise<{ members: MemberRow[]; paging: Paging }> {
 	const where: Prisma.UserWhereInput = {
-		...(search ? { email: { contains: search } } : {}),
+		...(search ? { AND: searchedWords(search).map(holding) } : {}),
 		...(role ? { role } : {})
 	};
 	const { skip, take, ...paging } = pageOf(
@@ -56,6 +80,9 @@ export async function listMembers(
 		select: {
 			id: true,
 			email: true,
+			firstName: true,
+			lastName: true,
+			birthDate: true,
 			role: true,
 			createdAt: true,
 			totpEnabled: true,

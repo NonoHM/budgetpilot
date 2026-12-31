@@ -1,4 +1,6 @@
 import { page } from 'vitest/browser';
+import { restingColumns } from '$lib/domain/tableColumns';
+import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
@@ -32,7 +34,9 @@ const YEN_ROW = {
 	linkedAccount: null,
 	matchedCategoryAllocation: null,
 	suggestion: null,
-	receiptCount: 0
+	receiptCount: 0,
+	accountId: 'account-1',
+	note: null
 };
 
 const data = {
@@ -47,6 +51,7 @@ const data = {
 	categories: [{ id: 'cat-transport', name: 'Transport' }],
 	categoryColors: {},
 	hasNoTransactions: false,
+	columns: restingColumns(TRANSACTION_COLUMNS),
 	natureOptions: TRANSACTION_NATURES,
 	splitFilterAvailable: false,
 	splitCounts: null,

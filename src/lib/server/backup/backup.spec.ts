@@ -311,7 +311,16 @@ const db = vi.hoisted(() => {
 						const found = store.users.find((u) => u.id === where.id);
 						if (!found) throw new Error('user not found');
 						// The column's own default, as the real client reads it.
-						return pick({ baseCurrency: 'EUR', dashboardLayout: null, ...found }, select);
+						return pick(
+							{
+								baseCurrency: 'EUR',
+								dashboardLayout: null,
+								firstName: null,
+								lastName: null,
+								...found
+							},
+							select
+						);
 					}
 				),
 				update: vi.fn(
@@ -690,7 +699,7 @@ describe('buildBackupExport', () => {
 		expect(JSON.stringify(result)).not.toContain('nw-b');
 	});
 
-	it('does not leak the password hash (select limited to the email and base currency)', async () => {
+	it('does not leak the password hash (select limited to the email, base currency and profile)', async () => {
 		expect.assertions(1);
 
 		db.store.users.push({ id: 'user-a', email: 'a@example.test' });
@@ -699,7 +708,14 @@ describe('buildBackupExport', () => {
 
 		expect(db.prisma.user.findUniqueOrThrow).toHaveBeenCalledWith({
 			where: { id: 'user-a' },
-			select: { email: true, baseCurrency: true, dashboardLayout: true }
+			select: {
+				email: true,
+				baseCurrency: true,
+				dashboardLayout: true,
+				firstName: true,
+				lastName: true,
+				birthDate: true
+			}
 		});
 	});
 

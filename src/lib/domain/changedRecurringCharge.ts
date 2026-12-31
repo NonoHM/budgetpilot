@@ -8,8 +8,8 @@ import {
 	type RecurringFlow
 } from './forecast';
 import {
-	actionMatchesFlow,
 	applyStreamExclusions,
+	decisionsByFlow,
 	occurrenceActionWindowDays,
 	type StreamActionInput
 } from './upcomingBills';
@@ -130,6 +130,7 @@ export function findChangedRecurringCharge(input: {
 	const groups = groupTransactionsForRecurrence(transactions);
 	const byId = new Map(transactions.map((transaction) => [transaction.id, transaction]));
 
+	const decisions = decisionsByFlow(actions, flows, transactions, todayIso);
 	let best: { change: number; charge: ChangedRecurringCharge } | null = null;
 
 	for (const flow of applyStreamExclusions(flows, actions)) {
@@ -138,14 +139,12 @@ export function findChangedRecurringCharge(input: {
 		// new amount may be a second charge, and the line would be true for a day (pass 1, F2).
 		if (wholeDaysBetween(flow.lastDate, todayIso) <= flow.medianIntervalDays + tolerance) continue;
 		if (
-			actions.some(
+			decisions.get(flow)?.some(
 				(action) =>
-					(action.kind === 'paid' || action.kind === 'ignore') &&
 					action.dueDate !== null &&
 					// The window Upcoming bills binds an action to an occurrence with (pass 2, B).
 					Math.abs(wholeDaysBetween(flow.lastDate, action.dueDate) - flow.medianIntervalDays) <=
-						occurrenceActionWindowDays(flow) &&
-					actionMatchesFlow(action, flow)
+						occurrenceActionWindowDays(flow)
 			)
 		)
 			continue;

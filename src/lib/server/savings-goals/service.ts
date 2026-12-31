@@ -370,22 +370,23 @@ export async function deleteSavingsGoal(
 	}
 }
 
-/**
- * Marks the one-time "goal reached" banner as dismissed. Once set, it never reappears — even
- * after a later re-crossing of the target, unless the target was reached by a debt (`NOT_REACHED`).
- */
-export async function dismissReachedBanner(userId: string, goalId: string): Promise<void> {
-	const id = normalizeId(goalId);
-	if (!id) {
-		logReferenceRefused(userId, 'savings_goal');
-		throw error(404, m.savings_goal_error_not_found());
-	}
+/** The most goals one request marks. A member with more sees the banner again for the others. */
+export const MAX_DISMISSED_GOALS = 500;
 
-	const result = await prisma.savingsGoal.updateMany({
-		where: { id, userId, deletedAt: null, reachedAt: { not: null } },
-		data: { reachedBannerDismissedAt: new Date() }
-	});
-	if (result.count === 0) {
+/**
+ * Marks the one-time "goal reached" banner of these goals as dismissed: those it named, so a goal
+ * reached since keeps its own. Once set, it never reappears — even after a later re-crossing of the
+ * target, unless the target was reached by a debt (`NOT_REACHED`). Sent twice, it changes nothing more.
+ */
+export async function dismissReachedBanner(userId: string, goalIds: string[]): Promise<void> {
+	const ids = goalIds.slice(0, MAX_DISMISSED_GOALS).map(normalizeId).filter(Boolean);
+	const { count } = ids.length
+		? await prisma.savingsGoal.updateMany({
+				where: { id: { in: ids }, userId, deletedAt: null, reachedAt: { not: null } },
+				data: { reachedBannerDismissedAt: new Date() }
+			})
+		: { count: 0 };
+	if (count === 0) {
 		logReferenceRefused(userId, 'savings_goal');
 		throw error(404, m.savings_goal_error_not_found());
 	}

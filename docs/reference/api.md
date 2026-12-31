@@ -486,8 +486,8 @@ filed. Either way, the run counts as a change of the day.
 Only one that is `upcoming` or `overdue` changes, and one that has this status already answers
 `200`. Any other answers `409`, and so does a
 planned payment that no transaction ever settled. No transaction is added. The `id` can change
-from one day to the next, so read the list just before. A payment marked as
-paid stays so. One that is ignored is brought back in the app.
+from one day to the next, so read the list just before. Only the app can put
+back a payment marked as paid or ignored.
 
 ## Adding a planned payment
 
@@ -515,11 +515,12 @@ today: an overdue payment of the dates before is no longer shown.
 `PATCH /api/v1/alerts/settings` changes the fields you name and keeps the others. The
 answer holds no data.
 
-| Field                                          | Value                                                                 |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| `consentExpiry`, `weeklyDigest`, `budgetLimit` | `true` or `false`                                                     |
-| `largeCharge`, `lowBalance`                    | the amount, or `null` for off                                         |
-| `currency`                                     | required with an amount: the currency `GET` shows. Another one: `409` |
+| Field                                          | Value                                                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `consentExpiry`, `weeklyDigest`, `budgetLimit` | `true` or `false`                                                                                 |
+| `largeCharge`, `lowBalance`                    | the amount, or `null` for off                                                                     |
+| `unusualSpending`                              | `{"percent": 30, "from": "20.00"}`, both named, or `null` for off. `percent` is 20, 30, 50 or 100 |
+| `currency`                                     | required with an amount: the currency `GET` shows. Another one: `409`                             |
 
 Where alerts are sent, a phone or a browser, is chosen in the app only.
 

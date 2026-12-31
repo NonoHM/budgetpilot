@@ -775,6 +775,98 @@ describe('/register action — invitation', () => {
 	);
 });
 
+/** #1905: optional, and written with the account by each of the three paths that create one. */
+describe('/register action: the name and the date of birth', () => {
+	const typed = { firstName: ' Paul ', lastName: 'Mercier', birthDate: '1985-03-12' };
+	const stored = {
+		firstName: 'Paul',
+		lastName: 'Mercier',
+		birthDate: new Date('1985-03-12T00:00:00.000Z')
+	};
+	const account = {
+		email: 'paul@example.test',
+		password: 'mot-de-passe-long',
+		bootstrapToken: 'bootstrap-secret'
+	};
+	const cookies = () => ({ get: vi.fn(), set: vi.fn() });
+
+	beforeEach(() => {
+		db.prisma.user.count.mockResolvedValue(0);
+		db.prisma.user.findUnique.mockResolvedValue(null);
+		db.prisma.user.create.mockResolvedValue({ id: 'user-a' });
+		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.session.create.mockResolvedValue({ id: 'session-a' });
+	});
+	afterEach(() => {
+		vi.clearAllMocks();
+		invitations.findValidInvitationByToken.mockResolvedValue(null);
+	});
+
+	it.each([
+		['given', typed, stored],
+		['left out', {}, { firstName: null, lastName: null, birthDate: null }]
+	])('a new account, %s', async (_, fields, expected) => {
+		await expect(runRegister(cookies(), { ...account, ...fields })).rejects.toMatchObject({
+			status: 303
+		});
+		expect(db.prisma.user.create.mock.calls[0][0].data).toMatchObject(expected);
+	});
+
+	it('an invitation', async () => {
+		invitations.findValidInvitationByToken.mockResolvedValue({ id: 'invite-a', email: null });
+		db.prisma.user.count.mockResolvedValue(2);
+		db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+		await expect(
+			runRegister(cookies(), { ...account, ...typed }, { user: null }, 'token')
+		).rejects.toMatchObject({ status: 303 });
+		expect(db.prisma.user.create.mock.calls[0][0].data).toMatchObject({ ...stored, role: 'USER' });
+	});
+
+	it('the account a new SQLite database comes with', async () => {
+		db.prisma.user.count.mockResolvedValue(1);
+		db.prisma.user.findUnique.mockResolvedValue({ email: 'local-backfill@budgetpilot.local' });
+		db.prisma.user.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+		await expect(runRegister(cookies(), { ...account, ...typed })).rejects.toMatchObject({
+			status: 303
+		});
+		expect(db.prisma.user.updateMany.mock.calls[0][0].data).toMatchObject(stored);
+	});
+
+	it.each([
+		['firstName', '--'],
+		['lastName', 'x'.repeat(101)],
+		['birthDate', '2999-01-01']
+	])(
+		'a refused %s creates nothing, names its field and gives back what was typed',
+		async (field, value) => {
+			const fields = { ...typed, [field]: value };
+			const result = await runRegister(cookies(), { ...account, ...fields });
+			expect(result.status).toBe(400);
+			expect(result.data).toMatchObject({
+				profileField: field,
+				email: account.email,
+				profile: fields
+			});
+			expect(db.prisma.user.create).not.toHaveBeenCalled();
+		}
+	);
+
+	it('gives them back when something else is refused, and never the password', async () => {
+		const short = await runRegister(cookies(), { ...account, ...typed, password: 'court' });
+		expect(short.data).toMatchObject({ profile: typed });
+		const token = await runRegister(cookies(), { ...account, ...typed, bootstrapToken: 'no' });
+		expect(token.data).toMatchObject({ profile: typed });
+		expect(JSON.stringify([short, token])).not.toContain(account.password);
+	});
+
+	it('writes none of the three in a log line', async () => {
+		logged.length = 0;
+		await runRegister(cookies(), { ...account, ...typed }).catch(() => {});
+		expect(logged.length).toBeGreaterThan(0);
+		expect(JSON.stringify(logged)).not.toMatch(/Paul|Mercier|1985/);
+	});
+});
+
 describe('/register load', () => {
 	afterEach(() => {
 		privateEnv.env.REGISTRATION_MODE = undefined;

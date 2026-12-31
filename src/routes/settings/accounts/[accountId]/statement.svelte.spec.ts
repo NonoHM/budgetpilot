@@ -40,6 +40,7 @@ const GAP = {
 	adjustable: true,
 	standing: null,
 	since: '2026-01-31',
+	from: '2026-02-01',
 	rowCount: 1,
 	rows: [{ id: 'tx-1', date: '2026-02-10', label: 'BAKERY', amountCents: -20_000, ...EUR }]
 };
@@ -188,11 +189,17 @@ describe('a difference', () => {
 			.toBeVisible();
 	});
 
-	it('says how many it leaves out of the list', async () => {
-		await show({ last: LAST }, { ...form, gap: { ...GAP, rowCount: 240 } });
+	// #1912: the newest rows here, the period on Transactions. The two bounds are days of the list.
+	it('leads to every transaction of the period, and only when some are left out', async () => {
+		const all = (count: number) => page.getByRole('link', { name: m.common_see_all({ count }) });
+		const screen = await show({ last: LAST }, { ...form, gap: { ...GAP, rowCount: 240 } });
 		await expect
-			.element(page.getByText(m.statement_gap_rows_latest({ shown: 1, count: 240 })))
-			.toBeVisible();
+			.element(all(240))
+			.toHaveAttribute('href', '/transactions?account=acc-1&from=2026-02-01&to=2026-02-28');
+		await screen.unmount();
+		await show({ last: LAST }, form);
+		await expect.element(page.getByText('BAKERY')).toBeVisible();
+		expect(all(1).query()).toBeNull();
 	});
 });
 

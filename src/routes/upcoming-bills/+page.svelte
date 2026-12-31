@@ -16,6 +16,7 @@
 	import DateField from '$lib/components/ui/DateField.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
+	import SeeAll from '$lib/components/ui/SeeAll.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Menu from '$lib/components/ui/DropdownMenu.svelte';
@@ -161,6 +162,7 @@
 	 * working in would hide the rest of the list under them.
 	 */
 	let excludedOpen = $state(false);
+	let allExcluded = $state(false);
 	// Reset whenever `bills` changes identity — a period change, but also any `update()` after a row
 	// mutation. The flag is about ONE render of the settled group, and leaving it set would land the
 	// next data swap pre-expanded with no visible control that says so. `focusAfterAction` below
@@ -431,10 +433,15 @@
 	// touches the detected stream itself. Desktop puts them in the "…" menu (never behind hover,
 	// design section "Accessibilité"), mobile in the bottom sheet the whole row opens.
 
-	/** Settled and ignored rows carry no menu: a settled row has nothing left to act on, and an
-	 *  ignored one gets the "Rétablir" link instead (design section D). */
+	/** Settled and ignored rows carry no menu: a row a transaction settled has nothing left to act on,
+	 *  and one the member decided can be taken back instead (design section D). */
 	function isActionable(row: UpcomingBillRowView): boolean {
 		return row.status === 'upcoming' || row.status === 'overdue';
+	}
+
+	/** Ignored, or marked paid by hand (#1842). A row a transaction settled stays as it is. */
+	function canTakeBack(row: UpcomingBillRowView): boolean {
+		return row.status === 'ignored' || row.settledKind === 'manual';
 	}
 
 	/** Paid, ignore and linked transactions are anchored on payments; a declaration nothing has
@@ -530,6 +537,7 @@
 			return m.bills_banner_ignored({ month: formatMonthLabel(action.month, locale) });
 		}
 		if (action.kind === 'exclude') return m.bills_banner_excluded({ label: action.label });
+		if (action.kind === 'unpaid') return m.bills_banner_unpaid();
 		return m.bills_banner_restored();
 	}
 
@@ -607,7 +615,7 @@
 			settledExpanded = true;
 			await tick();
 		}
-		document.getElementById(targetId)?.focus();
+		(document.getElementById(targetId) ?? document.getElementById('bills-list'))?.focus();
 	}
 
 	function rowSubmit(rowKey: string, focusId: string, revealSettled = false): SubmitFunction {
@@ -753,13 +761,14 @@
 	<input type="hidden" name="anchorTransactionIds" value={row.actionPayload.anchorTransactionIds} />
 	{#if withDueDate}
 		<input type="hidden" name="dueDate" value={row.actionPayload.dueDate} />
+		<input type="hidden" name="cadence" value={row.cadence} />
 	{/if}
 {/snippet}
 
 {#snippet amountBlock(row: UpcomingBillRowView)}
 	<div
 		class="text-base font-semibold tabular-nums {row.status === 'ignored'
-			? 'text-zinc-400 line-through'
+			? 'text-zinc-500 line-through'
 			: row.status === 'settled'
 				? 'text-zinc-500'
 				: row.amountCents >= 0
@@ -1046,7 +1055,7 @@
 									role="listitem"
 									id="bill-row-{domKey}"
 									tabindex="-1"
-									class="outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-inset"
+									class="relative outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-inset"
 								>
 									<!-- Desktop: the four fixed columns. -->
 									<div class="hidden items-center px-4 py-3 {DESKTOP_GRID}">
@@ -1055,11 +1064,10 @@
 											<div class="min-w-0">
 												<div class="flex min-w-0 items-center gap-2">
 													<span
-														class="truncate text-sm font-medium {row.status === 'ignored'
-															? 'text-zinc-400'
-															: row.status === 'settled'
-																? 'text-zinc-500'
-																: 'text-zinc-900'}"
+														class="truncate text-sm font-medium {row.status === 'ignored' ||
+														row.status === 'settled'
+															? 'text-zinc-500'
+															: 'text-zinc-900'}"
 													>
 														{row.label}
 													</span>
@@ -1071,10 +1079,7 @@
 												     every row — a minimum, never a fixed height (see CLAUDE.md: a fixed one
 												     absorbs an overflow invisibly, a minimum lets it grow and stay visible). -->
 												<div
-													class="flex min-h-[22px] min-w-0 items-center gap-1.5 text-xs {row.status ===
-													'ignored'
-														? 'text-zinc-400'
-														: 'text-zinc-500'}"
+													class="flex min-h-[22px] min-w-0 items-center gap-1.5 text-xs text-zinc-500"
 												>
 													<span class="min-w-0 truncate">
 														{[categoryDisplayName(row.category), cadenceLabel(row)]
@@ -1097,7 +1102,7 @@
 										<div class="min-w-0">
 											<div
 												class="text-sm {row.status === 'ignored'
-													? 'text-zinc-400 line-through'
+													? 'text-zinc-500 line-through'
 													: near && row.status !== 'settled'
 														? 'text-zinc-900'
 														: 'text-zinc-500'}"
@@ -1225,15 +1230,15 @@
 										</div>
 									{/if}
 
-									{#if row.status === 'ignored'}
+									{#if canTakeBack(row)}
 										<!-- Rendered once per row (not per breakpoint) so the id focused after an ignore
-										     is unique. `appliedActionId` is what the undo deletes; a row somehow missing
+										     is unique; from lg it sits in the empty action column. `appliedActionId` is what the undo deletes; a row somehow missing
 										     one keeps the link inert rather than posting an empty id. -->
 										<form
 											method="POST"
 											action="?/undoAction"
-											class="flex px-4 pb-2 lg:justify-end"
-											use:enhance={rowSubmit(row.rowKey, 'bills-list')}
+											class="-mt-2 flex pr-4 pb-1 pl-[60px] lg:absolute lg:inset-y-0 lg:right-12 lg:mt-0 lg:items-center lg:pb-0"
+											use:enhance={rowSubmit(row.rowKey, `bill-row-${domKey}`)}
 										>
 											<input type="hidden" name="actionId" value={row.appliedActionId ?? ''} />
 											<TapLink
@@ -1241,7 +1246,11 @@
 												type="submit"
 												disabled={!row.appliedActionId || submittingKeys.has(row.rowKey)}
 											>
-												{m.bills_restore()}
+												{row.status === 'ignored'
+													? m.bills_restore()
+													: m.bills_action_mark_unpaid()}<span class="sr-only">
+													{` ${row.label}`}
+												</span>
 											</TapLink>
 										</form>
 									{/if}
@@ -1309,7 +1318,7 @@
 					class="mt-2 space-y-2"
 					hidden={!excludedOpen}
 				>
-					{#each bills.excludedStreams as stream (stream.actionId)}
+					{#each allExcluded ? bills.excludedStreams : bills.excludedStreams.slice(0, SUMMARY_ROWS) as stream (stream.actionId)}
 						<div
 							role="listitem"
 							out:rowLeave={{ dealtWith: submittingKeys.has(`excluded:${stream.actionId}`) }}
@@ -1343,6 +1352,14 @@
 						</div>
 					{/each}
 				</div>
+				{#if excludedOpen && bills.excludedStreams.length > SUMMARY_ROWS}
+					<SeeAll
+						count={bills.excludedStreams.length}
+						controls="bills-excluded-list"
+						bind:all={allExcluded}
+						class="mt-2"
+					/>
+				{/if}
 			</section>
 		{/if}
 	</section>
@@ -1354,17 +1371,15 @@
 	<div class="min-w-0 flex-1">
 		<div class="flex items-baseline justify-between gap-2">
 			<span
-				class="truncate text-sm font-medium {row.status === 'ignored'
-					? 'text-zinc-400'
-					: row.status === 'settled'
-						? 'text-zinc-500'
-						: 'text-zinc-900'}"
+				class="truncate text-sm font-medium {row.status === 'ignored' || row.status === 'settled'
+					? 'text-zinc-500'
+					: 'text-zinc-900'}"
 			>
 				{row.label}
 			</span>
 			<span
 				class="shrink-0 text-base font-semibold tabular-nums {row.status === 'ignored'
-					? 'text-zinc-400 line-through'
+					? 'text-zinc-500 line-through'
 					: row.status === 'settled'
 						? 'text-zinc-500'
 						: row.amountCents >= 0

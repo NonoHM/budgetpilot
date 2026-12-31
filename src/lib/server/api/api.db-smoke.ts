@@ -1361,6 +1361,7 @@ describe('alerts', () => {
 			budgetLimit: false,
 			largeCharge: c.threshold,
 			lowBalance: null,
+			unusualSpending: { percent: 30, from: '20.00' },
 			currency: 'EUR'
 		});
 		await prisma.alertSettings.update({
@@ -4154,6 +4155,24 @@ describe('writing', () => {
 				expect(await everything(f.id)).toBe(theirs);
 			});
 
+			it('decides one of two payments of one label, then the other otherwise', async () => {
+				const e = await subscribed('Borage', 'INSURER PREMIUM');
+				await charge(e, 'INSURER PREMIUM', 5_000n, 28);
+				const open = async () =>
+					(await payments(e)).filter(
+						(row) => row.name === one.name && (row.date === one.date || row.date === other.date)
+					);
+				const found = (await payments(e)).filter(
+					({ status, scheduleId }) => !scheduleId && (status === 'upcoming' || status === 'overdue')
+				);
+				const one = found[0];
+				const other = found.find(({ date }) => date !== one.date)!;
+				expect((await decide(e.token, one.id, 'paid')).status).toBe(200);
+				expect((await open()).map(({ status }) => status).sort()).toEqual(['settled', other.status].sort()); // prettier-ignore
+				expect((await decide(e.token, other.id, 'ignored')).status).toBe(200);
+				expect((await open()).map(({ status }) => status).sort()).toEqual(['ignored', 'settled']);
+			});
+
 			it('keeps one of two opposite decisions sent together', async () => {
 				const e = await subscribed('Yew');
 				const { id } = await openOne(e);
@@ -4248,6 +4267,12 @@ describe('writing', () => {
 					largeCharge: null,
 					lowBalance: '-20.00'
 				});
+				const unusualSpending = { percent: 50, from: '75.50' };
+				await choose(token, { unusualSpending, currency: 'EUR' });
+				await choose(token, { weeklyDigest: true });
+				expect(await read()).toMatchObject({ unusualSpending, lowBalance: '-20.00' });
+				await choose(token, { unusualSpending: null });
+				expect((await read()).unusualSpending).toBeNull();
 
 				const before = await everything(e.id);
 				for (const [body, status] of [
@@ -4255,6 +4280,10 @@ describe('writing', () => {
 					[{ largeCharge: '0', currency: 'EUR' }, 400],
 					[{ largeCharge: '5' }, 400],
 					[{ largeCharge: '5', currency: 'JPY' }, 409],
+					[{ unusualSpending }, 400],
+					[{ unusualSpending: { percent: 31, from: '20' }, currency: 'EUR' }, 400],
+					[{ unusualSpending: { percent: 30 }, currency: 'EUR' }, 400],
+					[{ unusualSpending: { percent: 30, from: '0' }, currency: 'EUR' }, 400],
 					[{ currency: 'EUR' }, 400],
 					[{}, 400],
 					[{ address: 'https://example.com' }, 400],
