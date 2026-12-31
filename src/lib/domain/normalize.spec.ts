@@ -5,6 +5,26 @@ describe('normalizeForMatch', () => {
 	it('strips accents, folds case and trims', () => {
 		expect(normalizeForMatch('  Café Clients  ')).toBe('cafe clients');
 	});
+
+	it('takes a time in proportion to the text, however many accents one letter carries', () => {
+		const accents = '\u0301\u0316'.repeat(40_000);
+		const started = performance.now();
+		expect(normalizeForMatch(`E${accents}`)).toBe('e');
+		expect(normalizeForMatch(`${accents}É`)).toBe('e');
+		// Marks it keeps, which are put in order all the same.
+		expect(normalizeForMatch('\u05b0\u0591'.repeat(40_000))).toHaveLength(80_000);
+		expect(performance.now() - started).toBeLessThan(1000);
+	});
+
+	it('gives a long text the same key as before', () => {
+		const text = 'Ça é\u0316\u0301 ש\u05b0\u0591 각 食費 '.repeat(200);
+		const before = text
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.toLowerCase()
+			.trim();
+		expect(normalizeForMatch(text)).toBe(before);
+	});
 });
 
 describe('highlightMatchSegments', () => {

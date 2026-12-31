@@ -1,4 +1,12 @@
 /**
+ * `normalize` puts the marks of one letter in order, in a time that grows with the square of their
+ * number. In a long text a joiner after every 30 (UAX #15, Stream-Safe Text Format) keeps each run
+ * short. It is a combining mark itself, so the fold below removes it.
+ */
+const LONG_TEXT = 1000;
+const MARKS = /\p{M}{30}(?=\p{M})/gu;
+
+/**
  * Folds a user-supplied string to its comparison form: accents stripped, lowercased,
  * trimmed. The single definition of "these two names are the same name" for the whole app.
  *
@@ -22,7 +30,7 @@
  * browser.
  */
 export function normalizeForMatch(value: string): string {
-	return value
+	return (value.length > LONG_TEXT ? value.replace(MARKS, '$&\u034f') : value)
 		.normalize('NFD')
 		.replace(/[\u0300-\u036f]/g, '')
 		.toLowerCase()
