@@ -74,7 +74,7 @@ export async function changeDetails(
 			if (!linked.ok) throw new ApiRefusal(...PAIR_REFUSALS[linked.reason]);
 		}
 	});
-	logSensitiveUpdate(userId, 'update_transaction', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_transaction', caller);
 	return { data: { id: id as string } };
 }
 
@@ -289,7 +289,7 @@ export async function addReceipt(
 	if (!answer) {
 		throw new ApiRefusal(429, 'Too many files in 15 minutes.', { 'retry-after': '900' });
 	}
-	if (answer.isFirst) logApiCreate(userId, 'attach_receipt', caller.tokenId);
+	if (answer.isFirst) logApiCreate(userId, 'attach_receipt', caller);
 	return { data: { id: answer.id } };
 }
 
@@ -340,6 +340,6 @@ export async function recordStatement(
 			'balance: the transactions of the account do not add up to it. Its page shows the difference.'
 		);
 	}
-	logSensitiveUpdate(userId, 'reconcile_account', caller.tokenId);
+	logSensitiveUpdate(userId, 'reconcile_account', caller);
 	return { data: { id: accountId, compared: result.status === 'matched' } };
 }

@@ -12,6 +12,7 @@ const TRANSACTIONS: Place = { label: m.nav_transactions, href: '/transactions' }
 const NET_WORTH: Place = { label: m.nav_net_worth, href: '/net-worth' };
 const IMPORTS: Place = { label: m.nav_imports, href: '/imports' };
 const SETTINGS: Place = { label: m.account_menu_settings, href: '/settings' };
+const SETTINGS_DATA: Place = { label: m.settings_view_data, href: '/settings?view=data' };
 const ADMIN: Place = { label: m.account_menu_admin, href: '/admin' };
 
 /** Where each page below a main screen sits, from the main screen down to its parent. */
@@ -32,11 +33,16 @@ export const TRAILS = {
 		{ label: m.settings_view_account, href: '/settings?view=account' },
 		{ label: m.api_title, href: '/settings/api' }
 	],
-	'/settings/pdf': [SETTINGS, { label: m.settings_view_data, href: '/settings?view=data' }],
+	'/settings/pdf': [SETTINGS, SETTINGS_DATA],
 	'/settings/accounts/[accountId]': [
 		SETTINGS,
-		{ label: m.settings_view_data, href: '/settings?view=data#comptes' }
+		SETTINGS_DATA,
+		{ label: m.accounts_settings_heading, href: '/settings/accounts' }
 	],
+	'/settings/tags': [SETTINGS, SETTINGS_DATA],
+	'/settings/accounts': [SETTINGS, SETTINGS_DATA],
+	'/settings/remembered-columns': [SETTINGS, SETTINGS_DATA],
+	'/settings/remembered-accounts': [SETTINGS, SETTINGS_DATA],
 	// Drawn on a phone only: from `lg` the list beside the settings says where the page sits.
 	'/admin/settings/[category]': [{ label: m.admin_view_settings, href: '/admin/settings' }],
 	'/admin/pdf': [ADMIN, { label: m.admin_view_settings, href: '/admin/settings/receipts' }]
@@ -68,6 +74,10 @@ const NAMES = new Map<string, () => string>([
 	['/settings/api', m.api_title],
 	['/settings/api/deletions', m.api_deletions_title],
 	['/settings/pdf', m.pdf_style_title],
+	['/settings/tags', m.tags_settings_heading],
+	['/settings/accounts', m.accounts_settings_heading],
+	['/settings/remembered-columns', m.settings_mappings_heading],
+	['/settings/remembered-accounts', m.settings_remembered_accounts_heading],
 	['/admin/invitations', m.admin_invitations_heading],
 	['/admin/settings', m.admin_view_settings],
 	['/admin/pdf', m.pdf_style_title],

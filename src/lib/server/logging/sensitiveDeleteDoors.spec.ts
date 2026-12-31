@@ -172,7 +172,7 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 		module: 'src/lib/server/tags/service.ts',
 		name: 'deleteTag',
 		doors: [
-			[SETTINGS, 'delete_tag'],
+			['src/routes/settings/tags/+page.server.ts', 'delete_tag'],
 			[API, 'delete_tag']
 		]
 	},
@@ -207,12 +207,14 @@ const HELPERS: { module: string; name: string; doors: Door[]; importers?: string
 	{
 		module: 'src/lib/server/import/mapping/store.ts',
 		name: 'deleteColumnMapping',
-		doors: [[SETTINGS, 'delete_column_mapping']]
+		doors: [['src/routes/settings/remembered-columns/+page.server.ts', 'delete_column_mapping']]
 	},
 	{
 		module: 'src/lib/server/import/accountMemory.ts',
 		name: 'forgetRememberedAccount',
-		doors: [[SETTINGS, 'forget_remembered_account']]
+		doors: [
+			['src/routes/settings/remembered-accounts/+page.server.ts', 'forget_remembered_account']
+		]
 	},
 	{
 		module: 'src/lib/server/transactions/nature.ts',

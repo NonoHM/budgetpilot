@@ -41,6 +41,10 @@ describe('a page three levels deep', () => {
 		['/admin/pdf', m.pdf_style_title()],
 		['/settings/api', m.api_title()],
 		['/settings/api/deletions', m.api_deletions_title()],
+		['/settings/tags', m.tags_settings_heading()],
+		['/settings/accounts', m.accounts_settings_heading()],
+		['/settings/remembered-columns', m.settings_mappings_heading()],
+		['/settings/remembered-accounts', m.settings_remembered_accounts_heading()],
 		['/settings/accounts/[accountId]', m.statement_check()]
 	] as const)('ends %s with its own name, which is not a link', async (of, name) => {
 		await page.viewport(1280, 800);

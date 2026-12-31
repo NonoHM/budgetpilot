@@ -17,6 +17,7 @@ const loan: EditedAccount = {
 	balanceEuros: '199390,80',
 	...DEFAULT_DENOMINATION,
 	synced: false,
+	hasPositions: false,
 	debt: { balanceCents: 20_000_000, since: '2026-02-10', terms },
 	plan: null,
 	lowCents: null
@@ -269,5 +270,25 @@ describe('AccountDialog, how a card or an overdraft is repaid', () => {
 		await amountField().fill('650');
 		await page.getByLabelText(m.plan_rate_label()).fill('0');
 		await expect.poll(() => row(m.plan_last())).toBe('mai 2026');
+	});
+});
+
+describe('AccountDialog, an account with positions', () => {
+	const held = { ...loan, type: 'investment', hasPositions: true, debt: null };
+
+	it('does not say its balance is entered by hand, nor asks for it', async () => {
+		await open({ account: held });
+		const dialog = page.getByRole('dialog');
+		await expect.element(dialog).toMatchTextContent(m.positions_account_description());
+		await expect.element(dialog).not.toMatchTextContent(m.net_worth_modal_description());
+		expect(page.getByRole('combobox', { name: 'Type' }).elements()).toHaveLength(0);
+		expect(posted()).toMatchObject({ type: 'investment', balance: held.balanceEuros });
+		expect(posted()).not.toHaveProperty('asOfDate');
+	});
+
+	it('takes a balance of the past, with its day', async () => {
+		await open({ account: held });
+		await page.getByRole('button', { name: m.positions_past_balance() }).click();
+		await expect.element(page.getByLabelText(m.positions_past_day())).toBeRequired();
 	});
 });

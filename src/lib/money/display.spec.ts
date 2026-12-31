@@ -22,6 +22,17 @@ afterEach(() => (state.page.data = {}));
 
 /** #1826: one door for every amount on a screen, the domain's own words until the member hides them. */
 describe('amounts shown', () => {
+	it('writes a quantity and its price with every decimal they have', () => {
+		const spaced = (text: string) => text.replace(/\s/g, ' ');
+		const coin = { quantity: '0.00012345', price: '84321.5' };
+		expect(spaced(display.formatHolding(coin, EUR))).toBe('0,00012345 × 84 321,50 €');
+		expect(spaced(display.formatHolding({ quantity: '210', price: '31.8425' }, EUR))).toBe(
+			'210 × 31,8425 €'
+		);
+		hide();
+		expect(display.formatHolding(coin, EUR)).toBe(DOTS);
+	});
+
 	it('writes what the domain writes', () => {
 		for (const [cents, unit, sign] of [
 			[123_456, EUR, 'auto'],

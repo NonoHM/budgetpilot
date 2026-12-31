@@ -33,18 +33,10 @@ function baseData(overrides: Partial<PageData> = {}): PageData {
 		sessions: [],
 		securityActivity: [],
 		securityActivityRetentionDays: 180,
-		tags: [],
-		columnMappings: [],
 		// The Comptes section reads these four. Present and empty rather than absent: the page reads
 		// `data.accounts.length`, so an omitted key is a render crash rather than an empty section,
 		// and this file is about a different section arriving intact beside it.
-		accounts: [],
-		accountsInvitation: false,
-		accountNameMaxLength: 120,
-		linkableNetWorthAccounts: [],
 		missingReceipts: { sizes: [], transactionIds: [] },
-		columnMappingCap: 50,
-		rememberedAccounts: [],
 		...overrides
 	} as PageData;
 }

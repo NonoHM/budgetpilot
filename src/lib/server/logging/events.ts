@@ -174,6 +174,14 @@ export type TokenRefusal =
 	'malformed' | 'unknown' | 'expired' | 'password_change_required' | 'two_factor_required';
 /** What ended access tokens: the member on their page, or a change that ends the other sessions. */
 export type TokenRevocation = 'member' | 'other_sessions_ended' | 'password_reset_by_admin';
+/** Where a member changed their password (#938): in the settings, or in place of a temporary one. */
+export type PasswordChange = 'settings' | 'temporary_password';
+export type SecondFactorChange = 'enabled' | 'replaced' | 'disabled';
+/** Who holds the token, as the `User-Agent` says (#1951): declared, never proven. */
+export type ApiClient = 'assistant' | 'other';
+/** The setting that turned an API request away, whoever asked. */
+export type ApiRefusalReason =
+	'api_off' | 'api_read_only' | 'assistants_off' | 'assistants_read_only';
 
 /**
  * THE AUTHORIZATION EVENTS (L4a, part of #250), built only in `logging/authz.ts`. Neither carries
@@ -195,6 +203,7 @@ export type AuthzReference =
 	| 'import_batch'
 	| 'account'
 	| 'net_worth_account'
+	| 'investment_position'
 	| 'budget'
 	| 'savings_goal'
 	| 'scheduled_transaction'
@@ -220,7 +229,8 @@ export type AuthzReason = 'not_found_or_not_owned' | 'role_required' | 'scope_mi
  */
 export type AuthzFailure =
 	| { [A.authzReason]: 'not_found_or_not_owned'; [A.authzReference]: AuthzReference }
-	| { [A.authzReason]: 'role_required' | 'scope_missing' };
+	| { [A.authzReason]: 'role_required' }
+	| { [A.authzReason]: 'scope_missing'; [A.tokenId]: string };
 
 /** The admin actions that name an account as their target. */
 export type TargetedAdminAction = 'delete_user' | 'reset_password' | 'create_account';
@@ -402,8 +412,9 @@ export interface SensitiveDeleteFields {
 	[A.dataTransactionsRestored]?: CountBucket;
 	[A.dataRecordsDeleted]?: CountBucket;
 	[A.targetUserPseudonym]?: LogUserPseudonym;
-	/** The token that asked for it (#1804). */
+	/** The token that asked for it (#1804), and who held it when it went at once. */
 	[A.tokenId]?: string;
+	[A.apiClient]?: ApiClient;
 }
 
 export type LogEvent =
@@ -635,6 +646,8 @@ export type LogEvent =
 				[A.dataRecordsDeleted]?: CountBucket;
 				[A.dataTransactionsCreated]?: CountBucket | 'unknown';
 				[A.tokenId]?: string;
+				[A.apiClient]?: ApiClient;
+				[A.apiReason]?: ApiRefusalReason;
 				[A.targetUserPseudonym]?: LogUserPseudonym;
 				[A.dataExport]?: DataExport;
 				[A.dataTransactionsExported]?: CountBucket;
@@ -704,11 +717,26 @@ export type LogEvent =
 			attributes: AttackClientFields &
 				UserFields & { [A.authnAction]: ReauthAction; [A.authnReason]: ReauthFailure };
 	  }
-	| { event: typeof E.authnTokenCreated; attributes: ClientFields & UserFields }
+	| {
+			event: typeof E.authnMainFactorChange;
+			attributes: UserFields & NoClientFields & { [A.authnChange]: PasswordChange };
+	  }
+	| {
+			event: typeof E.authnSecondFactorChange;
+			attributes: UserFields & NoClientFields & { [A.authnChange]: SecondFactorChange };
+	  }
+	| {
+			event: typeof E.authnTokenCreated;
+			attributes: ClientFields & UserFields & { [A.tokenId]: string };
+	  }
 	| {
 			event: typeof E.authnTokenRevoked;
 			attributes: UserFields &
-				NoClientFields & { [A.tokenRevokedBy]: TokenRevocation; [A.tokenCount]: number };
+				NoClientFields & {
+					[A.tokenRevokedBy]: TokenRevocation;
+					[A.tokenCount]: number;
+					[A.tokenId]?: string;
+				};
 	  }
 	| {
 			event: typeof E.authnResetOnServer;
@@ -718,15 +746,26 @@ export type LogEvent =
 			event: typeof E.authnFactorResetOnServer;
 			attributes: UserFields & NoClientFields & { [A.authnFactorResetAt]: string };
 	  }
-	| { event: typeof E.authnTokenReuse; attributes: AttackClientFields & UserFields }
-	| { event: typeof E.authnTokenUsed; attributes: ClientFields & UserFields }
+	| {
+			event: typeof E.authnTokenReuse;
+			attributes: AttackClientFields & UserFields & { [A.tokenId]: string };
+	  }
+	| {
+			event: typeof E.authnTokenUsed;
+			attributes: ClientFields & UserFields & { [A.tokenId]: string; [A.apiClient]: ApiClient };
+	  }
 	| {
 			event: typeof E.authnTokenRefused;
-			attributes: AttackClientFields & Partial<UserFields> & { [A.authnReason]: TokenRefusal };
+			attributes: AttackClientFields &
+				Partial<UserFields> & { [A.authnReason]: TokenRefusal; [A.tokenId]?: string };
 	  }
 	| {
 			event: typeof E.sessionInvalid;
 			attributes: Partial<UserFields> & NoSubnetFields & { [A.sessionReason]: DeadSessionReason };
+	  }
+	| {
+			event: typeof E.sessionsRevoked;
+			attributes: UserFields & NoClientFields & { [A.sessionCount]: number };
 	  }
 	| {
 			event: typeof E.cryptDecryptFail;
@@ -734,6 +773,11 @@ export type LogEvent =
 	  }
 	| { event: typeof E.authzFail; attributes: UserFields & NoClientFields & AuthzFailure }
 	| { event: typeof E.authzAdmin; attributes: UserFields & NoClientFields & AdminActionFields }
+	| {
+			event: typeof E.apiRefused;
+			attributes: Partial<UserFields> &
+				NoClientFields & { [A.apiReason]: ApiRefusalReason; [A.tokenId]?: string };
+	  }
 	| {
 			event: typeof E.ratesFetch;
 			attributes: NoClientFields & {
@@ -782,6 +826,7 @@ export type LogEvent =
 					[A.dataScope]: DataScope;
 					[A.dataTransactionsCreated]?: CountBucket | 'unknown';
 					[A.tokenId]?: string;
+					[A.apiClient]?: ApiClient;
 				};
 	  }
 	| {
@@ -791,6 +836,7 @@ export type LogEvent =
 					[A.dataOperation]: SensitiveUpdateOperation;
 					[A.dataScope]: DataScope;
 					[A.tokenId]?: string;
+					[A.apiClient]?: ApiClient;
 				};
 	  }
 	| {
@@ -1113,12 +1159,30 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.authnReason]: 'Operational'
 		}
 	},
+	[E.authnMainFactorChange]: {
+		severity: 'INFO',
+		body: 'A member changed their password. The field says whether in the settings or in place of a temporary one.',
+		flood: false,
+		security: true,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }
+	},
+	[E.authnSecondFactorChange]: {
+		severity: 'WARN',
+		body: 'A member turned two-factor authentication on or off, or replaced it. The recovery codes it had stopped working.',
+		flood: false,
+		security: true,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }
+	},
 	[E.authnTokenCreated]: {
 		severity: 'INFO',
 		body: 'A member created an access token for the API.',
 		flood: false,
 		security: true,
-		attributes: { [A.clientPseudonym]: 'Pseudonymous', [A.userPseudonym]: 'Pseudonymous' }
+		attributes: {
+			[A.clientPseudonym]: 'Pseudonymous',
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.tokenId]: 'Operational'
+		}
 	},
 	[E.authnTokenRevoked]: {
 		severity: 'INFO',
@@ -1128,7 +1192,8 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
 			[A.tokenRevokedBy]: 'Operational',
-			[A.tokenCount]: 'Operational'
+			[A.tokenCount]: 'Operational',
+			[A.tokenId]: 'Operational'
 		}
 	},
 	[E.authnResetOnServer]: {
@@ -1159,12 +1224,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: 'A revoked access token was presented to the API and refused: a script still holds it, or somebody else does.',
 		flood: true,
 		security: true,
-		floodBy: [A.userPseudonym],
+		floodBy: [A.userPseudonym, A.tokenId],
 		attributes: {
 			[A.clientPseudonym]: 'Pseudonymous',
 			[A.clientSubnetPseudonym]: 'Pseudonymous',
 			[A.clientSubnetPrefixLength]: 'Operational',
-			[A.userPseudonym]: 'Pseudonymous'
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.tokenId]: 'Operational'
 		}
 	},
 	[E.authnTokenUsed]: {
@@ -1172,20 +1238,26 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: 'An access token was used on the API. Written with its recorded last use, so at most once an hour per token.',
 		flood: false,
 		security: true,
-		attributes: { [A.clientPseudonym]: 'Pseudonymous', [A.userPseudonym]: 'Pseudonymous' }
+		attributes: {
+			[A.clientPseudonym]: 'Pseudonymous',
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.tokenId]: 'Operational',
+			[A.apiClient]: 'Operational'
+		}
 	},
 	[E.authnTokenRefused]: {
 		severity: 'WARN',
 		body: 'An access token was presented to the API and refused. The reason says why.',
 		flood: true,
 		security: true,
-		floodBy: [A.authnReason, A.userPseudonym],
+		floodBy: [A.authnReason, A.userPseudonym, A.tokenId],
 		attributes: {
 			[A.clientPseudonym]: 'Pseudonymous',
 			[A.clientSubnetPseudonym]: 'Pseudonymous',
 			[A.clientSubnetPrefixLength]: 'Operational',
 			[A.userPseudonym]: 'Pseudonymous',
-			[A.authnReason]: 'Operational'
+			[A.authnReason]: 'Operational',
+			[A.tokenId]: 'Operational'
 		}
 	},
 	[E.cryptDecryptFail]: {
@@ -1203,6 +1275,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		floodBy: [A.sessionReason, A.userPseudonym],
 		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.sessionReason]: 'Operational' }
 	},
+	[E.sessionsRevoked]: {
+		severity: 'INFO',
+		body: 'A member ended other sessions of their account: one, all of them, or with a change to how the account signs in. The count says how many.',
+		flood: false,
+		security: true,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.sessionCount]: 'Operational' }
+	},
 	[E.sessionSettingsApplied]: {
 		severity: 'INFO',
 		body: 'The startup step brought the stored sessions within the session settings in force. The count says how many it shortened.',
@@ -1217,11 +1296,25 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: "An authorization was refused: a reference a signed-in person sent found nothing under their account (missing, another account's, or their own in a state the action refuses, the three merged on purpose as the answer merges them), a member asked for an admin-only page, or an access token lacks the scope of the route it called.",
 		flood: true,
 		security: true,
-		floodBy: [A.authzReason, A.authzReference, A.userPseudonym],
+		floodBy: [A.authzReason, A.authzReference, A.userPseudonym, A.tokenId],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
 			[A.authzReason]: 'Operational',
-			[A.authzReference]: 'Operational'
+			[A.authzReference]: 'Operational',
+			[A.tokenId]: 'Operational'
+		}
+	},
+	// Anyone can send one while the API or assistants are off, so it is summarised.
+	[E.apiRefused]: {
+		severity: 'WARN',
+		body: 'A setting turned an API request away: the API or AI assistants are off, or may only read. The account and the token are named once the token was checked.',
+		flood: true,
+		security: true,
+		floodBy: [A.apiReason, A.userPseudonym, A.tokenId],
+		attributes: {
+			[A.apiReason]: 'Operational',
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.tokenId]: 'Operational'
 		}
 	},
 	// WARN and not a security event, like budgetpilot.ai.inference_halted: a privileged action's
@@ -1304,7 +1397,8 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			A.dataRecordsDeleted,
 			A.userPseudonym,
 			A.targetUserPseudonym,
-			A.tokenId
+			A.tokenId,
+			A.apiClient
 		],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
@@ -1314,7 +1408,8 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.dataTransactionsRestored]: 'Operational',
 			[A.dataRecordsDeleted]: 'Operational',
 			[A.targetUserPseudonym]: 'Pseudonymous',
-			[A.tokenId]: 'Operational'
+			[A.tokenId]: 'Operational',
+			[A.apiClient]: 'Operational'
 		}
 	},
 	// #1087. Records like `sensitive_delete`, so `BP_SECURITY_LOG=off` keeps them; the bucket is in the
@@ -1324,13 +1419,14 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: 'A member or a bank sync created stored data, or ran a request that can. The operation says which, and an import or a sync carries how many transactions it created.',
 		flood: true,
 		security: false,
-		floodBy: [A.dataOperation, A.dataTransactionsCreated, A.userPseudonym, A.tokenId],
+		floodBy: [A.dataOperation, A.dataTransactionsCreated, A.userPseudonym, A.tokenId, A.apiClient],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
 			[A.dataOperation]: 'Operational',
 			[A.dataScope]: 'Operational',
 			[A.dataTransactionsCreated]: 'Operational',
-			[A.tokenId]: 'Operational'
+			[A.tokenId]: 'Operational',
+			[A.apiClient]: 'Operational'
 		}
 	},
 	[E.sensitiveUpdate]: {
@@ -1338,12 +1434,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		body: 'A member changed stored data in place. The operation says which change.',
 		flood: true,
 		security: false,
-		floodBy: [A.dataOperation, A.userPseudonym, A.tokenId],
+		floodBy: [A.dataOperation, A.userPseudonym, A.tokenId, A.apiClient],
 		attributes: {
 			[A.userPseudonym]: 'Pseudonymous',
 			[A.dataOperation]: 'Operational',
 			[A.dataScope]: 'Operational',
-			[A.tokenId]: 'Operational'
+			[A.tokenId]: 'Operational',
+			[A.apiClient]: 'Operational'
 		}
 	},
 	// The bucket is in the key (contradiction pass F2): twenty empty exports must not summarise away
@@ -1652,6 +1749,8 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.dataRecordsDeleted]: 'Operational',
 			[A.dataTransactionsCreated]: 'Operational',
 			[A.tokenId]: 'Operational',
+			[A.apiClient]: 'Operational',
+			[A.apiReason]: 'Operational',
 			[A.targetUserPseudonym]: 'Pseudonymous',
 			[A.dataExport]: 'Operational',
 			[A.dataTransactionsExported]: 'Operational',

@@ -14,7 +14,8 @@ const db = vi.hoisted(() => {
 			upsert: vi.fn(),
 			updateMany: vi.fn(),
 			deleteMany: vi.fn(),
-			findMany: vi.fn()
+			findMany: vi.fn(),
+			count: vi.fn()
 		},
 		transaction: {
 			findFirst: vi.fn()
@@ -22,7 +23,8 @@ const db = vi.hoisted(() => {
 		transactionTag: {
 			findMany: vi.fn(),
 			createMany: vi.fn(),
-			deleteMany: vi.fn()
+			deleteMany: vi.fn(),
+			groupBy: vi.fn()
 		}
 	};
 	return { prisma };
@@ -57,7 +59,7 @@ const {
 	renameTag,
 	recolorTag,
 	deleteTag,
-	listTagsWithCounts,
+	tagsPage,
 	setTransactionTags,
 	pruneOrphanTags,
 	TagVanishedError
@@ -278,32 +280,31 @@ describe('deleteTag', () => {
 	});
 });
 
-describe('listTagsWithCounts', () => {
-	it('scopes by userId and returns the transaction count per tag', async () => {
-		expect.assertions(2);
+describe('tagsPage', () => {
+	const first = { search: '', page: null };
 
-		db.prisma.tag.findMany.mockResolvedValue([
-			{ id: 't1', name: 'Portugal', colorToken: 'olive', _count: { transactions: 4 } }
-		]);
+	it('scopes every read by userId and returns the transaction count per tag', async () => {
+		db.prisma.tag.count.mockResolvedValue(1);
+		db.prisma.tag.findMany.mockResolvedValue([{ id: 't1', name: 'Portugal', colorToken: 'olive' }]);
+		db.prisma.transactionTag.groupBy.mockResolvedValue([{ tagId: 't1', _count: { _all: 4 } }]);
 
-		const result = await listTagsWithCounts('user-a');
+		const { rows } = await tagsPage('user-a', first);
 
+		expect(db.prisma.tag.count.mock.calls[0][0].where).toEqual({ userId: 'user-a' });
 		expect(db.prisma.tag.findMany.mock.calls[0][0].where).toEqual({ userId: 'user-a' });
-		expect(result).toEqual([
+		expect(rows).toEqual([
 			{ id: 't1', name: 'Portugal', colorToken: 'olive', transactionCount: 4 }
 		]);
 	});
 
 	it('falls back to a real token rather than surfacing one the palette does not define', async () => {
-		expect.assertions(1);
-
+		db.prisma.tag.count.mockResolvedValue(1);
 		db.prisma.tag.findMany.mockResolvedValue([
-			{ id: 't1', name: 'Ancien', colorToken: 'legacy-99', _count: { transactions: 0 } }
+			{ id: 't1', name: 'Ancien', colorToken: 'legacy-99' }
 		]);
+		db.prisma.transactionTag.groupBy.mockResolvedValue([]);
 
-		const [tag] = await listTagsWithCounts('user-a');
-
-		expect(tag.colorToken).toBe('clay');
+		expect((await tagsPage('user-a', first)).rows[0].colorToken).toBe('clay');
 	});
 });
 

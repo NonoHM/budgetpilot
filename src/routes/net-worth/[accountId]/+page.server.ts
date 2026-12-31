@@ -1,4 +1,4 @@
-import { error, redirect, type Actions } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { money, toInputValue } from '$lib/domain/money';
 import * as m from '$lib/paraglide/messages';
@@ -6,11 +6,24 @@ import { getLocale } from '$lib/paraglide/runtime';
 import { requireUser } from '$lib/server/auth';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { updateAccountAction } from '$lib/server/net-worth/accountForm';
+import {
+	getErrorMessage,
+	getErrorStatus,
+	getFormValue,
+	updateAccountAction
+} from '$lib/server/net-worth/accountForm';
+import {
+	changePositions,
+	readPositions,
+	type PositionChange
+} from '$lib/server/net-worth/positions';
 import { getManualAccountNetWorthLink, readNetWorthAccounts } from '$lib/server/net-worth/service';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-/** How a debt is repaid (#191): a loan's schedule, or a plan and whether it is kept. */
+/**
+ * How a debt is repaid (#191): a loan's schedule, or a plan and whether it is kept. For an
+ * investment, what it holds (#1460), unless a bank already states its balance.
+ */
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const user = requireUser(locals.user);
 	const now = new Date();
@@ -25,7 +38,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		throw error(404, m.net_worth_error_not_found());
 	}
 	const { debt, plan } = account;
-	if (!debt?.terms && !plan) throw redirect(303, resolve('/net-worth'));
+	const holds = account.type === 'investment' && (account.hasPositions || !account.synced);
+	if (!debt?.terms && !plan && !holds) throw redirect(303, resolve('/net-worth'));
 
 	return {
 		account: {
@@ -39,10 +53,54 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			? { terms: debt.terms, from: { balanceCents: debt.balanceCents, day: debt.since } }
 			: null,
 		plan,
+		holdings: holds ? await readPositions(user.id, account.id) : null,
 		today: now.toISOString().slice(0, 10),
 		base,
 		connected: linked === account.id
 	};
 };
 
-export const actions: Actions = { update: updateAccountAction };
+/** One window over the positions. Each posts the cash it showed and the state it was opened on. */
+const changing =
+	(read: (formData: FormData) => PositionChange) =>
+	async ({ locals, params, request }: RequestEvent) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		try {
+			await changePositions(
+				user.id,
+				params.accountId,
+				{
+					change: read(formData),
+					cash: getFormValue(formData, 'cash'),
+					seen: getFormValue(formData, 'seen')
+				},
+				getLocale()
+			);
+		} catch (caught) {
+			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+		}
+		return { success: m.net_worth_success_updated() };
+	};
+
+/** The fields of the prices window: one per position, named for it. */
+const PRICE_FIELD = 'price:';
+
+export const actions: Actions = {
+	update: updateAccountAction,
+	savePosition: changing((formData) => ({
+		kind: 'save',
+		id: getFormValue(formData, 'id') || null,
+		name: getFormValue(formData, 'name'),
+		quantity: getFormValue(formData, 'quantity'),
+		price: getFormValue(formData, 'price'),
+		paid: formData.has('paid') ? getFormValue(formData, 'paid') : null
+	})),
+	updatePrices: changing((formData) => ({
+		kind: 'prices',
+		prices: [...formData.keys()]
+			.filter((key) => key.startsWith(PRICE_FIELD))
+			.map((key) => ({ id: key.slice(PRICE_FIELD.length), price: getFormValue(formData, key) }))
+	})),
+	removePosition: changing((formData) => ({ kind: 'remove', id: getFormValue(formData, 'id') }))
+};

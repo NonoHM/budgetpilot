@@ -31,15 +31,7 @@ function baseData(status: 'disabled' | 'enabled' | 'unreadable', required = fals
 		sessions: [],
 		securityActivity: [],
 		securityActivityRetentionDays: 180,
-		tags: [],
-		columnMappings: [],
-		accounts: [],
-		accountsInvitation: false,
-		accountNameMaxLength: 120,
-		linkableNetWorthAccounts: [],
-		missingReceipts: { sizes: [], transactionIds: [] },
-		columnMappingCap: 50,
-		rememberedAccounts: []
+		missingReceipts: { sizes: [], transactionIds: [] }
 	} as unknown as PageData;
 }
 

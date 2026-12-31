@@ -14,7 +14,11 @@ import {
 	hashRecoveryCode
 } from '$lib/server/auth/totp';
 import { judgeEnrolmentCode } from '$lib/server/auth/totpAcceptance';
-import { logAccessTokensRevoked } from '$lib/server/logging/authn';
+import {
+	logAccessTokensRevoked,
+	logSecondFactorChanged,
+	logSessionsRevoked
+} from '$lib/server/logging/authn';
 import * as m from '$lib/paraglide/messages';
 
 /**
@@ -138,31 +142,37 @@ async function putInForce(
 	const recoveryCodes = generateRecoveryCodes();
 	const codeHashes = await Promise.all(recoveryCodes.map((code) => hashRecoveryCode(code)));
 
-	const { tokens, alertAddressErased } = await commitWithRotatedToken(user, cookies, async (tx) => {
-		await tx.user.update({
-			where: { id: user.id },
-			data: {
-				totpSecretEncrypted: encryptTotpSecret(secretBase32),
-				totpEnabled: true,
-				totpEnabledAt: new Date(),
-				// The confirming code is the first one spent (#818), written with the secret it is a
-				// step of, so the code typed here, which someone may have watched, cannot then sign
-				// in. Not at re-authentication: see `judgeEnrolmentCode`.
-				totpLastUsedStep: step
-			}
-		});
-		await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
-		await tx.recoveryCode.createMany({
-			data: codeHashes.map((codeHash) => ({ userId: user.id, codeHash }))
-		});
-		// #949, the owner's ruling: any change to how the account signs in ends every other
-		// session, as a password change does (R3 on #841). A sign-in opened before enrolment was
-		// proven by the password alone, and may be the very one the owner is enrolling against.
-		const ended = await revokeSessionsOtherThan(tx, user);
-		const alertAddressErased = await endOtherAlerts(tx, user.id, origin);
-		await recordSecurityEvent(tx, user.id, kind, origin);
-		return { ...ended, alertAddressErased };
-	});
+	const { count, tokens, alertAddressErased } = await commitWithRotatedToken(
+		user,
+		cookies,
+		async (tx) => {
+			await tx.user.update({
+				where: { id: user.id },
+				data: {
+					totpSecretEncrypted: encryptTotpSecret(secretBase32),
+					totpEnabled: true,
+					totpEnabledAt: new Date(),
+					// The confirming code is the first one spent (#818), written with the secret it is a
+					// step of, so the code typed here, which someone may have watched, cannot then sign
+					// in. Not at re-authentication: see `judgeEnrolmentCode`.
+					totpLastUsedStep: step
+				}
+			});
+			await tx.recoveryCode.deleteMany({ where: { userId: user.id } });
+			await tx.recoveryCode.createMany({
+				data: codeHashes.map((codeHash) => ({ userId: user.id, codeHash }))
+			});
+			// #949, the owner's ruling: any change to how the account signs in ends every other
+			// session, as a password change does (R3 on #841). A sign-in opened before enrolment was
+			// proven by the password alone, and may be the very one the owner is enrolling against.
+			const ended = await revokeSessionsOtherThan(tx, user);
+			const alertAddressErased = await endOtherAlerts(tx, user.id, origin);
+			await recordSecurityEvent(tx, user.id, kind, origin);
+			return { ...ended, alertAddressErased };
+		}
+	);
+	logSecondFactorChanged(user.id, kind === 'two_factor_enabled' ? 'enabled' : 'replaced');
+	logSessionsRevoked(user.id, count);
 	logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 	return { ok: true, recoveryCodes, alertAddressErased };

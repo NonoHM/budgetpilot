@@ -77,7 +77,7 @@ async function makeAccount(page: import('@playwright/test').Page, name: string):
  */
 async function archiveAccounts(page: import('@playwright/test').Page, ids: string[]) {
 	for (const id of ids) {
-		const response = await page.request.post(`${E2E_BASE_URL}/settings?/archiveAccount`, {
+		const response = await page.request.post(`${E2E_BASE_URL}/settings/accounts?/archiveAccount`, {
 			headers: { Origin: E2E_BASE_URL },
 			multipart: { id, archived: 'true' }
 		});

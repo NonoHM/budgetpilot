@@ -1,8 +1,7 @@
 <script lang="ts">
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$lib/forms/enhance';
-	import { afterNavigate } from '$app/navigation';
-	import { onMount, tick } from 'svelte';
+	import { tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import AccessConfirmDialog from '$lib/components/AccessConfirmDialog.svelte';
 	import ProfileDialog from '$lib/components/ProfileDialog.svelte';
@@ -19,7 +18,6 @@
 	import { photoWeightCookie } from '$lib/domain/receipts/photoFormats';
 	import { isZip } from '$lib/zip/read';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -33,19 +31,20 @@
 	import Switch from '$lib/components/Switch.svelte';
 	import SwitchSetting from '$lib/components/ui/SwitchSetting.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
-	import EmptyState from '$lib/components/ui/EmptyState.svelte';
-	import TagChips from '$lib/components/ui/TagChips.svelte';
-	import ColorSwatchGroup from '$lib/components/ui/ColorSwatchGroup.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
-	import { cardBase, inputBase, pageShell, pageTitle, sectionTitle } from '$lib/styles';
+	import {
+		cardBase,
+		inputBase,
+		pageShell,
+		pageTitle,
+		sectionTitle,
+		transitionHover
+	} from '$lib/styles';
+	import { pageOf, shownCount } from '$lib/domain/paging';
 	import Badge from '$lib/components/ui/Badge.svelte';
-	import { MAPPING_ROLES, type MappingRole } from '$lib/domain/mappingRoles';
 	import { deviceKind } from '$lib/domain/sessionDevice';
 	import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
-	import { TAG_COLOR_TOKENS } from '$lib/domain/tags';
-	import { tagColorBgClass } from '$lib/domain/colors';
 	import { resolve } from '$app/paths';
-	import { formatCents } from '$lib/money/display';
 	import { getEmailInitials } from '$lib/domain/initials';
 	import { nameInitials } from '$lib/domain/personName';
 	import { amountsHidden } from '$lib/money/amountsHidden.svelte';
@@ -113,135 +112,35 @@
 	let chosenTheme = $derived(data.theme);
 	let lighterPhotos = $derived(data.lighterPhotos);
 
-	type TagRow = PageProps['data']['tags'][number];
-
-	// Modal/dialog state for the tag management section, same shape as /categories'
-	// renamingCategory/deletingCategory: the row itself, not just its id, so the modal has the
-	// current name/count to render without a second lookup.
-	let renamingTag: TagRow | null = $state(null);
-	let deletingTag: TagRow | null = $state(null);
-	let renameTagSubmitting = $state(false);
-	let deleteTagSubmitting = $state(false);
-
-	// The Comptes section, same shape as the tags rows deliberately: the ROW rather than its id, so
-	// the modal and the dialog have the name to render without a second lookup.
-	type AccountRow = PageProps['data']['accounts'][number];
-	let renamingAccount: AccountRow | null = $state(null);
-	let archivingAccount: AccountRow | null = $state(null);
-	let renameAccountSubmitting = $state(false);
-	let archiveAccountSubmitting = $state(false);
-
-	// One entry per linkable net worth account, plus « Aucun » which clears the link. Built once
-	// rather than per row: the list is the same for every account.
-	const netWorthOptions = $derived([
-		{ value: '', label: m.accounts_net_worth_none() },
-		...data.linkableNetWorthAccounts.map((account) => ({
-			value: account.id,
-			label: account.name
-		}))
-	]);
-
-	// One form per row, so a change on one account submits that account's form and not the first
-	// one on the page.
-	let linkForms: Record<string, HTMLFormElement | undefined> = $state({});
-	// The chosen value, held here rather than read back off the Select, so the hidden input this
-	// form posts is one this component wrote.
-	let linkValues: Record<string, string> = $state({});
-	// Which row is mid-flight, so the control can say « working » rather than « done » while the
-	// server has not answered.
-	let linkPending: Record<string, boolean> = $state({});
-
-	/**
-	 * Posts the net worth link the user just chose.
-	 *
-	 * `await tick()` is load-bearing rather than defensive: `onValueChange` fires before Svelte has
-	 * flushed the new value into the hidden input, so submitting synchronously posts the PREVIOUS
-	 * link. That failure is silent, because the screen then re-renders from what the server saved
-	 * and shows a consistent, wrong answer.
-	 */
-	async function submitLink(accountId: string, value: string) {
-		linkValues[accountId] = value;
-		await tick();
-		linkForms[accountId]?.requestSubmit();
-	}
-
-	/**
-	 * The in-flight and refusal handling for a control that submits on CHANGE.
-	 *
-	 * A select that posts on change and paints the new value immediately is making a claim the
-	 * server has not agreed to yet. Two states it must not confuse: « saved » and « sent ». So the
-	 * control is inert while the request is out, and a result that is not a success puts the value
-	 * BACK to what the row actually holds, rather than leaving the screen showing one link while the
-	 * banner beside it says the change was refused. Two contradicting statements about one account
-	 * is worse than either one alone.
-	 */
-	function enhanceLink(accountId: string, previous: string) {
-		return () => {
-			linkPending[accountId] = true;
-			return async ({
-				result,
-				update
-			}: {
-				result: { type: string };
-				update: () => Promise<void>;
-			}) => {
-				// A `finally`, not two lines after the await, and that is not style. `update()` can
-				// reject, and everything after it is then skipped: the row stays disabled for the rest
-				// of the session and the value stays on a link the server never saved. Same shape as
-				// the break-patch rule this repository already records, arriving in a UI flag rather
-				// than in a test harness.
-				try {
-					await update();
-				} finally {
-					linkPending[accountId] = false;
-					if (result.type !== 'success') linkValues[accountId] = previous;
-				}
-			};
-		};
-	}
-
-	function accountTxCount(n: number): string {
-		return n > 1 ? m.accounts_tx_count_many({ count: n }) : m.accounts_tx_count_one({ count: n });
-	}
-
-	/**
-	 * The row's second line: what identifies this account beside its name.
-	 *
-	 * `import_account_option_detail_*` is REUSED rather than a second pair of messages written for
-	 * this screen. It is the same sentence about the same account, and two copies of it would drift
-	 * the first time either was edited. Without a fragment there is only a count to say.
-	 */
-	function accountDetail(row: AccountRow): string {
-		if (row.discriminant === null) return accountTxCount(row.transactionCount);
-		return row.transactionCount > 1
-			? m.import_account_option_detail_many({
-					fragment: row.discriminant,
-					count: row.transactionCount
-				})
-			: m.import_account_option_detail_one({
-					fragment: row.discriminant,
-					count: row.transactionCount
-				});
-	}
-
-	// The accessible name of a colour swatch is the hue token capitalised, derived here rather
-	// than stored: TAG_COLOR_TOKENS in domain/tags.ts is deliberately the only place the token
-	// names are written down.
-	function capitalizeToken(token: string): string {
-		return token.charAt(0).toUpperCase() + token.slice(1);
-	}
-
-	// Built once, not per tag row: the palette is the same for every tag, and tagColorBgClass is a
-	// lookup into a closed literal table rather than a computed class (see domain/colors.ts).
-	const swatchOptions = TAG_COLOR_TOKENS.map((token) => ({
-		value: token,
-		label: capitalizeToken(token),
-		class: tagColorBgClass(token)
-	}));
-
-	function tagTxCount(n: number): string {
-		return n > 1 ? m.tags_tx_count_many({ count: n }) : m.tags_tx_count_one({ count: n });
-	}
+	const listRows = (counts: NonNullable<PageProps['data']['lists']>) => {
+		const shown = (count: number) => shownCount(pageOf(count, null), getLocale());
+		return [
+			{
+				id: 'tags',
+				href: resolve('/settings/tags'),
+				label: m.tags_settings_heading(),
+				count: shown(counts.tags)
+			},
+			{
+				id: 'comptes',
+				href: resolve('/settings/accounts'),
+				label: m.accounts_settings_heading(),
+				count: shown(counts.accounts)
+			},
+			{
+				id: 'column-mappings',
+				href: resolve('/settings/remembered-columns'),
+				label: m.settings_mappings_heading(),
+				count: shown(counts.columnMappings)
+			},
+			{
+				id: 'remembered-accounts',
+				href: resolve('/settings/remembered-accounts'),
+				label: m.settings_remembered_accounts_heading(),
+				count: shown(counts.rememberedAccounts)
+			}
+		];
+	};
 
 	const dateTimeFormatter = new Intl.DateTimeFormat(getLocale(), {
 		dateStyle: 'medium',
@@ -446,86 +345,6 @@
 	// Common card chrome (pattern already used by /rules, /categories):
 	// see cardBase in $lib/styles.
 	const card = `${cardBase} p-5`;
-
-	// Arrival state for the /settings?view=data#tags deep link (ManageTagsFooter's "Gérer dans Paramètres"
-	// row on the transaction-side tag panels): bring the section into view and move focus to its
-	// heading, so eye and ear land in the same place and a screen reader announces it. Checked on
-	// both a cold load (onMount) and a client-side navigation (afterNavigate) — the footer link is
-	// reached from /transactions without a full page reload, so onMount alone would miss it.
-	// tabindex="-1" makes the heading a valid focus target without adding it to Tab order, and the
-	// ring is not timed: it stays until the next Tab or click, never a coloured flash.
-	//
-	// The ring is `focus:`, NOT `focus-visible:`, and that is the whole point rather than a slip.
-	// :focus-visible does not match when focus is moved programmatically while the last input was a
-	// MOUSE — so a user arriving by clicking the footer row would have landed on the heading with no
-	// visible ring at all, which is exactly the arrival state this exists to provide. Because the
-	// heading is tabindex="-1" it can never be reached by Tab, so `focus:` fires here and nowhere
-	// else; there is no over-application to trade against.
-
-	// #326 — the remembered column correspondances.
-	type MappingRow = PageProps['data']['columnMappings'][number];
-	let forgettingMapping = $state<MappingRow | null>(null);
-	let forgetMappingSubmitting = $state(false);
-
-	// Count strings with their singular, every one of them. #353 records fourteen that have none;
-	// this section adds none to that list.
-	const mappingCount = (n: number, max: number) =>
-		n > 1
-			? m.settings_mappings_count({ count: n, max })
-			: m.settings_mappings_count_one({ count: n, max });
-	const mappingColumns = (n: number) =>
-		n > 1
-			? m.settings_mappings_columns({ count: n })
-			: m.settings_mappings_columns_one({ count: n });
-	const mappingUsed = (n: number) =>
-		n > 1 ? m.settings_mappings_used({ count: n }) : m.settings_mappings_used_one({ count: n });
-	const mappingBatches = (n: number) =>
-		n > 1
-			? m.settings_mappings_confirm_batches({ count: n })
-			: m.settings_mappings_confirm_batches_one({ count: n });
-
-	const roleLabel = (role: MappingRole) =>
-		role === 'date'
-			? m.import_columns_role_date()
-			: role === 'label'
-				? m.import_columns_role_label()
-				: role === 'amount'
-					? m.import_columns_role_amount()
-					: m.import_columns_role_category();
-
-	/**
-	 * What the accessible name of the Oublier button says.
-	 *
-	 * The label column when there is one, because that is the name a user recognises their own
-	 * bank by. A positional mapping has none, so it announces itself as positional rather than
-	 * being given an invented name.
-	 */
-	const mappingName = (mapping: MappingRow) =>
-		mapping.columns.label ?? mapping.columns.date ?? m.settings_mappings_by_position();
-
-	// #599 — the remembered accounts: which account a statement's own account number goes to, as
-	// the user answered it. VISIBLE and REVOCABLE is the owner's condition for remembering at all.
-	type RememberedAccountRow = PageProps['data']['rememberedAccounts'][number];
-	let forgettingAccount = $state<RememberedAccountRow | null>(null);
-	let forgetAccountSubmitting = $state(false);
-	const rememberedUsed = (n: number) =>
-		n > 1
-			? m.settings_remembered_accounts_used({ count: n })
-			: m.settings_remembered_accounts_used_one({ count: n });
-
-	const formatDay = (value: Date | string) =>
-		new Date(value).toLocaleDateString(getLocale(), { day: 'numeric', month: 'long' });
-
-	let tagsHeadingEl = $state<HTMLHeadingElement | undefined>(undefined);
-
-	function focusTagsHeadingIfHashed() {
-		if (typeof window !== 'undefined' && window.location.hash === '#tags') {
-			tagsHeadingEl?.focus();
-		}
-	}
-
-	onMount(focusTagsHeadingIfHashed);
-	afterNavigate(focusTagsHeadingIfHashed);
 </script>
 
 <svelte:head>
@@ -1320,435 +1139,28 @@
 				</div>
 			</div>
 
-			<!-- ÉTIQUETTES -->
-			<!-- Deliberately no "New tag" affordance anywhere in this section: the design forbids
-		     creation from Settings. A tag is created only by typing a name on a transaction. -->
-			<div id="tags" class={card}>
-				<h2
-					bind:this={tagsHeadingEl}
-					tabindex="-1"
-					class="rounded {sectionTitle} text-zinc-900 focus:ring-2 focus:ring-zinc-400 focus:outline-none"
-				>
-					{m.tags_settings_heading()}
-				</h2>
-				<p class="mt-1 text-sm text-zinc-500">{m.tags_settings_subtitle()}</p>
-				<p class="mt-1 text-xs text-zinc-500">{m.tags_settings_auto_delete_note()}</p>
-
-				{#if form?.tagsError}
-					<AlertBanner variant="error" class="mt-3">{form.tagsError}</AlertBanner>
-				{/if}
-				{#if form?.tagsSuccess}
-					<AlertBanner variant="success" class="mt-3">{form.tagsSuccess}</AlertBanner>
-				{/if}
-
-				{#if data.tags.length === 0}
-					<EmptyState card={false} description={m.tags_settings_empty()} />
-				{:else}
-					<ul class="mt-3 space-y-2.5">
-						{#each data.tags as tag (tag.id)}
-							<li class="rounded-xl border border-zinc-200 p-3.5">
-								<div class="flex flex-wrap items-center justify-between gap-3">
-									<div class="flex min-w-0 items-center gap-3">
-										<TagChips
-											tags={[{ key: tag.id, name: tag.name, colorToken: tag.colorToken }]}
-											variant="enclosed"
-											max={Infinity}
-										/>
-										<span class="shrink-0 text-xs text-zinc-500">
-											{tagTxCount(tag.transactionCount)}
-										</span>
-									</div>
-									<div class="flex shrink-0 gap-2">
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											onclick={() => (renamingTag = tag)}
-										>
-											{m.tags_rename()}
-										</Button>
-										<!-- The only trash glyph in the app for a tag, deliberately: this is the
-									     account-wide Supprimer, distinct from the chip's × Retirer (never rose,
-									     never a glyph). zinc-700 at rest, rose-50/rose-700 only on hover — NOT
-									     Button's ghost-danger, which is rose at rest and would read as already
-									     dangerous before it is touched. -->
-										<button
-											type="button"
-											class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-700 hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none sm:h-9 sm:w-9"
-											aria-label={m.tags_delete_aria({ name: tag.name })}
-											onclick={() => (deletingTag = tag)}
-										>
-											<Icon name="delete" />
-										</button>
-									</div>
-								</div>
-
-								<!-- Colour change: one swatch per palette token, each a submit button carrying
-							     its own value — no client-side colour computation, the server is the only
-							     place that assigns or validates a colorToken.
-							     Deliberately no opacity/dimming on the unselected swatches: lagoon and azure
-							     are locked colours (see the comment on TAG_COLORS in domain/colors.ts) whose
-							     measured contrast ratio must never be reduced, and treating every token the
-							     same way here is simpler than carving out an exception for two of nine.
-							     Selection is shown with a ring instead. -->
-								<form method="POST" action="?view=data&/recolorTag" class="mt-3" use:enhance>
-									<input type="hidden" name="id" value={tag.id} />
-									<ColorSwatchGroup
-										name="colorToken"
-										options={swatchOptions}
-										selected={tag.colorToken}
-										ariaLabel={m.tags_settings_color_group_aria({ name: tag.name })}
-									/>
-								</form>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
-
-			<!--
-		The accounts a statement can come from, and the third place in Settings that manages an
-		account-wide record. Same card, same list of bordered rows, same rename-in-a-Modal and
-		destructive-action-behind-a-ConfirmDialog as the tags section above: reused rather than
-		redrawn, because a user who has managed their tags has already learned this screen.
-
-		No table, deliberately. #332 is untouched in both directions.
-		-->
-			<div id="comptes" class={card}>
-				<h2 class="{sectionTitle} text-zinc-900">
-					{m.accounts_settings_heading()}
-				</h2>
-				<p class="mt-1 text-sm text-zinc-500">{m.accounts_settings_subtitle()}</p>
-
-				{#if data.accountsInvitation}
-					<!--
-				Non-blocking and conditional, per the spec's Part N.3. The plate shows this sentence
-				unconditionally and in the plural; after the backfill two of three buckets are already
-				named as the bank names them, so the unconditional form tells a user to do something
-				already done. It clears itself: renaming the last generically named account changes its
-				key, `isGenericallyNamed` goes false and the line stops.
-				-->
-					<p class="mt-2 text-xs text-zinc-500">{m.accounts_invitation()}</p>
-				{/if}
-
-				{#if form?.accountsError}
-					<AlertBanner variant="error" class="mt-3">{form.accountsError}</AlertBanner>
-				{/if}
-				{#if form?.accountsSuccess}
-					<AlertBanner variant="success" class="mt-3">{form.accountsSuccess}</AlertBanner>
-				{/if}
-
-				{#if data.accounts.length === 0}
-					<EmptyState card={false} description={m.accounts_settings_empty()} />
-				{:else}
-					<ul class="mt-3 space-y-2.5">
-						{#each data.accounts as account (account.id)}
-							<li
-								class="rounded-xl border p-3.5"
-								class:border-zinc-200={!account.archived}
-								class:border-zinc-100={account.archived}
-								class:bg-zinc-50={account.archived}
-							>
-								<!--
-							Column below `sm`, row above, rather than one `flex-wrap` for both. Wrapping made
-							the layout depend on the NAME LENGTH: at 390 « BP Compte courant » pushed its
-							actions onto a second line and « Livret A » did not, so two rows of one list were
-							built differently and the list read as broken rather than as responsive.
-							-->
-								<div
-									class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+			<!-- The ids are the addresses these lists had when they stood here whole, still in bookmarks. -->
+			{#if data.lists}
+				<div class="{cardBase} overflow-hidden">
+					<h2 class="{sectionTitle} px-5 pt-5 pb-3 text-zinc-900">{m.settings_lists_heading()}</h2>
+					<ul>
+						{#each listRows(data.lists) as { id, href, label, count } (id)}
+							<li {id} class="border-t border-zinc-100">
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved in `listRows` -->
+								<a
+									{href}
+									class="flex min-h-12 items-center gap-3 px-5 text-sm font-medium text-zinc-900 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none focus-visible:ring-inset {transitionHover}"
 								>
-									<div class="min-w-0">
-										<div
-											class="truncate text-sm font-medium"
-											class:text-zinc-900={!account.archived}
-											class:text-zinc-500={account.archived}
-										>
-											{account.displayName}
-										</div>
-										<div class="mt-0.5 text-xs text-zinc-500">{accountDetail(account)}</div>
-										{#if account.lastStatement}
-											{@const { date, differenceCents } = account.lastStatement}
-											<div class="mt-0.5 text-xs text-zinc-500">
-												{m.statement_last_on({ date: formatShortDate(date, getLocale()) })}
-												{#if differenceCents !== 0}
-													<span class="font-medium text-amber-800">
-														· {differenceCents === null
-															? m.statement_row_unknown()
-															: m.statement_row_off({
-																	amount: formatCents(differenceCents, getLocale(), account)
-																})}
-													</span>
-												{/if}
-											</div>
-										{/if}
-										<Button
-											href={resolve('/settings/accounts/[accountId]', { accountId: account.id })}
-											variant="ghost"
-											size="sm"
-											class="-ml-3"
-											aria-label={m.statement_check_aria({ name: account.displayName })}
-										>
-											{m.statement_check()}
-											<Icon name="chevron-right" />
-										</Button>
-									</div>
-									<div class="flex shrink-0 flex-wrap gap-2 sm:justify-end">
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											aria-label={m.accounts_rename_aria({ name: account.displayName })}
-											onclick={() => (renamingAccount = account)}
-										>
-											{m.accounts_rename()}
-										</Button>
-										{#if account.archived}
-											<!--
-										Reactivating is not destructive, so it submits directly rather than through a
-										dialog. A confirmation on an undo is a second obstacle in front of the repair
-										for the first one.
-										-->
-											<form method="POST" action="?view=data&/archiveAccount" use:enhance>
-												<input type="hidden" name="id" value={account.id} />
-												<input type="hidden" name="archived" value="false" />
-												<Button
-													type="submit"
-													variant="ghost"
-													size="sm"
-													aria-label={m.accounts_unarchive_aria({ name: account.displayName })}
-												>
-													{m.accounts_unarchive()}
-												</Button>
-											</form>
-										{:else}
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												aria-label={m.accounts_archive_aria({ name: account.displayName })}
-												onclick={() => (archivingAccount = account)}
-											>
-												{m.accounts_archive()}
-											</Button>
-										{/if}
-									</div>
-								</div>
-
-								{#if account.archived}
-									<p class="mt-2 text-xs text-zinc-500">{m.accounts_archived_notice()}</p>
-								{/if}
-
-								<!--
-							The net worth link, and this is now the ONLY place it is set. It used to be a
-							control on the upload form, which asked « which patrimoine line does this feed »
-							on a screen asking « where does this file go » (#372). Here the subject is the
-							account, which is what the question is actually about.
-
-							Submitted on change rather than behind a Save, the same way the AI toggles above
-							submit: there is one field, and a Save beside one select is a second click for a
-							choice that is already unambiguous.
-							-->
-								<form
-									method="POST"
-									action="?view=data&/linkAccountNetWorth"
-									class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1"
-									bind:this={linkForms[account.id]}
-									use:enhance={enhanceLink(account.id, account.netWorthAccountId ?? '')}
-								>
-									<input type="hidden" name="id" value={account.id} />
-									<!--
-								The posted value is OURS, not the Select's own hidden input, and the difference
-								is a `tick`. Submitting from `onValueChange` runs before Svelte has written the
-								new value into the DOM, so a form reading the component's input would post the
-								PREVIOUS link: the user picks Livret A, the request carries Compte courant, and
-								the screen then re-renders with what the server saved. Silent and wrong.
-								`submitLink` awaits `tick()` first, and `posted-net-worth` is what the test
-								reads to prove it.
-								-->
-									<input
-										type="hidden"
-										name="netWorthAccountId"
-										data-testid="posted-net-worth"
-										value={linkValues[account.id] ?? account.netWorthAccountId ?? ''}
-									/>
-									<span class="text-xs text-zinc-500">{m.accounts_net_worth_label()}</span>
-									<Select
-										value={linkValues[account.id] ?? account.netWorthAccountId ?? ''}
-										options={netWorthOptions}
-										ariaLabel={m.accounts_net_worth_aria({ name: account.displayName })}
-										placeholder={m.accounts_net_worth_none()}
-										disabled={linkPending[account.id] === true}
-										onValueChange={(value) => submitLink(account.id, value)}
-										class="!w-auto min-w-[11rem]"
-									/>
-								</form>
+									{label}
+									<span class="ml-auto font-normal text-zinc-500 tabular-nums">{count}</span>
+									<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
+								</a>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							</li>
 						{/each}
 					</ul>
-				{/if}
-			</div>
-
-			<!--
-		#326. A cap with no way to free a row is a permanent block, and the refusal that enforces it
-		now links here. Same shape as the tags section above deliberately: a card, a list of rows,
-		one destructive action per row behind a ConfirmDialog. Reused rather than redrawn, because
-		this is the second place in Settings that removes an account-wide record and the two should
-		not read as different features.
-		-->
-			<div id="column-mappings" class={card}>
-				<h2 class="{sectionTitle} text-zinc-900">
-					{m.settings_mappings_heading()}
-				</h2>
-				<p class="mt-1 text-sm text-zinc-500">{m.settings_mappings_subtitle()}</p>
-
-				{#if form?.columnMappingError}
-					<AlertBanner variant="error" class="mt-3">{form.columnMappingError}</AlertBanner>
-				{/if}
-				{#if form?.columnMappingSuccess}
-					<AlertBanner variant="success" class="mt-3">{form.columnMappingSuccess}</AlertBanner>
-				{/if}
-
-				{#if data.columnMappings.length === 0}
-					<EmptyState card={false} description={m.settings_mappings_empty()} />
-				{:else}
-					<p class="mt-3 text-xs text-zinc-500">
-						{mappingCount(data.columnMappings.length, data.columnMappingCap)}
-					</p>
-					<ul class="mt-3 space-y-2.5">
-						{#each data.columnMappings as mapping (mapping.id)}
-							<li class="rounded-xl border border-zinc-200 p-3.5">
-								<div class="flex flex-wrap items-start justify-between gap-3">
-									<div class="min-w-0">
-										{#if mapping.matchBy === 'position'}
-											<!--
-										The state #326 names as the riskiest, drawn rather than deferred. A
-										positional mapping has NO column names to show, so a row that reused the
-										name presentation would render four blanks and read as empty — on exactly
-										the correspondance made by someone who could not read their own headers.
-										It announces what it is, and says what that costs.
-										-->
-											<p class="flex flex-wrap items-center gap-2">
-												<Badge tone="warning">{m.settings_mappings_by_position()}</Badge>
-												<span class="text-xs text-zinc-500">
-													{mappingColumns(mapping.columnCount)}
-												</span>
-											</p>
-											<p class="mt-1.5 text-xs text-zinc-500">
-												{m.settings_mappings_by_position_note()}
-											</p>
-											<ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-												{#each MAPPING_ROLES as role (role)}
-													{#if mapping.indices[role] !== undefined}
-														<li class="text-xs text-zinc-600">
-															<span class="text-zinc-400">{roleLabel(role)}</span>
-															{m.settings_mappings_column_position({
-																index: mapping.indices[role]! + 1
-															})}
-														</li>
-													{/if}
-												{/each}
-											</ul>
-										{:else}
-											<ul class="flex flex-wrap gap-x-4 gap-y-1">
-												{#each MAPPING_ROLES as role (role)}
-													{#if mapping.columns[role]}
-														<li class="text-sm text-zinc-700">
-															<span class="text-xs text-zinc-400">{roleLabel(role)}</span>
-															<span class="font-medium">{mapping.columns[role]}</span>
-														</li>
-													{/if}
-												{/each}
-											</ul>
-											<p class="mt-1 text-xs text-zinc-500">
-												{mappingColumns(mapping.columnCount)}
-											</p>
-										{/if}
-										<p class="mt-1.5 text-xs text-zinc-400">
-											{m.settings_mappings_remembered_on({
-												date: formatDay(mapping.createdAt)
-											})} · {mappingUsed(mapping.useCount)}
-										</p>
-									</div>
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										class="shrink-0"
-										aria-label={m.settings_mappings_forget_aria({ name: mappingName(mapping) })}
-										onclick={() => (forgettingMapping = mapping)}
-									>
-										{m.settings_mappings_forget()}
-									</Button>
-								</div>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
-
-			<!--
-		#599. « Comptes mémorisés », built to a private Claude Design canvas: the same card, row and
-		button styles as « Colonnes mémorisées » directly above, because it is the same kind of
-		record (something an import remembered for the user) with the same one action. Each row names
-		the file's account number by its last four, never the key it is stored under.
-
-		Deviation from the section above, deliberate: the meta line is zinc-500, not zinc-400 (#734,
-		zinc-400 on white fails 4.5:1 for 12 px text). The section above keeps its colour; #734 owns it.
-		-->
-			<div id="remembered-accounts" class={card}>
-				<h2 class="{sectionTitle} text-zinc-900">
-					{m.settings_remembered_accounts_heading()}
-				</h2>
-
-				{#if form?.rememberedAccountError}
-					<AlertBanner variant="error" class="mt-3">{form.rememberedAccountError}</AlertBanner>
-				{/if}
-				{#if form?.rememberedAccountSuccess}
-					<AlertBanner variant="success" class="mt-3">{form.rememberedAccountSuccess}</AlertBanner>
-				{/if}
-
-				{#if data.rememberedAccounts.length === 0}
-					<EmptyState
-						card={false}
-						title={m.settings_remembered_accounts_empty_title()}
-						description={m.settings_remembered_accounts_empty()}
-					/>
-				{:else}
-					<ul class="mt-3 space-y-2.5" data-testid="remembered-accounts">
-						{#each data.rememberedAccounts as remembered (remembered.id)}
-							<li class="rounded-xl border border-zinc-200 p-3.5">
-								<div class="flex flex-wrap items-start justify-between gap-3">
-									<div class="min-w-0">
-										<p class="flex min-w-0 items-center gap-2 text-sm text-zinc-700">
-											<span class="font-medium tabular-nums">···{remembered.fragment}</span>
-											<Icon name="arrow-right" class="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-											<span class="truncate font-medium">{remembered.accountName}</span>
-										</p>
-										<p class="mt-1.5 text-xs text-zinc-500">
-											{m.settings_remembered_accounts_remembered_on({
-												date: formatDay(remembered.rememberedAt)
-											})} · {rememberedUsed(remembered.useCount)}
-										</p>
-									</div>
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										class="shrink-0"
-										aria-label={m.settings_remembered_accounts_forget_aria({
-											fragment: remembered.fragment
-										})}
-										onclick={() => (forgettingAccount = remembered)}
-									>
-										{m.settings_mappings_forget()}
-									</Button>
-								</div>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</div>
+				</div>
+			{/if}
 		{/if}
 
 		{#if view === 'account'}
@@ -2076,228 +1488,3 @@
 		</div>
 	</form>
 </Modal>
-
-<!-- Modale : renommer un compte -->
-<Modal
-	open={renamingAccount !== null}
-	title={m.accounts_rename_modal_title()}
-	description={m.accounts_rename_modal_description()}
-	onClose={() => (renamingAccount = null)}
->
-	<form
-		method="POST"
-		action="?view=data&/renameAccount"
-		class="space-y-4"
-		use:enhance={() => {
-			renameAccountSubmitting = true;
-			return async ({ result, update }) => {
-				await update();
-				renameAccountSubmitting = false;
-				if (result.type === 'success') renamingAccount = null;
-			};
-		}}
-	>
-		<input type="hidden" name="id" value={renamingAccount?.id ?? ''} />
-		<label class="grid gap-1 text-sm font-medium text-zinc-700">
-			{m.import_account_create_field()}
-			<!--
-			`maxlength` from the server's own constant rather than a literal, so the field and the
-			refusal cannot disagree about where the bound is. The field is a convenience; the refusal
-			is the enforcement, and a request that bypasses the field still meets it.
-
-			The generic bucket opens this modal with an EMPTY field rather than with « Compte import
-			CSV » prefilled: that string is a storage key the user has never been shown, and offering
-			it as a starting point would invite them to keep it.
-			-->
-			<input
-				name="newName"
-				maxlength={data.accountNameMaxLength}
-				required
-				value={renamingAccount?.generic ? '' : (renamingAccount?.displayName ?? '')}
-				placeholder={m.import_account_create_hint_examples()}
-				class={inputBase}
-			/>
-		</label>
-		<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
-			<TapLink onclick={() => (renamingAccount = null)} disabled={renameAccountSubmitting}>
-				{m.common_cancel()}
-			</TapLink>
-			<Button type="submit" loading={renameAccountSubmitting}>{m.common_save()}</Button>
-		</div>
-	</form>
-</Modal>
-
-<!--
-ConfirmDialog : archiver un compte. Deliberately NOT `tone="danger"`: archiving destroys nothing
-and is undone from the same row, and a rose dialog would tell the user otherwise before they read
-a word of it.
--->
-<form
-	method="POST"
-	action="?view=data&/archiveAccount"
-	use:enhance={() => {
-		archiveAccountSubmitting = true;
-		return async ({ result, update }) => {
-			await update();
-			archiveAccountSubmitting = false;
-			if (result.type === 'success') archivingAccount = null;
-		};
-	}}
->
-	<input type="hidden" name="id" value={archivingAccount?.id ?? ''} />
-	<ConfirmDialog
-		open={archivingAccount !== null}
-		title={m.accounts_archive_confirm_title({ name: archivingAccount?.displayName ?? '' })}
-		confirmLabel={m.accounts_archive()}
-		confirmLoading={archiveAccountSubmitting}
-		onClose={() => (archivingAccount = null)}
-	>
-		<p class="text-sm text-zinc-600">{m.accounts_archive_confirm_body()}</p>
-	</ConfirmDialog>
-</form>
-
-<!-- Modale : renommer une étiquette -->
-<Modal
-	open={renamingTag !== null}
-	title={m.tags_rename_modal_title()}
-	description={m.tags_rename_modal_description()}
-	onClose={() => (renamingTag = null)}
->
-	<form
-		method="POST"
-		action="?view=data&/renameTag"
-		class="space-y-4"
-		use:enhance={() => {
-			renameTagSubmitting = true;
-			return async ({ result, update }) => {
-				await update();
-				renameTagSubmitting = false;
-				if (result.type === 'success') renamingTag = null;
-			};
-		}}
-	>
-		<input type="hidden" name="id" value={renamingTag?.id ?? ''} />
-		<label class="grid gap-1 text-sm font-medium text-zinc-700">
-			{m.tags_rename_name_label()}
-			<input
-				name="newName"
-				maxlength="60"
-				required
-				value={renamingTag?.name ?? ''}
-				class={inputBase}
-			/>
-		</label>
-		<div class="flex justify-end gap-3 border-t border-zinc-100 pt-4">
-			<TapLink onclick={() => (renamingTag = null)} disabled={renameTagSubmitting}>
-				{m.common_cancel()}
-			</TapLink>
-			<Button type="submit" loading={renameTagSubmitting}>{m.common_save()}</Button>
-		</div>
-	</form>
-</Modal>
-
-<!-- ConfirmDialog : supprimer une étiquette -->
-<form
-	method="POST"
-	action="?view=data&/deleteTag"
-	use:enhance={() => {
-		deleteTagSubmitting = true;
-		return async ({ result, update }) => {
-			await update();
-			deleteTagSubmitting = false;
-			if (result.type === 'success') deletingTag = null;
-		};
-	}}
->
-	<input type="hidden" name="id" value={deletingTag?.id ?? ''} />
-	<ConfirmDialog
-		open={deletingTag !== null}
-		title={m.tags_delete_confirm_title({ name: deletingTag?.name ?? '' })}
-		confirmLabel={m.common_delete()}
-		tone="danger"
-		confirmLoading={deleteTagSubmitting}
-		onClose={() => (deletingTag = null)}
-	>
-		{#if (deletingTag?.transactionCount ?? 0) > 0}
-			<OutcomeList
-				rows={[
-					{
-						what: tagTxCount(deletingTag!.transactionCount),
-						becomes: m.tags_delete_outcome_removed()
-					}
-				]}
-			/>
-		{:else}
-			<p class="text-sm text-zinc-600">{m.tags_delete_confirm_irreversible()}</p>
-		{/if}
-	</ConfirmDialog>
-</form>
-
-<!--
-#326's confirmation. The ConfirmDialog brique, as the issue requires: the deletion is immediate
-and account-wide, unlike anything on the designation screen itself.
-
-The body says what a deletion REMOVES FROM PAST IMPORTS, which is the half a user cannot guess:
-the transactions stay, and an `/imports` row that used to offer « Voir les colonnes » silently
-stops offering it. A confirmation that only promised « vos transactions ne bougent pas » would be
-true and would still surprise them.
--->
-<form
-	method="POST"
-	action="?view=data&/deleteColumnMapping"
-	use:enhance={() => {
-		forgetMappingSubmitting = true;
-		return async ({ result, update }) => {
-			await update();
-			forgetMappingSubmitting = false;
-			if (result.type === 'success') forgettingMapping = null;
-		};
-	}}
->
-	<input type="hidden" name="id" value={forgettingMapping?.id ?? ''} />
-	<ConfirmDialog
-		open={forgettingMapping !== null}
-		title={m.settings_mappings_confirm_title()}
-		confirmLabel={m.settings_mappings_confirm_action()}
-		tone="danger"
-		confirmLoading={forgetMappingSubmitting}
-		onClose={() => (forgettingMapping = null)}
-	>
-		<p class="text-sm text-zinc-600">{m.settings_mappings_confirm_body()}</p>
-		{#if (forgettingMapping?.importBatchCount ?? 0) > 0}
-			<p class="mt-2 text-sm text-zinc-600">
-				{mappingBatches(forgettingMapping!.importBatchCount)}
-			</p>
-		{/if}
-	</ConfirmDialog>
-</form>
-
-<!--
-#599's confirmation, the same ConfirmDialog brique and tone as the correspondance's above. The body
-says what forgetting changes (the next statement of that account asks again) and what it does not
-(imported transactions stay where they are), which is the half a user cannot guess.
--->
-<form
-	method="POST"
-	action="?view=data&/forgetRememberedAccount"
-	use:enhance={() => {
-		forgetAccountSubmitting = true;
-		return async ({ result, update }) => {
-			await update();
-			forgetAccountSubmitting = false;
-			if (result.type === 'success') forgettingAccount = null;
-		};
-	}}
->
-	<input type="hidden" name="id" value={forgettingAccount?.id ?? ''} />
-	<ConfirmDialog
-		open={forgettingAccount !== null}
-		title={m.settings_remembered_accounts_confirm_title()}
-		confirmLabel={m.settings_mappings_forget()}
-		tone="danger"
-		confirmLoading={forgetAccountSubmitting}
-		onClose={() => (forgettingAccount = null)}
-	>
-		<p class="text-sm text-zinc-600">{m.settings_remembered_accounts_confirm_body()}</p>
-	</ConfirmDialog>
-</form>

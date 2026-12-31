@@ -1,6 +1,6 @@
 import type { MissingReceipts } from '$lib/server/receipts/service';
 import { createCipheriv, randomBytes } from 'node:crypto';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
 
 vi.hoisted(() => {
@@ -77,10 +77,6 @@ const db = vi.hoisted(() => ({
 	}
 }));
 
-const netWorthService = vi.hoisted(() => ({
-	readLinkableNetWorthAccounts: vi.fn(async () => [] as { id: string; name: string }[])
-}));
-
 const backupImport = vi.hoisted(() => {
 	// The production shape since L4b-2: a closed reason for the log, then the sentence for the screen.
 	class BackupImportError extends Error {
@@ -97,29 +93,13 @@ const backupImport = vi.hoisted(() => {
 	};
 });
 
-// Mocked at the service boundary, not at Prisma: renameTag/recolorTag/deleteTag/
-// listTagsWithCounts are already covered by server/tags/service.spec.ts, including the
-// userId-scoping and the not-found-vs-another-user's-tag equivalence. This file only needs to
-// prove the ACTION maps each service outcome to the right response, not re-derive the service's
-// own guarantees.
-const tagsService = vi.hoisted(() => ({
-	listTagsWithCounts: vi.fn(),
-	renameTag: vi.fn(),
-	recolorTag: vi.fn(),
-	deleteTag: vi.fn()
-}));
-
-// Same boundary, same reasoning: `store.db-smoke.ts` covers the userId scoping of
-// `deleteColumnMapping` and `listColumnMappings` against a real database on all three engines,
-// including a user naming another user's id. This file proves only that the ACTION maps each
-// outcome to the right response and that the LOAD shapes the rows for the page.
-const mappingStore = vi.hoisted(() => ({
-	// Typed WIDE on purpose. `vi.fn(async () => [])` infers `never[]`, so a test that supplied a
-	// realistic row would fail to compile against its own fixture, and the usual repair is to cast
-	// the fixture — which is how a spec stops asserting the shape the page actually receives.
-	listColumnMappings: vi.fn<() => Promise<Record<string, unknown>[]>>(async () => []),
-	deleteColumnMapping: vi.fn<() => Promise<'deleted' | 'not-found'>>(async () => 'deleted'),
-	resolveColumnMappingsPerUser: vi.fn<() => number>(() => 50)
+// How many rows each list of the « Data » tab holds. The lists are other routes (#1909): what they
+// read, and for whom, is `lists.db-smoke.ts`'s; what their actions answer, `listActions.spec.ts`'s.
+const counts = vi.hoisted(() => ({
+	countTags: vi.fn(async () => 0),
+	countStatementAccounts: vi.fn(async () => 0),
+	countColumnMappings: vi.fn(async () => 0),
+	countRememberedAccounts: vi.fn(async () => 0)
 }));
 
 // The shared re-auth limiter is mocked here so this file tests the ORCHESTRATION (does each
@@ -175,20 +155,11 @@ vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
 }));
 vi.mock('$lib/server/backup/import', () => backupImport);
-vi.mock('$lib/server/tags/service', () => tagsService);
+vi.mock('$lib/server/tags/service', () => counts);
+vi.mock('$lib/server/accounts/list', () => counts);
 vi.mock('$lib/server/auth/rateLimit', () => rateLimit);
-vi.mock('$lib/server/import/mapping/store', () => mappingStore);
-// #599: the remembered accounts. Their `userId` scoping is proven on three engines in
-// `import/accountMemory.db-smoke.ts` and through this route in `rememberedAccounts.db-smoke.ts`;
-// here only the load's wiring and the action's mapping of outcomes to responses.
-const accountMemory = vi.hoisted(() => ({
-	listRememberedAccounts: vi.fn<() => Promise<Record<string, unknown>[]>>(async () => []),
-	forgetRememberedAccount: vi.fn<
-		(userId: string, id: string) => Promise<'forgotten' | 'not-found'>
-	>(async () => 'forgotten')
-}));
-vi.mock('$lib/server/import/accountMemory', () => accountMemory);
-vi.mock('$lib/server/net-worth/service', () => netWorthService);
+vi.mock('$lib/server/import/mapping/store', () => counts);
+vi.mock('$lib/server/import/accountMemory', () => counts);
 const transactionAccounts = vi.hoisted(() => vi.fn());
 vi.mock('$lib/server/transactions/accountOptions', () => ({ transactionAccounts }));
 // Every line the route writes, through the one writer, captured instead of printed (#904 reads the
@@ -226,7 +197,6 @@ const { commitEndingSession, commitWithRotatedToken, hashPassword, SESSION_COOKI
 	await import('$lib/server/auth');
 const reauth = await import('$lib/server/auth/reauth');
 const { actions, load } = await import('./+page.server');
-const { ATTRIBUTE: A, EVENT: E } = await import('$lib/server/logging/names');
 const { logUserPseudonym } = await import('$lib/server/logging/pseudonym');
 
 // Room for the largest backup allowed: unset, a request is cut at 512K.
@@ -246,11 +216,6 @@ describe('/settings', () => {
 		rateLimit.isReauthRateLimited.mockResolvedValue(false);
 		rateLimit.recordReauthAttempt.mockReset();
 		rateLimit.recordReauthAttempt.mockResolvedValue(undefined);
-		mappingStore.listColumnMappings.mockResolvedValue([]);
-		mappingStore.deleteColumnMapping.mockResolvedValue('deleted');
-		mappingStore.resolveColumnMappingsPerUser.mockReturnValue(50);
-		db.prisma.account.findMany.mockResolvedValue([]);
-		netWorthService.readLinkableNetWorthAccounts.mockResolvedValue([]);
 	});
 
 	it('charge uniquement les sessions du user connecté sans exposer token hash ni passwordHash', async () => {
@@ -1467,384 +1432,6 @@ describe('/settings', () => {
 			expect(tx.user.updateMany).not.toHaveBeenCalled();
 		});
 	});
-
-	describe('tag management', () => {
-		it('loads the tag list scoped to the current user through listTagsWithCounts', async () => {
-			expect.assertions(2);
-
-			db.prisma.user.findUniqueOrThrow.mockResolvedValue({
-				email: 'user-a@example.test',
-				role: 'USER'
-			});
-			db.prisma.session.findMany.mockResolvedValue([]);
-			tagsService.listTagsWithCounts.mockResolvedValue([
-				{ id: 'tag-000001', name: 'Portugal', colorToken: 'lagoon', transactionCount: 3 }
-			]);
-
-			const result = (await load(buildLoadEvent({ token: 'session-courante' }) as never)) as {
-				tags: Array<{ id: string; name: string; colorToken: string; transactionCount: number }>;
-			};
-
-			expect(tagsService.listTagsWithCounts).toHaveBeenCalledWith('user-a');
-			expect(result.tags).toEqual([
-				{ id: 'tag-000001', name: 'Portugal', colorToken: 'lagoon', transactionCount: 3 }
-			]);
-		});
-
-		describe('renameTag', () => {
-			it('renames on ok', async () => {
-				expect.assertions(2);
-
-				tagsService.renameTag.mockResolvedValue('ok');
-
-				const result = await runAction('renameTag', {
-					token: 'session-courante',
-					input: { id: 'tag-000001', newName: 'Portugal 2026' }
-				});
-
-				expect(tagsService.renameTag).toHaveBeenCalledWith('user-a', 'tag-000001', 'Portugal 2026');
-				expect(result).toEqual({ tagsSuccess: 'Étiquette renommée.' });
-			});
-
-			it('rejects a malformed id without calling the service', async () => {
-				expect.assertions(2);
-
-				const result = (await runAction('renameTag', {
-					token: 'session-courante',
-					input: { id: '', newName: 'Portugal' }
-				})) as { status: number; data: { tagsError: string } };
-
-				expect(result.status).toBe(400);
-				expect(tagsService.renameTag).not.toHaveBeenCalled();
-			});
-
-			it('reports a duplicate name as 400', async () => {
-				expect.assertions(2);
-
-				tagsService.renameTag.mockResolvedValue('duplicate');
-
-				const result = (await runAction('renameTag', {
-					token: 'session-courante',
-					input: { id: 'tag-000001', newName: 'Portugal' }
-				})) as { status: number; data: { tagsError: string } };
-
-				expect(result.status).toBe(400);
-				expect(result.data.tagsError).toBe('Ce nom existe déjà.');
-			});
-
-			it('reports an empty normalized name as 400', async () => {
-				expect.assertions(2);
-
-				tagsService.renameTag.mockResolvedValue('empty-name');
-
-				const result = (await runAction('renameTag', {
-					token: 'session-courante',
-					input: { id: 'tag-000001', newName: '   ' }
-				})) as { status: number; data: { tagsError: string } };
-
-				expect(result.status).toBe(400);
-				expect(result.data.tagsError).toBe('Nom invalide (1–60 caractères).');
-			});
-
-			it('reports not-found as a generic 404, not distinguishing "gone" from "not yours"', async () => {
-				expect.assertions(4);
-
-				tagsService.renameTag.mockResolvedValue('not-found');
-
-				const neverExisted = (await runAction('renameTag', {
-					token: 'session-courante',
-					input: { id: 'tag-never-existed', newName: 'Portugal' }
-				})) as { status: number; data: { tagsError: string } };
-				const belongsToSomeoneElse = (await runAction('renameTag', {
-					token: 'session-courante',
-					input: { id: 'tag-owned-by-user-b', newName: 'Portugal' }
-				})) as { status: number; data: { tagsError: string } };
-
-				expect(neverExisted.status).toBe(404);
-				expect(belongsToSomeoneElse.status).toBe(404);
-				expect(neverExisted.data.tagsError).toBe('Étiquette introuvable.');
-				// Byte-identical to the "never existed" response: no id-dependent branching, no
-				// enumeration of which case it is.
-				expect(belongsToSomeoneElse).toEqual(neverExisted);
-			});
-		});
-
-		describe('recolorTag', () => {
-			it('recolors on ok', async () => {
-				expect.assertions(2);
-
-				tagsService.recolorTag.mockResolvedValue('ok');
-
-				const result = await runAction('recolorTag', {
-					token: 'session-courante',
-					input: { id: 'tag-000001', colorToken: 'azure' }
-				});
-
-				expect(tagsService.recolorTag).toHaveBeenCalledWith('user-a', 'tag-000001', 'azure');
-				expect(result).toEqual({ tagsSuccess: 'Couleur mise à jour.' });
-			});
-
-			it('rejects a malformed id without calling the service', async () => {
-				expect.assertions(2);
-
-				const result = (await runAction('recolorTag', {
-					token: 'session-courante',
-					input: { id: '', colorToken: 'azure' }
-				})) as { status: number; data: { tagsError: string } };
-
-				expect(result.status).toBe(400);
-				expect(tagsService.recolorTag).not.toHaveBeenCalled();
-			});
-
-			// Unreachable from the UI, which only ever submits one of the palette swatches. Tested
-			// anyway: the UI is not the enforcement, the service's closed-set check is.
-			it('rejects a colour outside the closed palette, even though the UI cannot send one', async () => {
-				expect.assertions(2);
-
-				tagsService.recolorTag.mockResolvedValue('invalid-color');
-
-				const result = (await runAction('recolorTag', {
-					token: 'session-courante',
-					input: { id: 'tag-000001', colorToken: '#ff0000' }
-				})) as { status: number; data: { tagsError: string } };
-
-				expect(result.status).toBe(400);
-				expect(result.data.tagsError).toBe('Couleur invalide.');
-			});
-
-			it('reports not-found as a generic 404, not distinguishing "gone" from "not yours"', async () => {
-				expect.assertions(1);
-
-				tagsService.recolorTag.mockResolvedValue('not-found');
-
-				const neverExisted = await runAction('recolorTag', {
-					token: 'session-courante',
-					input: { id: 'tag-never-existed', colorToken: 'azure' }
-				});
-				const belongsToSomeoneElse = await runAction('recolorTag', {
-					token: 'session-courante',
-					input: { id: 'tag-owned-by-user-b', colorToken: 'azure' }
-				});
-
-				expect(belongsToSomeoneElse).toEqual(neverExisted);
-			});
-		});
-
-		describe('deleteTag', () => {
-			it('deletes on ok', async () => {
-				expect.assertions(2);
-
-				tagsService.deleteTag.mockResolvedValue('ok');
-
-				const result = await runAction('deleteTag', {
-					token: 'session-courante',
-					input: { id: 'tag-000001' }
-				});
-
-				expect(tagsService.deleteTag).toHaveBeenCalledWith('user-a', 'tag-000001');
-				expect(result).toEqual({ tagsSuccess: 'Étiquette supprimée.' });
-			});
-
-			it('rejects a malformed id without calling the service', async () => {
-				expect.assertions(2);
-
-				const result = (await runAction('deleteTag', {
-					token: 'session-courante',
-					input: { id: '' }
-				})) as { status: number; data: { tagsError: string } };
-
-				expect(result.status).toBe(400);
-				expect(tagsService.deleteTag).not.toHaveBeenCalled();
-			});
-
-			it('reports not-found as a generic 404, not distinguishing "gone" from "not yours"', async () => {
-				expect.assertions(1);
-
-				tagsService.deleteTag.mockResolvedValue('not-found');
-
-				const neverExisted = await runAction('deleteTag', {
-					token: 'session-courante',
-					input: { id: 'tag-never-existed' }
-				});
-				const belongsToSomeoneElse = await runAction('deleteTag', {
-					token: 'session-courante',
-					input: { id: 'tag-owned-by-user-b' }
-				});
-
-				expect(belongsToSomeoneElse).toEqual(neverExisted);
-			});
-		});
-	});
-
-	/**
-	 * #326 — the remembered correspondances, and the escape hatch the cap owes.
-	 *
-	 * The store's userId scoping is asserted against a REAL database in `store.db-smoke.ts`
-	 * (including Bob naming Alice's id, on all three engines). What only this level can show is
-	 * that the route hands the store the CALLER's id rather than one from the request, and that
-	 * each outcome becomes the right response.
-	 */
-	describe('remembered column mappings', () => {
-		it('loads them scoped to the current user, shaped for the page', async () => {
-			expect.assertions(3);
-
-			mappingStore.listColumnMappings.mockResolvedValue([
-				{
-					id: 'm1',
-					matchBy: 'name',
-					dateColumn: 'date operation',
-					labelColumn: 'libelle',
-					amountColumn: 'montant',
-					categoryColumn: null,
-					dateIndex: null,
-					labelIndex: null,
-					amountIndex: null,
-					categoryIndex: null,
-					columnCount: 4,
-					useCount: 3,
-					lastUsedAt: new Date('2026-08-15T10:00:00Z'),
-					createdAt: new Date('2026-08-01T10:00:00Z'),
-					_count: { importBatches: 2 }
-				}
-			]);
-
-			db.prisma.user.findUniqueOrThrow.mockResolvedValue({
-				email: 'user-a@example.test',
-				role: 'USER'
-			});
-			db.prisma.session.findMany.mockResolvedValue([]);
-			tagsService.listTagsWithCounts.mockResolvedValue([]);
-
-			const result = (await load(buildLoadEvent({ token: 'session-courante' }) as never)) as {
-				columnMappings: Array<Record<string, unknown>>;
-			};
-
-			// The CALLER's id, never one read off the request.
-			expect(mappingStore.listColumnMappings).toHaveBeenCalledWith('user-a');
-			expect(result.columnMappings).toHaveLength(1);
-			// `_count.importBatches` flattened onto the view the confirmation reads.
-			expect(result.columnMappings[0]).toMatchObject({
-				id: 'm1',
-				matchBy: 'name',
-				columns: { date: 'date operation', label: 'libelle', amount: 'montant' },
-				importBatchCount: 2
-			});
-		});
-
-		it('carries the cap so the list can say how many of how many', async () => {
-			expect.assertions(1);
-
-			mappingStore.resolveColumnMappingsPerUser.mockReturnValue(50);
-			db.prisma.account.findMany.mockResolvedValue([]);
-			netWorthService.readLinkableNetWorthAccounts.mockResolvedValue([]);
-			db.prisma.user.findUniqueOrThrow.mockResolvedValue({
-				email: 'user-a@example.test',
-				role: 'USER'
-			});
-			db.prisma.session.findMany.mockResolvedValue([]);
-			tagsService.listTagsWithCounts.mockResolvedValue([]);
-
-			const result = (await load(buildLoadEvent({ token: 'session-courante' }) as never)) as {
-				columnMappingCap: number;
-			};
-
-			expect(result.columnMappingCap).toBe(50);
-		});
-
-		it('forgets one, passing the caller id and not a client-supplied one', async () => {
-			expect.assertions(2);
-
-			const result = await runAction('deleteColumnMapping', {
-				token: 'session-courante',
-				input: { id: 'mapping-1' }
-			});
-
-			expect(mappingStore.deleteColumnMapping).toHaveBeenCalledWith('user-a', 'mapping-1');
-			expect(result).toMatchObject({ columnMappingSuccess: expect.any(String) });
-		});
-
-		it('refuses an empty id before it reaches the store', async () => {
-			expect.assertions(2);
-
-			const result = await runAction('deleteColumnMapping', {
-				token: 'session-courante',
-				input: { id: '  ' }
-			});
-
-			expect(mappingStore.deleteColumnMapping).not.toHaveBeenCalled();
-			expect(result.status).toBe(400);
-		});
-
-		/**
-		 * The direction this change is NOT moving in.
-		 *
-		 * A mapping that is not the caller's must be indistinguishable from one that never
-		 * existed, or the response answers "does this id exist" for an id the caller does not own.
-		 * The store returns `not-found` for both; this asserts the route does not then invent a
-		 * difference in its own reply.
-		 */
-		it("answers the same for another user's mapping as for one that never existed", async () => {
-			expect.assertions(1);
-
-			mappingStore.deleteColumnMapping.mockResolvedValue('not-found');
-
-			const neverExisted = await runAction('deleteColumnMapping', {
-				token: 'session-courante',
-				input: { id: 'mapping-never-existed' }
-			});
-			const belongsToSomeoneElse = await runAction('deleteColumnMapping', {
-				token: 'session-courante',
-				input: { id: 'mapping-owned-by-user-b' }
-			});
-
-			expect(belongsToSomeoneElse).toEqual(neverExisted);
-		});
-	});
-
-	describe('the remembered accounts (#599)', () => {
-		it('hands the page the rows listed for the CALLER', async () => {
-			expect.assertions(2);
-			accountMemory.listRememberedAccounts.mockResolvedValue([
-				{ id: 'ra-1', fragment: '0185', accountName: 'Compte joint', useCount: 3 }
-			]);
-			db.prisma.session.findMany.mockResolvedValue([]);
-			tagsService.listTagsWithCounts.mockResolvedValue([]);
-
-			const result = (await load(buildLoadEvent({ token: 'session-courante' }) as never)) as {
-				rememberedAccounts: Array<Record<string, unknown>>;
-			};
-
-			expect(accountMemory.listRememberedAccounts).toHaveBeenCalledWith('user-a');
-			expect(result.rememberedAccounts).toHaveLength(1);
-		});
-
-		it('forgets one with the caller id, and says so', async () => {
-			expect.assertions(2);
-			accountMemory.forgetRememberedAccount.mockResolvedValue('forgotten');
-
-			const result = await runAction('forgetRememberedAccount', {
-				token: 'session-courante',
-				input: { id: 'remembered-1' }
-			});
-
-			expect(accountMemory.forgetRememberedAccount).toHaveBeenCalledWith('user-a', 'remembered-1');
-			expect(result).toMatchObject({
-				rememberedAccountSuccess: m.settings_remembered_accounts_success_forgotten()
-			});
-		});
-
-		it('answers not-found, and never reaches the store, for an empty id', async () => {
-			expect.assertions(2);
-
-			const result = await runAction('forgetRememberedAccount', {
-				token: 'session-courante',
-				input: { id: '  ' }
-			});
-
-			expect(accountMemory.forgetRememberedAccount).not.toHaveBeenCalled();
-			expect(result.status).toBe(404);
-		});
-	});
 });
 
 /**
@@ -2122,6 +1709,47 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		expect(written).toBe(true);
 	});
 
+	// #938, #1082: what an investigation of a taken account looks for first. `revokeSession` is told
+	// one session ended, and the others as many as the fake ends.
+	const ACCOUNT_LINES = [
+		'authn_password_change',
+		'budgetpilot.authn.second_factor_change',
+		'budgetpilot.session.revoked'
+	];
+	type AccountLine = { event: string; attributes: Record<string, unknown> };
+	const accountLines = () =>
+		logWriter.log.mock.calls
+			.map(([line]) => line as unknown as AccountLine)
+			.filter(({ event }) => ACCOUNT_LINES.includes(event));
+	const ended = ['budgetpilot.session.revoked', { 'budgetpilot.session.count': 1 }] as const;
+	const changed = (event: string, change: string) =>
+		[event, { 'budgetpilot.authn.change': change }] as const;
+	it.each([
+		['revokeSession', [ended]],
+		['revokeOtherSessions', [ended]],
+		['changePassword', [changed('authn_password_change', 'settings'), ended]],
+		['disableTotp', [changed('budgetpilot.authn.second_factor_change', 'disabled'), ended]],
+		['confirmTotpSetup', [changed('budgetpilot.authn.second_factor_change', 'enabled'), ended]],
+		['replaceTotp', [changed('budgetpilot.authn.second_factor_change', 'replaced'), ended]]
+	] as const)('%s logs what it changed, once committed', async (action, expected) => {
+		await post(action, await credentialsFor(action, 'right'));
+		expect(accountLines()).toEqual(
+			expected.map(([event, attributes]) => ({
+				event,
+				attributes: { 'budgetpilot.user.pseudonym': logUserPseudonym('user-a'), ...attributes }
+			}))
+		);
+
+		// The commit refuses after the change ran, as the real one does for a session ended meanwhile.
+		logWriter.log.mockClear();
+		vi.mocked(commitWithRotatedToken).mockImplementationOnce(async (_user, _cookies, change) => {
+			await change(tx as never);
+			throw new Error('session ended');
+		});
+		await expect(post(action, await credentialsFor(action, 'right'))).rejects.toThrow();
+		expect(accountLines()).toEqual([]);
+	});
+
 	it.each(ROWS)('%s refuses %s with its reason, one sentence, and no write', async (a, r) => {
 		const action = a as SettingsReauthAction;
 		const reason = r as (typeof ROWS)[number][1];
@@ -2140,6 +1768,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			reauth.reauthRefusalMessage(decided, ...named)
 		);
 		for (const write of CASES[action].writes()) expect(write.mock.calls).toEqual([]);
+		expect(accountLines()).toEqual([]);
 		// One factor claims its attempt before judging and keeps it when wrong; the others record after.
 		const kept = rateLimit.settleAttempt.mock.calls.filter(([, wrong]) => wrong).length;
 		expect(rateLimit.recordReauthAttempt.mock.calls.length + kept).toBe(
@@ -2220,11 +1849,6 @@ describe('#904: settings with a stored secret that does not decrypt', () => {
 		rateLimit.recordReauthAttempt.mockResolvedValue(undefined);
 		db.prisma.user.updateMany.mockResolvedValue({ count: 1 });
 		db.prisma.session.findMany.mockResolvedValue([]);
-		tagsService.listTagsWithCounts.mockResolvedValue([]);
-		mappingStore.listColumnMappings.mockResolvedValue([]);
-		mappingStore.resolveColumnMappingsPerUser.mockReturnValue(50);
-		db.prisma.account.findMany.mockResolvedValue([]);
-		netWorthService.readLinkableNetWorthAccounts.mockResolvedValue([]);
 		unusedRecoveryCodes([{ id: 'code-1', codeHash: recoveryCodeHash }]);
 	});
 
@@ -2550,82 +2174,6 @@ async function runRestoreAction(formData: FormData) {
 }
 
 /**
- * L4a: the account service answers a refused reference with a sentinel (`AccountWriteError
- * ('not-found')`) that the route maps to 400, not 404, so no 404 gate can see this site. The REAL
- * service runs here (this file never mocks it) against an `account` table scoped by the row's own
- * userId. One `authz_fail` line naming the account, and the 400 the route answered before L4a.
- */
-describe('L4a: a refused statement account rename writes one authz_fail line', () => {
-	const USER = { id: 'user-a', email: 'a@example.test', role: 'USER' as const };
-	const ACCOUNTS = [
-		{ id: 'acc-owned-0000001', userId: 'user-a' },
-		{ id: 'acc-foreign-000001', userId: 'user-b' }
-	];
-	const account = db.prisma.account as Record<string, unknown>;
-	type Line = { event: string; attributes: Record<string, unknown> };
-	const authzFails = () =>
-		logWriter.log.mock.calls
-			.map(([line]) => line as unknown as Line)
-			.filter((line) => line.event === E.authzFail);
-
-	beforeEach(() => {
-		vi.clearAllMocks();
-		(tx as Record<string, unknown>).account = account;
-		db.prisma.account.findMany.mockResolvedValue([]);
-		// The rename's one write, modelled for its predicate and THROWING on any other.
-		account.updateMany = vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
-			const keys = Object.keys(where).sort().join(',');
-			if (keys !== 'id,userId') throw new Error(`L4a account fake: unsupported where ${keys}`);
-			const found = ACCOUNTS.some((row) => row.id === where.id && row.userId === where.userId);
-			return { count: found ? 1 : 0 };
-		});
-	});
-
-	afterEach(() => {
-		delete (tx as Record<string, unknown>).account;
-		account.updateMany = vi.fn(async () => ({ count: 0 }));
-	});
-
-	async function rename(id: string) {
-		const body = new FormData();
-		body.set('id', id);
-		body.set('newName', 'Livret A');
-		return (await (actions.renameAccount as unknown as (event: unknown) => Promise<unknown>)({
-			locals: { user: USER },
-			request: new Request('http://localhost/settings', { method: 'POST', body })
-		})) as { status?: number; data?: unknown };
-	}
-
-	// Separates « the sentinel path logs the refused account » from « answers 400 silently » (today).
-	it('renameAccount on a foreign account id: one authz_fail account, and the same 400', async () => {
-		const result = await rename('acc-foreign-000001');
-		expect({ status: result.status, data: result.data, lines: authzFails() }).toEqual({
-			status: 400,
-			data: { accountsError: m.accounts_error_not_found() },
-			lines: [
-				{
-					event: E.authzFail,
-					attributes: {
-						[A.userPseudonym]: logUserPseudonym(USER.id),
-						[A.authzReason]: 'not_found_or_not_owned',
-						[A.authzReference]: 'account'
-					}
-				}
-			]
-		});
-	});
-
-	// Negative: green today. Red if the service logs before its count check, on every rename.
-	it('renameAccount on an owned account id writes no authz_fail', async () => {
-		const result = await rename('acc-owned-0000001');
-		expect({ result, lines: authzFails() }).toEqual({
-			result: { accountsSuccess: m.accounts_success_renamed() },
-			lines: []
-		});
-	});
-});
-
-/**
  * L4b-2 (#250): what the settings actions write on the data events. The wire names are literals,
  * as in `logging/data.spec.ts`. Each case separates « the line the contract names » from « no line »
  * (the tree before L4b-2), and each refusal from a neighbour reporting another reason.
@@ -2812,80 +2360,6 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 		wrong.set('currentPassword', 'faux');
 		await runRestoreAction(wrong);
 		expect(dataLines()).toEqual([]);
-	});
-});
-
-/**
- * L4b-2 rev 3 (#250, owner ruling 3): the three one-row deletes settings carries write
- * `sensitive_delete` with no count, and none when the reference does not resolve. `deleteTag` is
- * imported here under an alias (`deleteTagService`), which is why `sensitiveDeleteDoors.spec.ts`
- * pins helpers by module. Wire names as literals.
- */
-describe('L4b-2: settings one-row deletes write sensitive_delete', () => {
-	type Line = { event: string; attributes: Record<string, unknown> };
-	const deletes = () =>
-		logWriter.log.mock.calls
-			.map(([line]) => line as unknown as Line)
-			.filter((line) => line.event === 'sensitive_delete');
-	const line = (operation: string, scope: string) => ({
-		event: 'sensitive_delete',
-		attributes: {
-			'budgetpilot.user.pseudonym': logUserPseudonym('user-a'),
-			'budgetpilot.data.operation': operation,
-			'budgetpilot.data.scope': scope
-		}
-	});
-
-	beforeEach(() => {
-		vi.clearAllMocks();
-	});
-
-	it('deleteTag: one line, scope tag', async () => {
-		tagsService.deleteTag.mockResolvedValue('ok');
-		await runAction('deleteTag', { token: 'session-courante', input: { id: 'tag-000001' } });
-		expect(deletes()).toEqual([line('delete_tag', 'tag')]);
-	});
-
-	it('deleteTag on a tag that does not resolve writes none', async () => {
-		tagsService.deleteTag.mockResolvedValue('not-found');
-		await runAction('deleteTag', { token: 'session-courante', input: { id: 'tag-000002' } });
-		expect(deletes()).toEqual([]);
-	});
-
-	it('deleteColumnMapping: one line, scope column_mapping', async () => {
-		mappingStore.deleteColumnMapping.mockResolvedValue('deleted');
-		await runAction('deleteColumnMapping', {
-			token: 'session-courante',
-			input: { id: 'mapping-1' }
-		});
-		expect(deletes()).toEqual([line('delete_column_mapping', 'column_mapping')]);
-	});
-
-	it('deleteColumnMapping on a mapping that does not resolve writes none', async () => {
-		mappingStore.deleteColumnMapping.mockResolvedValue('not-found');
-		await runAction('deleteColumnMapping', {
-			token: 'session-courante',
-			input: { id: 'mapping-2' }
-		});
-		expect(deletes()).toEqual([]);
-	});
-
-	it('forgetRememberedAccount: one line, scope remembered_account', async () => {
-		accountMemory.forgetRememberedAccount.mockResolvedValue('forgotten');
-		await runAction('forgetRememberedAccount', {
-			token: 'session-courante',
-			input: { id: 'remembered-1' }
-		});
-		expect(deletes()).toEqual([line('forget_remembered_account', 'remembered_account')]);
-	});
-
-	it('forgetRememberedAccount on an id that does not resolve writes none', async () => {
-		accountMemory.forgetRememberedAccount.mockResolvedValue('not-found');
-		await runAction('forgetRememberedAccount', {
-			token: 'session-courante',
-			input: { id: 'remembered-2' }
-		});
-		expect(deletes()).toEqual([]);
 	});
 });
 

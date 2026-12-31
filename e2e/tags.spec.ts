@@ -75,18 +75,23 @@ function desktopFilterBar(page: Page): Locator {
 	return page.locator('div.hidden.lg\\:block');
 }
 
-/** The Settings "Étiquettes" section: the whole card below the h2 with that heading. */
-function settingsTagsSection(page: Page): Locator {
+/** The tag's row in the table of `/settings/tags`. */
+function settingsTagRow(page: Page, tagName: string): Locator {
 	return page
-		.getByRole('heading', { name: m.tags_settings_heading(), level: 2 })
-		.locator('xpath=..');
+		.getByRole('row')
+		.filter({ has: page.getByRole('button', { name: tagName, exact: true }) });
 }
 
-function settingsTagRow(page: Page, tagName: string): Locator {
-	return settingsTagsSection(page)
-		.locator('li')
-		.filter({ hasText: tagName })
-		.filter({ has: page.getByRole('radiogroup') });
+/** Gives a tag a colour from its dialog on `/settings/tags`, and returns the tag's id. */
+async function recolor(page: Page, tagName: string, swatch: string): Promise<string> {
+	await page.goto('/settings/tags');
+	await page.getByRole('button', { name: tagName, exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('radio', { name: swatch }).check();
+	const id = await page.locator('form[action*="editTag"] input[name="id"]').inputValue();
+	await dialog.getByRole('button', { name: m.common_save() }).click();
+	await expect(page.getByText(m.tags_success_edited())).toBeVisible();
+	return id;
 }
 
 function escapeRegExp(value: string): string {
@@ -299,7 +304,7 @@ test.describe('automatic tag cleanup', () => {
 
 		await page.goto(`/transactions?q=${encodeURIComponent(GC_LABEL)}`);
 		await expect(transactionRow(page, GC_LABEL).getByText(tagName)).toBeVisible();
-		await page.goto('/settings?view=data');
+		await page.goto('/settings/tags');
 		await expect(settingsTagRow(page, tagName)).toHaveCount(1);
 
 		// 2) Remove the only tag from the only transaction that carries it.
@@ -315,7 +320,7 @@ test.describe('automatic tag cleanup', () => {
 		// Settings. No message anywhere announces it.
 		await page.goto(`/transactions?q=${encodeURIComponent(GC_LABEL)}`);
 		await expect(transactionRow(page, GC_LABEL).getByText(tagName)).toHaveCount(0);
-		await page.goto('/settings?view=data');
+		await page.goto('/settings/tags');
 		await expect(settingsTagRow(page, tagName)).toHaveCount(0);
 		await expect(page.getByText(m.tags_success_deleted())).toHaveCount(0);
 
@@ -327,7 +332,7 @@ test.describe('automatic tag cleanup', () => {
 
 		await page.goto(`/transactions?q=${encodeURIComponent(GC_LABEL)}`);
 		await expect(transactionRow(page, GC_LABEL).getByText(tagName)).toBeVisible();
-		await page.goto('/settings?view=data');
+		await page.goto('/settings/tags');
 		await expect(settingsTagRow(page, tagName)).toHaveCount(1);
 	});
 });
@@ -449,15 +454,8 @@ test.describe('rendered contrast — locked tokens', () => {
 		// Recolours two already-seeded fixture tags. Safe only because this is the LAST test in
 		// the file (declaration order, workers: 1): every earlier assertion about these two tags
 		// has already run and none of them cared what colour was assigned.
-		await page.goto('/settings?view=data');
-		await settingsTagRow(page, FILTER_TAG_NAME).getByRole('radio', { name: 'Lagoon' }).click();
-		await expect(
-			settingsTagRow(page, FILTER_TAG_NAME).getByRole('radio', { name: 'Lagoon' })
-		).toHaveAttribute('aria-checked', 'true');
-		await settingsTagRow(page, BULK_TAG_NAME).getByRole('radio', { name: 'Azure' }).click();
-		await expect(
-			settingsTagRow(page, BULK_TAG_NAME).getByRole('radio', { name: 'Azure' })
-		).toHaveAttribute('aria-checked', 'true');
+		await recolor(page, FILTER_TAG_NAME, 'Lagoon');
+		await recolor(page, BULK_TAG_NAME, 'Azure');
 
 		for (const [tagName, expectedHex] of [
 			[FILTER_TAG_NAME, TAG_COLORS.lagoon],
@@ -491,16 +489,9 @@ test.describe('rendered contrast — locked tokens', () => {
 		for (const { tagName, swatch, measured } of cases) {
 			// Pin the tag to the locked token first: the fixture's colour is assigned by a hash of its
 			// name, so nothing guarantees it lands on the two tokens whose margin is thinnest.
-			await page.goto('/settings?view=data');
-			await settingsTagRow(page, tagName).getByRole('radio', { name: swatch }).click();
-			await expect(
-				settingsTagRow(page, tagName).getByRole('radio', { name: swatch })
-			).toHaveAttribute('aria-checked', 'true');
+			const tagId = await recolor(page, tagName, swatch);
 
 			// The active filter renders the tinted chip: name in the token's hue, on its tint.
-			const tagId = await settingsTagRow(page, tagName)
-				.locator('input[name="id"]')
-				.getAttribute('value');
 			await page.goto(`/transactions?tag=${tagId}`);
 
 			const chip = desktopFilterBar(page).getByText(tagName, { exact: true });
