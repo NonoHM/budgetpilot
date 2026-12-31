@@ -796,7 +796,7 @@ export type LogEvent =
 	| {
 			event: typeof E.pricesFetch;
 			attributes: NoClientFields & {
-				[A.pricesSource]: 'yahoo' | 'eodhd';
+				[A.pricesSource]: 'yahoo' | 'eodhd' | 'coingecko';
 				[A.pricesOutcome]: PricesFetchOutcome;
 				[A.pricesTaken]: number;
 				[A.pricesRefused]: number;

@@ -1431,7 +1431,7 @@ provider when bank sync is on; and it sends alerts to the browsers or the
 push service of each member who asked for it
 ([alerts in the browser](./configuration.md#alerts-in-the-browser),
 [through another app](./configuration.md#alerts-sent-through-another-app)). The
-rates request sends no member data, a price request only the code of a security, and an alert says only how many are new unless
+rates request sends no member data, a price request only codes of securities or of coins, with your key if you set one, and an alert says only how many are new unless
 the member adds their details.
 
 ### Two database files

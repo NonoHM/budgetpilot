@@ -6,7 +6,7 @@ Banking) are opt-in behind explicit config and host allowlists. One exception, o
 2026-12-03 (#746, #1452): the ECB reference rates are fetched by default once a currency other
 than EUR is in use, from one fixed public host, sending nothing about the member, and
 `BP_EXCHANGE_RATES=off` stops it. The prices of investments (#1955, owner ruling 2026-12-31) come
-from a source an administrator picks, off until then, which gets the code of a security and nothing else.
+from the sources an administrator picks, off until then, which get codes and nothing about the member.
 
 Every rule here was paid for. The measurement that produced it lives in the issue or the PR body
 that produced it, and the rule is what you need in the session. Where a rule cites a number, the
@@ -137,8 +137,8 @@ description of which guard owns what; update it with any guard.
   raw imported-transaction metadata.
 - Secrets live in `.env` (gitignored) and nowhere else. Never commit one.
 - No external host is called without an explicit configurable allowlist. The fixed hosts are the
-  ECB and the two price sources, switched by `BP_EXCHANGE_RATES` and `BP_SECURITY_PRICES` rather
-  than listed.
+  ECB and the three price sources, switched by `BP_EXCHANGE_RATES`, `BP_SECURITY_PRICES` and
+  `BP_CRYPTO_PRICES` rather than listed.
 - CSP is nonce-based with no `'unsafe-inline'` in `script-src` or `style-src`. A dynamic
   `style=""` is silently blocked; use classes or Svelte's `style:`.
 - Validate input positively, against a closed allow list, at the server boundary. A screen

@@ -300,6 +300,38 @@ export const SETTINGS = {
 		summary: 'BP_EODHD_API_KEY read from a file, such as a Compose or systemd secret.',
 		page: 'configuration.md#secrets-in-files'
 	},
+	BP_CRYPTO_PRICES: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Instance',
+		readBy: 'app',
+		values: ['off', 'coingecko'],
+		default: 'off',
+		otherwise: 'refused',
+		summary:
+			'Where the prices of cryptocurrencies come from, for the positions a member picks one for. off makes no request. coingecko asks CoinGecko twice a day.',
+		page: 'configuration.md#prices-of-investments'
+	},
+	BP_COINGECKO_API_KEY: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		secret: true,
+		format: 'the Demo API key of a CoinGecko account',
+		summary: 'An optional key for BP_CRYPTO_PRICES=coingecko: more requests a minute.',
+		page: 'configuration.md#prices-of-investments'
+	},
+	BP_COINGECKO_API_KEY_FILE: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Instance',
+		readBy: 'app',
+		secret: true,
+		format: 'the path of a file holding the value; set this or BP_COINGECKO_API_KEY, never both',
+		summary: 'BP_COINGECKO_API_KEY read from a file, such as a Compose or systemd secret.',
+		page: 'configuration.md#secrets-in-files'
+	},
 	BP_ALERT_PUSH_ORIGINS: {
 		kind: 'text',
 		tier: 'advanced',
