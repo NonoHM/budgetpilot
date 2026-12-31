@@ -4,11 +4,8 @@ import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { collectAllTransactions } from './batch';
 import { EFFECTIVE_CATEGORY_SELECT } from '$lib/server/transactions/nature';
-import {
-	spentCentsFor,
-	readCurrentMonthSpending,
-	readDashboardDataForRange
-} from '$lib/server/budget/dashboard';
+import { spentCentsFor, readDashboardDataForRange } from '$lib/server/budget/dashboard';
+import { readCurrentMonthSpending } from '$lib/testing/currentMonthSpending';
 import { load as transactionsLoad } from '../../../routes/transactions/+page.server';
 import { GET as exportGET } from '../../../routes/transactions/export/+server';
 import { load as dashboardLoad } from '../../../routes/+page.server';

@@ -2,7 +2,8 @@ import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { afterAll, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { readCurrentMonthSpending, spentCentsFor } from '$lib/server/budget/dashboard';
+import { spentCentsFor } from '$lib/server/budget/dashboard';
+import { readCurrentMonthSpending } from '$lib/testing/currentMonthSpending';
 
 /**
  * The dashboard's current-month spending must agree with every other money read about the same

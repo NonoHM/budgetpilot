@@ -5,6 +5,7 @@ import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 
 const db = vi.hoisted(() => ({
 	prisma: {
+		$queryRaw: vi.fn(),
 		// #1451: the base currency is read per member; none stored reads as EUR.
 		user: {
 			findUnique: vi.fn(async () => null),
@@ -65,12 +66,12 @@ const {
 	readBudgetCategoryOptions,
 	readDashboardData,
 	readDashboardDataForRange,
-	readCurrentMonthSpending,
 	readMonthlyBudgets,
 	saveBudget,
 	spentCentsFor,
 	updateBudget
 } = await import('./dashboard');
+const { readCurrentMonthSpending } = await import('$lib/testing/currentMonthSpending');
 import type { CategorySpending } from './dashboard';
 
 describe('parseManualAmountCents', () => {
@@ -564,11 +565,8 @@ describe('écritures dashboard', () => {
 		expect.assertions(1);
 
 		db.prisma.category.upsert.mockResolvedValue({ id: 'category-a', name: 'Alimentation' });
-		db.prisma.category.findMany = vi.fn(async () => [{ name: 'Alimentation' }]);
-		db.prisma.transaction.findMany.mockResolvedValue([
-			{ manualCategory: 'Maison' },
-			{ manualCategory: 'Alimentation' }
-		]);
+		db.prisma.category.findMany.mockResolvedValueOnce([{ name: 'Alimentation' }]);
+		db.prisma.$queryRaw.mockResolvedValue([{ name: 'Maison' }, { name: 'Alimentation' }]);
 
 		await expect(readBudgetCategoryOptions(userId)).resolves.toEqual(['Alimentation', 'Maison']);
 	});
@@ -606,6 +604,8 @@ describe('readCurrentMonthSpending + spentCentsFor — the /budgets under-report
 
 	beforeEach(() => {
 		vi.clearAllMocks();
+		// The categories are then the ones the rows name (`withStoredRelations`).
+		db.prisma.category.findMany.mockReset();
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(PINNED_NOW));
 	});
@@ -672,6 +672,7 @@ describe('readCurrentMonthSpending + spentCentsFor — the /budgets under-report
 
 		db.prisma.transaction.findMany.mockResolvedValue([
 			{
+				id: 'split-row',
 				date: new Date(PINNED_NOW),
 				amountCents: -8_000,
 				currency: 'EUR',
