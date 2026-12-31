@@ -17,6 +17,7 @@
 		title,
 		seen,
 		worthCents,
+		waiting = false,
 		denomination,
 		onClose,
 		children
@@ -27,6 +28,8 @@
 		seen: string;
 		/** Null while a field cannot be read. */
 		worthCents: number | null;
+		/** What it is worth is being looked for: nothing to save yet. */
+		waiting?: boolean;
 		denomination: Denomination;
 		onClose: () => void;
 		children: Snippet;
@@ -41,6 +44,7 @@
 	</p>
 	<form method="POST" {action} class="space-y-4" use:enhance={send.submit}>
 		<input type="hidden" name="seen" value={seen} />
+		<input type="hidden" name="worth" value={worthCents ?? ''} />
 		{@render children()}
 		<div class="flex items-baseline justify-between gap-4 border-t border-zinc-100 pt-3 text-sm">
 			<span class="text-zinc-500">{m.positions_account_value()}</span>
@@ -57,7 +61,7 @@
 			<TapLink class="flex-1 justify-center lg:flex-none" onclick={onClose} disabled={send.busy}>
 				{m.common_cancel()}
 			</TapLink>
-			<Button type="submit" class="flex-1 lg:flex-none" loading={send.busy}>
+			<Button type="submit" class="flex-1 lg:flex-none" loading={send.busy} disabled={waiting}>
 				{m.common_save()}
 			</Button>
 		</div>

@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import * as m from '$lib/paraglide/messages';
+import type { FoundExchange } from '$lib/domain/positions';
 import Positions from './Positions.svelte';
 
 /** The positions of an account and its windows (#1460). In French, as every component spec. */
@@ -25,8 +26,10 @@ const europe = {
 	valueCents: 236_170,
 	paidCents: null as number | null
 };
+const findExchange = vi.fn<(currency: string) => Promise<FoundExchange | null>>();
 const show = (over: Record<string, unknown> = {}) =>
 	render(Positions, {
+		findExchange,
 		denomination: { currency: 'EUR', exponent: 2 },
 		holdings: {
 			positions: [world, europe],
@@ -34,6 +37,7 @@ const show = (over: Record<string, unknown> = {}) =>
 			balanceCents: 923_200,
 			gapCents: 0,
 			seen: 'state-1',
+			exchanges: {},
 			...over
 		}
 	});
@@ -58,7 +62,10 @@ const posted = () =>
 		])
 	);
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	findExchange.mockReset();
+});
 
 describe('the positions of an account', () => {
 	it.each([390, 1280])('lists them, then the cash, at %i px', async (width) => {
@@ -245,6 +252,7 @@ describe('the other windows', () => {
 		expect(windowText()).toContain('Valeur du compte 9 265,60 €');
 		expect(posted()).toEqual({
 			seen: 'state-1',
+			worth: '926560',
 			'price:pos-world': '32',
 			'price:pos-europe': '62,15',
 			cash: '183,90'
@@ -258,7 +266,7 @@ describe('the other windows', () => {
 		// The window is already named after the cash.
 		await field(m.positions_amount()).fill('0');
 		expect(windowText()).toContain('Valeur du compte 9 048,10 €');
-		expect(posted()).toEqual({ seen: 'state-1', cash: '0' });
+		expect(posted()).toEqual({ seen: 'state-1', worth: '904810', cash: '0' });
 	});
 
 	it('removes a position into the cash', async () => {
@@ -289,5 +297,139 @@ describe('the other windows', () => {
 			.element(page.getByRole('dialog').getByRole('alert'))
 			.toMatchTextContent('Trop tard');
 		await expect.element(field(m.positions_price_of({ name: 'ETF Monde' }))).toHaveValue('32');
+	});
+});
+
+describe('a price in another currency', () => {
+	const apple = {
+		...world,
+		id: 'pos-apple',
+		name: 'Apple',
+		quantity: '10',
+		price: '160',
+		valueCents: 160_000,
+		quotedPrice: '200',
+		quotedCurrency: 'USD'
+	};
+	const dollars = { exchanges: { USD: { from: '1.25', to: '1' } } };
+	const held = { positions: [apple], cashCents: 0, balanceCents: 160_000 };
+	const choose = async (code: string) => {
+		await page.getByRole('combobox', { name: m.positions_currency() }).click();
+		await userEvent.keyboard(code);
+		await expect.element(page.getByRole('option')).toMatchTextContent(new RegExp(`^${code}`));
+		await userEvent.keyboard('{Enter}');
+	};
+
+	it('is out of the way until it is asked for', async () => {
+		await show();
+		await open(m.positions_add());
+		await expect.element(field(m.positions_price())).toBeVisible();
+		expect(page.getByRole('combobox').elements()).toHaveLength(0);
+		expect(posted()).not.toHaveProperty('currency');
+	});
+
+	it('is worth its value at the rate shown', async () => {
+		findExchange.mockResolvedValue({ from: '1.25', to: '1' });
+		await show(alone);
+		await open(m.positions_add());
+		await field(m.positions_quantity()).fill('10');
+		await field(m.positions_price()).fill('200');
+		await open(m.positions_other_currency());
+		await choose('USD');
+		await expect.poll(windowText).toContain('1 USD = 0,8 EUR');
+		expect(windowText()).toContain('1 600,00 €');
+		expect(findExchange.mock.calls).toEqual([['USD']]);
+		expect(posted()).toMatchObject({ price: '200', currency: 'USD' });
+	});
+
+	it('says there is no rate, with the way to type one, and no total', async () => {
+		findExchange.mockResolvedValue({ missing: 'TWD' });
+		await show(alone);
+		await open(m.positions_add());
+		await field(m.positions_quantity()).fill('10');
+		await field(m.positions_price()).fill('200');
+		await open(m.positions_other_currency());
+		await choose('TWD');
+		await expect.poll(windowText).toContain(m.positions_error_rate({ currency: 'TWD' }));
+		await expect
+			.element(page.getByRole('link', { name: m.positions_rate_type() }))
+			.toHaveAttribute('href', '/settings/exchange-rates?currency=TWD');
+		expect(windowText()).toContain('Valeur du compte –');
+	});
+
+	it('is shown as it was typed, and edited so', async () => {
+		await show({ ...held, ...dollars });
+		expect(plain(document.body)).toContain('10 × 200,00 $US');
+		await act(m.common_edit(), 'Apple');
+		await expect.element(field(m.positions_price())).toHaveValue('200,00');
+		expect(windowText()).toContain('1 600,00 €');
+		await field(m.positions_price()).fill('250');
+		await expect.poll(windowText).toContain('2 000,00 €');
+		expect(findExchange).not.toHaveBeenCalled();
+	});
+
+	it('shows the rate of its day while it is left, and says there is none for a new one', async () => {
+		findExchange.mockResolvedValue({ missing: 'USD' });
+		await show(held);
+		await act(m.common_edit(), 'Apple');
+		await expect.poll(windowText).toContain('1 USD = 0,8 EUR');
+		expect(windowText()).toContain('1 600,00 €');
+		await field(m.positions_price()).fill('250');
+		await expect.poll(windowText).toContain(m.positions_error_rate({ currency: 'USD' }));
+	});
+
+	it('takes today’s rate for the same price when asked, and says so to the server', async () => {
+		await show({ ...held, exchanges: { USD: { from: '1', to: '1' } } });
+		await act(m.common_edit(), 'Apple');
+		await expect.poll(windowText).toContain('1 USD = 0,8 EUR');
+		expect(posted()).toMatchObject({ worth: '160000' });
+		expect(posted()).not.toHaveProperty('reprice');
+		await open(m.positions_rate_apply());
+		await expect.poll(windowText).toContain('1 USD = 1 EUR');
+		expect(posted()).toMatchObject({ reprice: '1', worth: '200000' });
+		expect(windowText()).not.toContain(m.positions_rate_apply());
+	});
+
+	it('cannot be saved while the rate is looked for, and says when it was not read', async () => {
+		let answer = (_: null) => {};
+		findExchange.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+		await show(alone);
+		await open(m.positions_add());
+		const save = page.getByRole('button', { name: m.common_save() });
+		await expect.element(save).toBeEnabled();
+		await open(m.positions_other_currency());
+		await choose('USD');
+		await expect.element(save).toBeDisabled();
+		answer(null);
+		await expect.poll(windowText).toContain(m.positions_error_rate_unread());
+		await expect.element(save).toBeEnabled();
+		// Picked again, as it says: the list lets go of the one it had.
+		findExchange.mockResolvedValue({ from: '1.25', to: '1' });
+		await choose('USD');
+		await expect.poll(windowText).toContain('1 USD = 0,8 EUR');
+		expect(posted()).toMatchObject({ currency: 'USD' });
+	});
+
+	it('names the account’s own currency when that is the one with no rate', async () => {
+		findExchange.mockResolvedValue({ missing: 'EUR' });
+		await show(alone);
+		await open(m.positions_add());
+		await open(m.positions_other_currency());
+		await choose('USD');
+		await expect.poll(windowText).toContain(m.positions_error_rate({ currency: 'EUR' }));
+		await expect
+			.element(page.getByRole('link', { name: m.positions_rate_type() }))
+			.toHaveAttribute('href', '/settings/exchange-rates?currency=EUR');
+	});
+
+	it('is updated in its own currency, the one left alone at the value it had', async () => {
+		await show({ ...held, ...dollars, exchanges: { USD: { from: '1', to: '1' } } });
+		await open(m.positions_update());
+		const price = field(m.positions_price_of({ name: 'Apple' }));
+		await expect.element(price).toHaveValue('200,00');
+		expect(windowText()).toContain('Valeur du compte 1 600,00 €');
+		expect(plain(price.element().parentElement!)).toContain('$');
+		await price.fill('210');
+		await expect.poll(windowText).toContain('Valeur du compte 2 100,00 €');
 	});
 });

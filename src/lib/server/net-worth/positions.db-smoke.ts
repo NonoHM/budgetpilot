@@ -1,5 +1,5 @@
 import { env } from '$env/dynamic/private';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { isHttpError } from '@sveltejs/kit';
 import { prisma } from '$lib/server/db';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
@@ -58,14 +58,22 @@ const FUND = { kind: 'save', id: null, name: 'World ETF', quantity: '10', price:
 const add = (over: Partial<Extract<PositionChange, { kind: 'save' }>> = {}): PositionChange => ({
 	...FUND,
 	paid: '',
+	currency: null,
 	...over
 });
 
+const exported = async () => JSON.parse(JSON.stringify(await buildBackupExport(userId)));
 const seenNow = async () => (await readPositions(userId, accountId)).seen;
 
 /** What a window posts: the state it was opened on, the cash it shows, and one change. */
-async function change(change: PositionChange, cash = '500', seen?: string) {
-	await changePositions(userId, accountId, { change, cash, seen: seen ?? (await seenNow()) }, 'en');
+async function change(
+	change: PositionChange,
+	cash = '500',
+	seen?: string,
+	worth: string | null = null
+) {
+	const form = { change, cash, seen: seen ?? (await seenNow()), worth };
+	await changePositions(userId, accountId, form, 'en');
 }
 
 async function refusal(run: Promise<unknown>): Promise<number | string> {
@@ -286,7 +294,7 @@ describe('one form, after another change', () => {
 		await changePositions(
 			userId,
 			`${accountId} `,
-			{ change: { kind: 'prices', prices }, cash: '700', seen },
+			{ change: { kind: 'prices', prices }, cash: '700', worth: null, seen },
 			'en'
 		);
 		expect(await stored()).toMatchObject({ balance: 130_000, cash: 70_000, curve: 130_000 });
@@ -340,7 +348,14 @@ describe('another member', () => {
 		await change(add());
 		const { seen, positions } = await readPositions(userId, accountId);
 		const as = (sent: PositionChange) =>
-			refusal(changePositions(otherUserId, accountId, { change: sent, cash: '0', seen }, 'en'));
+			refusal(
+				changePositions(
+					otherUserId,
+					accountId,
+					{ change: sent, cash: '0', worth: null, seen },
+					'en'
+				)
+			);
 		expect(await refusal(readPositions(otherUserId, accountId))).toBe(404);
 		expect(await as({ kind: 'remove', id: positions[0].id })).toBe(404);
 		expect(await as(add({ name: 'Mine' }))).toBe(404);
@@ -357,7 +372,12 @@ describe('another member', () => {
 			{ kind: 'prices', prices: [{ id, price: '1' }] },
 			add({ id })
 		] as PositionChange[]) {
-			const run = changePositions(otherUserId, theirs, { change: sent, cash: '0', seen }, 'en');
+			const run = changePositions(
+				otherUserId,
+				theirs,
+				{ change: sent, cash: '0', worth: null, seen },
+				'en'
+			);
 			expect(await refusal(run)).toBe(404);
 		}
 		expect(await stored()).toMatchObject({ balance: 100_000, positions: 1 });
@@ -444,8 +464,6 @@ it('an account a bank keeps up to date takes no first position', async () => {
 });
 
 describe('the backup', () => {
-	const exported = async () => JSON.parse(JSON.stringify(await buildBackupExport(userId)));
-
 	it('brings back the positions and the cash, twice as once', async () => {
 		await change(add({ paid: '450.5' }));
 		await change(add({ name: 'Bitcoin', quantity: '0.00012345', price: '84321.5' }));
@@ -546,5 +564,159 @@ describe('the gain of each account', () => {
 	it('is never of another member', async () => {
 		await change(add({ paid: '400' }));
 		expect(await readGains(otherUserId)).toEqual(new Map());
+	});
+});
+
+describe('a price typed in another currency', () => {
+	const today = () => new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+	const rate = (rate: string, currency: string, owner = userId) =>
+		prisma.memberRate.upsert({
+			where: { userId_currency_date: { userId: owner, currency, date: today() } },
+			create: { userId: owner, currency, date: today(), rate },
+			update: { rate }
+		});
+	const held = () =>
+		prisma.investmentPosition.findFirstOrThrow({
+			where: { accountId },
+			select: { price: true, quotedPrice: true, quotedCurrency: true, pricedOn: true }
+		});
+	// A currency the ECB does not publish, so only the rate typed here can answer.
+	const abroad = (over = {}) => add({ price: '100', currency: 'KWD', ...over });
+
+	it('is converted at the rate of the day, and kept beside it', async () => {
+		await rate('0.25', 'KWD');
+		await change(abroad());
+		expect(await held()).toMatchObject({
+			price: '400',
+			quotedPrice: '100',
+			quotedCurrency: 'KWD'
+		});
+		expect(await stored()).toMatchObject({ balance: 450_000, cash: 50_000, positions: 1 });
+	});
+
+	it('keeps its value and its day while the price typed stays, whatever the rate becomes', async () => {
+		await rate('0.25', 'KWD');
+		await change(abroad());
+		await prisma.investmentPosition.updateMany({
+			where: { accountId },
+			data: { pricedOn: '2026-01-05' }
+		});
+		await rate('0.5', 'KWD');
+		const { positions } = await readPositions(userId, accountId);
+		const prices = (price: string): PositionChange => ({
+			kind: 'prices',
+			prices: [{ id: positions[0].id, price }]
+		});
+		await change(prices('100'));
+		await change(abroad({ id: positions[0].id, name: 'World' }));
+		expect(await held()).toMatchObject({ price: '400', pricedOn: '2026-01-05' });
+		await change(prices('110'));
+		expect(await held()).toMatchObject({ price: '220', quotedPrice: '110' });
+		expect((await held()).pricedOn).not.toBe('2026-01-05');
+	});
+
+	it('goes back to the currency of the account, the same figure typed or not', async () => {
+		await rate('0.25', 'KWD');
+		await change(abroad());
+		const [{ id }] = (await readPositions(userId, accountId)).positions;
+		await change(add({ id, price: '100', currency: 'EUR' }));
+		expect(await held()).toMatchObject({ price: '100', quotedPrice: null, quotedCurrency: null });
+	});
+
+	it('writes nothing without a rate, or in a currency that is none', async () => {
+		await rate('0.25', 'KWD', otherUserId);
+		expect(await refusal(change(abroad()))).toBe(400);
+		expect(await refusal(change(abroad({ currency: 'NOPE' })))).toBe(400);
+		expect((await stored()).positions).toBe(0);
+	});
+
+	it('is one change, sent twice', async () => {
+		await rate('0.25', 'KWD');
+		const seen = await seenNow();
+		await change(abroad(), '500', seen);
+		await change(abroad(), '500', seen);
+		// The rate of the second one is not the first's: it is still the same form.
+		await rate('0.5', 'KWD');
+		await change(abroad(), '500', seen, '450000');
+		expect(await stored()).toMatchObject({ balance: 450_000, positions: 1 });
+	});
+
+	it('writes no other balance than the one the window showed', async () => {
+		await rate('0.25', 'KWD');
+		expect(await refusal(change(abroad(), '500', undefined, ''))).toBe(409);
+		expect(await refusal(change(abroad(), '500', undefined, '250000'))).toBe(409);
+		expect((await stored()).positions).toBe(0);
+		await change(abroad(), '500', undefined, '450000');
+		expect((await stored()).balance).toBe(450_000);
+	});
+
+	it('takes the rate of today for the same price when asked', async () => {
+		await rate('0.25', 'KWD');
+		await change(abroad());
+		const [{ id }] = (await readPositions(userId, accountId)).positions;
+		await rate('0.5', 'KWD');
+		await change(abroad({ id, reprice: true }));
+		expect(await held()).toMatchObject({ price: '200', quotedPrice: '100' });
+	});
+
+	it('names the currency that has no rate, and never asks the network to save', async () => {
+		const asked = vi.spyOn(globalThis, 'fetch');
+		const why = async (over: object) =>
+			change(abroad(over)).then(
+				() => 'accepted',
+				(caught) => caught.body.message
+			);
+		expect(await why({})).toBe(m.positions_error_rate({ currency: 'KWD' }));
+		expect(await why({ currency: 'nope' })).toBe(m.money_error_currency_not_listed());
+		await prisma.netWorthAccount.update({
+			where: { id: accountId },
+			data: { currency: 'TWD', exponent: 2 }
+		});
+		expect(await why({ currency: 'EUR' })).toBe(m.positions_error_rate({ currency: 'TWD' }));
+		expect(asked).not.toHaveBeenCalled();
+		asked.mockRestore();
+	});
+
+	it('makes a window opened before the currency changed out of date', async () => {
+		await rate('0.25', 'KWD');
+		await change(abroad());
+		const seen = await seenNow();
+		await prisma.investmentPosition.updateMany({
+			where: { accountId },
+			data: { quotedCurrency: 'BHD' }
+		});
+		const [{ id }] = (await readPositions(userId, accountId)).positions;
+		expect(
+			await refusal(change({ kind: 'prices', prices: [{ id, price: '101' }] }, '500', seen))
+		).toBe(409);
+	});
+
+	it('hands the page the rates its windows need', async () => {
+		await rate('0.25', 'KWD');
+		await change(abroad());
+		const { exchanges, positions } = await readPositions(userId, accountId);
+		expect(exchanges).toEqual({ KWD: { from: '0.25', to: '1' } });
+		expect(positions[0]).toMatchObject({ quotedPrice: '100', quotedCurrency: 'KWD' });
+	});
+
+	it('comes back from a backup, and leaves no key without one', async () => {
+		await rate('0.25', 'KWD');
+		await change(abroad());
+		await change(add({ name: 'Bonds' }));
+		const file = await exported();
+		const [quoted, plain] = file.netWorthAccounts[0].positions;
+		expect(quoted).toMatchObject({ quotedPrice: '100', quotedCurrency: 'KWD' });
+		expect(Object.keys(plain)).not.toContain('quotedPrice');
+		const refused = (over: object) => {
+			const changed = structuredClone(file);
+			Object.assign(changed.netWorthAccounts[0].positions[0], over);
+			return !parseBackupExport(changed).success;
+		};
+		expect(refused({})).toBe(false);
+		expect(refused({ quotedCurrency: undefined })).toBe(true);
+		expect(refused({ quotedPrice: undefined })).toBe(true);
+		expect(refused({ quotedCurrency: 'EUR' })).toBe(true);
+		expect(refused({ quotedCurrency: 'NOPE' })).toBe(true);
+		expect(refused({ quotedPrice: '1e3' })).toBe(true);
 	});
 });

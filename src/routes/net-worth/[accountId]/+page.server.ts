@@ -73,7 +73,8 @@ const changing =
 				{
 					change: read(formData),
 					cash: getFormValue(formData, 'cash'),
-					seen: getFormValue(formData, 'seen')
+					seen: getFormValue(formData, 'seen'),
+					worth: formData.has('worth') ? getFormValue(formData, 'worth') : null
 				},
 				getLocale()
 			);
@@ -94,6 +95,8 @@ export const actions: Actions = {
 		name: getFormValue(formData, 'name'),
 		quantity: getFormValue(formData, 'quantity'),
 		price: getFormValue(formData, 'price'),
+		currency: getFormValue(formData, 'currency') || null,
+		reprice: formData.has('reprice'),
 		paid: formData.has('paid') ? getFormValue(formData, 'paid') : null
 	})),
 	updatePrices: changing((formData) => ({

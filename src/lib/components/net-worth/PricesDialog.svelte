@@ -4,10 +4,13 @@
 	import { money, toInputValue, type Denomination } from '$lib/domain/money';
 	import { parseNetWorthBalanceCents } from '$lib/domain/netWorth';
 	import {
+		accountPrice,
 		positionsBalanceCents,
 		readTypedDecimal,
+		shownPrice,
 		toTypedDecimal,
 		UNIT_PRICE,
+		type Exchange,
 		type Holding
 	} from '$lib/domain/positions';
 	import { formatHolding } from '$lib/money/display';
@@ -22,6 +25,7 @@
 		cashCents,
 		seen,
 		denomination,
+		exchanges,
 		onClose
 	}: {
 		positions: (Holding & { id: string; name: string })[];
@@ -29,20 +33,18 @@
 		cashCents: number;
 		seen: string;
 		denomination: Denomination;
+		/** Today's rates of the currencies the prices are in. */
+		exchanges: Record<string, Exchange>;
 		onClose: () => void;
 	} = $props();
 
 	const locale = getLocale();
 	// What the window opened on: the page behind can be read again while it is typed in.
 	const opened = untrack(() => ({ positions, seen }));
+	const account = untrack(() => denomination);
+	const shown = opened.positions.map((position) => shownPrice(position, account));
 	let prices = $state(
-		opened.positions.map(({ price }) =>
-			toTypedDecimal(
-				price,
-				locale,
-				untrack(() => denomination.exponent)
-			)
-		)
+		shown.map(({ price, denomination: { exponent } }) => toTypedDecimal(price, locale, exponent))
 	);
 	let cash = $state(
 		untrack(() =>
@@ -55,7 +57,13 @@
 
 	const worthCents = $derived.by(() => {
 		const left = parseNetWorthBalanceCents(cash, denomination);
-		const read = prices.map((price) => readTypedDecimal(price, locale, UNIT_PRICE));
+		const read = prices.map((typed, i) => {
+			const price = readTypedDecimal(typed, locale, UNIT_PRICE);
+			const { currency } = shown[i].denomination;
+			return price === null
+				? null
+				: accountPrice({ price, currency }, account, exchanges[currency], opened.positions[i]);
+		});
 		if (left === null || read.includes(null)) return null;
 		const held = opened.positions.map((position, i) => ({ ...position, price: read[i]! }));
 		return positionsBalanceCents(held, left, denomination);
@@ -86,7 +94,7 @@
 						labelHidden
 						wrapperClass="w-32 shrink-0"
 						bind:value={prices[i]}
-						currency={denomination.currency}
+						currency={shown[i].denomination.currency}
 					/>
 				</li>
 			{/each}

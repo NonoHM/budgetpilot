@@ -97,6 +97,23 @@ the cash.
 
 To go back to a single balance, delete every position.
 
+### Enter a price in another currency
+
+A share listed in New York has its price in dollars, even in an account in euros.
+
+1. In the position's window, select **Price in another currency**.
+2. Pick the **Currency of the price**. Today's rate appears below it.
+3. Enter the price in that currency, then select **Save**.
+
+The app converts the price into the account's currency at the rate of the day you
+enter it. That value stays the same until you enter another price. To convert the
+same price again, edit the position and select **Apply today's rate**. The **Total
+price paid** stays in the account's currency.
+
+When the currency has no rate, select **Type a rate** and
+[enter it](./currencies.md#check-or-type-a-rate). Some London shares have their
+price in pence: divide it by 100 and pick **GBP**.
+
 ## Track a loan
 
 A debt can go down by itself, one payment after the other, instead of waiting for

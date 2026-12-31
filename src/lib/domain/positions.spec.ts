@@ -7,7 +7,9 @@ import {
 	readTypedDecimal,
 	QUANTITY,
 	toTypedDecimal,
-	UNIT_PRICE
+	UNIT_PRICE,
+	convertPrice,
+	shownPrice
 } from './positions';
 import { maxMinorUnits } from './money';
 import { MAX_NET_WORTH_BALANCE_MAJOR } from './netWorth';
@@ -168,5 +170,36 @@ describe('a stored decimal in a field', () => {
 	])('%s in %s', (stored, locale, decimals, shown) => {
 		expect(toTypedDecimal(stored, locale, decimals)).toBe(shown);
 		expect(readTypedDecimal(shown, locale, UNIT_PRICE)).toBe(stored);
+	});
+});
+
+describe('a price in another currency', () => {
+	// Units per euro, as the ECB quotes them.
+	it.each([
+		['100', { from: '1.25', to: '1' }, '80'],
+		['100', { from: '1', to: '1.25' }, '125'],
+		['187.45', { from: '1.1718', to: '1' }, '159.967571257893838539'],
+		['3', { from: '1.5', to: '160.25' }, '320.5'],
+		['0', { from: '1.25', to: '1' }, '0'],
+		['0.000000000000000001', { from: '1', to: '1' }, '0.000000000000000001'],
+		// Half of the last decimal goes up, less goes down.
+		['0.000000000000000001', { from: '2', to: '1' }, '0.000000000000000001'],
+		['0.000000000000000001', { from: '2.1', to: '1' }, '0']
+	])('%s at %o is %s', (quoted, exchange, price) => {
+		expect(convertPrice(quoted, exchange)).toBe(price);
+	});
+
+	it('is null past what a price holds', () => {
+		expect(convertPrice('999999999999', { from: '1', to: '1' })).toBe('999999999999');
+		expect(convertPrice('999999999999', { from: '1', to: '1.1' })).toBeNull();
+	});
+
+	it('shows the price as it was typed, in its own currency', () => {
+		const held = { quantity: '1', price: '80' };
+		expect(shownPrice(held, EUR)).toEqual({ price: '80', denomination: EUR });
+		expect(shownPrice({ ...held, quotedPrice: '100', quotedCurrency: 'USD' }, EUR)).toEqual({
+			price: '100',
+			denomination: { currency: 'USD', exponent: 2 }
+		});
 	});
 });

@@ -200,6 +200,44 @@ describe('#1452: exchangeRatesScreen', () => {
 		expect(screen.currencies.map((c) => c.currency)).toEqual(['CHF', 'GBP']);
 	});
 
+	it('lists a currency only a price is in, the one asked for, and nobody else’s', async () => {
+		const [erin, frank] = [await newMember('rates-erin'), await newMember('rates-frank')];
+		for (const [userId, quotedCurrency] of [
+			[erin, 'USD'],
+			[frank, 'CHF']
+		]) {
+			const { id: accountId } = await prisma.netWorthAccount.create({
+				data: {
+					userId,
+					name: 'PEA',
+					nameKey: `k-${crypto.randomUUID()}`,
+					type: 'investment',
+					balanceCents: 16_000n,
+					currency: 'EUR',
+					exponent: 2
+				}
+			});
+			await prisma.investmentPosition.create({
+				data: {
+					userId,
+					accountId,
+					name: 'Apple',
+					nameKey: `k-${crypto.randomUUID()}`,
+					quantity: '1',
+					price: '160',
+					pricedOn: '2026-12-31',
+					quotedPrice: '200',
+					quotedCurrency
+				}
+			});
+		}
+		const listed = async (asked?: string) =>
+			(await exchangeRatesScreen(erin, TODAY, asked)).currencies.map((c) => c.currency);
+		const seen = [await listed(), await listed('JPY')];
+		await prisma.user.deleteMany({ where: { id: { in: [erin, frank] } } });
+		expect(seen).toEqual([['USD'], ['JPY', 'USD']]);
+	});
+
 	// Design critique: "not yet" for a currency the ECB never publishes tells the member to wait for
 	// something that will not come. Stored rows for other currencies say which case this is.
 	it('says the ECB publishes no rate for a currency it has rows for others but not this one', async () => {
