@@ -312,6 +312,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   without the content sliding. What the reader is on stays visible under a folded heading. In the
   navigation column each group with a heading folds, remembered per browser like the column, and
   shows whole while the column is icons only. The first group has no heading and never folds.
+  In a window with much to fill (owner 2026-12-31), what most members leave alone folds, and says its
+  figures while folded; it stays open over one that cannot be taken. A search on the way to a field
+  has the window to itself, with its own title and one way back that loses nothing typed.
   In a form (owner 2026-12-27), a list of choices folds the same way: `Collapsible` with a `value` is a
   row whose right side says what is chosen, one open at a time. A `value` of several lines goes under
   the label. What is chosen is sent folded or not.

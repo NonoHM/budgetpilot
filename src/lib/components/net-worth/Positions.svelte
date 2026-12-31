@@ -247,7 +247,7 @@
 	{/if}
 </div>
 {#if positions.some((position) => position.priceSource === CRYPTO_SOURCE)}
-	<PoweredByCoinGecko class="px-5 lg:px-4" />
+	<PoweredByCoinGecko class="mx-5 lg:mx-4" />
 {/if}
 
 {#if dialog?.kind === 'position'}

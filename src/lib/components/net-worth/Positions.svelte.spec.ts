@@ -59,6 +59,8 @@ async function act(action: string, name: string) {
 	await page.getByRole('button', { name: m.common_actions_for({ name }) }).click();
 	await page.getByRole('menuitem', { name: action }).click();
 }
+/** The price paid and the cash, folded until they are needed. */
+const details = () => page.getByRole('button', { name: m.positions_details() }).click();
 const posted = () =>
 	Object.fromEntries(
 		[...document.querySelectorAll<HTMLInputElement>('form input[name]')].map((input) => [
@@ -173,9 +175,14 @@ describe('a new position', () => {
 		await expect.element(field(m.positions_name())).toHaveFocus();
 		await field(m.positions_quantity()).fill('5');
 		await field(m.positions_price()).fill('24,10');
-		await expect.element(field(m.positions_cash_left())).toHaveValue('63,40');
-		expect(windowText()).toMatch(/120,50 €.*Valeur du compte 9 232,00 €/);
+		// Folded, what is left in cash is said and sent.
+		expect(windowText()).toMatch(
+			/Espèces restantes : 63,40 €.*120,50 €.*Valeur du compte 9 232,00 €/
+		);
 		expect(posted()).toMatchObject({ seen: 'state-1', cash: '63,40', paid: '' });
+		await details();
+		await expect.element(field(m.positions_cash_left())).toHaveValue('63,40');
+		expect(posted()).toMatchObject({ cash: '63,40', paid: '' });
 		expect(posted()).not.toHaveProperty('id');
 	});
 
@@ -184,6 +191,7 @@ describe('a new position', () => {
 		await open(m.positions_add());
 		await field(m.positions_quantity()).fill('10');
 		await field(m.positions_price()).fill('50');
+		await details();
 		await expect.element(field(m.positions_cash_left())).toHaveValue('0,00');
 		expect(windowText()).toContain('Valeur du compte 9 548,10 €');
 	});
@@ -191,11 +199,32 @@ describe('a new position', () => {
 	it('leaves the cash alone once it is typed', async () => {
 		await show();
 		await open(m.positions_add());
+		await details();
 		await field(m.positions_cash_left()).fill('100');
 		await field(m.positions_quantity()).fill('5');
 		await field(m.positions_price()).fill('24,10');
 		await expect.element(field(m.positions_cash_left())).toHaveValue('100');
 		expect(windowText()).toContain('Valeur du compte 9 268,60 €');
+		await details();
+		expect(posted()).toMatchObject({ cash: '100' });
+	});
+
+	it.each([
+		['the cash', m.positions_cash_left(), 'ten'],
+		['the price paid', m.positions_paid_total(), 'ten'],
+		['the price paid', m.positions_paid_total(), '-5']
+	])('does not fold over %s that cannot be taken', async (_, label, typed) => {
+		await show();
+		await open(m.positions_add());
+		await details();
+		await field(label).fill(typed);
+		await details();
+		await expect.element(field(label)).toHaveValue(typed);
+		// Nor while it is being corrected.
+		await field(label).fill('1');
+		await expect.element(field(label)).toHaveValue('1');
+		await details();
+		expect(field(label).elements()).toHaveLength(0);
 	});
 
 	it('says no total while a figure cannot be read', async () => {
@@ -246,6 +275,7 @@ describe('the other windows', () => {
 	it('shows the price paid, which can be left out', async () => {
 		await show({ positions: [{ ...world, paidCents: 571_200 }] });
 		await act(m.common_edit(), 'ETF Monde');
+		await details();
 		const paid = field(m.positions_paid_total());
 		await expect.element(paid).toHaveValue('5712,00');
 		await expect.element(paid).not.toBeRequired();
@@ -473,7 +503,7 @@ describe('the automatic price', () => {
 			[{ source: 'yahoo', q: 'LU1681043599' }],
 			[{ source: 'yahoo', code: 'CW8.PA' }]
 		]);
-		expect(windowText()).toMatch(/CW8\.PA · Yahoo Finance · 31 déc\./);
+		expect(windowText()).toMatch(/CW8\.PA · 31 déc\. · Yahoo Finance/);
 		expect(posted()).toMatchObject({
 			code: 'CW8.PA',
 			source: 'yahoo',
@@ -502,8 +532,55 @@ describe('the automatic price', () => {
 		await search('NOPE');
 		await expect.poll(windowText).toContain('Rien ici.');
 		await expect.element(field(m.price_code())).toHaveValue('NOPE');
+		await open(m.price_back());
 		expect(posted()).not.toHaveProperty('code');
 		await expect.element(priceField()).toHaveValue('31,84');
+	});
+
+	it('takes back the name of a security picked by mistake', async () => {
+		findPrice.mockResolvedValueOnce({ listings: [{ ...listing('WBTC'), name: 'Wrapped' }] });
+		findPrice.mockResolvedValueOnce(quote());
+		findPrice.mockResolvedValueOnce({ listings: [listing('CW8.PA')] });
+		findPrice.mockResolvedValueOnce(quote());
+		await show({}, 'yahoo');
+		await open(m.positions_add());
+		await search('WBTC');
+		await expect.element(field(m.positions_name())).toHaveValue('Wrapped');
+		await open(m.price_stop());
+		await search('CW8.PA');
+		await expect.element(field(m.positions_name())).toHaveValue('Amundi MSCI World');
+	});
+
+	it('is looked for alone in the window, which keeps what was typed', async () => {
+		await show({}, 'yahoo');
+		await open(m.positions_add());
+		await field(m.positions_name()).fill('Mon ETF');
+		await field(m.positions_quantity()).fill('8');
+		await open(m.price_auto());
+		await expect.element(field(m.price_code())).toHaveFocus();
+		expect(page.getByRole('textbox').elements()).toHaveLength(1);
+		expect(page.getByRole('button', { name: m.common_save() }).elements()).toHaveLength(0);
+		expect(windowText()).not.toContain(m.positions_account_value());
+		// Escape goes back too: the window is not what it was asked to leave.
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('button', { name: m.price_auto() })).toHaveFocus();
+		await expect.element(field(m.positions_name())).toHaveValue('Mon ETF');
+		await expect.element(field(m.positions_quantity())).toHaveValue('8');
+	});
+
+	it.each([
+		['', 'Amundi MSCI World'],
+		['Mon ETF', 'Mon ETF']
+	])('names a position with no name after the security: « %s »', async (typed, kept) => {
+		findPrice.mockResolvedValueOnce({ listings: [listing('CW8.PA')] });
+		findPrice.mockResolvedValueOnce(quote());
+		await show({}, 'yahoo');
+		await open(m.positions_add());
+		await field(m.positions_name()).fill(typed);
+		await search('CW8.PA');
+		await expect.element(field(m.positions_name())).toHaveValue(kept);
+		// The one thing left to type.
+		await expect.element(field(m.positions_quantity())).toHaveFocus();
 	});
 
 	it('goes back to a price typed by hand, and posts that it has no code any more', async () => {
