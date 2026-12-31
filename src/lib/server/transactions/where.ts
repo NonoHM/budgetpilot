@@ -5,6 +5,7 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { MAX_PAIRS_PER_REQUEST } from '$lib/domain/transferPair';
 import { prisma } from '$lib/server/db';
+import { foldForSearch } from './searchText';
 import type { TransactionKind } from '$lib/domain/transaction';
 
 export type TransactionFilter = 'all' | 'income' | 'expense' | 'classify';
@@ -109,6 +110,9 @@ export function buildTransactionWhere(input: {
 	 * member's account matches no row, because `where.userId` is always beside it.
 	 */
 	accountId?: string;
+	/** A plain search (`?q=`), as typed. Compared with the stored text of the label (#1904), so the
+	 *  engine gives the rows `normalizeForMatch` would. A regular expression never comes here. */
+	search?: string;
 }): Prisma.TransactionWhereInput {
 	// The one conjunct every other filter here relies on. `?ids=` in particular is raw client input
 	// naming rows directly, so this equality is the whole thing standing between it and a
@@ -205,6 +209,7 @@ export function buildTransactionWhere(input: {
 	}
 	if (input.importBatchId) where.importBatchId = input.importBatchId;
 	if (input.accountId) where.accountId = input.accountId;
+	if (input.search) where.labelFolded = { contains: foldForSearch(input.search) };
 	if (input.tagId) where.tags = { some: { tagId: input.tagId } };
 	if (input.split === 'split') splitsRequirements.push('some');
 	else if (input.split === 'unsplit') splitsRequirements.push('none');
@@ -241,8 +246,17 @@ export function buildTransactionWhere(input: {
 	return where;
 }
 
+/**
+ * A text to search for, or a name to filter on. Without NUL, which PostgreSQL refuses and which ends
+ * a LIKE pattern on SQLite: « %\0… » would match every row (#1904). Nor the half of an emoji that
+ * the cut can leave, which no stored text holds.
+ */
 export function normalizeSearch(value: string | null): string {
-	return (value ?? '').trim().slice(0, 120);
+	return (value ?? '')
+		.replaceAll('\0', '')
+		.trim()
+		.slice(0, 120)
+		.replace(/[\uD800-\uDBFF]$/, '');
 }
 
 /**

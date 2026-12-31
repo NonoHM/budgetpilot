@@ -176,8 +176,9 @@ describe('the Excel export', () => {
 			['mine hotel', 'Home', null]
 		]);
 		expect(await labels(`&account=${mine.yen}`)).toEqual([['mine hotel', 'Home', null]]);
-		// The search is matched outside the database, by the other branch of the read.
+		// Matched by the database, then outside it, by the other branch of the read.
 		expect(await labels('&q=hotel')).toEqual([['mine hotel', 'Home', null]]);
+		expect(await labels('&q=hotel&qMode=regex')).toEqual([['mine hotel', 'Home', null]]);
 	});
 
 	it("gives nothing for another member's account", async () => {
