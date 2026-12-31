@@ -65,7 +65,7 @@ Each price keeps the day it was entered. Saving a price that did not change keep
 its day too.
 
 With an automatic price, the day is the one the source gives, which can be the last day
-of trading. The app reads each price once a day, counted in UTC, at the source the administrator
+of trading. The app reads each price once a day, counted in UTC, and that of a cryptocurrency twice, at the source the administrator
 [picked](../configuration.md#prices-of-investments). It changes the value of the
 position and the balance, never the cash, and the curve gets a new point. It
 keeps the last price, and the position shows why, in these cases:

@@ -76,7 +76,7 @@
 			<Positions
 				denomination={data.account}
 				holdings={data.holdings}
-				priceSource={data.priceSource}
+				priceSources={data.priceSources}
 				{findExchange}
 				{findPrice}
 			/>

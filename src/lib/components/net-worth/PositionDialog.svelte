@@ -41,7 +41,7 @@
 		seen,
 		denomination,
 		exchanges,
-		priceSource,
+		priceSources,
 		findExchange,
 		findPrice,
 		onClose
@@ -66,8 +66,8 @@
 		exchanges: Record<string, Exchange>;
 		/** Those of another currency, or the one that has none. Null when they could not be asked. */
 		findExchange: (currency: string) => Promise<FoundExchange | null>;
-		/** Where a price can be read from, when an administrator turned it on. */
-		priceSource: PriceSource | null;
+		/** Where a price can be read from, those an administrator turned on. */
+		priceSources: PriceSource[];
 		findPrice: FindPrice;
 		onClose: () => void;
 	} = $props();
@@ -82,13 +82,14 @@
 	let quantity = $state(opened.position ? toTypedDecimal(opened.position.quantity, locale) : '');
 	const account = untrack(() => denomination);
 	const shown = opened.position && shownPrice(opened.position, account);
-	const source = untrack(() => priceSource);
-	/** The code its price is read by. A code of another source is left as it is. */
-	const openedCode =
-		source && opened.position?.priceSource === source ? opened.position.priceCode : null;
+	const sources = untrack(() => priceSources);
+	const openedSource = sources.find((on) => on === opened.position?.priceSource);
+	/** The code its price is read by. A code of a source that is off is left as it is. */
+	const openedCode = openedSource ? opened.position?.priceCode : null;
 	let auto = $state(
-		openedCode && opened.position
+		openedSource && openedCode && opened.position
 			? {
+					source: openedSource,
 					code: openedCode,
 					day: opened.position.pricedOn,
 					issue: opened.position.priceIssue,
@@ -128,10 +129,10 @@
 		delete found[asked];
 		found[asked] = await findExchange(asked);
 	}
-	function take(code: string, quote: Quote) {
+	function take(source: PriceSource, code: string, quote: Quote) {
 		const unit = denominationOf(quote.currency) ?? account;
 		price = toTypedDecimal(quote.price, locale, unit.exponent);
-		auto = { code, day: quote.day, issue: null, read: true };
+		auto = { source, code, day: quote.day, issue: null, read: true };
 		// Its day goes with the rate of today, the price unchanged or not.
 		reprice = true;
 		finding = false;
@@ -275,16 +276,16 @@
 	</div>
 	{#if auto?.read}
 		<input type="hidden" name="code" value={auto.code} />
-		<input type="hidden" name="source" value={source} />
+		<input type="hidden" name="source" value={auto.source} />
 		<input type="hidden" name="day" value={auto.day} />
 	{:else if openedCode && !auto}
 		<input type="hidden" name="code" value="" />
 	{/if}
 	{#if auto}<input type="hidden" name="currency" value={currency} />{/if}
-	{#if source && (auto || finding)}
+	{#if auto || finding}
 		<AutoPrice
 			id={autoId}
-			{source}
+			sources={auto ? [auto.source] : sources}
 			code={auto?.code ?? null}
 			day={auto?.day ?? null}
 			issue={auto?.issue ?? null}
@@ -305,11 +306,11 @@
 				onValueChange={look}
 			/>
 			{#if currency !== account.currency}{@render rateLine()}{/if}
-			{#if source && !finding}{@render autoLink()}{/if}
+			{#if sources.length > 0 && !finding}{@render autoLink()}{/if}
 		</div>
 	{:else}
 		<div class="-mt-2 flex flex-wrap justify-end gap-x-4">
-			{#if source && !finding}{@render autoLink()}{/if}
+			{#if sources.length > 0 && !finding}{@render autoLink()}{/if}
 			{#if !finding}
 				<TapLink onclick={() => (abroad = true)}>{m.positions_other_currency()}</TapLink>
 			{/if}

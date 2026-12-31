@@ -137,8 +137,8 @@ description of which guard owns what; update it with any guard.
   raw imported-transaction metadata.
 - Secrets live in `.env` (gitignored) and nowhere else. Never commit one.
 - No external host is called without an explicit configurable allowlist. The fixed hosts are the
-  ECB and the two price sources, switched by `BP_EXCHANGE_RATES` and `BP_SECURITY_PRICES` rather
-  than listed.
+  ECB and the three price sources, switched by `BP_EXCHANGE_RATES`, `BP_SECURITY_PRICES` and
+  `BP_CRYPTO_PRICES` rather than listed.
 - CSP is nonce-based with no `'unsafe-inline'` in `script-src` or `style-src`. A dynamic
   `style=""` is silently blocked; use classes or Svelte's `style:`.
 - Validate input positively, against a closed allow list, at the server boundary. A screen

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { activeSource, findListings, readQuote } from './sources';
+import { activeSources, findListings, readQuote, readQuotes } from './sources';
 
 // The shapes both sources really answered or document, with only the fields that are read.
 const chart = (meta: object) => ({ chart: { result: [{ meta }], error: null } });
@@ -28,10 +28,18 @@ const asked = (fetchImpl: ReturnType<typeof answering>) => String(fetchImpl.mock
 
 describe('which source is on', () => {
 	it('none until an administrator picks one, and EODHD only with its key', () => {
-		expect(activeSource({})).toBeNull();
-		expect(activeSource({ BP_SECURITY_PRICES: 'yahoo' })).toBe('yahoo');
-		expect(activeSource({ BP_SECURITY_PRICES: 'eodhd' })).toBeNull();
-		expect(activeSource(env)).toBe('eodhd');
+		expect(activeSources({})).toEqual([]);
+		expect(activeSources({ BP_SECURITY_PRICES: 'yahoo' })).toEqual(['yahoo']);
+		expect(activeSources({ BP_SECURITY_PRICES: 'eodhd' })).toEqual([]);
+		expect(activeSources(env)).toEqual(['eodhd']);
+	});
+
+	it('CoinGecko beside it or alone, with no key', () => {
+		expect(activeSources({ BP_CRYPTO_PRICES: 'coingecko' })).toEqual(['coingecko']);
+		expect(activeSources({ BP_CRYPTO_PRICES: 'coingecko', BP_SECURITY_PRICES: 'yahoo' })).toEqual([
+			'yahoo',
+			'coingecko'
+		]);
 	});
 });
 
@@ -156,5 +164,65 @@ describe('the securities found', () => {
 		const fetchImpl = answering({ quotes: [] });
 		expect(await findListings('yahoo', 'PEA de Julie', { fetchImpl })).toEqual({ listings: [] });
 		expect(fetchImpl).not.toHaveBeenCalled();
+	});
+});
+
+describe('CoinGecko', () => {
+	const prices = {
+		bitcoin: { eur: 48010, last_updated_at: 1798720003 },
+		'shiba-inu': { eur: 6.63e-6, last_updated_at: 1798720003 },
+		// Its answer for a coin no longer traded.
+		gone: {}
+	};
+	const day = '2026-12-31';
+
+	it('gives the prices of many in one request, in euros, and says which have none', async () => {
+		const fetchImpl = answering(prices);
+		const codes = ['BITCOIN', 'SHIBA-INU', 'GONE', 'UNKNOWN'];
+		expect(await readQuotes('coingecko', codes, { env: {}, fetchImpl })).toEqual({
+			answers: new Map<string, unknown>([
+				['BITCOIN', { quote: { price: '48010', currency: 'EUR', day } }],
+				['SHIBA-INU', { quote: { price: '0.00000663', currency: 'EUR', day } }],
+				['GONE', { issue: 'not_found' }],
+				['UNKNOWN', { issue: 'not_found' }]
+			])
+		});
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+		expect(asked(fetchImpl)).toBe(
+			'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin%2Cshiba-inu%2Cgone%2Cunknown&vs_currencies=eur&include_last_updated_at=true'
+		);
+	});
+
+	it('gets the key in a header, never in the address, and works without one', async () => {
+		const fetchImpl = answering(prices);
+		const quote = { price: '48010', currency: 'EUR', day };
+		const keyed = { BP_COINGECKO_API_KEY: ' not-a-real-key ' };
+		expect(await readQuote('coingecko', 'BITCOIN', { env: keyed, fetchImpl })).toEqual({ quote });
+		expect(await readQuote('coingecko', 'BITCOIN', { env: {}, fetchImpl })).toEqual({ quote });
+		const [[url, init], [, bare]] = fetchImpl.mock.calls;
+		expect(url).not.toContain('not-a-real-key');
+		expect(init!.headers).toEqual({ 'x-cg-demo-api-key': 'not-a-real-key' });
+		expect(bare).not.toHaveProperty('headers');
+	});
+
+	it('finds a coin by its symbol, and leaves one it could not ask for again', async () => {
+		const fetchImpl = answering({
+			coins: [
+				{ id: 'bitcoin', name: 'Bitcoin', symbol: 'BTC' },
+				{ id: 'Bitcoin-Fake', name: 'Bitcoin Fake', symbol: 'BTC' },
+				{ id: 'with_mark', name: 'Marked', symbol: 'BTC' }
+			]
+		});
+		expect(await findListings('coingecko', 'btc', { env: {}, fetchImpl })).toEqual({
+			listings: [{ code: 'BITCOIN', name: 'Bitcoin', exchange: 'BTC' }]
+		});
+		expect(asked(fetchImpl)).toBe('https://api.coingecko.com/api/v3/search?query=btc');
+	});
+
+	it('that does not answer leaves every code unknown', async () => {
+		const read = (body: unknown, status: number) =>
+			readQuotes('coingecko', ['BITCOIN'], { env: {}, fetchImpl: answering(body, status) });
+		expect(await read('', 429)).toEqual({ down: 'limit' });
+		expect(await read([], 200)).toEqual({ down: 'unreadable' });
 	});
 });

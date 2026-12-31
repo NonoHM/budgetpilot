@@ -65,6 +65,7 @@ and give the app the file's path in a variable named after the secret with
 | `DATABASE_PASSWORD_FILE`      | the database password, which the app puts into `DATABASE_URL` for you |
 | `BP_SMTP_PASSWORD_FILE`       | `BP_SMTP_PASSWORD`                                                    |
 | `BP_EODHD_API_KEY_FILE`       | `BP_EODHD_API_KEY`                                                    |
+| `BP_COINGECKO_API_KEY_FILE`   | `BP_COINGECKO_API_KEY`                                                |
 
 This is the convention of the official Docker database images, so a Docker
 Compose `secrets:` entry, a Kubernetes secret, a systemd credential or a vault
@@ -286,6 +287,7 @@ An administrator can change these settings in **Administration** >
 | Access confirmed for, Security history kept                                                                                     | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                                                   |
 | Exchange rates (ECB)                                                                                                            | `BP_EXCHANGE_RATES`                                                                                                                                                     |
 | Prices of investments                                                                                                           | `BP_SECURITY_PRICES`                                                                                                                                                    |
+| Prices of crypto (CoinGecko)                                                                                                    | `BP_CRYPTO_PRICES`                                                                                                                                                      |
 | Browser, Email, ntfy, Gotify, Apprise                                                                                           | `BP_ALERT_BROWSER`, `BP_ALERT_MAIL`, `BP_ALERT_NTFY`, `BP_ALERT_GOTIFY`, `BP_ALERT_APPRISE`                                                                             |
 | Access by token, Longest and Shortest life of a token, Tokens per member, Changes and Deletions per day, Wait before a deletion | `BP_API`, `BP_API_TOKEN_MAX_DAYS`, `BP_API_TOKEN_MIN_DAYS`, `BP_API_TOKENS_PER_MEMBER`, `BP_API_WRITES_PER_DAY`, `BP_API_DELETIONS_PER_DAY`, `BP_API_DELETE_DELAY_DAYS` |
 | AI assistants                                                                                                                   | `BP_API_ASSISTANT`                                                                                                                                                      |
@@ -979,15 +981,18 @@ Any value other than `ecb` or `off` stops the server at start.
 
 ## Prices of investments
 
-A member can give a position of an investment account the code of its security. The
-app then reads its price once a day, instead of the member typing it. This is off
-until you pick a source, here or in **Administration** > **Settings** >
-**Rates and prices**.
+A member can give a position of an investment account the code of its security, or pick
+its cryptocurrency. The app then reads its price every day, instead of the member typing
+it. This is off until you pick a source, here or in **Administration** > **Settings** >
+**Rates and prices**. Securities and cryptocurrencies each have their own setting, and
+both can be on.
 
-| Variable             | Values                  | Default | If you change it                                                                              |
-| -------------------- | ----------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `BP_SECURITY_PRICES` | `off`, `yahoo`, `eodhd` | `off`   | The app reads the prices of the positions that have a code from Yahoo Finance or from EODHD   |
-| `BP_EODHD_API_KEY`   | the key of your account | none    | Needed by `eodhd`. Or give the path of a [file](#secrets-in-files) in `BP_EODHD_API_KEY_FILE` |
+| Variable               | Values                  | Default | If you change it                                                                                                                 |
+| ---------------------- | ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `BP_SECURITY_PRICES`   | `off`, `yahoo`, `eodhd` | `off`   | The app reads the prices of the positions that have a code from Yahoo Finance or from EODHD                                      |
+| `BP_EODHD_API_KEY`     | the key of your account | none    | Needed by `eodhd`. Or give the path of a [file](#secrets-in-files) in `BP_EODHD_API_KEY_FILE`                                    |
+| `BP_CRYPTO_PRICES`     | `off`, `coingecko`      | `off`   | The app reads the prices of cryptocurrencies from CoinGecko                                                                      |
+| `BP_COINGECKO_API_KEY` | the key of your account | none    | Optional: CoinGecko takes more requests a minute. Or give the path of a [file](#secrets-in-files) in `BP_COINGECKO_API_KEY_FILE` |
 
 Read the terms of the source before you turn it on. You accept them, not the app:
 
@@ -999,17 +1004,23 @@ Read the terms of the source before you turn it on. You accept them, not the app
   requests a day, for private use. Its
   [terms](https://eodhd.com/financial-apis/terms-conditions) say who may see the data:
   check them before you share the instance with other people.
+- **CoinGecko** needs no key. At the end of 2026 it took about five requests a minute from
+  one address without one, and 100 with a free Demo key, which it asks for when an app reads
+  prices on a schedule. Its [terms](https://www.coingecko.com/en/api_terms) want
+  « Powered by CoinGecko » on screen and prices less than 24 hours old: the app shows the
+  words, and reads the prices twice a day.
 
 What the requests send and read:
 
-- They go to `https://query1.finance.yahoo.com` or `https://eodhd.com` only, and
-  follow no redirect to another host.
+- They go to `https://query1.finance.yahoo.com`, `https://eodhd.com` or
+  `https://api.coingecko.com` only, and follow no redirect to another host.
 - They hold the code of one security, or the text a member typed to find it, which has
-  to look like a code. EODHD also gets your key. The source sees your server's
+  to look like a code. A request to CoinGecko holds up to 100 codes. EODHD and CoinGecko
+  also get your key. The source sees your server's
   address. It never gets a quantity, an amount, a name, a member or a cookie.
 - A code held by several members is asked for once. The source can still tell which
   securities someone on your server holds.
-- The app checks every hour and asks for each code once a day, counted in UTC. When the
+- The app checks every hour and asks for each code once a day, counted in UTC, and for a cryptocurrency once each half-day. When the
   source stops answering, it tries again an hour later, after the codes that still wait.
 - With EODHD's free plan, 20 requests a day are for everyone on your server: 20 codes at
   most, and fewer on a day when members look for new ones, which takes up to two
@@ -1024,6 +1035,9 @@ Each run writes one `budgetpilot.prices.fetch` line to the
 With `off`, the app makes no request. Positions keep their code and their last price,
 and members type prices again. If you pick another source, members look for the code of
 each position again, because each source has its own codes.
+
+CoinGecko is asked for prices in euros. An account in another currency converts them at the
+exchange rate of the day.
 
 In `.env`, any other value stops the server at start, and so does `eodhd` without a key.
 If you picked EODHD on the admin page and the key is gone, the server starts and reads no

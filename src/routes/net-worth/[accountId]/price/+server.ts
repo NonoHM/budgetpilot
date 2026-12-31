@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { PRICE_SOURCE_NAMES, isPriceCode } from '$lib/domain/priceSources';
+import { CRYPTO_SOURCE, isPriceCode, PRICE_SOURCE_NAMES } from '$lib/domain/priceSources';
 import * as m from '$lib/paraglide/messages';
 import { getFormValue } from '$lib/server/net-worth/accountForm';
 import { requireUser } from '$lib/server/auth';
@@ -7,7 +7,7 @@ import { claimPriceLookup } from '$lib/server/auth/rateLimit';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { positionsCurrency } from '$lib/server/net-worth/positions';
-import { activeSource, findListings, readQuote } from '$lib/server/prices/sources';
+import { activeSources, findListings, readQuote } from '$lib/server/prices/sources';
 import type { RequestHandler } from './$types';
 
 /**
@@ -19,14 +19,19 @@ import type { RequestHandler } from './$types';
 export const POST: RequestHandler = async ({ getClientAddress, locals, params, request }) => {
 	const user = requireUser(locals.user);
 	await positionsCurrency(user.id, params.accountId);
-	const source = activeSource();
+	const sources = activeSources();
 	const form = await request.formData();
-	if (!source) return json({ error: m.price_error_off() });
+	if (sources.length === 0) return json({ error: m.price_error_off() });
 	// The window names the source its code goes to: never another one, turned on since.
-	if (getFormValue(form, 'source') !== source) return json({ error: m.price_error_changed() });
+	const source = sources.find((on) => on === getFormValue(form, 'source'));
+	if (!source) return json({ error: m.price_error_changed() });
 	const picked = form.has('code');
 	const code = getFormValue(form, picked ? 'code' : 'q').trim();
-	if (!isPriceCode(code)) return json({ error: m.price_error_code() });
+	if (!isPriceCode(code)) {
+		return json({
+			error: source === CRYPTO_SOURCE ? m.price_error_code_crypto() : m.price_error_code()
+		});
+	}
 
 	const trip = await claimPriceLookup(user.id, resolveClientAddress({ getClientAddress, request }));
 	if (trip) {

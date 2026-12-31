@@ -5,12 +5,15 @@ import { parseDecimal, UNIT_PRICE } from './positions';
  * Where the price of a position can come from without being typed (#1955). A code belongs to the
  * source it was found in: another one names the same security otherwise, or another security.
  */
-export const PRICE_SOURCES = ['yahoo', 'eodhd'] as const;
+export const PRICE_SOURCES = ['yahoo', 'eodhd', 'coingecko'] as const;
 export type PriceSource = (typeof PRICE_SOURCES)[number];
 export const PRICE_SOURCE_NAMES: Record<PriceSource, string> = {
 	yahoo: 'Yahoo Finance',
-	eodhd: 'EODHD'
+	eodhd: 'EODHD',
+	coingecko: 'CoinGecko'
 };
+/** Cryptocurrencies have a source of their own, on beside the one of securities. */
+export const CRYPTO_SOURCE = 'coingecko' satisfies PriceSource;
 
 export const isPriceSource = (value: string | null | undefined): value is PriceSource =>
 	(PRICE_SOURCES as readonly string[]).includes(value ?? '');

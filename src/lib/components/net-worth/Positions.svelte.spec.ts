@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import * as m from '$lib/paraglide/messages';
 import type { FoundExchange } from '$lib/domain/positions';
+import type { PriceSource } from '$lib/domain/priceSources';
 import type { FindPrice } from './AutoPrice.svelte';
 import Positions from './Positions.svelte';
 
@@ -29,9 +30,9 @@ const europe = {
 };
 const findExchange = vi.fn<(currency: string) => Promise<FoundExchange | null>>();
 const findPrice = vi.fn<FindPrice>();
-const show = (over: Record<string, unknown> = {}, priceSource: 'yahoo' | null = null) =>
+const show = (over: Record<string, unknown> = {}, ...priceSources: PriceSource[]) =>
 	render(Positions, {
-		priceSource,
+		priceSources,
 		findPrice,
 		findExchange,
 		denomination: { currency: 'EUR', exponent: 2 },
@@ -583,5 +584,64 @@ describe('the automatic price', () => {
 	it('leaves no price to type once each one is read', async () => {
 		await show({ positions: [read] }, 'yahoo');
 		expect(page.getByRole('button', { name: m.positions_update() }).elements()).toHaveLength(0);
+	});
+
+	describe('of a cryptocurrency', () => {
+		const coin = { ...world, priceSource: 'coingecko', priceCode: 'BITCOIN', priceIssue: null };
+		const credit = () => page.getByRole('link', { name: /Powered by CoinGecko/ }).elements();
+		const kind = (name: string) => page.getByRole('tab', { name });
+		const listings = [
+			{ code: 'BITCOIN', name: 'Bitcoin', exchange: 'BTC' },
+			listing('BITCOIN-CASH')
+		];
+
+		it('is looked for in its own source, picked beside the one of securities', async () => {
+			findPrice.mockResolvedValueOnce({ listings });
+			findPrice.mockResolvedValueOnce(quote({ price: '48010' }));
+			await show({}, 'yahoo', 'coingecko');
+			expect(credit()).toHaveLength(0);
+			await act(m.common_edit(), 'ETF Monde');
+			await open(m.price_auto());
+			await kind(m.price_kind_crypto()).click();
+			await field(m.price_code_crypto()).fill('BTC');
+			await userEvent.keyboard('{Enter}');
+			await page.getByRole('button', { name: 'Bitcoin BITCOIN BTC' }).click();
+			await expect.element(priceField()).toHaveValue('48010,00');
+			expect(findPrice.mock.calls).toEqual([
+				[{ source: 'coingecko', q: 'BTC' }],
+				[{ source: 'coingecko', code: 'BITCOIN' }]
+			]);
+			expect(posted()).toMatchObject({ code: 'BITCOIN', source: 'coingecko' });
+		});
+
+		it('offers no choice of kind with one source on', async () => {
+			await show({}, 'coingecko');
+			await act(m.common_edit(), 'ETF Monde');
+			await open(m.price_auto());
+			await expect.element(field(m.price_code_crypto())).toBeVisible();
+			expect(page.getByRole('tab').elements()).toHaveLength(0);
+		});
+
+		it('drops the answer of one source once the other is picked', async () => {
+			let answer!: (found: { listings: typeof listings }) => void;
+			findPrice.mockReturnValue(new Promise((done) => (answer = done)));
+			await show({}, 'yahoo', 'coingecko');
+			await act(m.common_edit(), 'ETF Monde');
+			await search('BTC');
+			await kind(m.price_kind_crypto()).click();
+			answer({ listings });
+			await new Promise((done) => setTimeout(done, 50));
+			expect(windowText()).not.toContain('BITCOIN');
+		});
+
+		it.each([390, 1280])(
+			'credits CoinGecko on the page, source on or off, at %i px',
+			async (width) => {
+				await page.viewport(width, 900);
+				await show({ positions: [coin] });
+				expect(credit()).toHaveLength(1);
+				expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+			}
+		);
 	});
 });
