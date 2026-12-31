@@ -74,7 +74,7 @@ export function isStatementDestination(account: {
  *
  * Archived rows stay, and this is the deliberate half. Hiding them would leave a user who archived
  * an account by mistake with no screen on which to see it, and archiving is reversible only if it
- * is visible. The row says so with `accounts_archived_notice` rather than disappearing.
+ * is visible. The row wears a badge rather than disappearing.
  */
 export function accountsForList<T extends { source: string }>(accounts: readonly T[]): T[] {
 	return accounts.filter((account) => isStatementAccount(account));

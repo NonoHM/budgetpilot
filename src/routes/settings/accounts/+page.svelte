@@ -179,6 +179,11 @@
 			{#key form}
 				<AlertBanner variant="success">{form.accountsSuccess}</AlertBanner>
 			{/key}
+		{:else if form && 'accountsError' in form}
+			<!-- Only « Reactivate » gets here: a dialog says its own refusal. -->
+			{#key form}
+				<AlertBanner variant="error">{form.accountsError}</AlertBanner>
+			{/key}
 		{/if}
 
 		{#if total === 0 && !narrowed}

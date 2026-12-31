@@ -307,6 +307,14 @@ describe('/settings/accounts', () => {
 			{ action: '?&/archiveAccount', fields: { id: 'acc-csv', archived: 'false' } }
 		]);
 	});
+
+	it('says why an account was not taken back: no dialog is open to say it', async () => {
+		await show(Accounts, '/settings/accounts', data(), {
+			accountsError: m.accounts_error_not_found(),
+			field: null
+		});
+		await expect.element(page.getByText(m.accounts_error_not_found())).toBeVisible();
+	});
 });
 
 describe('/settings/remembered-columns', () => {
