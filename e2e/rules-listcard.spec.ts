@@ -32,8 +32,7 @@ test.describe('rules mobile ListCard', () => {
 
 		// Scoped to the mobile-only container (desktop renders the same rows in a <table>,
 		// hidden via CSS but still present in the DOM at this viewport).
-		const mobileList = page.locator('div.lg\\:hidden.space-y-4');
-		const firstCard = mobileList.locator('div.space-y-3 > div').first();
+		const firstCard = page.getByTestId('rule-cards').locator('> div').first();
 
 		await expect(firstCard.getByRole('switch')).toBeVisible();
 		// Edit and delete live in the card's « ⋮ » menu (#1295); the switch stays on the card.

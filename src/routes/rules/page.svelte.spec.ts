@@ -1,12 +1,20 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
+const at = vi.hoisted(() => ({ url: new URL('http://localhost/rules') }));
+vi.mock('$app/state', () => ({ page: at, navigating: { to: null }, updated: { current: false } }));
+
 import '../layout.css';
+import { pageOf } from '$lib/domain/paging';
 import { toggleAmounts } from '$lib/money/amountsHidden.svelte';
 import * as m from '$lib/paraglide/messages';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
+
+beforeEach(() => {
+	at.url = new URL('http://localhost/rules');
+});
 
 type Rule = PageData['rules'][number];
 
@@ -42,11 +50,16 @@ function rule(id: string, name: string, defaultRuleKey: string | null): Rule {
 	} as Rule;
 }
 
-function data(rules: Rule[]): PageData {
+/** What the server gives: the rows of this page, and how many rules there are with the hidden ones. */
+function data(rules: Rule[], ruleCount = rules.length, defaults = false): PageData {
 	return {
 		user: { email: 'user@example.com', role: 'USER' },
 		baseDenomination: { currency: 'EUR', exponent: 2 },
 		rules,
+		paging: pageOf(rules.length, null, 25),
+		size: 25,
+		defaults,
+		ruleCount,
 		categories: [{ id: 'c1', name: 'Groceries' }],
 		natureOptions: [],
 		preview: null,
@@ -67,46 +80,74 @@ describe('/rules — predefined rules folded (#1295)', () => {
 			.toBeVisible();
 	});
 
-	it('lists the member’s own rules and hides the predefined ones on arrival', async () => {
-		await render(Page, {
-			data: data([rule('a', 'Mine', null), rule('b', 'Carrefour', 'k-carrefour')]),
-			form: null
-		});
+	it('says the predefined rules exist when the member has none of their own, and leads to them', async () => {
+		await render(Page, { data: data([], 160), form: null });
 
-		await expect.poll(() => seen('Mine')).toBeGreaterThan(0);
-		expect(seen('Carrefour')).toBe(0);
-	});
-
-	it('says the predefined rules exist when the member has none of their own, and shows them on demand', async () => {
-		await render(Page, { data: data([rule('b', 'Carrefour', 'k-carrefour')]), form: null });
-
-		await expect.poll(() => seen(m.rules_defaults_hidden())).toBeGreaterThan(0);
-		expect(seen(m.rules_no_match())).toBe(0);
-		await userEvent.click(
-			page.getByRole('button', { name: m.rules_toggle_show_defaults(), exact: true }).first()
-		);
-		await expect.poll(() => seen('Carrefour')).toBeGreaterThan(0);
+		await expect.poll(() => seen(m.rules_defaults_hidden())).toBe(1);
+		expect(seen(m.rules_empty())).toBe(0);
+		await expect
+			.element(page.getByRole('link', { name: m.rules_toggle_show_defaults(), exact: true }))
+			.toHaveAttribute('href', '/rules?defaults=1');
 	});
 
 	it('offers to restore the suggested rules only once the predefined ones are shown', async () => {
-		await render(Page, { data: data([rule('a', 'Mine', null)]), form: null });
-
+		const { rerender } = await render(Page, { data: data([rule('a', 'Mine', null)]), form: null });
 		await expect.poll(() => seen('Mine')).toBeGreaterThan(0);
 		expect(seen(m.rules_restore_defaults())).toBe(0);
-		await userEvent.click(
-			page.getByRole('switch', { name: m.rules_toggle_show_defaults() }).first()
-		);
-		await expect.poll(() => seen(m.rules_restore_defaults())).toBeGreaterThan(0);
+
+		await rerender({ data: data([rule('a', 'Mine', null)], 160, true), form: null });
+		await expect.poll(() => seen(m.rules_restore_defaults())).toBe(1);
+		await expect
+			.element(page.getByRole('switch', { name: m.rules_toggle_show_defaults() }))
+			.toBeChecked();
 	});
 
-	it('finds a predefined rule by search while they are folded', async () => {
-		await render(Page, {
-			data: data([rule('a', 'Mine', null), rule('b', 'Carrefour', 'k-carrefour')]),
-			form: null
-		});
+	// One rule of their own is not worth a search, but 160 hidden ones are.
+	it('searches the predefined rules while they are folded', async () => {
+		await render(Page, { data: data([rule('a', 'Mine', null)], 160), form: null });
+		await expect
+			.element(page.getByRole('searchbox', { name: m.rules_search_placeholder() }))
+			.toBeVisible();
+	});
 
-		await userEvent.fill(page.getByRole('searchbox'), 'carre');
-		await expect.poll(() => seen('Carrefour')).toBeGreaterThan(0);
+	it('draws no search over a handful of rules', async () => {
+		await render(Page, { data: data([rule('a', 'Mine', null)]), form: null });
+		await expect.poll(() => seen('Mine')).toBeGreaterThan(0);
+		expect(page.getByRole('searchbox').query()).toBeNull();
+	});
+});
+
+// #1879: the shared table.
+describe('/rules sorted, searched and turned page by page (#1879)', () => {
+	beforeEach(() => page.viewport(1280, 900));
+
+	it('sorts by name, category and status from the titles, and keeps the rest of the address', async () => {
+		at.url = new URL('http://localhost/rules?defaults=1&q=ba&sort=name:asc&page=2&preview=1');
+		await render(Page, { data: data([rule('a', 'Bakery', null)], 160, true), form: null });
+		const links = [...document.querySelectorAll<HTMLAnchorElement>('thead a')];
+		expect(links.map((a) => new URL(a.href).searchParams.get('sort'))).toEqual([
+			'name:desc',
+			'category:asc',
+			'status:asc'
+		]);
+		expect(links[1].getAttribute('href')).toBe('/rules?defaults=1&q=ba&sort=category%3Aasc');
+		expect(links[0].closest('th')!.getAttribute('aria-sort')).toBe('ascending');
+	});
+
+	it('saves from where the list stands', async () => {
+		at.url = new URL('http://localhost/rules?defaults=1&page=2&preview=1');
+		await render(Page, { data: data([rule('a', 'Bakery', null)], 160, true), form: null });
+		expect(document.querySelector('tbody form:has([name="enabled"])')!.getAttribute('action')).toBe(
+			'?defaults=1&page=2&/toggle'
+		);
+	});
+
+	it('previews the page the reader is on', async () => {
+		at.url = new URL('http://localhost/rules?defaults=1&page=2');
+		await render(Page, { data: data([rule('a', 'Bakery', null)], 160, true), form: null });
+		await expect
+			.element(page.getByRole('link', { name: m.rules_preview() }))
+			.toHaveAttribute('href', '/rules?defaults=1&preview=1&page=2');
 	});
 });
 
@@ -142,7 +183,7 @@ describe('/rules at 1280: icons on the row (#1295)', () => {
 		await render(Page, { data: data([rule('r1', 'Bakery', null)]), form: null });
 		const last = [...document.querySelectorAll('thead th')].at(-1)!;
 		expect(last.textContent?.trim()).toBe('Actions');
-		expect(last.className.split(' ')).toContain('sr-only');
+		expect(last.querySelector('.sr-only')?.textContent).toBe('Actions');
 	});
 });
 
@@ -313,7 +354,7 @@ describe('/rules — apply an edited rule to past rows (#1619)', () => {
 		const button = page.getByRole('button', { name: m.rules_apply_past_many({ count: 12 }) });
 		await expect.element(button).toBeVisible();
 		const form = (button.element() as HTMLButtonElement).form!;
-		expect(form.getAttribute('action')).toBe('?/applyRuleToPast');
+		expect(form.getAttribute('action')).toBe('?&/applyRuleToPast');
 		expect([...new FormData(form).entries()]).toEqual([
 			['ruleId', 'rule-1'],
 			['tagId', 'tag-9']

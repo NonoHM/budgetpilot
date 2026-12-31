@@ -31,6 +31,7 @@
 		paging,
 		count,
 		search,
+		searched,
 		filters = [],
 		orders,
 		size,
@@ -42,6 +43,8 @@
 		count: string;
 		/** What the search looks at, for the field's words. Drawn once the list is worth searching. */
 		search?: string;
+		/** How many rows a search looks through, when the list leaves some out until asked. */
+		searched?: number;
 		filters?: Filter[];
 		/**
 		 * The orders in words, for the cards of a phone: from `lg` the table's titles say it
@@ -69,7 +72,8 @@
 	/** Once there, it stays: clearing the field must not take it away. */
 	const field = { shown: false };
 	const searchable = $derived(
-		search !== undefined && (field.shown ||= paging.total > WORTH_SEARCHING || narrowed)
+		search !== undefined &&
+			(field.shown ||= (searched ?? paging.total) > WORTH_SEARCHING || narrowed)
 	);
 
 	const hrefOf = (to: number) => listHref(page.url, { page: String(to) });
@@ -151,8 +155,8 @@
 	{#if paging.total > 0}
 		<div class="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
 			<p class="text-sm font-medium text-zinc-900 tabular-nums" aria-live="polite">{count}</p>
-			<div class="flex items-center gap-2">
-				{@render actions?.()}
+			<!-- On a phone what does not fit beside the count goes under it, the order first. -->
+			<div class="contents lg:flex lg:items-center lg:gap-2">
 				{#if orders && (paging.total > WORTH_SEARCHING || chosen('sort'))}
 					{@const current = orders.find(({ value }) => value === chosen('sort')) ?? orders[0]}
 					<div class="w-44 lg:hidden">
@@ -164,6 +168,7 @@
 						/>
 					</div>
 				{/if}
+				{@render actions?.()}
 				<div class="hidden lg:block">{@render pager()}</div>
 			</div>
 		</div>
