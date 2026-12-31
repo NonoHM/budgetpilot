@@ -211,7 +211,13 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				balanceCents: true,
 				currency: true,
 				exponent: true,
-				deletedAt: true
+				deletedAt: true,
+				cashCents: true,
+				positions: {
+					where: { userId },
+					orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+					select: { name: true, quantity: true, price: true, pricedOn: true, paidCents: true }
+				}
 			}
 		}),
 		prisma.netWorthSnapshot.findMany({
@@ -456,8 +462,9 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 			type: rule.type as CategorizationRuleKind
 		})),
 		categoryNatureMappings,
-		netWorthAccounts: netWorthAccounts.map((account) => ({
+		netWorthAccounts: netWorthAccounts.map(({ cashCents, positions, ...account }) => ({
 			...account,
+			...(positions.length > 0 && { cashCents: cashCents ?? 0, positions }),
 			type: account.type as NetWorthAccountTypeExport,
 			deletedAt: account.deletedAt ? account.deletedAt.toISOString() : null
 		})),

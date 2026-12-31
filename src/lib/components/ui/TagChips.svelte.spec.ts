@@ -283,12 +283,8 @@ describe('TagChips.svelte', () => {
 		expect(m.tags_remove_aria({ name: 'Portugal' }, { locale: 'en' })).toBe(
 			'Remove Portugal from this transaction'
 		);
-		expect(m.tags_delete_aria({ name: 'Portugal' }, { locale: 'fr' })).toBe(
-			"Supprimer l'étiquette Portugal"
-		);
-		expect(m.tags_delete_aria({ name: 'Portugal' }, { locale: 'en' })).toBe(
-			'Delete the tag Portugal'
-		);
+		expect(m.common_delete({}, { locale: 'fr' })).toBe('Supprimer');
+		expect(m.common_delete({}, { locale: 'en' })).toBe('Delete');
 	});
 
 	it('offers a remove control on a tinted chip, named after the tag', async () => {

@@ -73,7 +73,7 @@ describe('the three projections read one predicate', () => {
 		// SEPARATES: « archived is the half the PICKER adds » FROM « the two projections are the same
 		// function under two names ». This is the only fixture on which they may differ, and a
 		// management screen that hid an archived account would leave the user no way to see what
-		// they archived, which is the state `accounts_archived_notice` exists for.
+		// they archived.
 		expect.assertions(2);
 		const fixture = [manualBucket, csvBucket, bpBucket, archivedBucket];
 		expect(accountsForList(fixture).map((account) => account.id)).toStrictEqual([

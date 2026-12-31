@@ -27,6 +27,9 @@ import {
 } from '$lib/server/accounts/projection';
 import { ensureManualAccount, findManualAccount } from '$lib/server/budget/dashboard';
 import { writeNetWorthLink } from './link';
+import { formatShortDate } from '$lib/domain/dateFormat';
+import { getLocale } from '$lib/paraglide/runtime';
+import { holdsPositions, positionsStateBalance } from './positionGuards';
 import {
 	LOAN_COLUMNS,
 	loanOf,
@@ -111,6 +114,8 @@ export interface NetWorthAccountRecord {
 	connected: boolean;
 	/** A bank connection states its balance. */
 	synced: boolean;
+	/** Its balance is the sum of its positions and its cash (#1460). */
+	hasPositions: boolean;
 	/** The imported accounts among them, whose statements can be checked (#1672). */
 	statementAccounts: { id: string; displayName: string }[];
 }
@@ -329,11 +334,9 @@ export async function updateNetWorthAccount(
 		}
 
 		await assertNameAvailable(tx, userId, name, accountId);
-
-		await tx.netWorthAccount.updateMany({
-			where: { id: accountId, userId },
-			data: { name, nameKey: computeNameKey(name), type }
-		});
+		if (type !== existing.type && (await holdsPositions(tx, userId, accountId))) {
+			throw error(409, m.positions_error_type_kept());
+		}
 
 		const now = new Date();
 		const shownAt = dayShown(input.shownOn) ?? now;
@@ -418,6 +421,12 @@ export async function updateNetWorthAccount(
 			});
 		}
 
+		// After the balance, which the positions of an account that is an investment again would refuse.
+		await tx.netWorthAccount.updateMany({
+			where: { id: accountId, userId },
+			data: { name, nameKey: computeNameKey(name), type }
+		});
+
 		// A type change to a non-linkable type (real_estate/other) invalidates the "transactional
 		// types only" restriction from the linking UI: unlink every technical Account pointing here
 		// (manual bucket AND CSV import buckets alike), not just the manual one — otherwise a
@@ -456,19 +465,29 @@ export async function recordBalanceWithin(
 		type,
 		balanceCents,
 		asOf,
-		repayment
+		repayment,
+		fromPositions = false
 	}: Omit<CheckedNetWorthAccount, 'name'> & {
 		/** How it is repaid from this balance on (#191). Absent: what held around that day goes on. */
 		repayment?: Repayment | null;
+		/** Said by `changePositions` alone: any other balance of today is refused beside positions. */
+		fromPositions?: boolean;
 	}
 ): Promise<void> {
+	const held = fromPositions ? null : await positionsStateBalance(tx, userId, account.id, asOf);
+	if (held) {
+		const date = held.newest && formatShortDate(isoDay(held.newest), getLocale());
+		throw error(409, date ? m.positions_error_past({ date }) : m.positions_error_balance());
+	}
 	const at = asOf ?? new Date();
 	const day = utcDay(at);
+	// Positions give the present balance, so one dated later, from a backup or a wrong clock, gives way.
+	const until = fromPositions ? {} : { lt: new Date(day.getTime() + 86_400_000) };
 	const known = await tx.netWorthSnapshot.findFirst({
 		where: {
 			userId,
 			accountId: account.id,
-			capturedAt: { gte: day, lt: new Date(day.getTime() + 86_400_000) }
+			capturedAt: { gte: day, ...until }
 		},
 		orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
 		select: { type: true, balanceCents: true, capturedAt: true, ...LOAN_COLUMNS }
@@ -534,12 +553,14 @@ export async function deleteNetWorthAccountWithin(
 	});
 	const result = await tx.netWorthAccount.updateMany({
 		where: { id: accountId, userId, deletedAt: null },
-		data: { deletedAt: new Date() }
+		data: { deletedAt: new Date(), cashCents: null }
 	});
 	if (!account || result.count === 0) {
 		logReferenceRefused(userId, 'net_worth_account');
 		throw error(404, m.net_worth_error_not_found());
 	}
+
+	await tx.investmentPosition.deleteMany({ where: { userId, accountId } });
 
 	// A goal keeps the last amount it followed. Only a page that shows goals stores it, and a script
 	// that changed the balance opened none (#1804). A debt was not followed: `followedAmount` reads
@@ -648,6 +669,7 @@ export async function linkBankAccountToNetWorth(
 		bucket: 'bank-sync'
 	});
 	if (refusal === 'already-synced') throw error(409, m.net_worth_error_already_synced());
+	if (refusal === 'holds-positions') throw error(409, m.positions_error_link());
 	// authz-exempt: logged at the lookup in net-worth/link.ts, which knows account from net_worth_account (L4a design point 4)
 	if (refusal) throw error(404, m.net_worth_error_not_found());
 }
@@ -683,6 +705,8 @@ export async function recordSyncedBalance(
 			select: { id: true, type: true, balanceCents: true, currency: true, exponent: true }
 		});
 		if (!existing) return;
+		// An account linked before it held positions, whose bank comes back: its positions state it.
+		if (await holdsPositions(tx, userId, existing.id)) return;
 		// #313: a balance in another currency than the account's is never written into it. It
 		// would be stamped with the account's currency below and added to every EUR total as if
 		// it were euros. Same silent no-op as a missing target: this rides a background sync.
@@ -976,6 +1000,7 @@ function toRecord(
 		name: string;
 		type: string;
 		balanceCents: number;
+		cashCents: number | null;
 		currency: string;
 		exponent: number;
 		createdAt: Date;
@@ -1031,6 +1056,7 @@ function toRecord(
 		updatedAt: account.updatedAt.toISOString(),
 		connected: accounts.length > 0,
 		synced,
+		hasPositions: type === 'investment' && account.cashCents !== null,
 		statementAccounts: accountsForList(accounts).map((linked) => ({
 			id: linked.id,
 			displayName: displayAccountName(linked)

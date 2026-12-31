@@ -101,15 +101,15 @@ were about to ask.
 
 ## Rename, recolour, delete
 
-Open the account menu, select **Settings**, then the **Data** tab. The
-**Tags** section lists every tag with its count. The **Manage in Settings**
-link at the bottom of the tag picker takes you straight there.
+Open the account menu, select **Settings**, then **Tags** on the **Data** tab.
+The page lists every tag with its count, fifty at a time, and has a search once
+there are more than ten. The **Manage in Settings** link at the bottom of the
+tag picker takes you straight there.
 
-![The Tags section of Settings: one tag with its count and its actions](../screenshots/tags/manage-desktop.png)
+![The Tags page: one tag with its count and its actions](../screenshots/tags/manage-desktop.png)
 
-- **Rename** keeps every transaction attached. It is the same tag with a
-  different name.
-- **Recolour** offers nine palette colours, all readable on the app's
+- **Edit** changes the name, the colour, or both. Every transaction stays
+  attached: it is the same tag. The nine colours are all readable on the app's
   background.
 - **Delete** removes the tag from every transaction that has it. The
   confirmation tells you how many. This cannot be undone.

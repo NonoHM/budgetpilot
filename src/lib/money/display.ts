@@ -9,6 +9,7 @@ import {
 	type FormatMoneyOptions,
 	type Money
 } from '$lib/domain/money';
+import type { Holding } from '$lib/domain/positions';
 import { roundRangeOutward } from '$lib/domain/forecastRange';
 import * as goal from '$lib/domain/savingsGoal';
 import * as bills from '$lib/domain/upcomingBills';
@@ -44,6 +45,21 @@ export function formatCents(
 		locale,
 		signDisplay
 	});
+}
+
+/** « 210 × 31,84 € » (#1460), every decimal kept: a coin can be a hundred-millionth of one. */
+export function formatHolding({ quantity, price }: Holding, denomination: Denomination): string {
+	if (amountsHidden()) return HIDDEN_AMOUNT;
+	const exact = (decimal: string, options: Intl.NumberFormatOptions = {}) =>
+		new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 18, ...options }).format(
+			decimal as `${number}`
+		);
+	const each = exact(price, {
+		style: 'currency',
+		currency: denomination.currency,
+		minimumFractionDigits: denomination.exponent
+	});
+	return `${exact(quantity)} × ${each}`;
 }
 
 const DATE_CELL = /^\d{1,4}([.-])\d{1,2}\1\d{1,4}$/;

@@ -81,7 +81,7 @@ async function archiveAccounts(
 	ids: readonly string[]
 ): Promise<void> {
 	for (const id of ids) {
-		await page.request.post('/settings?/archiveAccount', {
+		await page.request.post('/settings/accounts?/archiveAccount', {
 			headers: { Origin: E2E_BASE_URL },
 			multipart: { id }
 		});

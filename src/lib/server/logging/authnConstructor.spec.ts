@@ -16,7 +16,7 @@ import { EVENT } from './names';
  * name of each event the registry marks `security: true`, which are the authentication
  * events and `crypt_decrypt_fail` (#904), which carries the user pseudonym too. `authz_fail` is a
  * security event as well, and is left out here: its one constructor is `authz.ts`, held by
- * `authzConstructor.spec.ts`. `budgetpilot.redirect.refused` (L4b) is left out too: it carries no
+ * `authzConstructor.spec.ts`, and so is `budgetpilot.api.refused`. `budgetpilot.redirect.refused` (L4b) is left out too: it carries no
  * pseudonym, only two closed literal unions, so there is nothing for a second constructor to get
  * wrong without a cast; its one constructor is `bypass.ts`. `input_validation_fail` (L4b-2) is left
  * out for the reason `authz_fail` is: its one constructor is `data.ts`, which takes the pseudonym
@@ -36,6 +36,7 @@ const securityEvents = Object.entries(REGISTRY)
 		([name, spec]) =>
 			spec.security &&
 			name !== EVENT.authzFail &&
+			name !== EVENT.apiRefused &&
 			name !== EVENT.redirectRefused &&
 			name !== EVENT.inputValidationFail
 	)
@@ -58,12 +59,12 @@ const files = execFileSync('git', ['ls-files', 'src'], { cwd: ROOT, encoding: 'u
 
 describe('the authentication events have one constructor', () => {
 	it('reads the files and the events it is about', () => {
-		expect([files.length > 100, securityEvents.length, keys.length]).toEqual([true, 16, 16]);
+		expect([files.length > 100, securityEvents.length, keys.length]).toEqual([true, 19, 19]);
 	});
 
 	it('finds the real constructor with the same detector (calibration)', () => {
 		const constructor = readFileSync(`${ROOT}/src/lib/server/logging/authn.ts`, 'utf8');
-		expect(mentions(constructor).length).toBe(16);
+		expect(mentions(constructor).length).toBe(19);
 	});
 
 	it('finds no authentication event built anywhere else in src', () => {

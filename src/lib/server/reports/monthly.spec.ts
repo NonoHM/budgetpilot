@@ -186,6 +186,37 @@ describe('buildMonthlyReport', () => {
 		expect(report.previousMonth?.expenseDeltaCents).toBe(42_048);
 		expect(report.previousMonth?.balanceDeltaCents).toBe(72_952);
 	});
+
+	it('compares the days so far, not a row dated later in the month (#435)', () => {
+		const row = (id: string, date: string, amountCents: number): Transaction => ({
+			id,
+			date,
+			label: id,
+			amountCents,
+			type: amountCents < 0 ? 'expense' : 'income',
+			category: 'Food',
+			source: 'manual'
+		});
+		const rows = [
+			row('spent', '2026-06-03', -5_000),
+			row('later', '2026-06-04', -7_000),
+			row('salary', '2026-06-28', 200_000)
+		];
+		const report = buildPeriodReport(
+			rows,
+			toAllocations(rows),
+			'June',
+			{ month: '1-3 May', incomeCents: 1_000, expenseCents: 4_000, balanceCents: -3_000 },
+			{ comparedThrough: '2026-06-03' }
+		);
+		expect(report).toMatchObject({ incomeCents: 200_000, expenseCents: 12_000 });
+		expect(report.previousMonth).toEqual({
+			month: '1-3 May',
+			incomeDeltaCents: -1_000,
+			expenseDeltaCents: 1_000,
+			balanceDeltaCents: -2_000
+		});
+	});
 });
 
 /** Every property name in a nested structure, so a key check cannot miss a nested one. */

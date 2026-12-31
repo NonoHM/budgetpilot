@@ -16,13 +16,17 @@ import { computeNameKey } from '$lib/server/naming/nameKey';
  * transactions — measured on the real screen: « Factures & énergie — 0 transactions », deleted with
  * the no-transactions message, eleven categorisations destroyed.
  *
- * TWO grouped reads rather than one count per category, because the page renders every category
- * and a per-row query would be one round trip per row on every load. The two halves mirror the
- * precedence exactly, and the second's `manualCategory: null` is what stops a transaction the user
- * hand-moved elsewhere from being counted under the category it was imported into:
+ * ONE grouped read for the whole page, not one count per category: a row per pair of (pin, imported
+ * category), which one index holds in full (#1907). Two reads, the second filtered on
+ * `manualCategory` and grouped by `categoryId`, had no such index: MariaDB opened the table once per
+ * transaction, 12 s for 1,000,000 of them. Each pair then goes to one category, by the precedence:
  *
  *   - pinned:    `manualCategoryKey` = the category's `nameKey` — wherever `categoryId` points.
- *   - inherited: `categoryId` = the category, and no manual pin to override it.
+ *   - inherited: `categoryId` = the category, and no manual pin to override it, so a transaction
+ *     moved by hand is not counted under the category it was imported into.
+ *
+ * « No pin » is read from the key and not from `manualCategory`: the two are null together
+ * (`manualCategoryUpdate`, and the boot backfill for older rows).
  *
  * The join is on the FOLDED KEY, never on displayed text: a rule that wrote "factures" belongs to
  * the "Factures" being counted, exactly as `renameCategoryReferences` treats it, and a raw-text
@@ -41,7 +45,7 @@ export async function readEffectiveCategoryCounts(
 	userId: string,
 	client: TransactionClient = prisma
 ): Promise<Map<string, number>> {
-	const [categories, pinned, inherited] = await Promise.all([
+	const [categories, groups] = await Promise.all([
 		// Read here rather than taken as a parameter, so this function is one await for a caller and
 		// can join its existing fan-out instead of waiting behind it. `Category` is small and already
 		// indexed by `userId`; `/categories`' own load reading it twice costs less than the round trip
@@ -49,21 +53,19 @@ export async function readEffectiveCategoryCounts(
 		// independently.
 		client.category.findMany({ where: { userId }, select: { id: true, name: true } }),
 		client.transaction.groupBy({
-			by: ['manualCategoryKey'],
-			where: { userId, manualCategoryKey: { not: null } },
-			_count: { _all: true }
-		}),
-		client.transaction.groupBy({
-			by: ['categoryId'],
-			where: { userId, manualCategory: null },
+			by: ['manualCategoryKey', 'categoryId'],
+			where: { userId },
 			_count: { _all: true }
 		})
 	]);
 
-	const pinnedByKey = new Map(
-		pinned.map((row) => [row.manualCategoryKey as string, row._count._all])
-	);
-	const inheritedById = new Map(inherited.map((row) => [row.categoryId, row._count._all]));
+	const pinnedByKey = new Map<string, number>();
+	const inheritedById = new Map<string, number>();
+	for (const { manualCategoryKey, categoryId, _count } of groups) {
+		if (manualCategoryKey === null) inheritedById.set(categoryId, _count._all);
+		else
+			pinnedByKey.set(manualCategoryKey, (pinnedByKey.get(manualCategoryKey) ?? 0) + _count._all);
+	}
 
 	return new Map(
 		categories.map((category) => [
