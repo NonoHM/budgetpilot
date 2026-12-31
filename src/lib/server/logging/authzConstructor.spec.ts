@@ -10,7 +10,7 @@ import { EVENT } from './names';
  * the generated Paraglide catalogue or a generated client, through `git ls-files`, which is what a
  * fresh clone has. Same population as `authnConstructor.spec.ts`.
  *
- * (a) ONE CONSTRUCTOR. `logging/authz.ts` is the only code that builds `authz_fail` or `authz_admin`,
+ * (a) ONE CONSTRUCTOR. `logging/authz.ts` is the only code that builds `authz_fail`, `authz_admin` or `budgetpilot.api.refused`,
  * because it is where the pseudonyms are taken: a route building the event itself could put a raw id
  * under a pseudonym's name. The calibration is the real constructor, found by the same detector.
  *
@@ -45,8 +45,8 @@ describe('the authorization events have one constructor (L4a invariant 5)', () =
 		'src/lib/server/logging/events.ts',
 		'src/lib/server/logging/names.ts'
 	]);
-	const KEYS = ['authzFail', 'authzAdmin'] as const;
-	const WIRE = ['authz_fail', 'authz_admin'];
+	const KEYS = ['authzFail', 'authzAdmin', 'apiRefused'] as const;
+	const WIRE = ['authz_fail', 'authz_admin', 'budgetpilot.api.refused'];
 
 	/** The wire names of the authorization events a source builds, by key or by literal. */
 	function mentions(source: string): string[] {
@@ -59,16 +59,17 @@ describe('the authorization events have one constructor (L4a invariant 5)', () =
 		return [...new Set([...byKey, ...byLiteral])].sort();
 	}
 
-	it('reads the files and the two event names it is about', () => {
+	it('reads the files and the three event names it is about', () => {
 		expect([files.length > 100, KEYS.map((key) => EVENT[key])]).toEqual([true, WIRE]);
 	});
 
-	// Red until authz.ts builds both events: the seam mentions neither. Separates « the detector can
+	// Separates « the detector can
 	// see a constructor » from a detector that matches nothing and reports every file clean below.
-	it('finds both events in the real constructor with the same detector (calibration)', () => {
+	it('finds all three in the real constructor with the same detector (calibration)', () => {
 		expect(mentions(read('src/lib/server/logging/authz.ts'))).toEqual([
 			'authz_admin',
-			'authz_fail'
+			'authz_fail',
+			'budgetpilot.api.refused'
 		]);
 	});
 

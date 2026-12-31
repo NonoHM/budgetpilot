@@ -2,7 +2,11 @@ import type { RequestEvent } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { apiTakesChanges, assistantsAllowed, isApiOn } from '$lib/server/auth/accessTokenPolicy';
 import { ASSISTANT_CLIENT } from '$lib/domain/accessTokens';
-import { verifyAccessToken, type AccessTokenVerdict } from '$lib/server/auth/accessTokens';
+import {
+	verifyAccessToken,
+	type AccessTokenVerdict,
+	type ApiCaller
+} from '$lib/server/auth/accessTokens';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { log, requestErrorId } from '$lib/server/logging';
 import {
@@ -10,7 +14,7 @@ import {
 	logAccessTokenUsed,
 	logWorkRateLimited
 } from '$lib/server/logging/authn';
-import { logScopeRefused } from '$lib/server/logging/authz';
+import { logApiRefused, logScopeRefused } from '$lib/server/logging/authz';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { API_METHODS, isApiRouteId, operationOf, scopesOf } from './contract';
@@ -68,9 +72,13 @@ function tooMany(userId: string, reason: string, seconds: number): Response {
 
 export const handleApi: Handle = async ({ event, resolve }) => {
 	if (!isApiRequest(event)) return resolve(event);
-	if (!isApiOn()) return problem(404, 'The API is turned off on this server.'); // authz-exempt: the whole API, whoever asks
+	if (!isApiOn()) {
+		logApiRefused('api_off');
+		return problem(404, 'The API is turned off on this server.'); // authz-exempt: the whole API, whoever asks
+	}
 	const assistant = isAssistant(event.request);
 	if (assistant && !assistantsAllowed()) {
+		logApiRefused('assistants_off');
 		return problem(403, 'AI assistants are turned off on this server.'); // authz-exempt: the whole instance, whoever asks
 	}
 
@@ -89,8 +97,8 @@ export const handleApi: Handle = async ({ event, resolve }) => {
 		logAccessTokenRefused(ip, verdict);
 		return unauthorized(true);
 	}
-	const { caller } = verdict;
-	if (verdict.useRecorded) logAccessTokenUsed(ip, caller.userId);
+	const caller: ApiCaller = { ...verdict.token, client: assistant ? 'assistant' : 'other' };
+	if (verdict.useRecorded) logAccessTokenUsed(ip, caller);
 
 	const wait = takeRequest(caller.userId, readIntegerSetting('BP_API_RATE_LIMIT_PER_MINUTE'));
 	if (wait !== null) return tooMany(caller.userId, 'Too many requests.', wait);
@@ -113,13 +121,15 @@ export const handleApi: Handle = async ({ event, resolve }) => {
 	}
 	// By the method, so a route added later is held to it without naming it here.
 	if (method !== 'GET' && method !== 'HEAD' && !apiTakesChanges({ assistant })) {
-		const reader = apiTakesChanges() ? 'AI assistants' : 'the API';
+		const onlyAssistants = apiTakesChanges();
+		logApiRefused(onlyAssistants ? 'assistants_read_only' : 'api_read_only', caller);
+		const reader = onlyAssistants ? 'AI assistants' : 'the API';
 		return problem(403, `This server only lets ${reader} read: changes are turned off.`); // authz-exempt: the whole instance, whoever asks
 	}
 	const needed = scopesOf(operation);
 	const missing = needed.filter((scope) => !caller.scopes.includes(scope));
 	if (missing.length > 0) {
-		logScopeRefused(caller.userId);
+		logScopeRefused(caller);
 		return problem(
 			403,
 			`The access token cannot do this: it was created without ${missing.join(' and ')}.`,
