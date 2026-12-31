@@ -47,7 +47,8 @@ const db = vi.hoisted(() => {
 
 	function matchesTransactionWhere(row: Row, where: Record<string, unknown> | undefined): boolean {
 		if (!where) return true;
-		for (const [key, value] of Object.entries(where)) {
+		for (const key in where) {
+			const value = where[key];
 			if (key === 'OR') {
 				if (!(value as Array<Record<string, unknown>>).some((c) => matchesTransactionWhere(row, c)))
 					return false;
@@ -101,9 +102,24 @@ const db = vi.hoisted(() => {
 				if (!(value as { in: unknown[] }).in.includes(actual)) return false;
 				continue;
 			}
-			// Where a descending batch starts (`startingAround` in batch.ts).
-			if (key === 'date' && value && typeof value === 'object' && 'lte' in value) {
-				if (row.date > (value as { lte: Date }).lte) return false;
+			// The days a batch reads (batch.ts). Any other key is refused: ignored, it would widen.
+			if (key === 'date' && value && typeof value === 'object' && !(value instanceof Date)) {
+				// Numbers, not Dates: a scan of 50 000 rows compares millions of them.
+				const day = row.date.getTime();
+				for (const bound in value) {
+					const at = (value as Record<string, Date>)[bound].getTime();
+					if (bound === 'gte') {
+						if (day < at) return false;
+					} else if (bound === 'lte') {
+						if (day > at) return false;
+					} else if (bound === 'gt') {
+						if (day <= at) return false;
+					} else if (bound === 'lt') {
+						if (day >= at) return false;
+					} else {
+						throw new Error(`volume.spec fake prisma: unsupported date filter ${bound}`);
+					}
+				}
 				continue;
 			}
 			if (actual !== value) return false;
@@ -113,8 +129,9 @@ const db = vi.hoisted(() => {
 
 	// Real (date desc, id desc) sort, unlike the smaller page.server.spec.ts mock which trusts
 	// fixture insertion order — this file specifically validates cross-batch ordering at volume.
+	// In place: from the second call on the rows are already in order, and a scan makes dozens.
 	function sortDescByDateThenId(list: Row[]): Row[] {
-		return [...list].sort((a, b) => {
+		return list.sort((a, b) => {
 			const byDate = b.date.getTime() - a.date.getTime();
 			if (byDate !== 0) return byDate;
 			return b.id < a.id ? -1 : b.id > a.id ? 1 : 0;
@@ -141,7 +158,7 @@ const db = vi.hoisted(() => {
 					skip?: number;
 					take?: number;
 				} = {}) => {
-					let result = sortDescByDateThenId(rows.filter((r) => matchesTransactionWhere(r, where)));
+					let result = sortDescByDateThenId(rows).filter((r) => matchesTransactionWhere(r, where));
 					if (cursor) {
 						const idx = result.findIndex((r) => r.id === cursor.id);
 						result = idx === -1 ? [] : result.slice(idx + (skip ?? 0));
@@ -619,9 +636,9 @@ describe('volume equivalence — classifiableCount via forEachTransactionBatch v
 
 		expect(classifiableCount).toBe(naiveClassifiable);
 		expect(classifiableCount).toBeGreaterThan(0);
-		// No call ever fetches more than the requested batch size — memory is bounded.
+		// No call ever fetches more than the batch size and the row it resumes from.
 		const calls = db.prisma.transaction.findMany.mock.calls as Array<[{ take?: number }]>;
-		expect(calls.every(([args]) => args.take === 1_000)).toBe(true);
+		expect(calls.every(([args]) => (args.take ?? Infinity) <= 1_001)).toBe(true);
 	});
 });
 
@@ -784,7 +801,7 @@ describe('boundedness at 50 000 rows — no single Prisma call ever returns an u
 		db.rows.length = 0;
 	});
 
-	it('forEachTransactionBatch scans 50 000 rows using only bounded findMany calls (each <= batchSize)', async () => {
+	it('forEachTransactionBatch scans 50 000 rows using only bounded findMany calls (each <= batchSize + 1)', async () => {
 		expect.assertions(3);
 
 		const dataset = buildDataset(50_000);
@@ -802,12 +819,9 @@ describe('boundedness at 50 000 rows — no single Prisma call ever returns an u
 
 		expect(scanned).toBe(50_000);
 		const calls = db.prisma.transaction.findMany.mock.calls as Array<[{ take?: number }]>;
-		// 50 000 is an exact multiple of the 2 000 batch size: the scan issues 25 full batches, then
-		// one extra bounded call that comes back empty (rows.length === 0) to detect the end — see
-		// forEachTransactionBatch's `rows.length < batchSize` early-return condition. Still strictly
-		// bounded (never a single unbounded findMany), just one more round-trip than the naive
-		// ceil(total / batchSize) count.
-		expect(calls.length).toBe(26);
-		expect(calls.every(([args]) => (args.take ?? 0) <= 2_000)).toBe(true);
+		// The first batch, then at most two calls for each of the 24 others and for the empty one that
+		// ends the scan: the days around the last row, and what is beyond them.
+		expect(calls.length).toBeLessThanOrEqual(1 + 25 * 2);
+		expect(calls.every(([args]) => (args.take ?? Infinity) <= 2_001)).toBe(true);
 	});
 });

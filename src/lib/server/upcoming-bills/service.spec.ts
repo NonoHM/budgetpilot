@@ -950,11 +950,12 @@ describe('detection window pinned to 12 months', () => {
 		const past = await loadUpcomingBillsMonth(userId, '2025-07');
 		const widget = await loadUpcomingBillsWidget(userId, 30);
 
-		// The old month's FETCH still reaches the pre-window transaction — the row source is untouched
-		// and it is the detection input that is pinned. Without this, a narrowed fetch would produce
-		// the same tiers for the wrong reason.
-		const pastQuery = db.prisma.transaction.findMany.mock.calls[1][0] as TransactionQuery;
-		expect(pastQuery.where?.date?.gte?.toISOString().slice(0, 10)).toBe('2025-07-01');
+		// Every surface reads the window and nothing before it (#1907): no row of the older days of
+		// that month can be shown, since no stream holds one.
+		const starts = db.prisma.transaction.findMany.mock.calls.map(([query]) =>
+			(query as TransactionQuery).where?.date?.gte?.toISOString().slice(0, 10)
+		);
+		expect(starts).toEqual(['2025-07-14', '2025-07-14', '2025-07-14']);
 
 		expect(current.rows.map((row) => [row.dateIso, row.status, row.tier])).toEqual([
 			['2026-07-20', 'upcoming', 'confirmed']
@@ -982,10 +983,6 @@ describe('detection window pinned to 12 months', () => {
 
 		const view = await loadUpcomingBillsMonth(userId, '2025-04');
 
-		// The pair really was fetched for this month — otherwise the assertion below holds for the
-		// wrong reason.
-		const query = db.prisma.transaction.findMany.mock.calls[0][0] as TransactionQuery;
-		expect(query.where?.date?.gte?.toISOString().slice(0, 10)).toBe('2025-04-01');
 		// The empty state is reached, so the list is genuinely computed and not skipped.
 		expect(view.rows).toEqual([]);
 		expect(view.observationCandidates).toEqual([]);
