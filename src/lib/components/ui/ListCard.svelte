@@ -12,6 +12,7 @@
 		href,
 		linkId,
 		onOpen,
+		pick,
 		menuLabel,
 		menuItems = [],
 		children
@@ -37,6 +38,8 @@
 		linkId?: string;
 		/** Opens a dialog about the row, in place of `href`. The children are then phrasing content only. */
 		onOpen?: () => void;
+		/** The card is ticked rather than opened: the children draw the `CheckMark`. */
+		pick?: { checked: boolean; label: string; onchange: (checked: boolean) => void };
 		/** The menu button's accessible name, unique per row (« Actions for {name} »). */
 		menuLabel?: string;
 		menuItems?: RowMenuItem[];
@@ -50,9 +53,27 @@
 <div
 	class="relative overflow-hidden {cardBase} {active
 		? 'bg-zinc-50 ring-1 ring-zinc-900/10 ring-inset'
-		: ''}"
+		: ''} {pick?.checked ? 'border-zinc-500! bg-zinc-50' : ''}"
 >
-	{#if href}
+	{#if pick}
+		<label
+			use:pressable
+			class="block cursor-pointer p-4 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-zinc-400 has-[input:focus-visible]:ring-inset {transitionHover} {pressTransition} {pressSurface}"
+		>
+			<input
+				type="checkbox"
+				checked={pick.checked}
+				aria-label={pick.label}
+				onchange={(event) => {
+					pick.onchange(event.currentTarget.checked);
+					// A tick refused leaves the native box checked on its own.
+					event.currentTarget.checked = pick.checked;
+				}}
+				class="sr-only"
+			/>
+			{@render children()}
+		</label>
+	{:else if href}
 		<!-- generic reusable component: `href` is an arbitrary caller-supplied string (internal route
 		or external URL), not statically known here; the caller is responsible for resolving it -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->

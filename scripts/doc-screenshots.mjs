@@ -1885,6 +1885,21 @@ const GROUPS = {
 			assert: (page) => assertVisible(page, 'columns', ['Category', 'Account', 'Note'])
 		},
 		{
+			file: 'transactions/select-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await page
+					.getByTestId('summary-band')
+					.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top - 40));
+				await page.getByRole('button', { name: 'Select', exact: true }).click();
+				for (const row of [0, 2, 3]) await page.locator('tbody tr').nth(row).click();
+				// Off the rows, or the one under the mouse shows its hover.
+				await page.mouse.move(1270, 5);
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'select', ['3 selected', 'Categorize', 'Tag'])
+		},
+		{
 			file: 'transactions/transfers-desktop.png',
 			url: '/transactions',
 			assert: (page) => assertVisible(page, 'transfers', ['1 transfer between your accounts']),

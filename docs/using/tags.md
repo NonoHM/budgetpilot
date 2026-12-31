@@ -43,6 +43,9 @@ To take a tag off, select the × on it, then select **Save**.
 
 This is the fastest way to label a trip or a project after the fact.
 
+To tag a few transactions that no filter brings together, [tick them in the
+list](./transactions.md#change-several-transactions-at-once) instead.
+
 1. On **Transactions**, filter down to what you want to tag. Search text,
    a date range, a category, anything. The bulk action works on the
    results of the current filter, so this step is the whole safety net.

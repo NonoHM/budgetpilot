@@ -208,6 +208,34 @@ phone or after a large import.
 | Go back to the one before                 | **Previous**      | ←     |             |
 | Leave                                     | ×                 | Esc   |             |
 
+## Change several transactions at once
+
+To file or tag several transactions in one go, follow these steps:
+
+1. Above the list, select **Select**. A round check comes beside each
+   transaction. If you have [filtered the list](#filters) first, only the results are there.
+2. Select each transaction you want. The bar above the list counts them and adds
+   up their amounts, one total per currency. Past two currencies, it only counts.
+3. Select **Categorize**, then the category. Or select **Tag**, type
+   a name, and then select **Apply**. On a phone, both buttons are at the bottom of the screen.
+
+![The Transactions screen with three transactions ticked: the bar above the list says how many and how much, with the buttons Categorize and Tag](../screenshots/transactions/select-desktop.png)
+
+A message says how many transactions changed. To put them all back, select **Undo**:
+each one gets its own former category.
+
+- To take every result, whatever the page, use **Select all**, which says how many
+  there are. On a computer, the check beside the titles takes the page alone.
+- 250 transactions at most change at once. Past that, the bar says so. Filter the
+  list to have fewer.
+- Your checks stay when you turn the page. They go when you change a filter. On a
+  computer you can also change the order; on a phone, choose it first.
+- A [split transaction](./split-transactions.md) keeps the categories of its parts. The message
+  counts the ones left as they were.
+- **Undo** leaves a transaction that you moved to another category or split since. It goes away when
+  you change a filter.
+- To leave without changing anything, press Escape or select the ×.
+
 ## Editing a transaction
 
 To change the category of a transaction, follow these steps:

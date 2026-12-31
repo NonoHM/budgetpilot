@@ -293,4 +293,9 @@
 	.nav-safe-area {
 		margin-bottom: calc(env(safe-area-inset-bottom) + 1rem);
 	}
+
+	/* A screen's own bar of actions takes its place while the member ticks rows (#1879). */
+	:global(body:has([data-bottom-bar])) .nav-safe-area {
+		display: none;
+	}
 </style>

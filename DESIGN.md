@@ -386,6 +386,13 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   slide there. Two columns never leave (`fixed`): what the row is, and its amount. The free column keeps 180 px,
   and past that the table scrolls sideways in its card, never the page, with the pager still under it.
   The choice is one cookie per table that the server reads, so the first paint is already right.
+- **Rows to tick** (`createRowSelection`, `picking` of `DataTable`, `pick` of `ListCard`, #1879): a mode entered
+  with « Select », so no box shows at rest. The whole row ticks and its round check (`CheckMark`) takes the
+  first column, or the avatar's place on a card. The count line becomes the action bar, at the same height so that no row
+  moves, and stays in view while the list scrolls; on a phone the actions sit at the bottom, in the
+  navigation's place. « Select all (38) » names every result, not the page, and the limit is said before the press.
+  Ticks outlive a page and an order, never a filter. The result is one line that stays in view, with « Undo », until the list is another one. Sums are one per currency, and none past two. A ticked row is
+  zinc-100, where the quiet texts go one step darker (rose-700, zinc-600) to keep 4.5:1.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from

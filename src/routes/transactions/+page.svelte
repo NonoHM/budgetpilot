@@ -17,7 +17,12 @@
 	import { isTransactionNature } from '$lib/domain/transaction';
 	import { isTagColorToken, MAX_TAG_NAME_LENGTH, type TagColorToken } from '$lib/domain/tags';
 	import { getInitials } from '$lib/domain/initials';
-	import { buildTransactionsHref, buildTransactionsExportHref, filterHiddenInputs } from './hrefs';
+	import {
+		buildSelectionHref,
+		buildTransactionsHref,
+		buildTransactionsExportHref,
+		filterHiddenInputs
+	} from './hrefs';
 	import { splitSaveFailureMessage } from './split-save-failure';
 	import { normalizeForMatch } from '$lib/domain/normalize';
 	import type { SubmitFunction } from '$app/forms';
@@ -58,7 +63,15 @@
 		getFocusOutcomeForAction,
 		getRemainingFocusStackIds
 	} from '$lib/domain/transactionFocus';
-	import { cardBase, inputBase, tableHead, pageShell, pageTitle } from '$lib/styles';
+	import {
+		cardBase,
+		inputBase,
+		popoverMotion,
+		tableHead,
+		pageShell,
+		pageTitle,
+		transitionHover
+	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Pager from '$lib/components/ui/Pager.svelte';
 	import IconButton from '$lib/components/ui/IconButton.svelte';
@@ -71,7 +84,12 @@
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
 	import Skeleton from '$lib/components/ui/Skeleton.svelte';
 	import ColumnsMenu from '$lib/components/ui/ColumnsMenu.svelte';
+	import CategoryPicker from '$lib/components/ui/CategoryPicker.svelte';
+	import CheckMark from '$lib/components/ui/CheckMark.svelte';
 	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
+	import { Popover } from 'bits-ui';
+	import { MAX_SELECTED } from '$lib/domain/transactionSelection';
+	import { createRowSelection } from '$lib/rowSelection.svelte';
 	import { columnsCookie, placeColumn } from '$lib/domain/tableColumns';
 	import { TRANSACTION_COLUMNS, type TransactionColumn } from '$lib/domain/transactionColumns';
 	import RowsPerPage from '$lib/components/ui/RowsPerPage.svelte';
@@ -181,6 +199,8 @@
 	// Bulk-tag confirmation dialog (Task 6.2, steps 3-4). `bulkTagName` is the tag name being
 	// typed, reset every time the dialog opens so a previous, unrelated name never survives into
 	// a fresh confirmation.
+	/** The rows ticked, and whether the list is one to tick (#1879). */
+	const selection = createRowSelection();
 	let bulkTagOpen = $state(false);
 	let bulkTagName = $state('');
 	let bulkTagSubmitting = $state(false);
@@ -1108,6 +1128,7 @@
 		shownColumns.map((key) => ({ key, label: COLUMN_LABELS[key], ...drawn[key] }))
 	);
 	const accountNames = $derived(new Map(data.accounts.map(({ id, name }) => [id, name])));
+	const textAction = `inline-flex min-h-11 items-center -mx-1 rounded px-1 text-sm font-medium text-zinc-900 underline decoration-zinc-400 underline-offset-4 hover:decoration-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none aria-disabled:cursor-default aria-disabled:opacity-60 ${transitionHover}`;
 	/** One row that shows a part writes a second line: every row of its page takes that height. */
 	const rowHeight = $derived(data.transactions.some(rowPartialMatch) ? 'h-17' : '');
 	const rowAttributes = (tx: ListedTransaction) => ({
@@ -1163,6 +1184,7 @@
 	 * reflow exists to avoid.
 	 */
 	function rowStateClass(id: string): string {
+		if (selection.on) return '';
 		return data.selectedTransaction?.id === id
 			? 'border-l-[3px] border-l-zinc-900 bg-zinc-50 ring-1 ring-zinc-900/10 ring-inset'
 			: 'border-l-[3px] border-l-transparent hover:bg-zinc-50/50';
@@ -1254,10 +1276,12 @@
 	}
 
 	function openBulkTag(): void {
-		if (!bulkTagFilterActive) return;
+		if (!bulkTagFilterActive && !selection.on) return;
 		bulkTagName = '';
 		bulkTagOpen = true;
 	}
+
+	const bulkTagCount = $derived(selection.on ? selection.size : data.pagination.totalTransactions);
 
 	function closeBulkTag(): void {
 		bulkTagOpen = false;
@@ -1582,6 +1606,178 @@
 			document.getElementById(`tx-row-${id}`)
 		];
 		candidates.find((el) => el !== null && el.offsetParent !== null)?.focus();
+	}
+
+	// ---- Rows ticked and changed together (#1879) ----
+	type Filing = NonNullable<NonNullable<ActionData>['filing']>;
+	/** What the last filing did: it stays until hidden, since it holds the way back. */
+	let filed = $state.raw<{ filing: Filing; left?: number } | null>(null);
+	const filedLine = $derived.by(() => {
+		if (!filed) return { done: false, what: '', left: [] };
+		const { filing, left } = filed;
+		if (left !== undefined)
+			return {
+				done: left < filing.filed,
+				what: left < filing.filed ? m.select_undone() : m.select_undone_none(),
+				left:
+					left === 0 ? [] : [left === 1 ? m.select_kept_one() : m.select_kept_many({ count: left })]
+			};
+		const count = filing.filed;
+		const category = categoryDisplayName(filing.category);
+		return {
+			done: count > 0,
+			what:
+				count === 0
+					? m.select_filed_none()
+					: count === 1
+						? m.select_filed_one({ category })
+						: m.select_filed_many({ count, category }),
+			left: [
+				filing.already === 1 && m.select_already_one({ category }),
+				filing.already > 1 && m.select_already_many({ count: filing.already, category }),
+				filing.split === 1 && m.select_split_one(),
+				filing.split > 1 && m.select_split_many({ count: filing.split }),
+				filing.missed === 1 && m.select_missed_one(),
+				filing.missed > 1 && m.select_missed_many({ count: filing.missed })
+			].filter((text) => text !== false)
+		};
+	});
+	let picker = $state<'' | 'menu' | 'sheet'>('');
+	let pickerPanel = $state<HTMLElement | null>(null);
+	let filingCategory = $state('');
+	let filingForm = $state<HTMLFormElement>();
+	let undoFilingForm = $state<HTMLFormElement>();
+	let filingBusy = $state(false);
+	let selectingAll = $state(false);
+	let selectionFailed = $state(false);
+
+	/** Hides the rows that pass under a bar that stays in view. */
+	const barGround =
+		'before:absolute before:inset-x-0 before:-inset-y-2 before:-z-10 before:bg-zinc-50';
+	const canSelect = $derived(!classificationMode && data.transactions.length > 0);
+	const pastLimit = $derived(data.pagination.totalTransactions > MAX_SELECTED);
+	const allSelected = $derived(
+		selection.size > 0 && selection.size >= data.pagination.totalTransactions
+	);
+	/** The list, whatever its page and its order: another one starts with nothing ticked. */
+	const listShown = $derived(buildSelectionHref(data.filters));
+	$effect.pre(() => {
+		void listShown;
+		const leaves = classificationMode;
+		untrack(() => {
+			if (leaves) selection.stop();
+			else selection.clear();
+			picker = '';
+			filed = null;
+		});
+	});
+	// Back can open a detail again: the two never stand together.
+	$effect.pre(() => {
+		if (detailOpen) untrack(selection.stop);
+	});
+
+	const tickOf = (tx: ListedTransaction) => ({
+		id: tx.id,
+		amountCents: rowAmountCents(tx),
+		currency: tx.currency,
+		exponent: tx.exponent
+	});
+	const pickRows = (rows: readonly ListedTransaction[], on: boolean) =>
+		on ? selection.add(rows.map(tickOf)) : selection.drop(rows.map(({ id }) => id));
+	/** One step darker on a ticked row, whose grey takes some of the contrast (4.5:1). */
+	const amountTone = (tx: ListedTransaction) =>
+		tx.type === 'income'
+			? 'text-emerald-700'
+			: selection.has(tx.id)
+				? 'text-rose-700'
+				: 'text-rose-600';
+	const quietTone = (tx: ListedTransaction) =>
+		selection.has(tx.id) ? 'text-zinc-600' : 'text-zinc-500';
+	const pickLabel = (tx: ListedTransaction) =>
+		m.select_row({ name: tx.payee, date: formatDate(tx.date) });
+	/** One sum per currency. Past two they say less than they take. */
+	const pickedSums = $derived(
+		selection.sums.length > 2
+			? ''
+			: selection.sums.map((sum) => formatCents(sum.amountCents, getLocale(), sum)).join(' · ')
+	);
+
+	/**
+	 * Both widths are in the page, one of them hidden: the focus goes to the one on screen, or to the
+	 * page itself where an emptied list has none. The first selector that shows wins.
+	 */
+	async function focusShown(...selectors: string[]) {
+		await tick();
+		const shown =
+			selectors
+				.flatMap((selector) => [...document.querySelectorAll<HTMLElement>(selector)])
+				.find((el) => el.offsetParent !== null) ?? document.getElementById('main-content');
+		shown?.focus({ preventScroll: true });
+		return shown;
+	}
+
+	async function startSelection() {
+		if (data.selectedTransaction) {
+			await goto(resolve(buildDeselectedHref()), { reset: false });
+			// Unsaved changes: the page is asking about them.
+			if (data.selectedTransaction) return;
+		}
+		filed = null;
+		selectionFailed = false;
+		selection.start();
+		await focusShown('[data-selection]');
+	}
+
+	async function hideFiling() {
+		filed = null;
+		await focusShown('[data-selection-start]');
+	}
+
+	async function stopSelection() {
+		selection.stop();
+		await focusShown('[data-selection-start]');
+	}
+
+	async function selectAll() {
+		if (selectingAll) return;
+		const asked = listShown;
+		selectingAll = true;
+		selectionFailed = false;
+		try {
+			const answer = await fetch(resolve(asked as '/'), { signal: AbortSignal.timeout(15_000) });
+			const { rows } = await answer.json();
+			if (!selection.on || asked !== listShown) return;
+			selection.clear();
+			selectionFailed = !rows || !selection.add(rows);
+		} catch {
+			selectionFailed = selection.on && asked === listShown;
+		} finally {
+			selectingAll = false;
+		}
+	}
+
+	async function fileInto(categoryId: string) {
+		picker = '';
+		if (filingBusy) return;
+		filingCategory = categoryId;
+		await tick();
+		filingForm?.requestSubmit();
+	}
+
+	/** One Escape closes the list of categories alone (as `ColumnsMenu`). */
+	function closePickerFirst(event: KeyboardEvent) {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		event.stopPropagation();
+		picker = '';
+	}
+
+	function handleSelectionKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !selection.on || event.defaultPrevented) return;
+		// This listener runs before those of the dialogs, which have not taken the key yet.
+		const dialogs = document.querySelectorAll('[aria-modal="true"]:not([inert])');
+		if (picker || filingBusy || [...dialogs].some((dialog) => dialog.checkVisibility())) return;
+		void stopSelection();
 	}
 
 	const buildExportHref = () => buildTransactionsExportHref(data.filters);
@@ -1929,7 +2125,7 @@
 
 {#snippet dateCell(tx: ListedTransaction)}
 	<!-- Every cell's first line is 24 px, the split badge's height, so no row grows by what it holds. -->
-	<span class="flex min-h-6 items-center whitespace-nowrap text-zinc-500 tabular-nums">
+	<span class="flex min-h-6 items-center whitespace-nowrap {quietTone(tx)} tabular-nums">
 		{formatShortDate(tx.date, getLocale())}
 	</span>
 {/snippet}
@@ -1938,17 +2134,28 @@
 	<!-- One line from xl, panel open or not: the row just pressed must not move. Below xl the panel
 	     opens under the table, and the date takes a second line. -->
 	<div class="flex min-h-6 flex-wrap items-center gap-x-1.5 xl:flex-nowrap">
-		<a
-			class="line-clamp-2 min-w-0 font-medium text-zinc-900 underline-offset-2 hover:underline xl:block xl:truncate"
-			href={resolve(buildRowHref(tx.id))}
-			title={tx.payee}
-		>
-			{tx.payee}
-		</a>
+		{#if selection.on}
+			<span
+				class="line-clamp-2 min-w-0 font-medium text-zinc-900 xl:block xl:truncate"
+				title={tx.payee}
+			>
+				{tx.payee}
+			</span>
+		{:else}
+			<a
+				class="line-clamp-2 min-w-0 font-medium text-zinc-900 underline-offset-2 hover:underline xl:block xl:truncate"
+				href={resolve(buildRowHref(tx.id))}
+				title={tx.payee}
+			>
+				{tx.payee}
+			</a>
+		{/if}
 		{@render receiptMark(tx.receiptCount)}
 		<span
 			data-testid="row-date"
-			class="mt-0.5 w-full text-xs text-zinc-500 xl:mt-0 xl:ml-auto xl:w-auto xl:shrink-0 {narrow.day}"
+			class="mt-0.5 w-full text-xs {quietTone(
+				tx
+			)} xl:mt-0 xl:ml-auto xl:w-auto xl:shrink-0 {narrow.day}"
 		>
 			{formatShortDate(tx.date, getLocale())}
 		</span>
@@ -2003,16 +2210,12 @@
 {/snippet}
 
 {#snippet amountCell(tx: ListedTransaction)}
-	<div
-		class="truncate leading-6 font-semibold tabular-nums {tx.type === 'income'
-			? 'text-emerald-700'
-			: 'text-rose-600'}"
-	>
+	<div class="truncate leading-6 font-semibold tabular-nums {amountTone(tx)}">
 		{formatCents(rowAmountCents(tx), getLocale(), tx)}
 	</div>
 	<!-- Only when the figure above is a part of the row's own total (`rowPartialMatch`). -->
 	{#if rowPartialMatch(tx)}
-		<p class="mt-0.5 truncate text-xs text-zinc-500">{rowMatchedOf(tx)}</p>
+		<p class="mt-0.5 truncate text-xs {quietTone(tx)}">{rowMatchedOf(tx)}</p>
 	{/if}
 {/snippet}
 
@@ -2067,7 +2270,75 @@
 	{/if}
 {/snippet}
 
+{#snippet selectionCount()}
+	<p class="min-w-0 text-base text-zinc-600 tabular-nums lg:text-sm" aria-live="polite">
+		<span class="font-semibold text-zinc-900">
+			{selection.size === 0
+				? m.select_none()
+				: selection.size === 1
+					? m.select_count_one()
+					: m.select_count_many({ count: selection.size })}
+		</span>
+		{#if pickedSums && selection.size > 0}· {pickedSums}{/if}
+	</p>
+{/snippet}
+
+{#snippet selectEvery()}
+	{#if selectionFailed}
+		<p class="text-sm text-rose-700" role="alert">{m.select_failed()}</p>
+	{/if}
+	{#if pastLimit && !allSelected}
+		<p class="text-sm text-zinc-600">{m.select_limit({ limit: MAX_SELECTED })}</p>
+	{:else if data.pagination.totalTransactions > 0}
+		<button
+			type="button"
+			class={textAction}
+			aria-disabled={selectingAll || undefined}
+			onclick={allSelected ? selection.clear : selectAll}
+		>
+			{allSelected
+				? m.select_all_none()
+				: m.select_all({ count: data.pagination.totalTransactions })}
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet filingResult()}
+	{#if filed}
+		<div class="flex min-h-11 min-w-0 flex-1 items-center gap-3" data-testid="filing-result">
+			<p class="flex min-w-0 items-center gap-3 text-sm text-zinc-700" role="status">
+				{#if filedLine.done}<CheckMark checked draw />{/if}
+				<span class="min-w-0 wrap-anywhere">
+					<span class="font-semibold text-zinc-900">{filedLine.what}</span>
+					{#each filedLine.left as text (text)}{` · ${text}`}{/each}
+				</span>
+			</p>
+			{#if filed.left === undefined && filed.filing.undo}
+				<button
+					type="button"
+					data-filing-undo
+					class="{textAction} shrink-0"
+					aria-disabled={filingBusy || undefined}
+					onclick={() => !filingBusy && undoFilingForm?.requestSubmit()}
+				>
+					{m.transactions_accepted_undo()}
+				</button>
+			{/if}
+			<span class="ml-auto shrink-0 lg:ml-0">
+				<IconButton label={m.select_done_close()} onclick={hideFiling}>
+					<Icon name="close" class="h-4 w-4" />
+				</IconButton>
+			</span>
+		</div>
+	{/if}
+{/snippet}
+
 {#snippet bulkTagBanner()}
+	{#if form?.filingError}
+		{#key form}
+			<AlertBanner variant="error">{form.filingError}</AlertBanner>
+		{/key}
+	{/if}
 	<!-- Placement is load-bearing, not cosmetic. The design declines to move focus after a bulk
 	     apply, and justifies that with where this banner sits: "« Annuler » est le tout premier
 	     arrêt de tabulation après le déclencheur… C'est ce placement dans le DOM qui rend le
@@ -2089,10 +2360,12 @@
 				     finite number would silently misbehave instead of meaning "never" (see
 				     AlertBanner.svelte's own comment on autoDismissMs). -->
 			<AlertBanner variant="success" autoDismissMs={Infinity}>
-				{m.tags_bulk_banner_applied({
-					count: bulkTagResult.appliedCount,
-					tag: bulkTagResult.tagName
-				})}
+				{bulkTagResult.appliedCount === 1
+					? m.tags_bulk_banner_applied_one({ tag: bulkTagResult.tagName })
+					: m.tags_bulk_banner_applied({
+							count: bulkTagResult.appliedCount,
+							tag: bulkTagResult.tagName
+						})}
 				{#snippet action()}
 					<button
 						type="submit"
@@ -3275,6 +3548,48 @@
 			</form>
 		{/if}
 
+		<form
+			bind:this={filingForm}
+			method="POST"
+			action="?/fileSelected"
+			class="hidden"
+			use:enhance={() => {
+				filingBusy = true;
+				return async ({ result, update }) => {
+					await update({ reset: false });
+					filingBusy = false;
+					if (result.type !== 'success' || !result.data?.filing) return;
+					filed = { filing: result.data.filing as Filing };
+					selection.stop();
+					await focusShown('[data-filing-undo]', '[data-selection-start]');
+				};
+			}}
+		>
+			<input type="hidden" name="transactionIds" value={selection.ids.join()} />
+			<input type="hidden" name="categoryId" value={filingCategory} />
+		</form>
+		{#if filed?.filing.undo}
+			<form
+				bind:this={undoFilingForm}
+				method="POST"
+				action="?/undoFiling"
+				class="hidden"
+				use:enhance={() => {
+					filingBusy = true;
+					return async ({ result, update }) => {
+						await update({ reset: false });
+						filingBusy = false;
+						if (result.type !== 'success' || !result.data?.filingUndone || !filed) return;
+						const { undone } = result.data.filingUndone as { undone: number };
+						filed = { filing: filed.filing, left: filed.filing.filed - undone };
+						await focusShown('[data-selection-start]');
+					};
+				}}
+			>
+				<input type="hidden" name="undo" value={filed.filing.undo} />
+			</form>
+		{/if}
+
 		<!-- ============ TABLEAU + PANNEAU DÉTAIL — DESKTOP ============ -->
 		<!-- Nothing occupies the place of nothing: with no selection there is no second column at all,
 		     and the table takes the width. `items-start` rather than the grid default `stretch`,
@@ -3294,20 +3609,99 @@
 		     inside the table card it narrowed with the detail panel and wrapped, moving the row the
 		     member had just clicked. Always rendered; only « Réinitialiser les filtres » and the bulk
 		     trigger are conditional. -->
+		{#if selection.on}
+			<div
+				class="sticky top-2 z-20 hidden flex-wrap items-center gap-x-6 gap-y-2 px-4 outline-none {barGround} lg:flex"
+				data-testid="selection-bar"
+				data-selection
+				role="group"
+				aria-label={m.select_actions()}
+				tabindex="-1"
+			>
+				{@render selectionCount()}
+				{@render selectEvery()}
+				<div class="ml-auto flex items-center gap-2">
+					<Popover.Root
+						bind:open={() => picker === 'menu', (open) => (picker = open ? 'menu' : '')}
+					>
+						<Popover.Trigger disabled={selection.size === 0}>
+							{#snippet child({ props })}
+								<Button
+									{...props}
+									variant="secondary"
+									size="field"
+									class="inline-flex items-center justify-center gap-2"
+									loading={filingBusy}
+								>
+									<Icon name="categories" class="h-4 w-4" />
+									{m.select_file()}
+								</Button>
+							{/snippet}
+						</Popover.Trigger>
+						<Popover.Portal>
+							<Popover.Content
+								align="end"
+								sideOffset={4}
+								collisionPadding={8}
+								aria-label={m.select_file()}
+								onkeydown={closePickerFirst}
+								onOpenAutoFocus={(event) => {
+									// Focused before it is placed, the field would scroll the page to its top.
+									event.preventDefault();
+									pickerPanel?.querySelector('input')?.focus({ preventScroll: true });
+								}}
+								bind:ref={pickerPanel}
+								class="z-50 w-72 origin-(--bits-popover-content-transform-origin) rounded-xl border border-zinc-200 bg-white p-2 shadow-lg {popoverMotion}"
+							>
+								<CategoryPicker
+									categories={data.categories}
+									colorOf={getCategoryColor}
+									onpick={fileInto}
+								/>
+							</Popover.Content>
+						</Popover.Portal>
+					</Popover.Root>
+					<Button
+						variant="secondary"
+						size="field"
+						class="inline-flex items-center justify-center gap-2"
+						disabled={selection.size === 0}
+						onclick={openBulkTag}
+					>
+						<Icon name="tag" class="h-4 w-4" />
+						{m.select_tag()}
+					</Button>
+					<IconButton label={m.select_stop()} onclick={stopSelection}>
+						<Icon name="close" class="h-5 w-5" />
+					</IconButton>
+				</div>
+			</div>
+		{/if}
 		<div
-			class="hidden flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 lg:flex"
+			class="hidden flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 {selection.on
+				? ''
+				: 'lg:flex'} {filed ? `sticky top-2 z-20 ${barGround}` : ''}"
 			data-testid="summary-band"
 			hidden={data.hasNoTransactions}
 		>
 			<div class="flex flex-wrap items-baseline gap-x-6 gap-y-1">
-				{@render summaryCount()}
+				{#if filed}{@render filingResult()}{:else}{@render summaryCount()}{/if}
 			</div>
 			<div class="ml-auto flex flex-wrap items-center justify-end gap-2">
 				{@render summaryActions('desktop')}
 				{#if !classificationMode && manyRows}
 					<div class="w-44 {narrow.order}">{@render sortChoice()}</div>
 				{/if}
-				{#if !classificationMode && data.transactions.length > 0}
+				{#if canSelect}
+					<button
+						type="button"
+						data-selection-start
+						class="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium text-zinc-700 hover:bg-surface-hover hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none {transitionHover}"
+						onclick={startSelection}
+					>
+						<Icon name="select" class="h-4 w-4" />
+						{m.select_start()}
+					</button>
 					<ColumnsMenu
 						rules={TRANSACTION_COLUMNS}
 						labels={COLUMN_LABELS}
@@ -3333,7 +3727,7 @@
 				     mobile block renders its own further down. Ungated they rendered on both breakpoints at
 				     once, which put a second undo banner in the tab order ahead of the trigger it undoes —
 				     the exact ordering the guard in bulk-tag.svelte.spec.ts exists to hold. -->
-				<div class="space-y-2 px-4 [&>*:last-child]:mb-3">
+				<div class="space-y-2 px-4 [&>*:first-child]:mt-3 [&>*:last-child]:mb-3">
 					{@render summaryDisabledReason('desktop')}
 					{@render bulkOverLimitBanner()}
 					{@render bulkTagBanner()}
@@ -3488,13 +3882,21 @@
 						{:else}
 							<DataTable
 								{columns}
-								rows={data.transactions.filter((tx) => !focusHandledIds.has(tx.id))}
+								rows={data.transactions}
 								row={rowAttributes}
 								{sort}
 								sortable={['date', 'amount']}
 								sortHref={(key) => buildSortHref(pressedSort(sort, key, TRANSACTION_SORT))}
 								onplace={(key, index) =>
 									keepColumns(placeColumn(shownColumns, key as TransactionColumn, index))}
+								picking={selection.on
+									? {
+											picked: (tx) => selection.has(tx.id),
+											label: pickLabel,
+											allLabel: m.select_page(),
+											onpick: pickRows
+										}
+									: undefined}
 							/>
 						{/if}
 					{:else}
@@ -4149,9 +4551,11 @@
 			     under 25 cards meant scrolling to the bottom to turn the page. Ghost, so two bordered
 			     buttons do not outweigh the totals above them. -->
 			{@const pages = data.pagination.hasPrevious || data.pagination.hasNext}
-			{#if classificationMode ? pages : manyRows}
-				<div class="flex items-center justify-between gap-2">
-					{#if !classificationMode}
+			{#if classificationMode ? pages : manyRows || selection.on}
+				<div class="flex min-h-11 items-center justify-between gap-2">
+					{#if selection.on}
+						{@render selectEvery()}
+					{:else if !classificationMode}
 						<div class="max-w-44 min-w-0 flex-1">{@render sortChoice()}</div>
 					{/if}
 					{#if pages}
@@ -4167,14 +4571,43 @@
 
 		<!-- ============ LISTE — MOBILE ============ -->
 		<div class="space-y-4 lg:hidden" data-testid="mobile-list" hidden={data.hasNoTransactions}>
+			{#if selection.on}
+				<div
+					class="sticky top-2 z-20 -mx-4 mb-3! flex min-h-11 items-center justify-between gap-3 px-4 outline-none sm:-mx-6 sm:px-6 {barGround}"
+					data-selection
+					role="group"
+					aria-label={m.select_actions()}
+					tabindex="-1"
+				>
+					{@render selectionCount()}
+					<IconButton label={m.select_stop()} onclick={stopSelection}>
+						<Icon name="close" class="h-5 w-5" />
+					</IconButton>
+				</div>
+			{:else if filed}
+				<div class="sticky top-2 z-20 -mx-4 mb-3! px-4 sm:-mx-6 sm:px-6 {barGround}">
+					{@render filingResult()}
+				</div>
+			{/if}
 			<div class="space-y-3">
 				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
-				<!-- pb-1 sets the pager apart. -->
-				<div class="pb-1">
-					{@render summaryCount()}
-				</div>
-				{@render summaryActions('mobile')}
-				{@render summaryDisabledReason('mobile')}
+				{#if !selection.on}
+					<div class="flex min-h-11 items-center justify-between gap-3">
+						{@render summaryCount()}
+						{#if canSelect}
+							<button
+								type="button"
+								data-selection-start
+								class="{textAction} shrink-0"
+								onclick={startSelection}
+							>
+								{m.select_start()}
+							</button>
+						{/if}
+					</div>
+					{@render summaryActions('mobile')}
+					{@render summaryDisabledReason('mobile')}
+				{/if}
 				{@render bulkOverLimitBanner()}
 				{@render bulkTagBanner()}
 				<!-- Last, against the rows it orders and turns. -->
@@ -4318,14 +4751,27 @@
 									</ListCard>
 								</div>
 							{/if}
-						{:else if !focusHandledIds.has(tx.id)}
+						{:else}
 							<ListCard
 								href={buildSelectedHref(tx.id)}
 								linkId={`tx-row-${tx.id}`}
 								active={data.selectedTransaction?.id === tx.id}
+								pick={selection.on
+									? {
+											checked: selection.has(tx.id),
+											label: pickLabel(tx),
+											onchange: (on) => pickRows([tx], on)
+										}
+									: undefined}
 							>
 								<div class="flex items-center gap-3">
-									<Avatar initials={getInitials(tx.payee)} size={32} />
+									{#if selection.on}
+										<span class="grid size-8 shrink-0 place-items-center">
+											<CheckMark checked={selection.has(tx.id)} draw />
+										</span>
+									{:else}
+										<Avatar initials={getInitials(tx.payee)} size={32} />
+									{/if}
 									<div class="min-w-0 flex-1">
 										<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
 										<!-- PINNED TO 22px ON EVERY ROW, badge or no badge (design 1n/1o). An ordinary
@@ -4370,11 +4816,7 @@
 										</div>
 									</div>
 									<div class="shrink-0 text-right">
-										<div
-											class="text-[14.5px] font-bold tabular-nums {tx.type === 'income'
-												? 'text-emerald-700'
-												: 'text-rose-600'}"
-										>
+										<div class="text-[14.5px] font-bold tabular-nums {amountTone(tx)}">
 											{formatCents(rowAmountCents(tx), getLocale(), tx)}
 										</div>
 										<!-- PR5: same rule as the desktop amount cell — see the comment there. -->
@@ -4530,19 +4972,31 @@
 		     confirmation just above. -->
 		<form
 			method="POST"
-			action={bulkTagActionHref}
+			action={selection.on ? '?/tagSelected' : bulkTagActionHref}
 			use:enhance={() => {
 				bulkTagSubmitting = true;
-				return async ({ update }) => {
+				const ticked = selection.on;
+				return async ({ result, update }) => {
 					await update({ reset: false });
 					bulkTagSubmitting = false;
+					if (!ticked || result.type !== 'success') return;
+					filed = null;
+					selection.stop();
+					const undo = await focusShown('[form="bulk-tag-undo-banner"]', '[data-selection-start]');
+					// The banner is above the list, which may be scrolled far below it.
+					undo?.scrollIntoView({ block: 'center' });
 				};
 			}}
 		>
+			{#if selection.on}
+				<input type="hidden" name="transactionIds" value={selection.ids.join()} />
+			{/if}
 			<ConfirmDialog
 				open={bulkTagOpen}
-				title={m.tags_bulk_confirm_title({ count: data.pagination.totalTransactions })}
-				description={describeBulkTagFilter().join(' · ')}
+				title={bulkTagCount === 1
+					? m.tags_bulk_confirm_title_one()
+					: m.tags_bulk_confirm_title({ count: bulkTagCount })}
+				description={selection.on ? undefined : describeBulkTagFilter().join(' · ')}
 				confirmLabel={m.tags_bulk_confirm_cta()}
 				confirmLoading={bulkTagSubmitting}
 				onClose={closeBulkTag}
@@ -4553,7 +5007,7 @@
 					</label>
 					<input
 						id="bulk-tag-name"
-						class={inputBase}
+						class="{inputBase} w-full"
 						type="text"
 						name="tagName"
 						autocomplete="off"
@@ -4587,6 +5041,56 @@
 	onReopen={() => (exportOpen = true)}
 	source={exportSource}
 />
+
+<svelte:window onkeydown={handleSelectionKeydown} />
+
+{#if selection.on}
+	<!-- In the place of the phone's navigation, which steps aside for it (layout.css). -->
+	<div
+		data-bottom-bar
+		class="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-zinc-200 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden"
+	>
+		<Button
+			variant="secondary"
+			size="field"
+			class="inline-flex min-w-0 flex-1 items-center justify-center gap-2"
+			disabled={selection.size === 0}
+			loading={filingBusy}
+			onclick={() => (picker = 'sheet')}
+		>
+			<Icon name="categories" class="h-4 w-4" />
+			{m.select_file()}
+		</Button>
+		<Button
+			variant="secondary"
+			size="field"
+			class="inline-flex min-w-0 flex-1 items-center justify-center gap-2"
+			disabled={selection.size === 0}
+			onclick={openBulkTag}
+		>
+			<Icon name="tag" class="h-4 w-4" />
+			{m.select_tag()}
+		</Button>
+	</div>
+{/if}
+<BottomSheet
+	open={picker === 'sheet'}
+	ariaLabel={m.select_file()}
+	onClose={() => (picker = '')}
+	initialFocus="panel"
+>
+	{#snippet header()}
+		<h2 class="text-base font-bold text-zinc-950">
+			{m.select_file()}
+			<span class="font-normal text-zinc-600">
+				· {selection.size === 1
+					? m.select_count_one()
+					: m.select_count_many({ count: selection.size })}
+			</span>
+		</h2>
+	{/snippet}
+	<CategoryPicker categories={data.categories} colorOf={getCategoryColor} onpick={fileInto} />
+</BottomSheet>
 
 <!-- ============ BOTTOM SHEET DÉTAIL — MOBILE ============ -->
 <BottomSheet

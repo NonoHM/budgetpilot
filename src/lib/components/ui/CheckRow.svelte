@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { pressable } from '$lib/press';
 	import { pressNeutral, pressTransition, transitionHover } from '$lib/styles';
-	import Icon from './Icon.svelte';
+	import CheckMark from './CheckMark.svelte';
 
 	/**
 	 * One row to keep or leave out (DESIGN.md, « A list to accept or leave out is rows, not boxes »).
@@ -36,16 +36,7 @@
 </script>
 
 {#snippet mark()}
-	<span
-		aria-hidden="true"
-		class="grid size-6 shrink-0 place-items-center rounded-full {transitionHover} {checked
-			? disabled
-				? 'bg-zinc-200 text-zinc-600'
-				: 'bg-zinc-900 text-surface'
-			: 'border-[1.5px] border-zinc-500'}"
-	>
-		{#if checked}<Icon name="check" class="size-4" draw={pressed} />{/if}
-	</span>
+	<CheckMark {checked} {disabled} draw={pressed} />
 {/snippet}
 
 <label
