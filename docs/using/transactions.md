@@ -224,6 +224,14 @@ To file or tag several transactions in one go, follow these steps:
 A message says how many transactions changed. To put them all back, select **Undo**:
 each one gets its own former category.
 
+You can also start from a transaction, without **Select**:
+
+| On                       | Do this                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| A phone or a tablet      | Hold a transaction, or tap its round on a phone.                                              |
+| A computer               | Hold Ctrl (⌘ on a Mac) and click each transaction.                                            |
+| A computer, for a series | After a first one, hold Shift and click the last: all those in between on the page are taken. |
+
 - To take every result, whatever the page, use **Select all**, which says how many
   there are. On a computer, the check beside the titles takes the page alone.
 - 250 transactions at most change at once. Past that, the bar says so. Filter the

@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import RowMenu, { type RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
 	import { pressable } from '$lib/press';
+	import { heldRow } from '$lib/rowGestures';
 	import { cardBase, pressSurface, pressTransition, transitionHover } from '$lib/styles';
 
 	// Generic mobile replacement for a table row (< lg). Primary content is always visible (the
@@ -13,6 +14,7 @@
 		linkId,
 		onOpen,
 		pick,
+		pickId,
 		menuLabel,
 		menuItems = [],
 		children
@@ -40,6 +42,8 @@
 		onOpen?: () => void;
 		/** The card is ticked rather than opened: the children draw the `CheckMark`. */
 		pick?: { checked: boolean; label: string; onchange: (checked: boolean) => void };
+		/** The row's id for `rowGestures`, on a list whose rows can be ticked. */
+		pickId?: string;
 		/** The menu button's accessible name, unique per row (« Actions for {name} »). */
 		menuLabel?: string;
 		menuItems?: RowMenuItem[];
@@ -51,7 +55,8 @@
      backgrounds respect the card radius) would clip a default outline or an
      offset ring drawn outside the focused element. -->
 <div
-	class="relative overflow-hidden {cardBase} {active
+	data-pick-row={pickId}
+	class="relative overflow-hidden {pickId ? heldRow : ''} {cardBase} {active
 		? 'bg-zinc-50 ring-1 ring-zinc-900/10 ring-inset'
 		: ''} {pick?.checked ? 'border-zinc-500! bg-zinc-50' : ''}"
 >
@@ -66,8 +71,8 @@
 				aria-label={pick.label}
 				onchange={(event) => {
 					pick.onchange(event.currentTarget.checked);
-					// A tick refused leaves the native box checked on its own.
-					event.currentTarget.checked = pick.checked;
+					// A tick refused leaves the native box checked on its own. The last one gone can end the mode.
+					event.currentTarget.checked = pick?.checked ?? false;
 				}}
 				class="sr-only"
 			/>

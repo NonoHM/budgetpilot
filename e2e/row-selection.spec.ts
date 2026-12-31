@@ -104,3 +104,48 @@ for (const [name, width, height] of [
 		await expect(bar).toBeFocused();
 		await expect(bar).toContainText(m.select_count_many({ count: 3 }));
 	});
+
+test.describe('without the button', () => {
+	test('the mouse takes rows with Ctrl and Shift, and no tab opens', async ({ page, context }) => {
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto('/transactions?q=Ticks');
+		const bar = page.getByTestId('selection-bar');
+		const link = (label: string) => page.locator('tbody').getByRole('link', { name: label });
+		await link(LABELS[2]).click({ modifiers: ['ControlOrMeta'] });
+		await expect(bar).toContainText(m.select_count_one());
+		await page.locator('tbody tr', { hasText: LABELS[0] }).click({ modifiers: ['Shift'] });
+		await expect(bar).toContainText(m.select_count_many({ count: 3 }));
+		expect(await page.evaluate(() => String(getSelection()))).toBe('');
+		expect(context.pages()).toHaveLength(1);
+		expect(page.url()).not.toContain('selected=');
+	});
+
+	test.describe('a finger', () => {
+		test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+		test('holds a card, or taps its round', async ({ page }) => {
+			await page.goto('/transactions?q=Ticks');
+			const bar = page.locator('[data-testid="mobile-list"] [data-selection]');
+			const card = (label: string) =>
+				page.locator('[data-testid="mobile-list"] [data-pick-row]', { hasText: label });
+			await expect(card(LABELS[1])).toBeVisible();
+			await card(LABELS[1]).scrollIntoViewIfNeeded();
+			const box = (await card(LABELS[1]).boundingBox())!;
+			const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+			const cdp = await page.context().newCDPSession(page);
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+			await expect(bar).toContainText(m.select_count_one());
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			// The release neither unticks it nor opens it.
+			await page.waitForTimeout(400);
+			await expect(bar).toContainText(m.select_count_one());
+			expect(page.url()).not.toContain('selected=');
+
+			await card(LABELS[1]).tap();
+			await expect(bar).toHaveCount(0);
+			await card(LABELS[0]).locator('[data-pick-spot]').tap();
+			await expect(bar).toContainText(m.select_count_one());
+			expect(page.url()).not.toContain('selected=');
+		});
+	});
+});

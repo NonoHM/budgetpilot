@@ -393,6 +393,9 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   navigation's place. « Select all (38) » names every result, not the page, and the limit is said before the press.
   Ticks outlive a page and an order, never a filter. The result is one line that stays in view, with « Undo », until the list is another one. Sums are one per currency, and none past two. A ticked row is
   zinc-100, where the quiet texts go one step darker (rose-700, zinc-600) to keep 4.5:1.
+  Rows also tick without the button (`rowGestures`, owner 2026-12-31): on a phone by holding a card or tapping
+  its round, with the mouse by Ctrl or ⌘ and click, by Shift and click up to that row, and Ctrl+A in the mode. These
+  are shortcuts: the button stays. A mode entered from a row ends with its last tick. Middle click still opens a tab.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from

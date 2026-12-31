@@ -349,6 +349,230 @@ describe.each(WIDTHS)('what a filing answers, as %s', (_, width) => {
 	});
 });
 
+/** A finger, which `userEvent` does not have. */
+const finger = (on: Element, type: string, place: { x?: number; y?: number } = {}) =>
+	on.dispatchEvent(
+		new PointerEvent(type, {
+			bubbles: true,
+			cancelable: true,
+			composed: true,
+			isPrimary: true,
+			pointerId: 7,
+			pointerType: 'touch',
+			clientX: place.x ?? 50,
+			clientY: place.y ?? 50
+		})
+	);
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const rowOf = (id: string) =>
+	[...document.querySelectorAll<HTMLElement>(`[data-pick-row="${id}"]`)].find((el) =>
+		el.checkVisibility()
+	)!;
+const checks = () =>
+	[...document.querySelectorAll<HTMLInputElement>('[data-pick-row] input[type="checkbox"]')]
+		.filter((el) => el.closest('label')!.checkVisibility())
+		.map((el) => el.checked);
+
+describe('a finger on a card', () => {
+	const words = (id: string) => rowOf(id).querySelector('p')!;
+
+	it('starts from the round of a card, and leaves with the last tick', async () => {
+		await open(390);
+		await userEvent.click(rowOf(PAUL.id).querySelector('[data-pick-spot]')!);
+		await expect.poll(text).toContain('1 sélectionnée');
+		expect(checks()).toEqual([true, false, false]);
+		await tick('Paul');
+		await expect.poll(bar).toBeUndefined();
+	});
+
+	it('starts from a card held, whose release changes nothing more', async () => {
+		await open(390);
+		finger(words(LIDL.id), 'pointerdown');
+		await expect.poll(text).toContain('1 sélectionnée');
+		finger(rowOf(LIDL.id), 'pointerup');
+		rowOf(LIDL.id)
+			.querySelector('label')!
+			.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+		await wait(50);
+		expect(checks()).toEqual([false, true, false]);
+	});
+
+	it('takes the place of the menu of the phone, once', async () => {
+		await open(390);
+		finger(words(LIDL.id), 'pointerdown');
+		expect(finger(words(LIDL.id), 'contextmenu')).toBe(false);
+		await wait(600);
+		expect(checks()).toEqual([false, true, false]);
+	});
+
+	it('is not undone by the menu that comes after', async () => {
+		await open(390);
+		finger(words(LIDL.id), 'pointerdown');
+		await expect.poll(text).toContain('1 sélectionnée');
+		expect(finger(rowOf(LIDL.id), 'contextmenu')).toBe(false);
+		await wait(50);
+		expect(checks()).toEqual([false, true, false]);
+	});
+
+	it.each([
+		['scrolls', 'pointermove', { y: 70 }],
+		['is taken over by the browser', 'pointercancel', {}],
+		['comes up', 'pointerup', {}]
+	])('ticks nothing when the finger %s first', async (_, type, place) => {
+		await open(390);
+		finger(words(LIDL.id), 'pointerdown');
+		finger(words(LIDL.id), type, place);
+		await wait(600);
+		expect(bar()).toBeUndefined();
+	});
+
+	it('stays in the mode entered by the button when the last tick goes', async () => {
+		await open(390);
+		await press('Sélectionner');
+		await tick('Paul');
+		await tick('Paul');
+		await expect.poll(text).toContain('Aucune sélectionnée');
+	});
+
+	it('leaves the side button of a pen its menu', async () => {
+		await open(390);
+		words(LIDL.id).dispatchEvent(
+			new PointerEvent('pointerdown', {
+				bubbles: true,
+				isPrimary: true,
+				pointerType: 'pen',
+				button: 2
+			})
+		);
+		await wait(600);
+		expect(bar()).toBeUndefined();
+	});
+
+	it('does nothing in « To classify »', async () => {
+		await open(390, data({ type: 'classify' }));
+		expect(document.querySelector('[data-pick-spot]')).toBeNull();
+	});
+});
+
+describe('the keys of a file list', () => {
+	const click = (id: string, keys: MouseEventInit) =>
+		rowOf(id)
+			.querySelector('a, td:last-child')!
+			.dispatchEvent(
+				new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...keys })
+			);
+
+	it.each([{ ctrlKey: true }, { metaKey: true }])('ticks a row with %o', async (keys) => {
+		await open(1280);
+		expect(click(LIDL.id, keys)).toBe(false);
+		await expect.poll(text).toContain('1 sélectionnée');
+		click(UBER.id, keys);
+		await expect.poll(checks).toEqual([false, true, true]);
+		click(UBER.id, keys);
+		await expect.poll(checks).toEqual([false, true, false]);
+	});
+
+	it('ticks every row up to the one pressed with Shift, either way', async () => {
+		await open(1280);
+		click(UBER.id, { ctrlKey: true });
+		await expect.poll(checks).toEqual([false, false, true]);
+		click(PAUL.id, { shiftKey: true });
+		await expect.poll(checks).toEqual([true, true, true]);
+	});
+
+	it('takes the boxes too, whose label sends its click on', async () => {
+		await open(1280);
+		await press('Sélectionner');
+		await tick('Paul');
+		rowOf(UBER.id)
+			.querySelector('label')!
+			.dispatchEvent(
+				new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, detail: 1 })
+			);
+		await expect.poll(checks).toEqual([true, true, true]);
+	});
+
+	it('leaves a box pressed from the keyboard to itself', async () => {
+		await open(1280);
+		await press('Sélectionner');
+		await tick('Paul');
+		rowOf(UBER.id)
+			.querySelector('input')!
+			.dispatchEvent(
+				new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true, detail: 0 })
+			);
+		await expect.poll(checks).toEqual([true, false, true]);
+	});
+
+	it('leaves a link opened from the keyboard to the browser', async () => {
+		await open(1280);
+		window.addEventListener('click', (event) => event.preventDefault(), { once: true });
+		click(LIDL.id, { ctrlKey: true, detail: 0 });
+		await wait(50);
+		expect(bar()).toBeUndefined();
+	});
+
+	it('starts from a row still ticked, and never unticks with Shift', async () => {
+		await open(1280);
+		click(PAUL.id, { ctrlKey: true });
+		await expect.poll(checks).toEqual([true, false, false]);
+		click(LIDL.id, { ctrlKey: true });
+		click(LIDL.id, { ctrlKey: true });
+		click(UBER.id, { shiftKey: true });
+		await expect.poll(checks).toEqual([true, false, true]);
+		await screen.rerender({ data: data({}, { page: 2 }, { transactions: [PAUL] }) });
+		click(PAUL.id, { shiftKey: true });
+		await wait(50);
+		expect(checks()).toEqual([true]);
+	});
+
+	it('ends with « Select none » or another filter when a row began it', async () => {
+		await open(1280, data({}, { totalTransactions: 1 }, { transactions: [PAUL] }));
+		click(PAUL.id, { ctrlKey: true });
+		await press('Tout désélectionner');
+		await expect.poll(bar).toBeUndefined();
+		click(PAUL.id, { ctrlKey: true });
+		await expect.poll(bar).toBeTruthy();
+		await screen.rerender({ data: data({ q: 'uber' }) });
+		await expect.poll(bar).toBeUndefined();
+	});
+
+	it('leaves a plain click on a link alone', async () => {
+		await open(1280);
+		const link = rowOf(LIDL.id).querySelector('a')!;
+		let stopped = true;
+		window.addEventListener(
+			'click',
+			(event) => {
+				stopped = event.defaultPrevented;
+				event.preventDefault();
+			},
+			{ once: true, capture: true }
+		);
+		link.click();
+		expect(stopped).toBe(false);
+		expect(bar()).toBeUndefined();
+	});
+
+	it('takes every result with Ctrl+A in the mode, and the text of a field in a field', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json({ rows: [] }))
+		);
+		await open(1280);
+		await userEvent.keyboard('{Control>}a{/Control}');
+		expect(fetch).not.toHaveBeenCalled();
+		await press('Sélectionner');
+		const field = document.querySelector<HTMLInputElement>('input[name="q"]')!;
+		field.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })
+		);
+		expect(fetch).not.toHaveBeenCalled();
+		await userEvent.keyboard('{Control>}a{/Control}');
+		await expect.poll(() => vi.mocked(fetch).mock.calls.length).toBe(1);
+	});
+});
+
 describe('one Escape, one thing closed', () => {
 	it.each(WIDTHS)('keeps the ticks when it closes the export, as %s', async (_, width) => {
 		await open(width);

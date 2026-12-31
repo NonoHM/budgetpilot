@@ -90,6 +90,7 @@
 	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
 	import { Popover } from 'bits-ui';
 	import { MAX_SELECTED } from '$lib/domain/transactionSelection';
+	import { heldRow, rowGestures } from '$lib/rowGestures';
 	import { createRowSelection } from '$lib/rowSelection.svelte';
 	import { columnsCookie, placeColumn } from '$lib/domain/tableColumns';
 	import { TRANSACTION_COLUMNS, type TransactionColumn } from '$lib/domain/transactionColumns';
@@ -202,6 +203,10 @@
 	// a fresh confirmation.
 	/** The rows ticked, and whether the list is one to tick (#1879). */
 	const selection = createRowSelection();
+	/** The row ticked last, where « Shift and click » starts from. */
+	let pickedLast = '';
+	/** Entered from a row and not from the button: no tick left means no mode left. */
+	let enteredByRow = false;
 	let bulkTagOpen = $state(false);
 	let bulkTagName = $state('');
 	let bulkTagSubmitting = $state(false);
@@ -1141,7 +1146,8 @@
 	/** One row that shows a part writes a second line: every row of its page takes that height. */
 	const rowHeight = $derived(data.transactions.some(rowPartialMatch) ? 'h-17' : '');
 	const rowAttributes = (tx: ListedTransaction) => ({
-		class: `${rowStateClass(tx.id)} ${rowHeight}`,
+		class: `${rowStateClass(tx.id)} ${rowHeight} ${heldRow}`,
+		'data-pick-row': tx.id,
 		'data-testid': `tx-row-${tx.id}`,
 		'aria-current': data.selectedTransaction?.id === tx.id ? ('true' as const) : undefined
 	});
@@ -1677,7 +1683,7 @@
 		void listShown;
 		const leaves = classificationMode;
 		untrack(() => {
-			if (leaves) selection.stop();
+			if (leaves || enteredByRow) selection.stop();
 			else selection.clear();
 			picker = '';
 			filed = null;
@@ -1694,8 +1700,33 @@
 		currency: tx.currency,
 		exponent: tx.exponent
 	});
-	const pickRows = (rows: readonly ListedTransaction[], on: boolean) =>
-		on ? selection.add(rows.map(tickOf)) : selection.drop(rows.map(({ id }) => id));
+	function pickRows(rows: readonly ListedTransaction[], on: boolean) {
+		if (on) {
+			if (rows.length === 1) pickedLast = rows[0].id;
+			return void selection.add(rows.map(tickOf));
+		}
+		selection.drop(rows.map(({ id }) => id));
+		if (enteredByRow && selection.size === 0) void stopSelection();
+	}
+
+	async function pickByGesture(id: string, upTo: boolean) {
+		if (!selection.on) {
+			await startSelection();
+			if (!selection.on) return;
+			enteredByRow = true;
+		}
+		const rows = data.transactions;
+		const at = rows.findIndex((tx) => tx.id === id);
+		const from =
+			upTo && selection.has(pickedLast) ? rows.findIndex((tx) => tx.id === pickedLast) : -1;
+		if (from >= 0) pickRows(rows.slice(Math.min(from, at), Math.max(from, at) + 1), true);
+		else if (at >= 0) pickRows([rows[at]], upTo || !selection.has(id));
+	}
+
+	const gestures = rowGestures({
+		enabled: () => canSelect && !filingBusy,
+		pick: (id, upTo) => void pickByGesture(id, upTo)
+	});
 	/** One step darker on a ticked row, whose grey takes some of the contrast (4.5:1). */
 	const amountTone = (tx: ListedTransaction) =>
 		tx.type === 'income'
@@ -1736,6 +1767,8 @@
 		}
 		filed = null;
 		selectionFailed = false;
+		pickedLast = '';
+		enteredByRow = false;
 		selection.start();
 		await focusShown('[data-selection]');
 	}
@@ -1748,6 +1781,11 @@
 	async function stopSelection() {
 		selection.stop();
 		await focusShown('[data-selection-start]');
+	}
+
+	function selectNone() {
+		if (enteredByRow) void stopSelection();
+		else selection.clear();
 	}
 
 	async function selectAll() {
@@ -1785,11 +1823,18 @@
 	}
 
 	function handleSelectionKeydown(event: KeyboardEvent) {
-		if (event.key !== 'Escape' || !selection.on || event.defaultPrevented) return;
+		if (!selection.on || event.defaultPrevented) return;
+		const every = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a';
+		// In a field it selects the text.
+		if (every && (event.target as Element).closest?.('input:not([type="checkbox"]), textarea'))
+			return;
+		if (!every && event.key !== 'Escape') return;
 		// This listener runs before those of the dialogs, which have not taken the key yet.
 		const dialogs = document.querySelectorAll('[aria-modal="true"]:not([inert])');
 		if (picker || filingBusy || [...dialogs].some((dialog) => dialog.checkVisibility())) return;
-		void stopSelection();
+		if (!every) return void stopSelection();
+		event.preventDefault();
+		if (!pastLimit && !allSelected) void selectAll();
 	}
 
 	const buildExportHref = () => buildTransactionsExportHref(data.filters);
@@ -2306,7 +2351,7 @@
 			type="button"
 			class={textAction}
 			aria-disabled={selectingAll || undefined}
-			onclick={allSelected ? selection.clear : selectAll}
+			onclick={allSelected ? selectNone : selectAll}
 		>
 			{allSelected
 				? m.select_all_none()
@@ -3753,7 +3798,7 @@
 				</div>
 
 				<!-- Table -->
-				<div class="overflow-x-auto">
+				<div class="overflow-x-auto" {@attach gestures}>
 					{#if visibleTransactions.length > 0}
 						{#if classificationMode}
 							<table class="w-full text-left text-sm">
@@ -4569,7 +4614,12 @@
 		{/snippet}
 
 		<!-- ============ LISTE — MOBILE ============ -->
-		<div class="space-y-4 lg:hidden" data-testid="mobile-list" hidden={data.hasNoTransactions}>
+		<div
+			class="space-y-4 lg:hidden"
+			data-testid="mobile-list"
+			hidden={data.hasNoTransactions}
+			{@attach gestures}
+		>
 			{#if selection.on}
 				<div
 					class="sticky top-2 z-20 -mx-4 mb-3! flex min-h-11 items-center justify-between gap-3 px-4 outline-none sm:-mx-6 sm:px-6 {barGround}"
@@ -4754,6 +4804,7 @@
 							<ListCard
 								href={buildSelectedHref(tx.id)}
 								linkId={`tx-row-${tx.id}`}
+								pickId={tx.id}
 								active={data.selectedTransaction?.id === tx.id}
 								pick={selection.on
 									? {
@@ -4769,7 +4820,13 @@
 											<CheckMark checked={selection.has(tx.id)} draw />
 										</span>
 									{:else}
-										<Avatar initials={getInitials(tx.payee)} size={32} />
+										<!-- It ticks, up to the edges of the card: 32 px are too few for a thumb. -->
+										<span
+											data-pick-spot
+											class="relative before:absolute before:-inset-y-6 before:-right-1.5 before:-left-4"
+										>
+											<Avatar initials={getInitials(tx.payee)} size={32} />
+										</span>
 									{/if}
 									<div class="min-w-0 flex-1">
 										<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
