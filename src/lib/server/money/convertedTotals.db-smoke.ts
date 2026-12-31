@@ -175,8 +175,11 @@ describe('#1453: every total in the base, each row converted at its date', () =>
 		expect(data.leftOut).toEqual(LEFT_OUT_USD);
 	});
 
-	it('/transactions?q=: the in-memory path adds it too', async () => {
-		const data = (await transactionsLoad(event('/transactions?q=supermarche'))) as Counted & {
+	// Totalled by the database, then in memory (#1904).
+	it.each(['', '&qMode=regex'])('/transactions?q=…%s adds it too', async (mode) => {
+		const data = (await transactionsLoad(
+			event(`/transactions?q=supermarche${mode}`)
+		)) as Counted & {
 			filteredTotals: { expenseCents: number };
 		};
 		expect(data.filteredTotals.expenseCents).toBe(AMOUNT + AMOUNT_GBP_IN_EUR);

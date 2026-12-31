@@ -35,7 +35,7 @@ describe('mode dashboard', () => {
 		// empty state. A user who only set up savings goals/net-worth accounts, with zero
 		// transactions or budgets, must still reach the savings goals widget.
 		expect(page).toContain(
-			'data.transactions.length > 0 || data.budgets.length > 0 || data.savingsGoals.length > 0'
+			'data.transactionCount > 0 || data.budgets.length > 0 || data.savingsGoals.length > 0'
 		);
 	});
 

@@ -614,7 +614,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		try {
 			const active = await focusSettledOn(page, /^bill-restore-/);
 			expect(active.tag).not.toBe('BODY');
-			expect(active.text).toBe(m.bills_restore());
+			expect(active.text).toContain(m.bills_restore());
 			expect(active.rowText).toContain(OVERDUE_GYM.display);
 			await expect(billRow(page, OVERDUE_GYM.display).getByText(m.bills_restore())).toBeVisible();
 		} finally {
@@ -718,6 +718,36 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 		}
 	});
 
+	// #1842: the banner is gone after a reload, so only the row can take the mistake back.
+	test('a payment marked paid by mistake is put back from its row, later on', async ({ page }) => {
+		await page.goto(BILLS_MONTH_URL);
+		const row = billRow(page, OVERDUE_WATER.display);
+		await row.getByRole('button', { name: m.bills_action_mark_paid_short() }).click();
+		await expect(page.getByRole('status').filter({ hasText: m.bills_banner_paid() })).toBeVisible();
+		const actionId = await bannerActionId(page);
+		let undone = false;
+
+		try {
+			await page.goto(BILLS_MONTH_URL);
+			await expandSettledGroup(page);
+			expect(await groupOf(row)).toBe('bills-group-settled');
+
+			await row
+				.getByRole('button', { name: `${m.bills_action_mark_unpaid()} ${OVERDUE_WATER.display}` })
+				.click();
+			undone = true;
+			await expect(
+				page.getByRole('status').filter({ hasText: m.bills_banner_unpaid() })
+			).toBeVisible();
+
+			expect(await groupOf(row)).toBe('bills-group-overdue');
+			const active = await focusSettledOn(page, /^bill-row-/);
+			expect(active.rowText).toContain(OVERDUE_WATER.display);
+		} finally {
+			if (!undone) await undoViaApi(page, actionId);
+		}
+	});
+
 	test('two consecutive settling actions each land focus on their target, never on <body>', async ({
 		page
 	}) => {
@@ -758,7 +788,7 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 
 			const afterIgnore = await focusSettledOn(page, /^bill-restore-/);
 			expect(afterIgnore.tag).not.toBe('BODY');
-			expect(afterIgnore.text).toBe(m.bills_restore());
+			expect(afterIgnore.text).toContain(m.bills_restore());
 			expect(afterIgnore.rowText).toContain(OVERDUE_GYM.display);
 		} finally {
 			if (ignoreActionId) await undoViaApi(page, ignoreActionId);

@@ -1774,13 +1774,17 @@
 														"description": "On an imported transaction, the text of the bank with its numbers shortened.",
 														"type": ["string", "null"]
 													},
+													"ownNote": {
+														"description": "What you wrote on the transaction, wherever it came from.",
+														"type": ["string", "null"]
+													},
 													"splits": {
 														"type": "array",
 														"items": { "type": ["string", "null"] },
 														"description": "The note of each part, in the order of the `splits` of the transaction."
 													}
 												},
-												"required": ["transactionId", "date", "note", "splits"]
+												"required": ["transactionId", "date", "note", "ownNote", "splits"]
 											}
 										},
 										"nextCursor": {
@@ -4932,7 +4936,7 @@
 									"status": {
 										"type": "string",
 										"enum": ["paid", "ignored"],
-										"description": "`paid`: listed as `settled` from then on, for good. `ignored`: brought back in the app."
+										"description": "`paid`: listed as `settled` from then on. The member can take either back in the app."
 									}
 								},
 								"required": ["status"],

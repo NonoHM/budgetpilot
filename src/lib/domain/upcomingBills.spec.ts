@@ -14,6 +14,7 @@ import {
 	buildBillOccurrences,
 	computeOccurrenceStatus,
 	computeTotals,
+	decisionsByFlow,
 	outflowCents,
 	formatAmountRangeBounds,
 	listObservationCandidates,
@@ -674,6 +675,193 @@ describe('buildBillOccurrences', () => {
 
 		expect(occurrences).toHaveLength(1);
 		expect(occurrences[0].appliedActionId).toBe('paid-first');
+	});
+
+	/** Two payments the bank names the same, due two days apart (#1841). */
+	const PREMIUM_A = flow({
+		label: 'INSURER PREMIUM',
+		direction: 'expense',
+		averageAmountCents: 4999,
+		lastDate: '2026-06-26',
+		occurrenceIds: ['a1', 'a2', 'a3']
+	});
+	const PREMIUM_B = flow({
+		label: 'INSURER PREMIUM',
+		direction: 'expense',
+		averageAmountCents: 999,
+		lastDate: '2026-06-28',
+		occurrenceIds: ['b1', 'b2', 'b3']
+	});
+	const TODAY = '2026-07-20';
+	const seen = (id: string, date: string) => ({
+		...tx({ date, label: 'INSURER PREMIUM', amountCents: -4999, category: 'x' }),
+		id
+	});
+	/** Every row of July as [amount, status], whichever order the flows came in. */
+	function julyOf(
+		flows: readonly RecurringFlow[],
+		decision: Partial<StreamActionInput> & Pick<StreamActionInput, 'kind'>
+	) {
+		return [flows, [...flows].reverse()].map((ordered) =>
+			buildBillOccurrences({
+				flows: ordered,
+				transactions: [],
+				actions: [
+					action({ normalizedLabel: normalizeRecurringLabel('INSURER PREMIUM'), ...decision })
+				],
+				fromIso: '2026-07-01',
+				toIsoExclusive: '2026-08-01',
+				todayIso: '2026-07-20'
+			}).map((row) => [row.amountCents, row.status])
+		);
+	}
+	const both = <T>(rows: T) => [rows, rows];
+
+	it.each([
+		['paid', 'settled'],
+		['ignore', 'ignored']
+	] as const)('applies a « %s » decision to the payment it was taken on alone', (kind, status) => {
+		expect(
+			julyOf([PREMIUM_A, PREMIUM_B], { kind, dueDate: '2026-07-26', anchorTransactionIds: ['a1', 'a2', 'a3'] }) // prettier-ignore
+		).toEqual(both([[-4999, status], [-999, 'upcoming']])); // prettier-ignore
+		expect(
+			julyOf([PREMIUM_A, PREMIUM_B], { kind, dueDate: '2026-07-28', anchorTransactionIds: ['b1', 'b2', 'b3'] }) // prettier-ignore
+		).toEqual(both([[-4999, 'upcoming'], [-999, status]])); // prettier-ignore
+	});
+
+	it('tells two payments due the same day apart by their transactions', () => {
+		const sameDay = { ...PREMIUM_B, lastDate: '2026-06-26', anchorDayOfMonth: 26 };
+		const settledBy = (anchorTransactionIds: string[]) =>
+			julyOf([PREMIUM_A, sameDay], {
+				kind: 'paid',
+				dueDate: '2026-07-26',
+				anchorTransactionIds
+			}).map((rows) => rows.filter(([, status]) => status === 'settled'));
+		expect(settledBy(['a3'])).toEqual(both([[-4999, 'settled']]));
+		expect(settledBy(['b3'])).toEqual(both([[-999, 'settled']]));
+	});
+
+	it('gives a decision taken before one payment was split in two to the one it was last seen in', () => {
+		expect(
+			julyOf([PREMIUM_A, PREMIUM_B], { kind: 'paid', dueDate: '2026-07-28', anchorTransactionIds: ['a1', 'b1', 'a2', 'b2'] }) // prettier-ignore
+		).toEqual(both([[-4999, 'upcoming'], [-999, 'settled']])); // prettier-ignore
+	});
+
+	it('gives a decision whose payments are all gone to the closest payment of that label', () => {
+		const gone = { kind: 'paid', anchorTransactionIds: ['gone'] } as const;
+		expect(julyOf([PREMIUM_A, PREMIUM_B], { ...gone, dueDate: '2026-07-26' })).toEqual(
+			both([[-4999, 'settled'], [-999, 'upcoming']]) // prettier-ignore
+		);
+		expect(julyOf([PREMIUM_A, PREMIUM_B], { ...gone, dueDate: '2026-07-28' })).toEqual(
+			both([[-4999, 'upcoming'], [-999, 'settled']]) // prettier-ignore
+		);
+	});
+
+	it('does not move such a decision to the other payment once its own has arrived', () => {
+		const arrived = { ...PREMIUM_A, lastDate: '2026-07-26' };
+		expect(
+			julyOf([arrived, PREMIUM_B], { kind: 'paid', dueDate: '2026-07-26', anchorTransactionIds: ['gone'] }) // prettier-ignore
+		).toEqual(both([[-999, 'upcoming']]));
+	});
+
+	it('reopens such a decision rather than guess between two payments due the same day', () => {
+		const sameDay = { ...PREMIUM_B, lastDate: '2026-06-26', anchorDayOfMonth: 26 };
+		expect(
+			julyOf([PREMIUM_A, sameDay], { kind: 'paid', dueDate: '2026-07-26', anchorTransactionIds: ['gone'] }) // prettier-ignore
+				.flat()
+				.map(([, status]) => status)
+		).toEqual(['upcoming', 'upcoming', 'upcoming', 'upcoming']);
+	});
+
+	it('reopens such a decision when it is as close to one payment as to the other', () => {
+		const gone = action({
+			kind: 'paid',
+			normalizedLabel: normalizeRecurringLabel('INSURER PREMIUM'),
+			anchorTransactionIds: ['gone'],
+			dueDate: '2026-07-27'
+		});
+		const twoDaysLater = { ...PREMIUM_B, lastDate: '2026-06-28', anchorDayOfMonth: 28 };
+		expect(decisionsByFlow([gone], [PREMIUM_A, twoDaysLater], [], TODAY).size).toBe(0);
+		expect(decisionsByFlow([gone], [twoDaysLater, PREMIUM_A], [], TODAY).size).toBe(0);
+	});
+
+	it('keeps a decision off the other payment while its own transactions are still there', () => {
+		const paidA = action({
+			kind: 'paid',
+			normalizedLabel: normalizeRecurringLabel('INSURER PREMIUM'),
+			anchorTransactionIds: ['a3'],
+			dueDate: '2026-07-26'
+		});
+		const read = [seen('a3', '2026-06-26'), seen('b1', '2026-04-28'), seen('b3', '2026-06-28')];
+		// The payment was declared under the same label since: it holds no transaction yet.
+		const declared = { ...PREMIUM_A, occurrenceIds: [], declaredId: 'declared' };
+		expect(decisionsByFlow([paidA], [PREMIUM_B], read, TODAY).size).toBe(0);
+		expect(decisionsByFlow([paidA], [PREMIUM_B, declared], read, TODAY).get(declared)).toEqual([
+			paidA
+		]);
+	});
+
+	it.each([
+		[
+			'declared since, once it has been paid',
+			{ occurrenceIds: ['next'], declaredId: 'declared' },
+			[]
+		],
+		['at a new amount, once the old one has stopped', { occurrenceIds: ['next'] }, ['a3']]
+	])('keeps a decision made months ahead on the same payment %s', (_case, since, oldHolds) => {
+		const ignored = action({
+			kind: 'ignore',
+			normalizedLabel: normalizeRecurringLabel('INSURER PREMIUM'),
+			anchorTransactionIds: ['a3'],
+			dueDate: '2026-11-26'
+		});
+		const now = { ...PREMIUM_A, lastDate: '2026-09-26', averageAmountCents: 5999, ...since };
+		const old = { ...PREMIUM_A, occurrenceIds: oldHolds };
+		const flows = [now, PREMIUM_B, ...(oldHolds.length > 0 ? [old] : [])];
+		const read = [seen('a3', '2026-06-26'), seen('next', '2026-09-26'), seen('b1', '2026-04-28')];
+		expect(decisionsByFlow([ignored], flows, read, '2026-10-01').get(now)).toEqual([ignored]);
+	});
+
+	it('works the days of a label out once, however many decisions fall back to it', () => {
+		let reads = 0;
+		const counted = [PREMIUM_A, PREMIUM_B].map((premium) => ({
+			...premium,
+			get lastDate() {
+				reads += 1;
+				return premium.lastDate;
+			}
+		}));
+		const readsFor = (count: number) => {
+			reads = 0;
+			const gone = Array.from({ length: count }, () =>
+				action({ kind: 'paid', normalizedLabel: 'insurer premium', dueDate: '2030-01-01' })
+			);
+			expect(decisionsByFlow(gone, counted, [], TODAY).size).toBe(1);
+			return reads;
+		};
+		const once = readsFor(1);
+		expect(once).toBeGreaterThan(0);
+		expect(readsFor(1000)).toBe(once);
+	});
+
+	it('does not lend the decision of an excluded payment to the other one', () => {
+		const rows = buildBillOccurrences({
+			flows: [PREMIUM_A, { ...PREMIUM_B, label: 'INSURER' }],
+			transactions: [],
+			actions: [
+				action({ kind: 'exclude', anchorTransactionIds: ['a1'], normalizedLabel: 'x' }),
+				action({
+					kind: 'paid',
+					normalizedLabel: normalizeRecurringLabel('INSURER'),
+					anchorTransactionIds: ['a3'],
+					dueDate: '2026-07-26'
+				})
+			],
+			fromIso: '2026-07-01',
+			toIsoExclusive: '2026-08-01',
+			todayIso: '2026-07-20'
+		});
+		expect(rows.map((row) => [row.amountCents, row.status])).toEqual([[-999, 'upcoming']]);
 	});
 
 	it('matches an action by normalized label when no anchored id overlaps the stream', () => {

@@ -20,7 +20,6 @@ import {
 	shouldConnectToTransactions,
 	updateAccountAction
 } from '$lib/server/net-worth/accountForm';
-import { detectLoanPayment } from '$lib/server/net-worth/detectLoan';
 import {
 	createSavingsGoal,
 	deleteSavingsGoal,
@@ -67,11 +66,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 		}))
 	);
 
-	const followed = accounts.flatMap(({ debt }) => (debt?.terms ? [debt.terms.paymentCents] : []));
 	return {
 		today: now.toISOString().slice(0, 10),
-		// Not awaited: it reads a year of transactions, for one hint in a form.
-		detectedLoan: detectLoanPayment(user.id, new Set(followed)),
 		accounts: accounts.map((account) => ({
 			...account,
 			balanceEuros: formatBalanceInput(account)

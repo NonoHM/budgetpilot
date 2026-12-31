@@ -1,5 +1,6 @@
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { prisma } from '$lib/server/db';
+import { underlyingClient, withPlainMoney } from '../database/plainRows.ts';
 import type { Prisma, TransactionPayload } from '../database/types.ts';
 
 /**
@@ -37,7 +38,7 @@ export interface ForEachTransactionBatchOptions {
 
 /**
  * Batched scan over prisma.transaction rows matching `where`, for callers that need
- * JS-side evaluation (rule matching, label search) which cannot be expressed in SQL — avoids
+ * JS-side evaluation (rule matching, a regular expression) which cannot be expressed in SQL — avoids
  * loading the full per-user history into memory at once (see CLAUDE.md technical debt:
  * rawForClassify without take). Ordered by (date, id), both in the same direction, so each
  * batch resumes exactly after the last one even when many rows share a date, and still does when
@@ -76,13 +77,16 @@ export async function forEachTransactionBatch<Select extends Prisma.TransactionS
 	}: ForEachTransactionBatchOptions = typeof options === 'number'
 		? { batchSize: options }
 		: options;
-	const read = (from: Pick<Prisma.TransactionFindManyArgs, 'where' | 'cursor' | 'skip'>) =>
-		prisma.transaction.findMany({
-			...from,
-			select: { ...select, date: true, id: true } as Select,
-			orderBy: [{ date: order }, { id: order }],
-			take: batchSize
-		});
+	const read = async (from: Pick<Prisma.TransactionFindManyArgs, 'where' | 'cursor' | 'skip'>) =>
+		withPlainMoney(
+			await underlyingClient(prisma).transaction.findMany({
+				...from,
+				select: { ...select, date: true, id: true } as Select,
+				orderBy: [{ date: order }, { id: order }],
+				take: batchSize
+			}),
+			'Transaction'
+		);
 	let last: Position | undefined;
 
 	for (;;) {

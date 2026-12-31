@@ -1,7 +1,7 @@
 import { page } from 'vitest/browser';
 import * as m from '$lib/paraglide/messages';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
@@ -548,5 +548,37 @@ describe('/net-worth card of a card or an overdraft (#191)', () => {
 	])('offers to follow a checking account at %i cents: %i', async (balanceCents, count) => {
 		await show({ type: 'checking', balanceCents, debt: null, plan: null });
 		expect(page.getByRole('button', { name: m.loan_track() }).elements()).toHaveLength(count);
+	});
+});
+
+describe('/net-worth, the payment a new loan is offered', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	/** Opens a new debt with its repayment section, the answer of the server given. */
+	async function openDebt(answer: () => Promise<Response>) {
+		const asked = vi.fn((_url: string) => answer());
+		vi.stubGlobal('fetch', asked);
+		await render(Page, { data: baseData({ today: '2026-04-10' }), form: null });
+		await page.getByText('Ajouter mon premier compte').click();
+		expect(asked).not.toHaveBeenCalled();
+		await page.getByRole('combobox', { name: 'Type' }).click();
+		await page.getByRole('option', { name: 'Dette' }).click();
+		await page.getByRole('button', { name: new RegExp(m.loan_section()) }).click();
+		await expect.poll(() => asked.mock.calls).toEqual([['/net-worth/loan-payment']]);
+	}
+	const use = () => page.getByRole('button', { name: m.loan_detected_use() });
+
+	it('is asked for once the account is a debt', async () => {
+		await openDebt(async () => Response.json({ label: 'PRET IMMO', amountCents: 72_000 }));
+		await expect.element(use()).toBeVisible();
+	});
+
+	it.each([
+		['refuses', async () => new Response('{"message":"no"}', { status: 500 })],
+		['is out of reach', () => Promise.reject(new TypeError('offline'))]
+	])('is left out when the server %s', async (_case, answer) => {
+		await openDebt(answer);
+		await expect.element(page.getByLabelText(m.loan_payment_label())).toBeVisible();
+		expect(use().elements()).toHaveLength(0);
 	});
 });

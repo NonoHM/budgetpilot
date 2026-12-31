@@ -52,7 +52,7 @@ export type SealUnavailableReason =
 export type UpdateCopyRemovalReason = 'expired' | 'account_deleted' | 'switched_off';
 
 export type BackfillName =
-	'name_keys' | 'dedupe_key_hashes' | 'dedupe_key_recompute' | 'statement_accounts';
+	'name_keys' | 'dedupe_key_hashes' | 'dedupe_key_recompute' | 'statement_accounts' | 'search_text';
 
 /** Every whole-number setting, from the settings registry (R14): each one can depart from its default. */
 export type BoundName = IntegerSettingName;

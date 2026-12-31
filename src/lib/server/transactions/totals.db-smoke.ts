@@ -289,7 +289,7 @@ describe('filtered totals with a category dimension', () => {
 			expenseCents: 3_500
 		});
 
-		// And the `?q=` path's twin, over the same rows, must return the same figure.
+		// And the in-memory twin of a regular expression, over the same rows, must return the same figure.
 		const rows = await prisma.transaction.findMany({
 			where: whereMaison,
 			select: {
