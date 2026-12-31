@@ -223,7 +223,7 @@
 							? 'opacity-40'
 							: ''} {onplace && !column.titleHidden
 							? `group/title relative cursor-grab touch-pan-y select-none hover:bg-surface-hover ${transitionHover}`
-							: ''}"
+							: ''} {column.titleHidden ? 'relative' : ''}"
 						{@attach onplace && !column.titleHidden && dragHandle(grip(column.key))}
 					>
 						{#if onplace && !column.titleHidden}
