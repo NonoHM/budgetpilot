@@ -498,8 +498,8 @@ and its fragment are not free for reuse until it is deleted.
 
 ## The history
 
-Newest first. Columns: date, file, profile, period covered, and the four
-counts, plus **View** and **Delete**.
+Newest first, or sorted by date or file. Columns: date, file (with the profile, the
+period covered and the account), and the four counts, plus **View** and **Delete**.
 
 **Raw file contents are not stored.** The record of the run is kept; the
 statement is not.

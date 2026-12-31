@@ -220,7 +220,8 @@ the app and is not sent to another service.
 | Lifetime  | 1 year                        |
 | Scope     | that browser, not the account |
 
-The menu is under the list of [transactions](../using/transactions.md#show-more-transactions-per-page).
+The menu is under the lists of [transactions](../using/transactions.md#show-more-transactions-per-page),
+rules, categories and imports. One choice serves them all.
 
 ## Columns
 
