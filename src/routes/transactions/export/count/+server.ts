@@ -6,8 +6,8 @@ import { exportScope } from '$lib/server/export/scope';
 import type { RequestHandler } from './$types';
 
 /**
- * What the export beside it would hold, for its dialog. `count` is null on a search: it would read
- * every row, this address spends no export, and the list the dialog opened from has the figure. The
+ * What the export beside it would hold, for its dialog. `count` is null on a regular expression: it
+ * would read every row, this address spends no export, and the list the dialog opened from has the figure. The
  * receipts are found among the rows that have one.
  */
 export const GET: RequestHandler = async ({ locals, url }) => {

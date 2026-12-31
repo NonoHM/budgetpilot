@@ -1,5 +1,3 @@
-import { sumIncomeAndExpense, type CategoryAllocation } from './allocation';
-
 /** One month of the /reports income-against-spending chart (#418). */
 export interface ReportMonth {
 	/** `YYYY-MM`, the key allocations are bucketed by. */
@@ -33,18 +31,4 @@ export function reportMonths(todayIso: string): ReportMonth[] {
 			partial: offset === WHOLE_MONTHS
 		};
 	});
-}
-
-/** Each month's figures, by the same rule and the same bucketing as the period report
- *  (`sumIncomeAndExpense`, `date` prefix as in `getAllocationsForMonth`). */
-export function buildIncomeExpenseByMonth(
-	allocations: ReadonlyArray<CategoryAllocation>,
-	months: ReadonlyArray<ReportMonth>
-): MonthIncomeExpense[] {
-	return months.map((month) => ({
-		...month,
-		...sumIncomeAndExpense(
-			allocations.filter((allocation) => allocation.date.startsWith(`${month.month}-`))
-		)
-	}));
 }

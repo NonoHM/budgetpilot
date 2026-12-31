@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-	getPreviousMonthRange,
+	getComparison,
 	parseCustomDateRange,
 	parseDateRange,
 	serializePeriodParams
 } from './date-range';
-import { formatMonthLabel } from '$lib/domain/dateFormat';
+import { formatMonthLabel, formatShortRange } from '$lib/domain/dateFormat';
 import { getLocale } from '$lib/paraglide/runtime';
 import {
 	REPORTING_PERIOD_PRESET_IDS,
@@ -248,12 +248,47 @@ describe('the client serialiser and the server serialiser agree', () => {
 	}
 });
 
-// #1295: the reports comparison line reads « +€10.00 vs <this label> », so the label is the month
-// in words; « Previous month (2026-05) » put a yyyy-mm key in prose.
-describe('getPreviousMonthRange', () => {
-	it('labels the compared month in words, in the request locale', () => {
-		const previous = getPreviousMonthRange(parseDateRange(new URLSearchParams(), now));
+describe('what a period is compared with (#435)', () => {
+	const compared = (query: string, today: string) => {
+		const at = new Date(`${today}T10:00:00.000Z`);
+		const found = getComparison(parseDateRange(new URLSearchParams(query), at), at);
+		return found && [found.previous.fromDate, found.previous.toDate, found.lastDay];
+	};
 
-		expect(previous?.label).toBe(formatMonthLabel('2026-05', getLocale()));
+	it.each([
+		['the first day', '2026-08-01', ['2026-07-01', '2026-07-01', '2026-08-01']],
+		['a few days in', '2026-08-03', ['2026-07-01', '2026-07-03', '2026-08-03']],
+		['past the end of a shorter month', '2026-03-30', ['2026-02-01', '2026-02-28', '2026-03-30']],
+		['in January', '2026-01-15', ['2025-12-01', '2025-12-15', '2026-01-15']],
+		['the last day, so two whole months', '2026-02-28', ['2026-01-01', '2026-01-31', undefined]]
+	])('compares this month with the same days of the month before: %s', (_name, today, expected) => {
+		expect(compared('period=this-month', today)).toEqual(expected);
+	});
+
+	it('compares last month, which is over, with the whole month before it', () => {
+		expect(compared('period=last-month', '2026-08-03')).toEqual([
+			'2026-06-01',
+			'2026-06-30',
+			undefined
+		]);
+	});
+
+	it.each([
+		'period=last-30-days',
+		'period=all-time',
+		'period=custom&from=2026-06-01&to=2026-06-30'
+	])('compares nothing for %s', (query) => {
+		expect(compared(query, '2026-08-03')).toBeNull();
+	});
+
+	// #1295: the label is in words, since the comparison line reads « +€10.00 vs <this label> ».
+	it('names the days it compares with, or the month when it is whole', () => {
+		const label = (today: string) => {
+			const at = new Date(`${today}T10:00:00.000Z`);
+			return getComparison(parseDateRange(new URLSearchParams(), at), at)!.previous.label;
+		};
+		expect(label('2026-08-03')).toBe(formatShortRange('2026-07-01', '2026-07-03', getLocale()));
+		expect(label('2026-08-31')).toBe(formatMonthLabel('2026-07', getLocale()));
+		expect(label('2026-03-30')).toBe(formatMonthLabel('2026-02', getLocale()));
 	});
 });

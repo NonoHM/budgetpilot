@@ -3,6 +3,11 @@
 	import type { NetWorthAccountType } from '$lib/domain/netWorth';
 	import type { TrackedPlan } from '$lib/domain/payoffPlan';
 
+	interface LoanPayment {
+		label: string;
+		amountCents: number;
+	}
+
 	export interface EditedAccount {
 		id: string;
 		name: string;
@@ -13,6 +18,8 @@
 		exponent: number;
 		/** A bank connection states its balance. */
 		synced: boolean;
+		/** Its positions state its type and its balance (#1460). */
+		hasPositions: boolean;
 		debt: { balanceCents: number; since: string; terms: LoanTerms | null } | null;
 		/** What it follows without a due day (#191). */
 		plan: TrackedPlan | null;
@@ -54,7 +61,7 @@
 		sayToday = false,
 		base,
 		today,
-		detected = null,
+		findLoanPayment,
 		error,
 		onClose
 	}: {
@@ -71,7 +78,8 @@
 		base: Denomination;
 		/** The server's day, which the balance shown was worked out for. */
 		today: string;
-		detected?: { label: string; amountCents: number } | null;
+		/** Looks for a payment to offer. Asked for a debt only: it reads a year of transactions. */
+		findLoanPayment?: () => Promise<LoanPayment | null>;
 		error?: string;
 		onClose: () => void;
 	} = $props();
@@ -91,6 +99,22 @@
 	let asOfDate = $state(untrack(() => (sayToday ? today : '')));
 	let connect = $state(untrack(() => connected));
 	let submitting = $state(false);
+	/** With positions, a balance can only be one of a past day. */
+	let past = $state(false);
+	const yesterday = $derived(new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10));
+	function openPast() {
+		past = true;
+		balance = '';
+	}
+
+	const kinds = $derived(type === 'debt' && !account?.synced ? 'both' : 'plan');
+	let detected = $state<LoanPayment | null>(null);
+	let asked = false;
+	$effect(() => {
+		if (kinds === 'plan' || asked) return;
+		asked = true;
+		findLoanPayment?.().then((found) => (detected = found));
+	});
 
 	const title = $derived(
 		account ? m.net_worth_modal_update_title() : m.net_worth_modal_create_title()
@@ -130,24 +154,21 @@
 		const same = !asOfDate && parseNetWorthBalanceCents(balance, denomination) === shown;
 		return same ? account.plan : { ...account.plan, latest: owed };
 	});
+	const description = $derived(
+		account?.hasPositions ? m.positions_account_description() : m.net_worth_modal_description()
+	);
 	/** An account that owes nothing has nothing to say about it, unless it already follows a plan. */
 	const repayable = $derived(
 		type === 'debt' || (type === 'checking' && (kept !== null || (owed?.owedCents ?? 0) > 0))
 	);
 </script>
 
-<Modal
-	open={true}
-	{title}
-	description={m.net_worth_modal_description()}
-	variant="compact"
-	{onClose}
->
+<Modal open={true} {title} {description} variant="compact" {onClose}>
 	<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
 		{title}
 	</p>
 	<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
-		{m.net_worth_modal_description()}
+		{description}
 	</p>
 	<form
 		method="POST"
@@ -178,17 +199,21 @@
 				required
 			/>
 		</label>
-		<label class="block text-xs font-medium text-zinc-600">
-			{m.net_worth_field_type()}
-			<div class="mt-1.5">
-				<Select
-					name="type"
-					bind:value={type}
-					options={typeOptions}
-					ariaLabel={m.net_worth_field_type()}
-				/>
-			</div>
-		</label>
+		{#if account?.hasPositions}
+			<input type="hidden" name="type" value={type} />
+		{:else}
+			<label class="block text-xs font-medium text-zinc-600">
+				{m.net_worth_field_type()}
+				<div class="mt-1.5">
+					<Select
+						name="type"
+						bind:value={type}
+						options={typeOptions}
+						ariaLabel={m.net_worth_field_type()}
+					/>
+				</div>
+			</label>
+		{/if}
 		{#if !account}
 			<div class="text-xs font-medium text-zinc-600">
 				<p class="mb-1.5">{m.net_worth_field_currency()}</p>
@@ -199,45 +224,54 @@
 				/>
 			</div>
 		{/if}
-		<MoneyInput
-			name="balance"
-			label={type === 'debt' ? m.loan_balance_label() : m.net_worth_field_balance()}
-			labelClass="text-xs font-medium text-zinc-600"
-			bind:value={balance}
-			{currency}
-			allowZero={true}
-			allowNegative={true}
-		/>
-		{#if repayable && account && asOfDate && asOfDate < today}
-			<p class="text-xs text-zinc-500">{m.loan_past_day()}</p>
-		{:else if repayable}
-			<RepaymentFields
-				{name}
-				kinds={type === 'debt' && !account?.synced ? 'both' : 'plan'}
-				{owed}
-				plan={kept && planPaymentCents ? { ...kept, paymentCents: planPaymentCents } : kept}
-				{current}
-				{from}
-				{denomination}
-				{today}
-				{standing}
-				detected={sameDenomination(denomination, base) ? detected : null}
-				startOpen={openLoan}
+		{#if account?.hasPositions && !past}
+			<!-- As shown, it states nothing: today's balance is the positions'. -->
+			<input type="hidden" name="balance" value={account.balanceEuros} />
+			<TapLink onclick={openPast}>{m.positions_past_balance()}</TapLink>
+		{:else}
+			<MoneyInput
+				name="balance"
+				label={type === 'debt' ? m.loan_balance_label() : m.net_worth_field_balance()}
+				labelClass="text-xs font-medium text-zinc-600"
+				bind:value={balance}
+				{currency}
+				allowZero={true}
+				allowNegative={true}
 			/>
+			{#if repayable && account && asOfDate && asOfDate < today}
+				<p class="text-xs text-zinc-500">{m.loan_past_day()}</p>
+			{:else if repayable}
+				<RepaymentFields
+					{name}
+					{kinds}
+					{owed}
+					plan={kept && planPaymentCents ? { ...kept, paymentCents: planPaymentCents } : kept}
+					{current}
+					{from}
+					{denomination}
+					{today}
+					{standing}
+					detected={sameDenomination(denomination, base) ? detected : null}
+					startOpen={openLoan}
+				/>
+			{/if}
+			<label class="block text-xs font-medium text-zinc-600">
+				{past ? m.positions_past_day() : m.net_worth_field_as_of_date()}
+				<input
+					type="date"
+					name="asOfDate"
+					max={past ? yesterday : today}
+					required={past}
+					class="mt-1.5 w-full {inputBase}"
+					bind:value={asOfDate}
+				/>
+				{#if !past}
+					<span class="mt-1 block text-xs font-normal text-zinc-400">
+						{m.net_worth_field_as_of_date_hint()}
+					</span>
+				{/if}
+			</label>
 		{/if}
-		<label class="block text-xs font-medium text-zinc-600">
-			{m.net_worth_field_as_of_date()}
-			<input
-				type="date"
-				name="asOfDate"
-				max={today}
-				class="mt-1.5 w-full {inputBase}"
-				bind:value={asOfDate}
-			/>
-			<span class="mt-1 block text-xs font-normal text-zinc-400">
-				{m.net_worth_field_as_of_date_hint()}
-			</span>
-		</label>
 		{#if isLinkableNetWorthAccountType(type)}
 			<div
 				class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-3.5 py-3"

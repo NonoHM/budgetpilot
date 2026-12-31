@@ -108,7 +108,7 @@ export function getEffectiveCategory(transaction: {
  * `splits` is here rather than at each call site for exactly that reason. A boundary that selects
  * the category columns but forgets the parts would emit allocations that ignore every répartition
  * — every per-category figure it produced would be quietly attributed to the parent's category, on
- * one screen and not the others. Dropping any key from this fragment makes every call site
+ * one screen and not the others. Dropping any key from this fragment makes the call sites
  * fail to typecheck, by name, which is the property that keeps them in agreement.
  *
  * Ordered by `position` because that order is user-visible: it decides which part carries the

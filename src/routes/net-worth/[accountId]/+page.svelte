@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import AccountDialog from '$lib/components/net-worth/AccountDialog.svelte';
 	import LoanDetails from '$lib/components/net-worth/LoanDetails.svelte';
+	import Positions from '$lib/components/net-worth/Positions.svelte';
 	import PlanDetails from '$lib/components/net-worth/PlanDetails.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
@@ -11,6 +13,17 @@
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	/** The rate shown in a window; the server reads its own on save. */
+	async function findExchange(currency: string) {
+		try {
+			const path = resolve('/net-worth/[accountId]/exchange', { accountId: data.account.id });
+			const response = await fetch(`${path}?${new URLSearchParams({ currency })}`);
+			return response.ok ? await response.json() : null;
+		} catch {
+			return null;
+		}
+	}
 
 	const formError = $derived(form && 'error' in form ? form.error : undefined);
 	/** The dialog, opened on its repayment. A card or an overdraft only needs its balance. */
@@ -47,6 +60,8 @@
 				onupdate={() => (editing = { sayToday: true })}
 				onadjust={(planPaymentCents) => (editing = { planPaymentCents })}
 			/>
+		{:else if data.holdings}
+			<Positions denomination={data.account} holdings={data.holdings} {findExchange} />
 		{/if}
 	</section>
 </main>

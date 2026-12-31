@@ -145,8 +145,43 @@ describe('Modal.svelte', () => {
 	});
 });
 
+// A window that is read and closed keeps its title and its cross on a phone, where a form shows
+// « Cancel » beside its submit button instead.
+describe('Modal.svelte: a window to read', () => {
+	it.each([320, 390, 1280])(
+		'has its title on the left and its cross on the right at %i',
+		async (width) => {
+			await page.viewport(width, 800);
+			const onClose = vi.fn();
+			await render(Modal, {
+				open: true,
+				title: 'Un objectif dont le nom passe sur deux lignes au moins sur un téléphone',
+				variant: 'reading',
+				onClose,
+				children: bodySnippet()
+			});
+			const box = (element: Element) => element.getBoundingClientRect();
+			const dialog = box(page.getByRole('dialog').element());
+			const cross = page.getByRole('button', { name: 'Fermer la fenêtre' });
+			await expect.poll(() => box(cross.element()).width).toBeGreaterThanOrEqual(44);
+			const title = box(page.getByRole('heading').element());
+			expect(box(cross.element()).left).toBeGreaterThanOrEqual(title.right);
+			const glyph = box(cross.element().querySelector('svg')!);
+			if (width < 1024) expect(Math.round(dialog.right - glyph.right)).toBe(24);
+			expect(title.left - dialog.left).toBeLessThanOrEqual(25);
+			// The borderless panel of the other phone dialogs, not the default one.
+			expect(getComputedStyle(page.getByRole('dialog').element()).borderTopWidth).toBe(
+				width < 1024 ? '0px' : '1px'
+			);
+
+			await userEvent.click(cross);
+			expect(onClose).toHaveBeenCalledTimes(1);
+		}
+	);
+});
+
 describe('Modal.svelte: a body taller than the window (#1457)', () => {
-	for (const variant of ['default', 'compact'] as const) {
+	for (const variant of ['default', 'compact', 'reading'] as const) {
 		it(`keeps its last control reachable by scrolling inside the dialog (${variant})`, async () => {
 			// SEPARATES « the dialog is capped to the window and scrolls » FROM « it grows past the
 			// window », where the submit button sits below the fold with nothing that scrolls to it.

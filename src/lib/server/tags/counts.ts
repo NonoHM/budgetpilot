@@ -22,6 +22,10 @@ export interface TagScopeCount {
  */
 const ID_CHUNK_SIZE = 250;
 
+/** Past this, the links of the scope are read once and matched here: a regular expression that keeps
+ *  most of a million rows would take four thousand queries (#1904). */
+const MAX_CHUNKED_IDS = 5_000;
+
 /**
  * Counts, per tag, how many transactions in `where` carry it.
  *
@@ -52,9 +56,8 @@ const ID_CHUNK_SIZE = 250;
  * That was correct for the one caller and silently wrong for the next. `userId` is spread LAST so
  * a caller-supplied `userId` cannot override it — it can only ever narrow.
  *
- * @param restrictToIds when the `?q=` search is active, the ids the JS match actually admitted.
- * `q` is matched in JS AFTER the SQL query (accent folding and regex are not expressible in SQL),
- * so counting over the raw `where` while a search is active counts a STRICT SUPERSET of what the
+ * @param restrictToIds when a regular expression is active, the ids the JS match actually admitted.
+ * It is matched in JS AFTER the SQL query, so counting over the raw `where` then counts a STRICT SUPERSET of what the
  * user is looking at — the exact bug `bulkTag` shipped with.
  */
 export async function countTagsInScope(
@@ -75,6 +78,17 @@ export async function countTagsInScope(
 	if (ids.length === 0) return [];
 
 	const totals = new Map<string, number>();
+	if (ids.length > MAX_CHUNKED_IDS) {
+		const among = new Set(ids);
+		const links = await prisma.transactionTag.findMany({
+			where: { transaction: scopedWhere, tag: { userId } },
+			select: { transactionId: true, tagId: true }
+		});
+		for (const { transactionId, tagId } of links) {
+			if (among.has(transactionId)) totals.set(tagId, (totals.get(tagId) ?? 0) + 1);
+		}
+		return [...totals].map(([tagId, count]) => ({ tagId, count }));
+	}
 	for (let i = 0; i < ids.length; i += ID_CHUNK_SIZE) {
 		const chunk = ids.slice(i, i + ID_CHUNK_SIZE);
 		// `AND`, not `{ ...scopedWhere, id: { in: chunk } }`. A top-level spread REPLACES any `id`

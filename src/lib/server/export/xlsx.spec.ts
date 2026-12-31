@@ -98,11 +98,11 @@ describe('the Excel export', () => {
 	it('masks in a note what the detail panel masks, and leaves out a note that repeats the label', async () => {
 		db.prisma.transaction.count.mockResolvedValue(3);
 		db.prisma.transaction.findMany.mockResolvedValue([
-			stored({ notes: 'Card 12345678' }),
-			stored({ notes: 'Card 4242 4242 4242 4242' }),
-			stored({ notes: 'Marché' }),
+			stored({ source: 'Bank', notes: 'Card 12345678' }),
+			stored({ source: 'Bank', notes: 'Card 4242 4242 4242 4242' }),
+			stored({ source: 'Bank', notes: 'Marché' }),
 			// Whole: the panel cuts at 96 characters, a file has the room.
-			stored({ notes: 'long '.repeat(40).trim() })
+			stored({ source: 'Bank', notes: 'long '.repeat(40).trim() })
 		]);
 		const { lines } = await written();
 		expect(lines.slice(1).map((line) => line[8])).toEqual([
@@ -110,6 +110,19 @@ describe('the Excel export', () => {
 			'Card 4242…',
 			null,
 			'long '.repeat(40).trim()
+		]);
+	});
+
+	it("puts the member's note first, whole, then the text of the bank", async () => {
+		db.prisma.transaction.count.mockResolvedValue(2);
+		db.prisma.transaction.findMany.mockResolvedValue([
+			stored({ source: 'Bank', notes: 'VIR 12345678', memberNote: 'Contrat 12345678' }),
+			stored({ source: 'manual', notes: 'Contrat 12345678' })
+		]);
+		const { lines } = await written();
+		expect(lines.slice(1).map((line) => line[8])).toEqual([
+			'Contrat 12345678\nVIR 123…',
+			'Contrat 12345678'
 		]);
 	});
 });

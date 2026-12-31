@@ -386,6 +386,16 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   slide there. Two columns never leave (`fixed`): what the row is, and its amount. The free column keeps 180 px,
   and past that the table scrolls sideways in its card, never the page, with the pager still under it.
   The choice is one cookie per table that the server reads, so the first paint is already right.
+- **Rows to tick** (`createRowSelection`, `picking` of `DataTable`, `pick` of `ListCard`, #1879): a mode entered
+  with « Select », so no box shows at rest. The whole row ticks and its round check (`CheckMark`) takes the
+  first column, or the avatar's place on a card. The count line becomes the action bar, at the same height so that no row
+  moves, and stays in view while the list scrolls; on a phone the actions sit at the bottom, in the
+  navigation's place. « Select all (38) » names every result, not the page, and the limit is said before the press.
+  Ticks outlive a page and an order, never a filter. The result is one line that stays in view, with « Undo », until the list is another one. Sums are one per currency, and none past two. A ticked row is
+  zinc-100, where the quiet texts go one step darker (rose-700, zinc-600) to keep 4.5:1.
+  Rows also tick without the button (`rowGestures`, owner 2026-12-31): on a phone by holding a card or tapping
+  its round, with the mouse by Ctrl or ⌘ and click, by Shift and click up to that row, and Ctrl+A in the mode. These
+  are shortcuts: the button stays. A mode entered from a row ends with its last tick. Middle click still opens a tab.
 - **A list that may be very long** (`LongList`, `pageOf` in `src/lib/domain/paging.ts`): imagine a million
   rows (owner 2026-12-30). The server reads one page of 50 and counts 10,000 at most, then the count says
   « 10,000+ ». Search, filters and page live in the address. The rows stay the screen's own: a table from
@@ -397,6 +407,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   its rows are each a check to make, it acts on the page in view and says how many (« Link these 50 », #1913).
   An action on one row comes back to the same search and the same page (`actionHere`).
   First use beside a table: `/admin` (#1878).
+  A list with no row worth a glance on the tab that leads to it is one line there: its name, its count, a chevron
+  (Settings « Lists », #1909). `LongList` decides when its search is worth drawing; the page gives its words only.
+- **Editing a row of a long list** is a dialog that holds every field of it, colour included, and one Save. The
+  row shows the result, never the controls (nine swatches on each of 200 tags made 24,000 px, #1909). A dialog's
+  fields are bound to a draft that is never null: a saved form is reset after its dialog closed.
 - **One action, one message** (owner 2026-12-30): fifty rows done at once say it once, with the count. Files
   refused together share one banner, three lines and « See all (50) » (`RefusedFiles`, #1912).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
@@ -605,6 +620,10 @@ for choices told apart by words.
 **One day in a form comes from the app's calendar** (owner, #1523). The usual choices first, in one
 tap, then « Another date », which opens `DayPicker` in the flow of the form, never as a window over a
 dialog. A day is always chosen, the calendar closes on the pick, and the days out of reach are off.
+
+**A window that is only read closes from its cross** (owner, 2026-12-30, a goal's detail): title on the
+left, cross at the top right, at every width, and no « Close » button under the text (`variant="reading"`
+on `Modal`). A form keeps « Cancel » at the bottom, beside the button that saves.
 
 **A value shown once is hard to lose** (#1523, the new access token). Its dialog closes only from
 its own buttons (`stayOpen` on `Modal`), opens on « Copy », and a copy the browser refuses is said

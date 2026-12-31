@@ -58,6 +58,62 @@ Filling in a past balance only adds to the history. It never changes the
 total at the top of the page, which always shows your most recent balance.
 So you can enter old balances in any order you like.
 
+## Track what an investment account holds
+
+Instead of one balance, an **Investment** account can hold a list of positions:
+shares, funds, or anything else with a quantity and a price. The app works out
+the balance from them.
+
+1. On the account's card, select **Track positions**.
+2. Select **Add**.
+3. Enter a **Name**, the **Quantity** and the **Price** of one unit. Your bank or
+   broker shows both.
+4. To see your gain, enter the **Total price paid** for the whole quantity. You can
+   add it later.
+5. Check **Cash left**, then select **Save**.
+
+A new position comes out of the balance you already had, so the account keeps the
+same value. What is left is in **Cash and other**: the money not invested yet, and
+the positions you haven't added.
+
+![The page of an investment account: a value of €9,200.00 with a gain of €1,132.10, two positions with their quantity, price and gain, and the cash](../screenshots/net-worth/positions-desktop.png)
+
+Prices don't update by themselves. To enter new ones:
+
+1. On the card, select **Positions**.
+2. Select **Update**.
+3. Enter the prices that changed, and the cash if it changed too.
+4. Select **Save**.
+
+The balance follows, and the curve gets a new point. The date next to **Update** is
+the day of the oldest price.
+
+With a total price paid, the position, the account and its card show the gain or
+the loss at the last prices. It leaves out past sales and dividends.
+
+After you buy or sell, edit the position to change its quantity. Correct the price
+paid and the cash in the same window. When you delete a position, its value goes to
+the cash.
+
+To go back to a single balance, delete every position.
+
+### Enter a price in another currency
+
+A share listed in New York has its price in dollars, even in an account in euros.
+
+1. In the position's window, select **Price in another currency**.
+2. Pick the **Currency of the price**. Today's rate appears below it.
+3. Enter the price in that currency, then select **Save**.
+
+The app converts the price into the account's currency at the rate of the day you
+enter it. That value stays the same until you enter another price. To convert the
+same price again, edit the position and select **Apply today's rate**. The **Total
+price paid** stays in the account's currency.
+
+When the currency has no rate, select **Type a rate** and
+[enter it](./currencies.md#check-or-type-a-rate). Some London shares have their
+price in pence: divide it by 100 and pick **GBP**.
+
 ## Track a loan
 
 A debt can go down by itself, one payment after the other, instead of waiting for

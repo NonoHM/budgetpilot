@@ -45,6 +45,7 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logApiCreate, logSensitiveDelete, logSensitiveUpdate } from '$lib/server/logging/data';
 import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { positionsStateBalance } from '$lib/server/net-worth/positionGuards';
 import {
 	checkNetWorthAccount,
 	createNetWorthAccountWithin,
@@ -60,6 +61,7 @@ import {
 	replaceTagsWithin
 } from '$lib/server/tags/service';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
+import { isOwnRow } from '$lib/server/transactions/note';
 import {
 	clearCategoryNatureWithin,
 	InvalidCategoryNatureInputError,
@@ -315,7 +317,7 @@ export async function addOnce(
 			return id;
 		}
 	);
-	if (isFirst) logApiCreate(userId, operation, caller.tokenId);
+	if (isFirst) logApiCreate(userId, operation, caller);
 	return { data: { id } };
 }
 
@@ -402,7 +404,7 @@ export async function changeTransaction(
 			}
 		}
 		if (body.note !== undefined) {
-			if (row.source !== 'manual') {
+			if (!isOwnRow(row.source)) {
 				throw new ApiRefusal(
 					409,
 					'note: only a transaction added by hand or by the API takes one.'
@@ -416,7 +418,7 @@ export async function changeTransaction(
 		if (!body.tags) return 0;
 		return pruneOrphanTagsWithin(tx, userId, await replaceTags(tx, userId, row.id, body.tags));
 	});
-	logSensitiveUpdate(userId, 'update_transaction', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_transaction', caller);
 	if (pruned > 0) logSensitiveDelete(userId, pruned, 'prune_tags');
 	return { data: { id: id as string } };
 }
@@ -491,7 +493,7 @@ export async function changeBudget(
 			}
 		});
 	});
-	logSensitiveUpdate(userId, 'update_budget', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_budget', caller);
 	return { data: { id: id as string } };
 }
 
@@ -580,10 +582,17 @@ export async function changeNetWorthAccount(
 			await refuseTooManyBalances(tx, userId);
 			const { name, type } = account;
 			const change = { name, type, balance: body.balance, date: body.date };
-			await recordBalanceWithin(tx, userId, account, netWorthAccountOf(change, account));
+			const checked = netWorthAccountOf(change, account);
+			if (await positionsStateBalance(tx, userId, account.id, checked.asOf)) {
+				throw new ApiRefusal(
+					409,
+					'balance: the positions of this account state it, except for a past day.'
+				);
+			}
+			await recordBalanceWithin(tx, userId, account, checked);
 		}
 	});
-	logSensitiveUpdate(userId, 'update_net_worth_account', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_net_worth_account', caller);
 	return { data: { id: id as string } };
 }
 
@@ -680,7 +689,7 @@ export async function changeCategory(
 		const affected = await filedUnder(tx, userId, { id: category.id, name });
 		return { id: category.id, affected, cleared };
 	});
-	logSensitiveUpdate(userId, 'update_category', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_category', caller);
 	if (cleared) logSensitiveDelete(userId, 'delete_nature_mapping');
 	return { data };
 }
@@ -818,7 +827,7 @@ export async function changeTag(
 			if (recolored === 'not-found') throw new ApiRefusal(404, NO_TAG);
 		}
 	});
-	logSensitiveUpdate(userId, 'update_tag', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_tag', caller);
 	return { data: { id: id as string } };
 }
 
@@ -891,7 +900,7 @@ export async function changeAccount(
 			if (name !== undefined) await renameStatementAccountWithin(tx, { userId, accountId, name });
 		});
 	});
-	logSensitiveUpdate(userId, 'update_statement_account', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_statement_account', caller);
 	return { data: { id: id as string } };
 }
 
@@ -908,7 +917,8 @@ const ACCOUNT_REFUSED: Record<
 		400,
 		'netWorthAccountId: none has this id, or it is of type real_estate or other.'
 	],
-	'net-worth-already-synced': [409, 'netWorthAccountId: another bank account feeds it already.']
+	'net-worth-already-synced': [409, 'netWorthAccountId: another bank account feeds it already.'],
+	'net-worth-holds-positions': [409, 'netWorthAccountId: its positions state its balance.']
 };
 
 /** Runs what the page runs, its refusals in the words of the API. */

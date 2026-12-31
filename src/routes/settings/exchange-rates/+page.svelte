@@ -28,7 +28,9 @@
 	// The first currency with no rate is the one the member most likely came to type.
 	// Writable: the Select overrides it; set during SSR too, so the unit beside the rate is there.
 	let currency = $derived(
-		(data.currencies.find((c) => !c.found) ?? data.currencies[0])?.currency ?? ''
+		data.currencies.find((c) => c.currency === data.asked)?.currency ??
+			(data.currencies.find((c) => !c.found) ?? data.currencies[0])?.currency ??
+			''
 	);
 	let saving = $state(false);
 	const saved = createFlash();

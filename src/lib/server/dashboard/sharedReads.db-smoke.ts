@@ -7,6 +7,8 @@ import {
 	shareDashboardReads
 } from '$lib/server/budget/dashboard';
 import { computeNameKey } from '$lib/server/naming/nameKey';
+import { countForeignTransactions } from '$lib/server/money/totalsCurrency';
+import { readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { load } from '../../../routes/+page.server';
 
@@ -216,6 +218,24 @@ describe('the dashboard', () => {
 			await prisma.netWorthAccount.delete({ where: { id: checking.id } });
 		}
 	});
+});
+
+describe('the upcoming bills', () => {
+	it.each(['2026-11', '2025-11', '2026-12'])(
+		'reads the last twelve months once for %s, the other currencies included',
+		async (month) => {
+			const { coverage } = await readBillsMonth(otherId, month);
+
+			expect(new Set(read).size).toBe(read.length);
+			expect(read).toHaveLength(await countIn('2025-11-15', '2026-11-16'));
+			const window = { date: { gte: at('2025-11-15'), lt: at('2026-11-16') } };
+			expect(coverage).toEqual(
+				await countForeignTransactions(otherId, window, { currency: 'EUR', exponent: 2 })
+			);
+			expect(coverage.converted.count).toBeGreaterThan(0);
+			expect(coverage.leftOut.count).toBeGreaterThan(0);
+		}
+	);
 });
 
 describe('shareDashboardReads', () => {

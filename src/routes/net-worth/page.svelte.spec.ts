@@ -1,7 +1,7 @@
 import { page } from 'vitest/browser';
 import * as m from '$lib/paraglide/messages';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
@@ -69,6 +69,8 @@ describe('/net-worth AlertBanner gating', () => {
 						balanceEuros: '5000,00',
 						connected: false,
 						synced: false,
+						hasPositions: false,
+						gain: null,
 						debt: null,
 						plan: null,
 						owedCents: null,
@@ -103,6 +105,8 @@ describe('/net-worth AlertBanner gating', () => {
 						balanceEuros: '5000,00',
 						connected: false,
 						synced: false,
+						hasPositions: false,
+						gain: null,
 						debt: null,
 						plan: null,
 						owedCents: null,
@@ -171,6 +175,8 @@ describe('/net-worth account card at 390 (#1295)', () => {
 		balanceEuros: '5000,00',
 		connected: false,
 		synced: false,
+		hasPositions: false,
+		gain: null,
 		debt: null,
 		plan: null,
 		owedCents: null,
@@ -209,6 +215,53 @@ describe('/net-worth account card at 390 (#1295)', () => {
 	});
 });
 
+describe('/net-worth card of an investment account (#1460)', () => {
+	const show = (gain: PageData['accounts'][number]['gain']) =>
+		render(Page, {
+			data: baseData({
+				accounts: [
+					{
+						id: 'a1',
+						name: 'PEA',
+						type: 'investment',
+						balanceCents: 1_080_000,
+						...DEFAULT_DENOMINATION,
+						balanceEuros: '10800,00',
+						connected: false,
+						synced: false,
+						hasPositions: true,
+						gain,
+						debt: null,
+						plan: null,
+						owedCents: null,
+						lowCents: null,
+						statementAccounts: [],
+						createdAt: '2026-07-01T00:00:00.000Z',
+						updatedAt: '2026-07-01T00:00:00.000Z'
+					}
+				]
+			}),
+			form: null
+		});
+	const text = () => document.body.textContent!.replace(/\s+/g, ' ');
+
+	it('says its gain, by name to a screen reader', async () => {
+		await show({ cents: 105_850, paidCents: 955_760, counted: 3, of: 3 });
+		expect(text()).toMatch(/Plus-value\s?: \+1 058,50 € \(\+11,1 %\)/);
+		expect(text()).not.toContain('Sur 3');
+	});
+
+	it('says on how many positions, when it is not all of them', async () => {
+		await show({ cents: -7_360, paidCents: 164_160, counted: 1, of: 3 });
+		expect(text()).toMatch(/-73,60 € \(-4,5 %\).*Sur 1 des 3 positions/);
+	});
+
+	it('says nothing without a price paid', async () => {
+		await show(null);
+		expect(text()).not.toContain('Plus-value');
+	});
+});
+
 // Noah on #1295: « + Nouveau compte » took two lines beside the title at 390. Since 2026-12-05 the
 // header stacks below lg and the worded button takes its own row, as on every screen.
 describe('/net-worth new-account action', () => {
@@ -221,6 +274,8 @@ describe('/net-worth new-account action', () => {
 		balanceEuros: '5000,00',
 		connected: false,
 		synced: false,
+		hasPositions: false,
+		gain: null,
 		debt: null,
 		plan: null,
 		owedCents: null,
@@ -261,6 +316,8 @@ describe('/net-worth hero', () => {
 		balanceEuros: '5000,00',
 		connected: false,
 		synced: false,
+		hasPositions: false,
+		gain: null,
 		debt: null,
 		plan: null,
 		owedCents: null,
@@ -345,6 +402,8 @@ describe('/net-worth total — every account left out (#1481)', () => {
 		balanceEuros: '1200,00',
 		connected: false,
 		synced: false,
+		hasPositions: false,
+		gain: null,
 		debt: null,
 		plan: null,
 		owedCents: null,
@@ -410,6 +469,8 @@ describe('header actions at 390 (#1295)', () => {
 						balanceEuros: '5000,00',
 						connected: false,
 						synced: false,
+						hasPositions: false,
+						gain: null,
 						debt: null,
 						plan: null,
 						owedCents: null,
@@ -440,6 +501,8 @@ describe('/net-worth statement check (#1672)', () => {
 						balanceEuros: '5000,00',
 						connected: true,
 						synced: false,
+						hasPositions: false,
+						gain: null,
 						debt: null,
 						plan: null,
 						owedCents: null,
@@ -509,6 +572,8 @@ describe('/net-worth card of a card or an overdraft (#191)', () => {
 		balanceEuros: '1100,00',
 		connected: false,
 		synced: false,
+		hasPositions: false,
+		gain: null,
 		debt: { balanceCents: 110_000, since: '2026-02-28', terms: null },
 		plan: { plan, start, latest: { owedCents: 110_000, day: '2026-02-28' } },
 		owedCents: 110_000,
@@ -548,5 +613,37 @@ describe('/net-worth card of a card or an overdraft (#191)', () => {
 	])('offers to follow a checking account at %i cents: %i', async (balanceCents, count) => {
 		await show({ type: 'checking', balanceCents, debt: null, plan: null });
 		expect(page.getByRole('button', { name: m.loan_track() }).elements()).toHaveLength(count);
+	});
+});
+
+describe('/net-worth, the payment a new loan is offered', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	/** Opens a new debt with its repayment section, the answer of the server given. */
+	async function openDebt(answer: () => Promise<Response>) {
+		const asked = vi.fn((_url: string) => answer());
+		vi.stubGlobal('fetch', asked);
+		await render(Page, { data: baseData({ today: '2026-04-10' }), form: null });
+		await page.getByText('Ajouter mon premier compte').click();
+		expect(asked).not.toHaveBeenCalled();
+		await page.getByRole('combobox', { name: 'Type' }).click();
+		await page.getByRole('option', { name: 'Dette' }).click();
+		await page.getByRole('button', { name: new RegExp(m.loan_section()) }).click();
+		await expect.poll(() => asked.mock.calls).toEqual([['/net-worth/loan-payment']]);
+	}
+	const use = () => page.getByRole('button', { name: m.loan_detected_use() });
+
+	it('is asked for once the account is a debt', async () => {
+		await openDebt(async () => Response.json({ label: 'PRET IMMO', amountCents: 72_000 }));
+		await expect.element(use()).toBeVisible();
+	});
+
+	it.each([
+		['refuses', async () => new Response('{"message":"no"}', { status: 500 })],
+		['is out of reach', () => Promise.reject(new TypeError('offline'))]
+	])('is left out when the server %s', async (_case, answer) => {
+		await openDebt(answer);
+		await expect.element(page.getByLabelText(m.loan_payment_label())).toBeVisible();
+		expect(use().elements()).toHaveLength(0);
 	});
 });

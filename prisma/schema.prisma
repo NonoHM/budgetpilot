@@ -147,6 +147,7 @@ model User {
   securityEvents                  SecurityEvent[]
   pendingMfaChallenges            PendingMfaChallenge[]
   netWorthAccounts                NetWorthAccount[]
+  investmentPositions             InvestmentPosition[]
   savingsGoals                    SavingsGoal[]
   bankConnections                 BankConnection[]
   bankAuthorizationRequests       BankAuthorizationRequest[]
@@ -849,6 +850,11 @@ model Transaction {
   importBatchId     String?
   date              DateTime
   label             String
+  /// `label` as the search compares it (`foldForSearch`, server/transactions/searchText.ts), so that
+  /// the engine finds a word itself instead of handing over every row (#1904). Written with `label`
+  /// by the client (`database/searchTextColumn.ts`), never by hand. NULL only on a row from before the
+  /// column, until the boot backfill has run. Never leaves in an export or an answer.
+  labelFolded       String?
   amountCents       BigInt
   /// The currency this amount is denominated in, and the power of ten that scales the integer
   /// beside it. Both are stored per row rather than derived, and the exponent is stored for one
@@ -866,7 +872,11 @@ model Transaction {
   exponent          Int
   type              String?
   source            String
+  /// What came with the row: the bank's text, or the member's own note where `source` is « manual ».
   notes             String?
+  /// What the member wrote on a row that a bank or a file brought. No import writes it. `isOwnRow`
+  /// in server/transactions/note.ts tells which of the two holds the member's note.
+  memberNote        String?
   bankOperationType String?
   manualCategory    String?
   /// Collation-independent equality key for `manualCategory` (see server/naming/nameKey.ts).
@@ -919,16 +929,21 @@ model Transaction {
   @@index([source])
   @@index([type])
   @@index([importBatchId])
-  @@index([userId, date])
+  /// #1904. In the order of the list, with the text a search compares: SQLite then finds a page of
+  /// matches in this index alone. The two other engines have `[userId, date]` (`SQLITE_INDEXES`).
+  @@index([userId, date, id, labelFolded])
   @@index([userId, accountId, date])
   @@index([userId, manualCategory])
-  @@index([userId, manualCategoryKey])
+  /// #1907. `categoryId` makes the categories page's count an index read (effectiveCount.ts):
+  /// without it, MariaDB opened the table once per row, 12 s for 1,000,000 transactions.
+  @@index([userId, manualCategoryKey, categoryId])
   @@index([userId, categoryId])
   @@index([userId, natureManual])
   /// #1900. Holds every column that the search for transfer pairs compares and that the totals of
   /// the transactions page add up, so neither opens the table (transferCandidates.ts, totals.ts).
   /// In this order: a pair is one member, one direction, one amount, then a range of days.
-  @@index([userId, type, amountCents, date, currency, exponent])
+  /// `labelFolded` last, on SQLite alone (`SQLITE_INDEXES`): the totals of a search (#1904).
+  @@index([userId, type, amountCents, date, currency, exponent, labelFolded])
   /// #1900. The newest rows the member filed by hand, which the transactions page reads for its
   /// suggestions: without it, few such rows meant going through the whole history to find them.
   @@index([userId, manualCategorySource, date])
@@ -1367,6 +1382,11 @@ model NetWorthAccount {
   /// rows, which no provider-portable index expresses. The service compares on this column
   /// instead of on `name`, so the answer no longer depends on the database's collation.
   nameKey      String?
+  /// What an investment account holds beside its positions (#1460), in its own currency. NULL
+  /// without a position: `balanceCents` is then the whole account. With some, every write sets
+  /// `balanceCents` to the positions plus this, and a gap between them, left by an older version
+  /// that knows neither, is shown to the member, never absorbed here.
+  cashCents    BigInt?
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1374,10 +1394,43 @@ model NetWorthAccount {
   snapshots    NetWorthSnapshot[]
   accounts     Account[]
   savingsGoals SavingsGoal[]
+  positions    InvestmentPosition[]
 
   @@index([userId])
   @@index([userId, deletedAt])
   @@index([userId, nameKey])
+}
+
+/// One security, fund or coin held in an investment account (#1460). Its value is never stored: it is
+/// worked out from the quantity and the price (domain/positions.ts), and their sum with the
+/// account's cash is written to the account's balance in the same transaction.
+model InvestmentPosition {
+  id        String          @id @default(cuid())
+  userId    String
+  accountId String
+  name      String
+  /// Collation-independent equality key for `name` (see server/naming/nameKey.ts). With the
+  /// constraint below, a form sent twice makes one position.
+  nameKey   String
+  /// Decimal TEXT, exact on every engine, like a rate: digits, and a dot before the decimals.
+  quantity  String
+  /// The last price of one unit, in the account's currency. Same grammar as `quantity`. Typed in
+  /// another one, it is `quotedPrice` converted on the day it was typed, and kept.
+  price     String
+  /// The day that price was given, ISO (yyyy-mm-dd).
+  pricedOn  String
+  /// The price as typed and its ISO 4217 currency, when that is not the account's. Both or neither.
+  quotedPrice    String?
+  quotedCurrency String?
+  /// What the whole position cost, in the account's currency. NULL: not said, so it has no gain.
+  paidCents BigInt?
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account   NetWorthAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, nameKey])
+  @@index([userId])
 }
 
 /// One point per balance change (created when the account is created, then on every

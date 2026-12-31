@@ -20,7 +20,7 @@ import {
 	shouldConnectToTransactions,
 	updateAccountAction
 } from '$lib/server/net-worth/accountForm';
-import { detectLoanPayment } from '$lib/server/net-worth/detectLoan';
+import { readGains } from '$lib/server/net-worth/positions';
 import {
 	createSavingsGoal,
 	deleteSavingsGoal,
@@ -39,13 +39,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const user = requireUser(locals.user);
 	// One clock for both figures of the card: a payment due today counts in each or in neither.
 	const now = new Date();
-	const [accounts, series, manualAccountNetWorthAccountId, savingsGoals, currency] =
+	const [accounts, series, manualAccountNetWorthAccountId, savingsGoals, currency, gains] =
 		await Promise.all([
 			readNetWorthAccounts(user.id, now),
 			readNetWorthSeries(user.id, now),
 			getManualAccountNetWorthLink(user.id),
 			readSavingsGoals(user.id),
-			totalsCurrency(user.id)
+			totalsCurrency(user.id),
+			readGains(user.id)
 		]);
 
 	// #1453: the totals add every account in the base, converted at today's rate; the list below
@@ -67,14 +68,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 		}))
 	);
 
-	const followed = accounts.flatMap(({ debt }) => (debt?.terms ? [debt.terms.paymentCents] : []));
 	return {
 		today: now.toISOString().slice(0, 10),
-		// Not awaited: it reads a year of transactions, for one hint in a form.
-		detectedLoan: detectLoanPayment(user.id, new Set(followed)),
 		accounts: accounts.map((account) => ({
 			...account,
-			balanceEuros: formatBalanceInput(account)
+			balanceEuros: formatBalanceInput(account),
+			gain: gains.get(account.id) ?? null
 		})),
 		series: series.points,
 		// #313: the page's totals add accounts in this currency only (the domain functions take it

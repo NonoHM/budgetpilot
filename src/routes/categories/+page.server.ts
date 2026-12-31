@@ -87,8 +87,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			where: { id: user.id },
 			select: { categoryRenamePromptDismissedAt: true }
 		}),
-		// Neither of its two groupBy queries depends on the category list — only the final mapping
-		// does — so it joins the fan-out rather than waiting for it.
+		// Its grouped read does not depend on the category list — only the final mapping does — so it
+		// joins the fan-out rather than waiting for it.
 		readEffectiveCategoryCounts(user.id),
 		prisma.monthlyBudget.findMany({
 			where: { userId: user.id },

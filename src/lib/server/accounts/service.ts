@@ -77,7 +77,11 @@ export type AccountCreateRefusal =
 
 /** Every way a write to an account can be refused. Superset of the four above. */
 export type AccountWriteRefusal =
-	AccountCreateRefusal | 'not-found' | 'net-worth-not-found' | 'net-worth-already-synced';
+	| AccountCreateRefusal
+	| 'not-found'
+	| 'net-worth-not-found'
+	| 'net-worth-already-synced'
+	| 'net-worth-holds-positions';
 
 /**
  * A refusal the sheet can render, carried as a CLASS rather than as a message to match on.
@@ -120,7 +124,8 @@ const REFUSAL_MESSAGES: Record<AccountWriteRefusal, string> = {
 	 * it is left out because an error message travels through a screenshot and a clipboard, and
 	 * no message in this class names another row. Same ruling as the two above.
 	 */
-	'net-worth-already-synced': 'This net worth account already has a synchronized bucket'
+	'net-worth-already-synced': 'This net worth account already has a synchronized bucket',
+	'net-worth-holds-positions': 'The positions of this net worth account state its balance'
 };
 
 interface StatementAccountInput {
@@ -406,6 +411,7 @@ export async function linkNetWorthAccount(
 	if (refusal === 'account-not-found') throw new AccountWriteError('not-found');
 	if (refusal === 'net-worth-not-found') throw new AccountWriteError('net-worth-not-found');
 	if (refusal === 'already-synced') throw new AccountWriteError('net-worth-already-synced');
+	if (refusal === 'holds-positions') throw new AccountWriteError('net-worth-holds-positions');
 }
 
 /**

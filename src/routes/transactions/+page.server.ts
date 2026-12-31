@@ -15,6 +15,8 @@ import {
 	type TransactionNature,
 	isTransactionNature
 } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH, normalizeNote } from '$lib/domain/transactionNote';
+import { noteTexts, saveNote } from '$lib/server/transactions/note';
 import { lockedBy, LOCK_SELECT } from '$lib/server/accounts/statementLock';
 import { requireUser } from '$lib/server/auth';
 import { readCategoryColors } from '$lib/server/categories/colors';
@@ -30,6 +32,7 @@ import { parseDraftAmountCents } from '$lib/domain/splitDraft';
 import { countTagsInScope, type TagScopeCount } from '$lib/server/tags/counts';
 import {
 	applyTagToFilteredSet,
+	type BulkTagResult,
 	undoBulkTag,
 	MAX_BULK_TAG_TRANSACTIONS
 } from '$lib/server/tags/bulk';
@@ -65,6 +68,12 @@ import { projectAccountForDetail } from '$lib/server/transactions/accountProject
 import { displayAccountName, type NameableAccount } from '$lib/server/accounts/projection';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import { listNotes } from '$lib/server/transactions/listNotes';
+import {
+	fileSelected,
+	parseFilingRecord,
+	parseSelectedIds,
+	undoFiling
+} from '$lib/server/transactions/selection';
 import { loadTransferPartner, loadProposalsWithPage } from '$lib/server/transactions/transferPairs';
 import { transferPairActions } from '$lib/server/transactions/transferPairActions';
 import {
@@ -75,6 +84,7 @@ import {
 	UNKNOWN_ID
 } from '$lib/server/transactions/where';
 import { resolveTransactionScope } from '$lib/server/transactions/scope';
+import { namedWhenFew } from '$lib/server/transactions/fewMatches';
 import { orderMatched, pageIdsByAmount } from '$lib/server/transactions/listOrder';
 import { parseTableSort, sortParam } from '$lib/domain/tableSort';
 import { TRANSACTION_SORT } from '$lib/domain/transactionSort';
@@ -94,6 +104,7 @@ import {
 	computeForeignTotals,
 	tallyTransactions,
 	type KindCounts,
+	countKinds,
 	sumFilteredTotals,
 	resolveTransactionType,
 	pickMatchedAllocation,
@@ -198,6 +209,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 							type: true,
 							source: true,
 							notes: true,
+							memberNote: true,
 							bankOperationType: true,
 							manualCategory: true,
 							natureManual: true,
@@ -340,8 +352,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	}
 
 	// Spreads EFFECTIVE_CATEGORY_SELECT rather than naming `manualCategory` and `category` by hand,
-	// which is what this list did before: `sumFilteredTotals` now answers a per-category question on
-	// the `?q=` path, so this read joined the family of money reads the fragment exists to keep in
+	// which is what this list did before: `sumFilteredTotals` now answers a per-category question for
+	// a regular expression, so this read joined the family of money reads the fragment exists to keep in
 	// agreement. Naming the columns here again would have made a fourth copy, and forgetting `splits`
 	// would have silently reported a répartie row's whole total under the filtered category.
 	const transactionSelect = {
@@ -399,9 +411,17 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	// or left out without a rate). The list keeps every row in its own currency.
 	let coverage: Coverage = NOTHING_FOREIGN;
 	const currency = await currencyRead;
-	/** How many rows of each kind the filter matches, on the `sql` branch. */
+	/** How many rows of each kind the filter matches. */
 	let kinds: KindCounts | null = null;
-	// Set only on the `q` branch below, to the ids the JS match admitted **on the tag-free scope**.
+	const readRows = async (ids: string[]): Promise<TransactionListRow[]> => {
+		const rows: TransactionListRow[] = await prisma.transaction.findMany({
+			where: { userId: user.id, id: { in: ids } },
+			select: transactionSelect
+		});
+		const place = new Map(ids.map((id, index) => [id, index]));
+		return rows.sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+	};
+	// Set only on the `scan` branch below, to the ids the JS match admitted **on the tag-free scope**.
 	// Reused for the tag counts rather than re-running the match: see the comment at `tagCounts`.
 	//
 	// Tag-free is load-bearing and was wrong once. Taking the ids from the tag-FILTERED match put
@@ -416,9 +436,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	// have "Toutes" claim the same figure as "Portugal", i.e. that clearing the filter changes
 	// nothing. Equal to it, and computed without a second query, whenever no tag filter is active.
 	let tagScopeTotal = 0;
-	// The whole filtered set, in memory, on the `?q=` branch only — the branch that already has it.
-	// Used for the bulk fallback below, so that branch needs no extra query at all.
-	let matchedRows: TransactionListRow[] | null = null;
+	/** The same ids with the tag filter applied: what the list shows, over every page. */
+	let shownIds: string[] | null = null;
 	// The one place the "does this filter carry a category dimension" question is asked, so the two
 	// totals paths cannot disagree about it. Empty string means no dimension, never "the category
 	// whose name is empty".
@@ -443,9 +462,13 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		safePage = Math.min(page, totalPages);
 		const slice = { skip: (safePage - 1) * pageSize, take: pageSize };
 		const readPage = async (): Promise<TransactionListRow[]> => {
+			const where = filters.query
+				? await namedWhenFew(user.id, scope.where, totalTransactions)
+				: scope.where;
+			if (where === null) return [];
 			if (listSort.key === 'date') {
 				return prisma.transaction.findMany({
-					where: scope.where,
+					where,
 					select: transactionSelect,
 					// The `id` tiebreak is load-bearing, not decoration. `date` alone is not a total order —
 					// a bank import routinely lands a whole day's transactions on one date — and with
@@ -453,7 +476,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 					// pages are two queries, so a row could appear on both, or on neither: a user paginating
 					// could simply never see a transaction they own, with nothing anywhere reporting it.
 					//
-					// `forEachTransactionBatch` (the `?q=` scan path) and `classifyStackRows` already order by
+					// `forEachTransactionBatch` (the regular expression's scan) and `classifyStackRows` already order by
 					// both columns; this was the one paged read that did not, so the list and the scan
 					// disagreed about what "the next page" means.
 					orderBy: [{ date: listSort.dir }, { id: listSort.dir }],
@@ -462,18 +485,13 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			}
 			const ids = await pageIdsByAmount(
 				user.id,
-				scope.where,
+				where,
 				listSort.dir,
 				currency,
 				filters.category,
 				slice
 			);
-			const rows: TransactionListRow[] = await prisma.transaction.findMany({
-				where: { userId: user.id, id: { in: ids } },
-				select: transactionSelect
-			});
-			const place = new Map(ids.map((id, index) => [id, index]));
-			return rows.sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+			return readRows(ids);
 		};
 		transactions = await readPage();
 		// Alongside the count, over the same `where`: the total describes the filtered SET, which
@@ -503,25 +521,53 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		// The scan runs ONCE, on the tag-free scope, and the tag filter is applied to its result in
 		// JS. Scanning the tag-filtered scope instead and reusing its ids for the counts is what
 		// produced the tautology described at `matchedIds`; scanning twice would be the same rows
-		// read twice. The predicate mirrors `tags: { some: { tagId } }` exactly — `transactionSelect`
-		// already carries each row's tag links, so nothing extra is fetched to evaluate it.
-		const filteredAll = await scope.collect(transactionSelect, { tagFree: true });
-		tagScopeTotal = filteredAll.length;
+		// read twice. The predicate mirrors `tags: { some: { tagId } }` exactly.
+		//
+		// Only what the match, the order and the totals need, and the relations only under the filter
+		// that asks for them: every row of the scope is read here, and one page of them is shown (#1904).
+		const select = {
+			id: true,
+			date: true,
+			label: true,
+			amountCents: true,
+			currency: true,
+			exponent: true,
+			type: true
+		} as const;
+		const relations = {
+			...select,
+			...EFFECTIVE_CATEGORY_SELECT,
+			tags: { select: { tagId: true } }
+		} as const;
+		const matched =
+			filters.category || filters.tagId
+				? await scope.collect(relations, { tagFree: true })
+				: (await scope.collect(select, { tagFree: true })).map((row) => ({
+						...row,
+						manualCategory: null,
+						category: null,
+						splits: [],
+						tags: []
+					}));
+		tagScopeTotal = matched.length;
 		const filtered = filters.tagId
-			? filteredAll.filter((row) => row.tags.some((link) => link.tag.id === filters.tagId))
-			: filteredAll;
+			? matched.filter((row) => row.tags.some((link) => link.tagId === filters.tagId))
+			: matched;
 		totalTransactions = filtered.length;
 		totalPages = Math.max(1, Math.ceil(totalTransactions / pageSize));
 		safePage = Math.min(page, totalPages);
 		const ordered = await orderMatched(user.id, filtered, listSort, currency, filters.category);
-		transactions = ordered.slice((safePage - 1) * pageSize, safePage * pageSize);
-		// The q path matches in JS, so the SQL aggregate would not see the same set. Same numbers,
-		// different source; totals.spec.ts pins the two implementations against one fixture.
+		transactions = await readRows(
+			ordered.slice((safePage - 1) * pageSize, safePage * pageSize).map(({ id }) => id)
+		);
+		// A regular expression matches in JS, so the SQL aggregate would not see the same set. Same
+		// numbers, different source; totals.spec.ts pins the two implementations against one fixture.
 		const converted = await convertRows(user.id, filtered, currency);
 		filteredTotals = sumFilteredTotals(converted.rows, currency, filters.category || undefined);
 		coverage = converted.coverage;
-		matchedIds = filteredAll.map((row) => row.id);
-		matchedRows = filtered;
+		matchedIds = matched.map((row) => row.id);
+		shownIds = filtered.map((row) => row.id);
+		kinds = countKinds(filtered);
 	}
 
 	/**
@@ -556,10 +602,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	) {
 		const candidates = (['expense', 'income'] as const).map((kind) => ({
 			kind,
-			count:
-				kinds?.[kind] ??
-				matchedRows?.filter((row) => resolveTransactionType(row) === kind).length ??
-				0
+			count: kinds?.[kind] ?? 0
 		}));
 		bulkFallback =
 			candidates
@@ -572,9 +615,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	// off the scope instead of being asserted non-undefined.
 	if (scope.kind !== 'invalid') {
 		try {
-			// `q` is matched in JS AFTER the SQL query (accent folding and regex are not expressible
-			// in SQL — see `scope.ts`'s own docstring). Counting over the raw `where` while a
-			// search is active would count a STRICT SUPERSET of what the user is looking at, so when
+			// A regular expression is matched in JS AFTER the SQL query (see `scope.ts`'s own
+			// docstring). Counting over the raw `where` while one is active would count a STRICT SUPERSET of what the user is looking at, so when
 			// `matchedIds` was set above, the count is narrowed to exactly that id set instead.
 			// The id list is passed separately rather than folded into the where: unbounded, it
 			// becomes one `IN (...)` as long as the whole matched set, and SQLite caps host
@@ -611,7 +653,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			: await countSplitsInScope(
 					user.id,
 					scope.kind === 'sql' ? scope.whereWithoutSplit : scope.whereWithoutSplitBeforeQuery,
-					matchedIds,
+					shownIds,
 					{
 						// Without a split filter, the scope is the one already counted.
 						total: scope.kind === 'sql' && filters.split === 'all' ? totalTransactions : undefined,
@@ -719,6 +761,41 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	};
 };
 
+/** What a bulk tag answers its page, on a filter's results or on the ticked rows. */
+function bulkTagAnswer(result: BulkTagResult) {
+	if (result.outcome === 'over-tag-cap')
+		return fail(400, {
+			bulkTagError: m.tags_bulk_error_over_tag_cap({
+				count: result.overCapCount,
+				max: MAX_TAGS_PER_TRANSACTION
+			})
+		});
+	if (result.outcome === 'too-many')
+		return fail(400, {
+			bulkTagError: m.tags_bulk_error_too_many({
+				count: result.matched,
+				limit: MAX_BULK_TAG_TRANSACTIONS
+			})
+		});
+
+	// No payload for an action that changed nothing. The empty case carries no tag id, so an undo
+	// control rendered from it would submit '' and come back as "cannot undo" for an action that
+	// did nothing wrong.
+	if (result.linkedTransactionIds.length === 0) return { bulkTagEmpty: true };
+
+	return {
+		bulkTagResult: {
+			tagId: result.tagId,
+			tagName: result.tagName,
+			// The count APPLIED, never the count the dialog predicted: the set can change between
+			// the confirm and the submit, and a banner that reports the stale number is a false
+			// claim about what just happened.
+			appliedCount: result.linkedTransactionIds.length,
+			transactionIds: result.linkedTransactionIds
+		}
+	};
+}
+
 function buildCategoryOptions(categories: Array<{ name: string }>): string[] {
 	return categories.map((c) => c.name).sort((left, right) => left.localeCompare(right, 'fr'));
 }
@@ -798,8 +875,8 @@ export const actions: Actions = {
 	 * would make the count the user confirmed and the set actually written two different things,
 	 * which is exactly the gap a forged payload would widen.
 	 *
-	 * The SQL where is not the whole set, though. See the `scan` branch below: the search filter
-	 * lives in JS, so reproducing the user's view means reproducing that step too — see `scope.ts`'s
+	 * The SQL where is not always the whole set, though. See the `scan` branch below: a regular
+	 * expression runs in JS, so reproducing the user's view means reproducing that step too — see `scope.ts`'s
 	 * own docstring for why the union shape is what prevents this from silently regressing again.
 	 */
 	bulkTag: async ({ locals, request, url }) => {
@@ -836,38 +913,42 @@ export const actions: Actions = {
 			where = { ...scope.whereBeforeQuery, id: { in: matching.map((row) => row.id) } };
 		}
 
-		const result = await applyTagToFilteredSet(user.id, where, tagName);
-		if (result.outcome === 'over-tag-cap')
-			return fail(400, {
-				bulkTagError: m.tags_bulk_error_over_tag_cap({
-					count: result.overCapCount,
-					max: MAX_TAGS_PER_TRANSACTION
-				})
-			});
-		if (result.outcome === 'too-many')
-			return fail(400, {
-				bulkTagError: m.tags_bulk_error_too_many({
-					count: result.matched,
-					limit: MAX_BULK_TAG_TRANSACTIONS
-				})
-			});
+		return bulkTagAnswer(await applyTagToFilteredSet(user.id, where, tagName));
+	},
 
-		// No payload for an action that changed nothing. The empty case carries no tag id, so an undo
-		// control rendered from it would submit '' and come back as "cannot undo" for an action that
-		// did nothing wrong.
-		if (result.linkedTransactionIds.length === 0) return { bulkTagEmpty: true };
+	/** The same tag on the rows the member ticked, and on no other. */
+	tagSelected: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const tagName = normalizeTagName(getFormValue(formData, 'tagName'));
+		if (!tagName) return fail(400, { bulkTagError: m.tags_bulk_error_empty_name() });
+		const ids = parseSelectedIds(getFormValue(formData, 'transactionIds'));
+		if (!ids) return fail(400, { bulkTagError: m.transactions_error_invalid_transaction() });
+		// An id that is not the member's matches no row, as in `?ids=`.
+		return bulkTagAnswer(
+			await applyTagToFilteredSet(user.id, { userId: user.id, id: { in: ids } }, tagName)
+		);
+	},
 
-		return {
-			bulkTagResult: {
-				tagId: result.tagId,
-				tagName: result.tagName,
-				// The count APPLIED, never the count the dialog predicted: the set can change between
-				// the confirm and the submit, and a banner that reports the stale number is a false
-				// claim about what just happened.
-				appliedCount: result.linkedTransactionIds.length,
-				transactionIds: result.linkedTransactionIds
-			}
-		};
+	fileSelected: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const ids = parseSelectedIds(getFormValue(formData, 'transactionIds'));
+		if (!ids) return fail(400, { filingError: m.transactions_error_invalid_transaction() });
+		const categoryId = normalizeId(getFormValue(formData, 'categoryId'));
+		const filing = categoryId ? await fileSelected(user.id, ids, categoryId) : null;
+		// authz-exempt: logged by fileSelected, whose userId-scoped lookup refused it
+		if (!filing) return fail(400, { filingError: m.categories_error_invalid() });
+		// Nothing to undo, nothing to post back.
+		const undo = filing.undo.rows.length > 0 ? JSON.stringify(filing.undo) : '';
+		return { filing: { ...filing, undo } };
+	},
+
+	undoFiling: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const record = parseFilingRecord(getFormValue(await request.formData(), 'undo'));
+		if (!record) return fail(400, { filingError: m.tags_bulk_error_undo_failed() });
+		return { filingUndone: await undoFiling(user.id, record) };
 	},
 
 	undoBulkTag: async ({ locals, request }) => {
@@ -1112,6 +1193,24 @@ export const actions: Actions = {
 			return fail(404, { manualNatureError: m.transactions_error_transaction_not_found() });
 		}
 		return { manualNatureSuccess: true };
+	},
+
+	/** The last one sent wins, and the same one sent twice changes nothing. */
+	saveNote: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		const transactionId = normalizeId(getFormValue(formData, 'transactionId'));
+		const note = normalizeNote(getFormValue(formData, 'note'));
+
+		if (!transactionId) return fail(400, { noteError: m.transactions_error_invalid_transaction() });
+		if (note.length > MAX_NOTE_LENGTH)
+			return fail(400, { noteError: m.transactions_error_note({ max: MAX_NOTE_LENGTH }) });
+
+		if (!(await saveNote(user.id, transactionId, note))) {
+			logReferenceRefused(user.id, 'transaction');
+			return fail(404, { noteError: m.transactions_error_transaction_not_found() });
+		}
+		return { noteSuccess: true };
 	},
 
 	acceptSuggestion: async ({ locals, request }) => {
@@ -1588,6 +1687,7 @@ function mapTransactionDetail(
 		type: string | null;
 		source: string;
 		notes: string | null;
+		memberNote: string | null;
 		bankOperationType: string | null;
 		manualCategory: string | null;
 		natureManual: TransactionNature | null;
@@ -1641,6 +1741,7 @@ function mapTransactionDetail(
 	);
 
 	const shownLabel = anonymizeDetailText(transaction.label);
+	const note = noteTexts(transaction);
 	return {
 		id: transaction.id,
 		date: transaction.date.toISOString().slice(0, 10),
@@ -1667,7 +1768,8 @@ function mapTransactionDetail(
 		natureSource: nature.source,
 		manualNature: transaction.natureManual,
 		source: transaction.source,
-		notes: transaction.notes ? anonymizeDetailText(transaction.notes) : null,
+		// The member's own words, whole: the field beside them saves what it shows.
+		notes: note.own,
 		reference: metadata.reference ? anonymizeReference(metadata.reference) : null,
 		dedupeKey: transaction.dedupeKey ? anonymizeReference(transaction.dedupeKey) : null,
 		createdAt: transaction.createdAt.toISOString(),
@@ -1691,10 +1793,13 @@ function mapTransactionDetail(
 					createdAt: transaction.importBatch.createdAt.toISOString()
 				}
 			: null,
-		bankFields: getAllowedBankFields(metadata.csvFields),
+		bankFields: [
+			...getAllowedBankFields(metadata.csvFields),
+			...(note.bank ? [{ label: m.transactions_bank_text_label(), value: note.bank }] : [])
+		],
 		bankOperationType: transaction.bankOperationType,
 		subcategory: metadata.subcategory,
-		// Not run through anonymizeDetailText, unlike the label and the notes beside it. Those hold
+		// Not run through anonymizeDetailText, unlike the label and the bank's text above. Those hold
 		// bank-supplied text this app never authored; a tag name is the user's own word, and folding
 		// it would make the editor round-trip a different string than the one they typed.
 		tags: flattenTagLinks(transaction.tags),

@@ -49,38 +49,24 @@ import {
 	countJsonNodes,
 	resolveBackupMaxJsonNodes
 } from '$lib/server/backup/parseBounds';
-import {
-	listTagsWithCounts,
-	renameTag as renameTagService,
-	recolorTag as recolorTagService,
-	deleteTag as deleteTagService
-} from '$lib/server/tags/service';
+import { countTags } from '$lib/server/tags/service';
+import { countStatementAccounts } from '$lib/server/accounts/list';
+import { countColumnMappings } from '$lib/server/import/mapping/store';
+import { countRememberedAccounts } from '$lib/server/import/accountMemory';
+import { COUNTED_ROWS } from '$lib/domain/paging';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
-import { normalizeId } from '$lib/server/transactions/where';
-import {
-	deleteColumnMapping,
-	listColumnMappings,
-	resolveColumnMappingsPerUser
-} from '$lib/server/import/mapping/store';
-import { rememberedMappingView } from '$lib/domain/rememberedMapping';
-import { forgetRememberedAccount, listRememberedAccounts } from '$lib/server/import/accountMemory';
-import { accountListRows, invitationApplies } from '$lib/server/accounts/projection';
-import { readLastStatement } from '$lib/server/accounts/reconciliation';
-import {
-	AccountWriteError,
-	archiveStatementAccount,
-	linkNetWorthAccount,
-	MAX_ACCOUNT_NAME_LENGTH,
-	renameStatementAccount,
-	type AccountWriteRefusal
-} from '$lib/server/accounts/service';
-import { readLinkableNetWorthAccounts } from '$lib/server/net-worth/service';
 import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { profileRefusal, readProfile, saveProfile, typedProfile } from '$lib/server/auth/profile';
 import { personName } from '$lib/domain/personName';
-import { logAccessTokensRevoked, logRateLimited } from '$lib/server/logging/authn';
+import {
+	logAccessTokensRevoked,
+	logPasswordChanged,
+	logRateLimited,
+	logSecondFactorChanged,
+	logSessionsRevoked
+} from '$lib/server/logging/authn';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
 import { endOtherAlerts } from '$lib/server/auth/otherAlerts';
@@ -101,11 +87,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		account,
 		sessions,
 		latestSession,
-		tags,
-		columnMappings,
-		rememberedAccounts,
-		accountRows,
-		linkableNetWorthAccounts,
 		factorState,
 		securityActivity,
 		accessConfirmedUntil,
@@ -127,42 +108,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			select: { createdAt: true },
 			orderBy: { createdAt: 'desc' }
 		}),
-		listTagsWithCounts(user.id),
-		listColumnMappings(user.id),
-		// « Comptes mémorisés » (#599): the owner's condition that a remembered answer is
-		// VISIBLE and REVOCABLE. Scoped by `user.id` in the query itself.
-		listRememberedAccounts(user.id),
-		/**
-		 * The Comptes section, read here and PROJECTED before it leaves the server.
-		 *
-		 * Archived rows are in the query on purpose: `accountsForList` keeps them and
-		 * `accountsForPicker` drops them, and a screen that hid what it archived would leave the
-		 * user no way to undo it. `netWorthAccount` is joined for the name alone, so the row can
-		 * say which line it feeds without the page holding an id it would have to resolve.
-		 */
-		prisma.account.findMany({
-			where: { userId: user.id },
-			select: {
-				id: true,
-				name: true,
-				nameKey: true,
-				source: true,
-				institution: true,
-				discriminant: true,
-				archivedAt: true,
-				netWorthAccountId: true,
-				netWorthAccount: { select: { name: true } },
-				currency: true,
-				exponent: true,
-				openingDate: true,
-				openingBalanceCents: true,
-				statementDate: true,
-				statementBalanceCents: true,
-				_count: { select: { transactions: true } }
-			},
-			orderBy: [{ archivedAt: 'asc' }, { name: 'asc' }, { id: 'asc' }]
-		}),
-		readLinkableNetWorthAccounts(user.id),
 		// The verdict alone: the ciphertext is read and decrypted in `totpAcceptance.ts` (#904).
 		readFactorState(user.id),
 		// #1192: the caller's own rows, newest first, within retention.
@@ -176,6 +121,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 
 	return {
 		view,
+		lists: view === 'data' ? await countLists(user.id) : null,
 		// What the export dialog offers, on the only tab that opens it.
 		exportAccounts: view === 'data' ? await transactionAccounts(user.id) : [],
 		todayIso: now.toISOString().slice(0, 10),
@@ -215,29 +161,6 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		otherAlertAddress,
 		securityActivity: securityActivity.rows,
 		securityActivityRetentionDays: securityActivity.retentionDays,
-		tags,
-		// Shaped HERE rather than in the markup: whether a row can name its columns is a property
-		// of the stored record, and a positional mapping has none to name. See
-		// `domain/rememberedMapping.ts` for why that decision is not an `{#if}` in a template.
-		columnMappings: columnMappings.map((mapping) =>
-			rememberedMappingView({ ...mapping, importBatchCount: mapping._count.importBatches })
-		),
-		columnMappingCap: resolveColumnMappingsPerUser(),
-		rememberedAccounts,
-		accounts: accountListRows(
-			await Promise.all(
-				accountRows.map(async (account) => ({
-					...account,
-					lastStatement: await readLastStatement(user.id, account)
-				}))
-			)
-		),
-		// The invitation reads the SAME predicate the rows' `generic` flag does, so the sentence and
-		// the rows it points at cannot disagree. Computed here rather than derived on the page from
-		// `accounts.some((row) => row.generic)`, which would be a second expression of one rule.
-		accountsInvitation: invitationApplies(accountRows),
-		accountNameMaxLength: MAX_ACCOUNT_NAME_LENGTH,
-		linkableNetWorthAccounts,
 		primaryLook: readPrimaryLook(cookies),
 		theme: readTheme(cookies),
 		lighterPhotos: makesPhotosLighter(cookies.get(PHOTO_WEIGHT_COOKIE)),
@@ -246,6 +169,18 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		backupMaxBytes: backupMaxBytes()
 	};
 };
+
+/** How many rows each list with a page of its own holds, counted no further than that page would. */
+async function countLists(userId: string) {
+	const most = COUNTED_ROWS + 1;
+	const [tags, accounts, columnMappings, rememberedAccounts] = await Promise.all([
+		countTags(userId, most),
+		countStatementAccounts(userId, most),
+		countColumnMappings(userId, most),
+		countRememberedAccounts(userId, most)
+	]);
+	return { tags, accounts, columnMappings, rememberedAccounts };
+}
 
 /** The log reason for each way the validator refuses a file. `unreadable` (#1608) is the
  *  validator raising, kept apart so a raise on a real export does not hide as a bad file. */
@@ -323,7 +258,7 @@ export const actions: Actions = {
 
 		// R3 on #841: every session but this one is revoked, and this one's token is replaced in the
 		// same commit (#249), so no token that existed before the new password outlives it.
-		const { tokens, alertAddressErased } = await commitWithRotatedToken(
+		const { count, tokens, alertAddressErased } = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -340,6 +275,8 @@ export const actions: Actions = {
 				return { ...ended, alertAddressErased };
 			}
 		);
+		logPasswordChanged(user.id, 'settings');
+		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return {
@@ -362,7 +299,7 @@ export const actions: Actions = {
 		});
 		if (!reauth.ok) return fail(400, { sessionsError: reauthRefusalMessage(reauth) });
 
-		const tokens = await commitWithRotatedToken(
+		const { count, tokens } = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -372,10 +309,11 @@ export const actions: Actions = {
 				if (ended.count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended', origin);
 				else if (ended.tokens > 0)
 					await recordSecurityEvent(tx, user.id, 'access_token_revoked', origin);
-				return ended.tokens;
+				return ended;
 			},
 			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
 		);
+		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return {
@@ -413,7 +351,7 @@ export const actions: Actions = {
 			return fail(400, { sessionsError: m.settings_error_session_revoke_current() });
 		}
 
-		await commitWithRotatedToken(
+		const count = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -423,9 +361,12 @@ export const actions: Actions = {
 				});
 				// #1192: an already-ended session ends nothing, so it writes no row.
 				if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended', origin);
+				return count;
 			},
 			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
 		);
+
+		logSessionsRevoked(user.id, count);
 
 		return {
 			sessionsSuccess: m.settings_success_session_revoked()
@@ -648,7 +589,7 @@ export const actions: Actions = {
 		const reauth = await reauthenticate('disableTotp', { user, ip, origin, form: formData });
 		if (!reauth.ok) return fail(400, { totpDisableError: reauthRefusalMessage(reauth) });
 
-		const { tokens, alertAddressErased } = await commitWithRotatedToken(
+		const { count, tokens, alertAddressErased } = await commitWithRotatedToken(
 			user,
 			cookies,
 			async (tx) => {
@@ -661,208 +602,11 @@ export const actions: Actions = {
 				return { ...ended, alertAddressErased };
 			}
 		);
+		logSecondFactorChanged(user.id, 'disabled');
+		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
 		return { totpDisableSuccess: m.settings_mfa_success_disabled(), alertAddressErased };
-	},
-	// Tag creation deliberately has no action here: the design forbids it in Settings. A tag is
-	// created only by typing a name on a transaction (see domain/tags.ts, resolveTagByName).
-	renameTag: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-
-		if (!id) return fail(400, { tagsError: m.tags_error_invalid() });
-
-		const result = await renameTagService(user.id, id, getFormValue(formData, 'newName'));
-		switch (result) {
-			case 'ok':
-				return { tagsSuccess: m.tags_success_renamed() };
-			case 'duplicate':
-				return fail(400, { tagsError: m.tags_error_duplicate() });
-			case 'empty-name':
-				return fail(400, { tagsError: m.tags_error_invalid_name() });
-			case 'not-found':
-				// Deliberately the SAME message and status whether the id never existed or belongs
-				// to another user: the service's updateMany({ id, userId }) already collapses both
-				// into one zero-count outcome, and this branch must not reintroduce a distinction it
-				// refused to make. See the security section of the tags design spec.
-				logReferenceRefused(user.id, 'tag');
-				return fail(404, { tagsError: m.tags_error_not_found() });
-		}
-	},
-	recolorTag: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-
-		if (!id) return fail(400, { tagsError: m.tags_error_invalid() });
-
-		// Unreachable from the UI, which only ever submits one of the eight palette swatches:
-		// tested anyway, because the UI is not the enforcement. recolorTagService validates
-		// against the closed token set before touching the database.
-		const result = await recolorTagService(user.id, id, getFormValue(formData, 'colorToken'));
-		switch (result) {
-			case 'ok':
-				return { tagsSuccess: m.tags_success_recolored() };
-			case 'invalid-color':
-				return fail(400, { tagsError: m.tags_error_invalid_color() });
-			case 'not-found':
-				// Same generic message as renameTag's not-found branch, for the same reason.
-				logReferenceRefused(user.id, 'tag');
-				return fail(404, { tagsError: m.tags_error_not_found() });
-		}
-	},
-	deleteTag: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-
-		if (!id) return fail(400, { tagsError: m.tags_error_invalid() });
-
-		const result = await deleteTagService(user.id, id);
-		if (result === 'not-found') {
-			// Same generic message as renameTag's not-found branch, for the same reason.
-			logReferenceRefused(user.id, 'tag');
-			return fail(404, { tagsError: m.tags_error_not_found() });
-		}
-		logSensitiveDelete(user.id, 'delete_tag');
-
-		return { tagsSuccess: m.tags_success_deleted() };
-	},
-
-	/**
-	 * Forgets one remembered correspondance.
-	 *
-	 * The id arrives from the client and is authorised against the caller inside the statement
-	 * (ASVS 5.0 V8.1.1) — see `deleteColumnMapping`, which filters on `(id, userId)` rather than
-	 * looking the row up and checking afterwards.
-	 *
-	 * A row belonging to someone else answers `not-found`, identically to one that never existed,
-	 * so the response is not an oracle for whether another user's id is real.
-	 */
-	/**
-	 * The three account writes, each reading exactly the fields its form shows.
-	 *
-	 * MASS ASSIGNMENT IS THE CATEGORY AND A ONE-FIELD FORM IS WHERE NOBODY LOOKS FOR IT. Each action
-	 * reads named keys off the submission and hands them to a service whose signature accepts
-	 * nothing else, so `source`, `discriminant`, `netWorthAccountId` and `archivedAt` posted beside
-	 * a rename have nowhere to arrive. That is an allow list expressed as three signatures rather
-	 * than as a filter somebody has to keep complete.
-	 *
-	 * Every refusal is a 400 with a sentence, never a 5xx: `accountRefusal` maps the six reasons the
-	 * service can produce, and anything else rethrows to the generic handler rather than being
-	 * rendered as a guess.
-	 */
-	renameAccount: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-		if (!id) {
-			// The answer `accountRefusal('not-found')` gives, so the same line (L4a design rule 3).
-			logReferenceRefused(user.id, 'account');
-			return fail(400, { accountsError: m.accounts_error_not_found() });
-		}
-
-		try {
-			await renameStatementAccount({
-				userId: user.id,
-				accountId: id,
-				name: getFormValue(formData, 'newName')
-			});
-		} catch (caught) {
-			return accountRefusal(caught);
-		}
-		return { accountsSuccess: m.accounts_success_renamed() };
-	},
-
-	archiveAccount: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-		if (!id) {
-			// The answer `accountRefusal('not-found')` gives, so the same line (L4a design rule 3).
-			logReferenceRefused(user.id, 'account');
-			return fail(400, { accountsError: m.accounts_error_not_found() });
-		}
-
-		// Positive: only the literal 'false' reactivates. An absent field archives, which is the
-		// direction a hand-crafted request must not be able to obtain by omission — same reading
-		// `does NOT consent to the delete when the answer is absent` makes for the import consent.
-		const archived = getFormValue(formData, 'archived') !== 'false';
-		try {
-			await archiveStatementAccount({ userId: user.id, accountId: id, archived });
-		} catch (caught) {
-			return accountRefusal(caught);
-		}
-		return {
-			accountsSuccess: archived ? m.accounts_success_archived() : m.accounts_success_unarchived()
-		};
-	},
-
-	linkAccountNetWorth: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-		if (!id) {
-			// The answer `accountRefusal('not-found')` gives, so the same line (L4a design rule 3).
-			logReferenceRefused(user.id, 'account');
-			return fail(400, { accountsError: m.accounts_error_not_found() });
-		}
-
-		// An empty selection means « aucun » and clears the link. Normalised to null HERE so the
-		// service never has to decide what an empty string means about an object reference.
-		const target = normalizeId(getFormValue(formData, 'netWorthAccountId'));
-		try {
-			await linkNetWorthAccount({
-				userId: user.id,
-				accountId: id,
-				netWorthAccountId: target || null
-			});
-		} catch (caught) {
-			return accountRefusal(caught);
-		}
-		return { accountsSuccess: m.accounts_success_linked() };
-	},
-
-	deleteColumnMapping: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-
-		if (!id) return fail(400, { columnMappingError: m.settings_mappings_error_invalid() });
-
-		const result = await deleteColumnMapping(user.id, id);
-		if (result === 'not-found') {
-			logReferenceRefused(user.id, 'column_mapping');
-			return fail(404, { columnMappingError: m.settings_mappings_error_not_found() });
-		}
-		logSensitiveDelete(user.id, 'delete_column_mapping');
-
-		return { columnMappingSuccess: m.settings_mappings_success_deleted() };
-	},
-
-	/**
-	 * « Oublier » on a remembered account (#599). A POST form action, so SvelteKit's origin check
-	 * refuses it from another site (ASVS v5.0.0-3.5.1, v5.0.0-3.5.3).
-	 *
-	 * The posted id is a claim: `forgetRememberedAccount` deletes with `userId` in the same where
-	 * clause, and another user's id, an unknown id and a malformed one are the same « introuvable »
-	 * answer, so the response says nothing about ids the caller does not own (ASVS v5.0.0-8.2.2).
-	 */
-	forgetRememberedAccount: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-		const id = normalizeId(getFormValue(formData, 'id'));
-		const result = id ? await forgetRememberedAccount(user.id, id) : 'not-found';
-		if (result === 'not-found') {
-			logReferenceRefused(user.id, 'remembered_account');
-			return fail(404, {
-				rememberedAccountError: m.settings_remembered_accounts_error_not_found()
-			});
-		}
-		logSensitiveDelete(user.id, 'forget_remembered_account');
-		return { rememberedAccountSuccess: m.settings_remembered_accounts_success_forgotten() };
 	}
 };
 
@@ -882,49 +626,6 @@ function isPrismaUniqueError(err: unknown): boolean {
 		'code' in err &&
 		(err as { code: string }).code === 'P2002'
 	);
-}
-
-/**
- * One sentence per refusal an account write can produce, and a rethrow for anything else.
- *
- * Exhaustive over `AccountWriteRefusal` on purpose: a `switch` the compiler checks is what stops a
- * seventh reason being added to the service and silently rendering somebody else's sentence. That
- * is the defect the create endpoint's catch-all `return` had, found while widening this union.
- *
- * Nothing here is a 5xx. The last audit drove 49 actions through two hostile passes with zero, and
- * a refusal a user can read is the whole difference between a rule and a crash.
- */
-function accountRefusal(caught: unknown) {
-	if (!(caught instanceof AccountWriteError)) throw caught;
-	return fail(400, { accountsError: accountRefusalSentence(caught.reason) });
-}
-
-function accountRefusalSentence(reason: AccountWriteRefusal): string {
-	switch (reason) {
-		case 'name-required':
-			return m.accounts_error_name_required();
-		case 'name-taken':
-			return m.accounts_error_name_taken();
-		case 'name-too-long':
-			return m.accounts_error_name_too_long({ max: MAX_ACCOUNT_NAME_LENGTH });
-		case 'net-worth-not-found':
-			return m.accounts_error_net_worth_not_found();
-		// #501, and it borrows the net worth catalogue's sentence rather than adding a twin to this
-		// one, the same way `discriminant-taken` below borrows the import sheet's. D4 is ONE rule and
-		// /imports/bank-connections already refuses in these words: a second string saying the same
-		// thing is a second thing to keep true. The switch stays exhaustive on purpose, so a refusal
-		// added to `AccountWriteRefusal` is a compile error here until a sentence exists for it
-		// rather than a wrong sentence chosen by a default branch.
-		case 'net-worth-already-synced':
-			return m.net_worth_error_already_synced();
-		case 'not-found':
-			return m.accounts_error_not_found();
-		// A fragment collision is unreachable from these three forms: none of them carries a
-		// discriminant and no service they call sets one. Named rather than folded into a default,
-		// so adding a form that DOES would be a compile error here rather than a wrong sentence.
-		case 'discriminant-taken':
-			return m.import_account_create_error_fragment_taken();
-	}
 }
 
 /**

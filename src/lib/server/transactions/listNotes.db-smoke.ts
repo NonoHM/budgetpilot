@@ -9,7 +9,7 @@ if (!process.env.DATABASE_URL || /(^|[/\\])dev\.db(\?|$)/.test(process.env.DATAB
 	throw new Error('Set DATABASE_URL to a throwaway database: this suite writes to it.');
 }
 
-async function member(notes: (string | null)[], source = 'manual') {
+async function member(notes: (string | null)[], source = 'manual', memberNote?: string) {
 	const { id: userId } = await prisma.user.create({
 		data: { email: `notes-${crypto.randomUUID()}@budgetpilot.invalid`, passwordHash: 'none' },
 		select: { id: true }
@@ -33,6 +33,7 @@ async function member(notes: (string | null)[], source = 'manual') {
 				date: new Date('2026-03-01T00:00:00.000Z'),
 				label: 'row',
 				notes: text,
+				memberNote,
 				amountCents: -100,
 				type: 'expense',
 				source
@@ -49,7 +50,7 @@ describe('listNotes', () => {
 	let theirs: Awaited<ReturnType<typeof member>>;
 
 	beforeAll(async () => {
-		mine = await member(['With Marc', null, 'long '.repeat(100), 'not on this page', 'row ']);
+		mine = await member(['With Marc', null, 'long '.repeat(100), 'not on this page']);
 		theirs = await member(['private']);
 	});
 
@@ -66,16 +67,15 @@ describe('listNotes', () => {
 		expect(note.length).toBeLessThanOrEqual(80);
 	});
 
-	// Most imports store the bank's label as the note; the fixture's label is « row ».
-	it('leaves out a note that only repeats the label', async () => {
-		expect((await listNotes(mine.userId, mine.ids)).has(mine.ids[4])).toBe(false);
-	});
-
-	it('hides a card number written in groups by the bank', async () => {
-		const imported = await member(['Card 4242 4242 4242 4242 shop'], 'csv');
-		const note = (await listNotes(imported.userId, imported.ids)).get(imported.ids[0])!;
-		expect(note).toContain('shop');
-		expect(note).not.toContain('4242 4242');
+	it('leaves the text of the bank to the details, and shows the note written beside it', async () => {
+		const bank = ['Card 4242 4242 4242 4242 shop', null];
+		const plain = await member(bank, 'csv');
+		expect((await listNotes(plain.userId, plain.ids)).size).toBe(0);
+		const noted = await member(bank, 'csv', 'To\nshare');
+		expect([...(await listNotes(noted.userId, noted.ids)).values()]).toEqual([
+			'To share',
+			'To share'
+		]);
 	});
 
 	it('answers an empty page', async () => {

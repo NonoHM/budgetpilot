@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CategoryAllocation } from '$lib/domain/allocation';
-import { buildIncomeExpenseByMonth, reportMonths } from '$lib/domain/incomeExpenseByMonth';
+import { reportMonths } from '$lib/domain/incomeExpenseByMonth';
+import { buildIncomeExpenseByMonth } from '$lib/testing/incomeExpenseByMonth';
 import { buildMonthlyReport } from './monthly';
 
 function allocation(

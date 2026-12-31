@@ -22,6 +22,17 @@ afterEach(() => (state.page.data = {}));
 
 /** #1826: one door for every amount on a screen, the domain's own words until the member hides them. */
 describe('amounts shown', () => {
+	it('writes a quantity and its price with every decimal they have', () => {
+		const spaced = (text: string) => text.replace(/\s/g, ' ');
+		const coin = { quantity: '0.00012345', price: '84321.5' };
+		expect(spaced(display.formatHolding(coin, EUR))).toBe('0,00012345 × 84 321,50 €');
+		expect(spaced(display.formatHolding({ quantity: '210', price: '31.8425' }, EUR))).toBe(
+			'210 × 31,8425 €'
+		);
+		hide();
+		expect(display.formatHolding(coin, EUR)).toBe(DOTS);
+	});
+
 	it('writes what the domain writes', () => {
 		for (const [cents, unit, sign] of [
 			[123_456, EUR, 'auto'],
@@ -45,6 +56,19 @@ describe('amounts shown', () => {
 			domainBounds(7_400, 9_600, '−', 'fr', EUR)
 		);
 		expect(display.formatSpokenCents(2_000, EUR)).toMatch(/^20[.,]00 euros$/);
+	});
+});
+
+describe('a change and its percentage', () => {
+	it.each([
+		[105_850, 955_760, '+1 058,50 € (+11,1 %)'],
+		[-7_360, 164_160, '-73,60 € (-4,5 %)'],
+		// Out of a debt of 100 by 50: better, whatever the sign it is counted from.
+		[5_000, -10_000, '+50,00 € (+50,0 %)'],
+		[5_000, 0, '+50,00 €'],
+		[0, 100, '0,00 € (0,0 %)']
+	])('%i from %i', (change, from, shown) => {
+		expect(display.formatChange(change, from, EUR).replace(/\s/g, ' ')).toBe(shown);
 	});
 });
 

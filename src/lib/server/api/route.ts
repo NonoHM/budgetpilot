@@ -50,8 +50,12 @@ function handler(
 				return problem(caught.status, caught.message, caught.headers);
 			}
 			if (caught instanceof AccessTokenEnded) {
-				const { userId } = locals.api;
-				logAccessTokenRefused(resolveClientAddress(event), { reason: 'revoked', userId });
+				const { userId, tokenId } = locals.api;
+				logAccessTokenRefused(resolveClientAddress(event), {
+					reason: 'revoked',
+					userId,
+					tokenId
+				});
 				return unauthorized(true);
 			}
 			return serverError(caught);

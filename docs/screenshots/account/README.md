@@ -27,10 +27,10 @@ after many scripted logins reads more, and a badge reading _32 ACTIVE_
 teaches the wrong thing about what a session is: reshoot on a fresh
 instance.
 
-`accounts-desktop.png` is the Accounts card, and it needs the instance to hold
-**at least one account**, which means at least one import. The section renders
+`accounts-desktop.png` is the Accounts page, and it needs the instance to hold
+**at least one account**, which means at least one import. The page renders
 its heading either way, and the empty state is a different picture with a
 different sentence, so the shot **asserts its premise before the file is
-written**: at least one row carrying a Rename control. Without that assertion a
+written**: at least one row in the table. Without that assertion a
 capture taken on an instance that had never imported would quietly write the
 empty state under a caption describing rows.

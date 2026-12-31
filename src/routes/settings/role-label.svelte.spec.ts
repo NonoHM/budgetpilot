@@ -15,15 +15,7 @@ const data = (role: 'ADMIN' | 'USER') =>
 		sessions: [],
 		securityActivity: [],
 		securityActivityRetentionDays: 180,
-		tags: [],
-		columnMappings: [],
-		accounts: [],
-		accountsInvitation: false,
-		accountNameMaxLength: 120,
-		linkableNetWorthAccounts: [],
-		missingReceipts: { sizes: [], transactionIds: [] },
-		columnMappingCap: 50,
-		rememberedAccounts: []
+		missingReceipts: { sizes: [], transactionIds: [] }
 	}) as unknown as PageData;
 
 describe('Settings names the role in the reader’s language, not as it is stored', () => {

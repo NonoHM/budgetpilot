@@ -9,6 +9,7 @@ import {
 	type FormatMoneyOptions,
 	type Money
 } from '$lib/domain/money';
+import { shownPrice, type Holding } from '$lib/domain/positions';
 import { roundRangeOutward } from '$lib/domain/forecastRange';
 import * as goal from '$lib/domain/savingsGoal';
 import * as bills from '$lib/domain/upcomingBills';
@@ -44,6 +45,40 @@ export function formatCents(
 		locale,
 		signDisplay
 	});
+}
+
+/** « +11,1 % » of what it is counted from, or null from zero, where no percentage exists. */
+export function formatChangePercent(change: number, from: number): string | null {
+	if (from === 0) return null;
+	return new Intl.NumberFormat(getLocale(), {
+		style: 'percent',
+		signDisplay: 'exceptZero',
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1
+	}).format(change / Math.abs(from));
+}
+
+/** « +1 058,50 € (+11,1 %) »: a change, and its share of what it is counted from. */
+export function formatChange(change: number, from: number, denomination: Denomination): string {
+	const amount = formatCents(change, getLocale(), denomination, 'exceptZero');
+	const percent = formatChangePercent(change, from);
+	return percent === null ? amount : `${amount} (${percent})`;
+}
+
+/** « 210 × 31,84 € » (#1460), every decimal kept: a coin can be a hundred-millionth of one. */
+export function formatHolding(holding: Holding, account: Denomination): string {
+	if (amountsHidden()) return HIDDEN_AMOUNT;
+	const exact = (decimal: string, options: Intl.NumberFormatOptions = {}) =>
+		new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 18, ...options }).format(
+			decimal as `${number}`
+		);
+	const { price, denomination } = shownPrice(holding, account);
+	const each = exact(price, {
+		style: 'currency',
+		currency: denomination.currency,
+		minimumFractionDigits: denomination.exponent
+	});
+	return `${exact(holding.quantity)} × ${each}`;
 }
 
 const DATE_CELL = /^\d{1,4}([.-])\d{1,2}\1\d{1,4}$/;

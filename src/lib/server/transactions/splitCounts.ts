@@ -11,6 +11,9 @@ import type { Prisma } from '../database/types.ts';
  */
 const ID_CHUNK_SIZE = 250;
 
+/** Same bound, same reason as in `tags/counts.ts`. */
+const MAX_CHUNKED_IDS = 5_000;
+
 export interface SplitOptionCounts {
 	splitCount: number;
 	unsplitCount: number;
@@ -52,8 +55,9 @@ export async function userHasAnySplit(userId: string): Promise<boolean> {
  * A part added between the two reads must not make it negative.
  * `known.hasSplits: false`, from `userHasAnySplit`, saves both.
  *
- * @param restrictToIds when `?q=` is active, the ids the JS match actually admitted. `q` is matched
- * in JS after the SQL query, so counting over the raw `where` while a search is active counts a
+ * @param restrictToIds when a regular expression is active, the ids the JS match actually admitted,
+ * every one of them a row of `where`. It is matched
+ * in JS after the SQL query, so counting over the raw `where` while one is active counts a
  * STRICT SUPERSET of what the user is looking at — the defect `bulkTag` shipped with.
  */
 export async function countSplitsInScope(
@@ -82,6 +86,16 @@ export async function countSplitsInScope(
 	// inflated number with nothing to notice it by.
 	const ids = [...new Set(restrictToIds)];
 	if (ids.length === 0) return { splitCount: 0, unsplitCount: 0 };
+	if (known.hasSplits === false) return { splitCount: 0, unsplitCount: ids.length };
+	if (ids.length > MAX_CHUNKED_IDS) {
+		const among = new Set(ids);
+		const split = await prisma.transaction.findMany({
+			where: { AND: [scopedWhere, { splits: { some: {} } }] },
+			select: { id: true }
+		});
+		const splitCount = split.filter(({ id }) => among.has(id)).length;
+		return { splitCount, unsplitCount: ids.length - splitCount };
+	}
 
 	const totals = { splitCount: 0, unsplitCount: 0 };
 	for (let start = 0; start < ids.length; start += ID_CHUNK_SIZE) {

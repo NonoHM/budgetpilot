@@ -477,7 +477,7 @@ you check what a run actually brought in.
 
 **Delete** on a row is an undo for the whole run.
 
-![A confirmation headed Delete the import from, followed by its date and time, listing the 5 transactions and the splits, tags and receipts it deletes, and offering Keep import and Delete](../screenshots/imports/cancel-import-desktop.png)
+![A confirmation headed Delete the import from, followed by its date and time, listing the 5 transactions and the splits, tags, notes and receipts it deletes, and offering Keep import and Delete](../screenshots/imports/cancel-import-desktop.png)
 
 It states how many transactions it is about to remove, and removes exactly
 those: transactions you imported in other runs, or entered by hand, are

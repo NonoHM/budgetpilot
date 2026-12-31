@@ -8,13 +8,14 @@ Account types, how the history is kept, and what reads it. For the steps, see
 **Checking account**, **Savings**, **Investment**, **Real estate**,
 **Other**, **Debt**.
 
-The type is not decoration. One thing in the app reads it, and it is the
-cash-flow forecast: see below.
+Two things in the app read the type: the [cash-flow
+forecast](#what-the-cash-flow-forecast-takes-from-here), and
+[positions](#positions), which only an investment account can hold.
 
 ## Balances and history
 
-Balances are **entered by hand**, or read from the bank for an account linked to
-a bank connection. They are never derived from your transactions. Between two
+Balances are **entered by hand**, read from the bank for an account linked to
+a bank connection, or worked out from [positions](#positions). They are never derived from your transactions. Between two
 balances, only a debt [tracked as a loan](#loans) changes. A [repayment plan](#repayment-plans)
 never changes one.
 
@@ -34,6 +35,56 @@ Three rules decide what any point on the curve is worth.
 Together they mean a backdated balance adds a point to the past and leaves
 today's total alone, and that the right-hand end of the curve always matches
 the total at the top of the page.
+
+## Positions
+
+An **Investment** account can hold positions. Its balance is then the sum of their
+values and of **Cash and other**.
+
+| Field                     | Accepts                                                          |
+| ------------------------- | ---------------------------------------------------------------- |
+| **Name**                  | 1 to 120 characters, once per account                            |
+| **Quantity**              | More than zero, up to 18 decimals                                |
+| **Price**                 | Zero or more, for one unit, up to 18 decimals                    |
+| **Currency of the price** | Optional. The account's currency, unless you pick another        |
+| **Total price paid**      | Optional. Zero or more, in the account's currency                |
+| **Cash and other**        | Any amount, below zero included, such as a purchase not paid yet |
+
+An account holds 500 positions at most. The value of a position is its quantity
+times its price, rounded to the smallest unit of the currency.
+
+| Action                      | Effect on the balance                                                            |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| Add a position              | None while the cash covers it. Past that, the balance goes up                    |
+| Change a quantity or price  | The balance is the new sum. The cash stays as it is unless you change it         |
+| Delete a position           | None. Its value goes to the cash                                                 |
+| Enter a balance of the past | A point on the curve, for a day before the latest balance. Today's balance stays |
+| Delete the last position    | None. The account has a single balance again                                     |
+
+Each price keeps the day it was entered. Saving a price that did not change keeps
+its day too.
+
+A price in another currency is converted into the account's currency once, at the
+[rate](./currencies.md) in force on the day it is entered, and rounded to 18
+decimals. The position keeps both. A later rate changes neither the balance nor the
+gain, until another price or **Apply today's rate** is saved. Without a rate for its currency, the price is
+refused. The gain includes the change in the exchange rate, because the total price
+paid is in the account's currency.
+
+**Gain** is the value of a position less its **Total price paid**, also shown as a
+percentage of that price. The percentage is left out when the price paid is zero.
+The gain of the account adds the positions with a price paid. When some have
+none, the account shows how many it counts, such as **On 2 of 3 positions**.
+Cash, past sales and dividends are not in it. Purchase fees count only when the
+price paid includes them. The gain changes no balance or total.
+
+An account that holds positions stays an investment account, and a bank connection
+can't update its balance. An account whose balance comes from a bank can't hold
+positions.
+
+**Difference with the balance** appears when the balance is not the sum of the
+positions and the cash, for example after an earlier version of the app changed it.
+The next change of a position, a price or the cash corrects it.
 
 ## Loans
 

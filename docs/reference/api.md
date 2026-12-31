@@ -156,7 +156,7 @@ pages never makes another one appear twice or go missing.
 | `frozen`                    | the account a goal followed was removed, or became one a goal cannot follow, such as a `debt`: `current` is its last balance before                                                                                                                                  |
 | `match`                     | the text a rule looks for in the label, or a regular expression when `regex` is `true`                                                                                                                                                                               |
 | `paused`                    | a rule that does not run even when `enabled`, because its category is gone or one of its conditions is unknown                                                                                                                                                       |
-| `note`                      | as you wrote it on a transaction added by hand or by the API. On the others it is the bank's text, with account and card numbers shortened                                                                                                                           |
+| `note`                      | as you wrote it on a transaction added by hand or by the API. On the others it is the bank's text, with account and card numbers shortened. `ownNote` is always what you wrote                                                                                       |
 | `id` of a recurring payment | names it to mark it as paid or ignored. It can change from one day to the next                                                                                                                                                                                       |
 | `status`                    | for a recurring payment: `upcoming`, `overdue`, `settled` once paid, or `ignored`                                                                                                                                                                                    |
 | `confidence`                | how sure the app is that a payment recurs: `confirmed`, `likely` or `uncertain`. `toPay` and `toReceive` leave out the `uncertain` ones                                                                                                                              |
@@ -198,11 +198,11 @@ The answer is `201`, with the `id` of the transaction: `{ "data": { "id": "…" 
 `PATCH /api/v1/transactions/{id}` changes the fields you name and keeps the
 others. Sent twice, it gives the same result.
 
-| Field      | Value                                                                                                                       |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `category` | the name of a category that exists. `null` goes back to the one it came with. A split transaction: `409`                    |
-| `tags`     | the names of all its tags. They replace the ones it has, so `[]` removes them all                                           |
-| `note`     | the text, or `null` to remove it. Only on one added by hand or by the API, `409` otherwise: the others hold the bank's text |
+| Field      | Value                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `category` | the name of a category that exists. `null` goes back to the one it came with. A split transaction: `409`                                                |
+| `tags`     | the names of all its tags. They replace the ones it has, so `[]` removes them all                                                                       |
+| `note`     | the text, or `null` to remove it. Only on one added by hand or by the API, `409` otherwise. On the others, write it in the app: `ownNote` gives it back |
 
 When one field is refused, none is changed. Of two changes at once, the last one
 stays.
@@ -392,6 +392,8 @@ others.
 | `date`    | with `balance` only. The past day it is for, so a script can fill in the curve. Today is refused: leave `date` out |
 
 The net worth shows the balance of the latest day, whatever order you send them in.
+The balance of an investment account that holds positions comes from them: only a `date`
+before its newest balance is accepted, and anything else is a `409`.
 For a loan tracked in the app, a new balance goes on with the same payment and rate.
 A balance sent twice for the same day counts once. A balance sent with no `date` is
 the one at the moment it arrives, so a late second sending replaces a newer one.

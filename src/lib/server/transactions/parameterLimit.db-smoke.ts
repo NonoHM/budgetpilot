@@ -35,7 +35,7 @@ env.RATE_LIMIT_HASH_SECRET ??= 'f6'.repeat(32);
  * This suite seeds PAST that boundary — 1 100 transactions in each of two months, each carrying
  * one split, 2 200 rows total — and drives the fix through the SHARED primitive
  * (`collectAllTransactions`) and through every real call site the defect was originally measured
- * on: `/` , `/reports`, `/transactions` (the `?q=` scan branch) and `/transactions/export` (the
+ * on: `/` , `/reports`, `/transactions` (the scan branch of a regular expression) and `/transactions/export` (the
  * plain-scope branch). Per CLAUDE.md's "prove coexistence in the real artifact, not each part
  * alone", the point of driving the real `load`/`GET` functions rather than re-implementing their
  * queries is that a fix that only helps `collectAllTransactions` in isolation, while a route still
@@ -254,11 +254,11 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 		// red together: the first standing principle in CLAUDE.md. It is now a compile error instead.
 		expect(spentCentsFor(spendingByCategory, 'ParamLimit')).toBe(expectedSpendCents);
 
-		// --- /transactions, the `?q=` SCAN branch (scope.collect -> forEachTransactionBatch) -------
+		// --- /transactions, the regular expression's SCAN branch (scope.collect -> forEachTransactionBatch) -------
 		const listResult = (await transactionsLoad(
 			requestEvent({
 				locals: { user: authUser() },
-				url: new URL('http://localhost/transactions?q=ParamLimit&page=1')
+				url: new URL('http://localhost/transactions?q=ParamLimit&qMode=regex&page=1')
 			})
 		)) as { pagination: { totalTransactions: number } };
 		expect(listResult.pagination.totalTransactions).toBe(ROWS_PER_MONTH * 2);
@@ -286,8 +286,7 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 		)) as { transactionCount: number };
 		expect(dashboardPage.transactionCount).toBe(ROWS_PER_MONTH);
 
-		// --- /reports, the default "this month" period (exercises readTransactionsForRange over the
-		// PREVIOUS month, the one unbounded findMany reports/+page.server.ts carried before the fix) -
+		// --- /reports, the default "this month" period, and the previous month it is compared with ---
 		const reportsPage = (await reportsLoad(
 			requestEvent({
 				locals: { user: authUser() },
@@ -300,18 +299,10 @@ describe('EFFECTIVE_CATEGORY_SELECT past the SQLite parameter-limit boundary', (
 			};
 		};
 		expect(reportsPage.report.transactionCount).toBe(ROWS_PER_MONTH);
-		// THE PREVIOUS-MONTH FIGURE, not just the page not throwing. `report.transactionCount` above
-		// is derived from the CURRENT month's `readDashboardDataForRange`, so it says nothing at all
-		// about `readTransactionsForRange` — the one read on this page that walks ASCENDING, and the
-		// one this PR converted last. Without an assertion that reaches it, a defect specific to the
-		// 'asc' cursor direction (a row dropped or repeated under a date tie, and all 1 100 rows here
-		// share one date) would pass the whole suite, because the only thing proven about that call
-		// would be that it returned.
-		//
-		// It surfaces as a DELTA rather than as a count: the load hands the previous period into
-		// `buildPeriodReport`, which keeps only the differences. Both months hold the identical 1 100
-		// rows with the identical amounts, so the delta is exactly zero — and a single row lost or
-		// repeated by the ascending walk moves it off zero by that row's amount.
+		// THE PREVIOUS-MONTH FIGURE, not just the page not throwing: it surfaces as a DELTA, since the
+		// load hands the previous period into `buildPeriodReport`, which keeps only the differences.
+		// Both months hold the identical 1 100 rows on their first day, so the delta is exactly zero,
+		// and a single row lost or repeated moves it off zero by that row's amount.
 		expect(reportsPage.report.previousMonth?.expenseDeltaCents).toBe(0);
 	}, 60_000);
 });

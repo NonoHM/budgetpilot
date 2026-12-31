@@ -148,7 +148,7 @@ export async function changeGoal(
 			}
 		});
 	});
-	logSensitiveUpdate(userId, 'update_savings_goal', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_savings_goal', caller);
 	return { data: { id: id as string } };
 }
 
@@ -255,7 +255,7 @@ export async function changeSchedule(
 			}
 		});
 	});
-	logSensitiveUpdate(userId, 'update_scheduled_transaction', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_scheduled_transaction', caller);
 	return { data: { id: id as string } };
 }
 
@@ -337,11 +337,7 @@ export async function decidePayment(
 			throw new ApiRefusal(409, 'There are too many payments marked as paid or ignored.');
 		});
 	});
-	logApiCreate(
-		userId,
-		status === 'paid' ? 'mark_bill_paid' : 'ignore_bill_occurrence',
-		caller.tokenId
-	);
+	logApiCreate(userId, status === 'paid' ? 'mark_bill_paid' : 'ignore_bill_occurrence', caller);
 	if (stored && stored.pruned > 0) logSensitiveDelete(userId, stored.pruned, 'prune_bill_actions');
 	return { data: { id } };
 }
@@ -383,7 +379,7 @@ export async function changeAlertChoices(
 		});
 	// As on the page: what the choice itself brings up is not sent to the phone at once.
 	await skipAlertsRaisedBy(userId, save);
-	logSensitiveUpdate(userId, 'update_alert_settings', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_alert_settings', caller);
 	return { data: {} };
 }
 
@@ -445,6 +441,6 @@ export async function changeRate(
 		if (!rate) throw new ApiRefusal(400, RATE_REFUSED.rate);
 		await tx.memberRate.updateMany({ where: { id: row.id, userId }, data: { rate } });
 	});
-	logSensitiveUpdate(userId, 'update_member_rate', caller.tokenId);
+	logSensitiveUpdate(userId, 'update_member_rate', caller);
 	return { data: { id: id as string } };
 }

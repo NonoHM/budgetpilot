@@ -579,6 +579,14 @@ describe('normalizeSearch', () => {
 
 		expect(normalizeSearch(long)).toHaveLength(120);
 	});
+
+	// PostgreSQL refuses NUL in a text, and SQLite ends a LIKE pattern at the first one: the rest of
+	// the search would be dropped and « %\0… » would match every row (#1904).
+	it('drops the characters no engine can compare', () => {
+		expect(normalizeSearch('\0')).toBe('');
+		expect(normalizeSearch(' \0au\0chan')).toBe('auchan');
+		expect(normalizeSearch(`${'a'.repeat(119)}🛒`)).toBe('a'.repeat(119));
+	});
 });
 
 describe('normalizeId', () => {

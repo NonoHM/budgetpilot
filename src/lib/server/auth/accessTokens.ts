@@ -8,7 +8,7 @@ import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
-import type { TokenRefusal } from '$lib/server/logging/events';
+import type { ApiClient, TokenRefusal } from '$lib/server/logging/events';
 import {
 	heldBackWhere,
 	needsTwoFactorSetup,
@@ -35,12 +35,17 @@ import { isWellFormedAccessToken, mintAccessToken } from './accessTokenFormat';
  * a slow hash would only slow every request.
  */
 
-/** Who an API request acts for. Built here, from the stored row, never from the request. */
-export interface ApiCaller {
+/** What a token stands for. Built here, from the stored row, never from the request. */
+interface VerifiedToken {
 	userId: string;
 	tokenId: string;
 	tokenName: string;
 	scopes: ApiScope[];
+}
+
+/** Who an API request acts for. `client` is what the request says of itself: for the log alone. */
+export interface ApiCaller extends VerifiedToken {
+	client: ApiClient;
 }
 
 const DAY_MS = 86_400_000;
@@ -212,9 +217,9 @@ function grantedScopes(stored: string): ApiScope[] {
 }
 
 export type AccessTokenVerdict =
-	| { ok: true; caller: ApiCaller; useRecorded: boolean }
-	| { ok: false; reason: TokenRefusal; userId?: string }
-	| { ok: false; reason: 'revoked'; userId: string };
+	| { ok: true; token: VerifiedToken; useRecorded: boolean }
+	| { ok: false; reason: TokenRefusal; userId?: string; tokenId?: string }
+	| { ok: false; reason: 'revoked'; userId: string; tokenId: string };
 
 /** Judges a presented token. The caller answers every refusal alike: the reason is for the log. */
 export async function verifyAccessToken(
@@ -237,22 +242,17 @@ export async function verifyAccessToken(
 		}
 	});
 	if (!row) return { ok: false, reason: 'unknown' };
-	const { userId } = row;
-	if (row.revokedAt) return { ok: false, reason: 'revoked', userId };
-	if (endOf(row) <= now) return { ok: false, reason: 'expired', userId };
+	const known = { userId: row.userId, tokenId: row.id };
+	if (row.revokedAt) return { ok: false, reason: 'revoked', ...known };
+	if (endOf(row) <= now) return { ok: false, reason: 'expired', ...known };
 	if (row.user.forcePasswordChange) {
-		return { ok: false, reason: 'password_change_required', userId };
+		return { ok: false, reason: 'password_change_required', ...known };
 	}
-	if (needsTwoFactorSetup(row.user)) return { ok: false, reason: 'two_factor_required', userId };
+	if (needsTwoFactorSetup(row.user)) return { ok: false, reason: 'two_factor_required', ...known };
 
 	return {
 		ok: true,
-		caller: {
-			userId,
-			tokenId: row.id,
-			tokenName: row.name,
-			scopes: grantedScopes(row.scopes)
-		},
+		token: { ...known, tokenName: row.name, scopes: grantedScopes(row.scopes) },
 		useRecorded: await recordUse(row, now)
 	};
 }

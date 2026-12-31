@@ -13,6 +13,7 @@ import {
 	isStorableYear,
 	TRANSACTION_NATURES
 } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH } from '$lib/domain/transactionNote';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { parseBirthDate } from '$lib/domain/birthDate';
 import { parsePersonName } from '$lib/domain/personName';
@@ -20,6 +21,15 @@ import { DEFAULT_CATEGORY_KEYS } from '$lib/domain/categories';
 import { MAX_LOAN_RATE_PPM } from '$lib/domain/loan';
 import { canHoldPlan } from '$lib/domain/payoffPlan';
 import { MAX_NET_WORTH_BALANCE_MAJOR, NET_WORTH_ACCOUNT_TYPES } from '$lib/domain/netWorth';
+import {
+	MAX_POSITION_NAME_LENGTH,
+	MAX_POSITIONS,
+	parseDecimal,
+	positionValueCents,
+	QUANTITY,
+	UNIT_PRICE
+} from '$lib/domain/positions';
+import { computeNameKey } from '$lib/server/naming/nameKey';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
 import { MAX_RECEIPT_BYTES, MAX_RECEIPTS_PER_MEMBER } from '$lib/domain/receipts/limits';
@@ -680,6 +690,8 @@ const backupTransactionSchema = requireDenominationPair(
 			type: transactionKind.nullable(),
 			source: z.string().min(1).max(MAX_PORTABLE_STRING),
 			notes: z.string().max(10_000).nullable(),
+			// Optional so a file written before the column parses.
+			memberNote: z.string().max(MAX_NOTE_LENGTH).nullable().optional(),
 			bankOperationType: z.string().max(500).nullable(),
 			manualCategory: z.string().max(MAX_PORTABLE_STRING).nullable(),
 			// Optional so a file written before #1013 parses, and reads unknown. A closed list: the
@@ -817,6 +829,30 @@ const backupCategoryNatureMappingSchema = z
 
 const netWorthAccountType = z.enum(NET_WORTH_ACCOUNT_TYPES);
 
+const backupPositionSchema = z
+	.object({
+		name: z.string().trim().min(1).max(MAX_POSITION_NAME_LENGTH),
+		quantity: z.string().refine((text) => parseDecimal(text, QUANTITY) === text),
+		price: z.string().refine((text) => parseDecimal(text, UNIT_PRICE) === text),
+		pricedOn: z.string().refine(isStorableIsoDate),
+		paidCents: z.number().int().min(0).nullable(),
+		// Both or neither: the price as typed, in another currency than the account's.
+		quotedPrice: z
+			.string()
+			.refine((text) => parseDecimal(text, UNIT_PRICE) === text)
+			.optional(),
+		quotedCurrency: z
+			.string()
+			.refine((code) => denominationOf(code) !== null)
+			.optional()
+	})
+	.strict()
+	.refine(
+		({ quotedPrice, quotedCurrency }) =>
+			(quotedPrice === undefined) === (quotedCurrency === undefined),
+		{ message: 'A price in another currency comes with that currency.' }
+	);
+
 const backupNetWorthAccountSchema = requireDenominationPair(
 	z
 		.object({
@@ -825,10 +861,49 @@ const backupNetWorthAccountSchema = requireDenominationPair(
 			name: z.string().min(1).max(MAX_PORTABLE_STRING),
 			type: netWorthAccountType,
 			balanceCents: z.number().int(),
-			deletedAt: isoDateString.nullable()
+			deletedAt: isoDateString.nullable(),
+			// Both or neither (#1460): an account without positions is one balance.
+			cashCents: z.number().int().optional(),
+			positions: z.array(backupPositionSchema).min(1).max(MAX_POSITIONS).optional()
 		})
 		.strict()
-);
+)
+	// On a closed account or one of another type too: an older version leaves its positions there.
+	.refine(({ cashCents, positions }) => (cashCents === undefined) === (positions === undefined), {
+		message: 'Positions come with the cash beside them.'
+	})
+	.refine(
+		({ positions = [], currency = DEFAULT_DENOMINATION.currency }) =>
+			positions.every(({ quotedCurrency }) => quotedCurrency !== currency),
+		{ message: "A price in the account's currency is not beside itself." }
+	)
+	.refine(
+		({ positions = [] }) =>
+			new Set(positions.map(({ name }) => computeNameKey(name))).size === positions.length,
+		{ message: 'Two positions of one account have two names.' }
+	)
+	.refine(
+		({ cashCents = 0, positions = [], currency, exponent }) => {
+			// Zod comes here after a field was refused: nothing is worked out from one that was.
+			if (exponent !== undefined && ![0, 1, 2, 3, 4].includes(exponent)) return false;
+			const unit = {
+				currency: currency ?? DEFAULT_DENOMINATION.currency,
+				exponent: exponent ?? DEFAULT_DENOMINATION.exponent
+			};
+			const max = maxMinorUnits(MAX_NET_WORTH_BALANCE_MAJOR, unit);
+			return (
+				Math.abs(cashCents) <= max &&
+				positions.every(
+					(position) =>
+						(position.paidCents ?? 0) <= max &&
+						(parseDecimal(position.quantity, QUANTITY) !== position.quantity ||
+							parseDecimal(position.price, UNIT_PRICE) !== position.price ||
+							positionValueCents(position, unit) !== null)
+				)
+			);
+		},
+		{ message: 'A position is no larger than a balance.' }
+	);
 
 const backupNetWorthSnapshotSchema = requireDenominationPair(
 	z

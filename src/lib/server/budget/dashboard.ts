@@ -22,6 +22,7 @@ import {
 	STORABLE_YEARS,
 	validateTransaction
 } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH, normalizeNote } from '$lib/domain/transactionNote';
 import { leftOutOf } from '$lib/domain/leftOut';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
@@ -183,7 +184,7 @@ export function parseMonth(value: string | null): string {
  * else on this page; both are null exactly when `count` is 0.
  *
  * One query. `_min`/`_max` under a leading `userId` equality are endpoint reads on the existing
- * `@@index([userId, date])`; `_count` is a counted range over the same index. The count is carried
+ * index that begins with `(userId, date)`; `_count` is a counted range over the same index. The count is carried
  * rather than dropped because the state it feeds exists to refute "the import failed", and a row
  * count refutes that where a date range does not.
  */
@@ -558,8 +559,12 @@ export const manualEntryRow = (
 
 export async function createManualTransaction(
 	userId: string,
-	input: CreateTransactionInput
+	input: CreateTransactionInput & { note?: string }
 ): Promise<void> {
+	const note = normalizeNote(input.note);
+	if (note.length > MAX_NOTE_LENGTH)
+		throw error(400, m.transactions_error_note({ max: MAX_NOTE_LENGTH }));
+
 	// A transaction is denominated by the bucket it lands in (#1451), so the amount is read at the
 	// manual bucket's exponent and written in its pair, never in the application default. One read
 	// of the bucket for both: a base change in between moves an empty bucket (#1478), and two reads
@@ -581,7 +586,12 @@ export async function createManualTransaction(
 	const category = await resolveCategoryByName(userId, entry.category);
 
 	await prisma.transaction.create({
-		data: { ...manualEntryRow(account, entry), userId, categoryId: category.id }
+		data: {
+			...manualEntryRow(account, entry),
+			userId,
+			categoryId: category.id,
+			notes: note || null
+		}
 	});
 }
 

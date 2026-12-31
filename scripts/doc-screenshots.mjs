@@ -330,6 +330,36 @@ async function fillCard(page) {
 	await page.waitForTimeout(600);
 }
 
+/** Opens an investment account of its own on its two positions (#1460). */
+async function openPositions(page) {
+	await page.getByRole('button', { name: 'New account' }).first().click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Account name' }).fill('Share savings');
+	await dialog.getByRole('combobox', { name: 'Type' }).click();
+	await page.getByRole('option', { name: 'Investment' }).click();
+	await dialog.locator('input[name=balance]').fill('9200');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await dialog.waitFor({ state: 'hidden' });
+	const menu = page.getByRole('button', { name: 'Actions for Share savings' });
+	await menu
+		.locator('xpath=ancestor::div[.//a][1]')
+		.getByRole('link', { name: 'Track positions' })
+		.click();
+	for (const [name, quantity, price, paid] of [
+		['World fund', '210', '31.84', '5712'],
+		['Europe fund', '38', '62.15', '2204']
+	]) {
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await dialog.locator('input[name=name]').fill(name);
+		await dialog.locator('input[name=quantity]').fill(quantity);
+		await dialog.locator('input[name=price]').fill(price);
+		await dialog.locator('input[name=paid]').fill(paid);
+		await dialog.getByRole('button', { name: 'Save' }).click();
+		await dialog.waitFor({ state: 'hidden' });
+	}
+	await page.waitForTimeout(600);
+}
+
 /** Sets the rules page's « Show predefined rules » switch to `on`, whatever it starts at. */
 async function showPredefinedRules(page, on) {
 	const toggle = page.getByRole('switch', { name: 'Show predefined rules' });
@@ -1208,6 +1238,17 @@ const GROUPS = {
 	// by hand and one linked to an account with a deadline. One of each, because the two modes
 	// show different things and a single goal can only show one of them.
 	// Adds a debt to the member's accounts, so it runs after every group that shows their total.
+	// Adds an account too, so it runs with the loans, after them.
+	'net-worth-positions': [
+		{
+			file: 'net-worth/positions-desktop.png',
+			url: '/net-worth',
+			before: openPositions,
+			assert: (page) =>
+				assertVisible(page, 'positions', ['World fund', 'Cash and other', 'Price paid']),
+			contentClip: true
+		}
+	],
 	'net-worth-loan': [
 		{
 			file: 'net-worth/loan-form-desktop.png',
@@ -1646,12 +1687,11 @@ const GROUPS = {
 		},
 		{
 			// The accounts a statement can be filed into, managed here and created only by importing.
-			// Its premise is asserted rather than assumed: see `assertDepictsAccountsSection`.
+			// Its premise is asserted rather than assumed: see `assertDepictsAccounts`.
 			file: 'account/accounts-desktop.png',
-			url: '/settings?view=data',
-			assert: assertDepictsAccountsSection,
-			clipAround: 'Accounts',
-			clipMinHeight: 220
+			url: '/settings/accounts',
+			assert: assertDepictsAccounts,
+			contentClip: true
 		},
 		{
 			// The theme choice (System, Light, Dark) and the main button's look, on the Preferences tab.
@@ -1885,6 +1925,21 @@ const GROUPS = {
 			assert: (page) => assertVisible(page, 'columns', ['Category', 'Account', 'Note'])
 		},
 		{
+			file: 'transactions/select-desktop.png',
+			url: '/transactions',
+			before: async (page) => {
+				await page
+					.getByTestId('summary-band')
+					.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top - 40));
+				await page.getByRole('button', { name: 'Select', exact: true }).click();
+				for (const row of [0, 2, 3]) await page.locator('tbody tr').nth(row).click();
+				// Off the rows, or the one under the mouse shows its hover.
+				await page.mouse.move(1270, 5);
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'select', ['3 selected', 'Categorize', 'Tag'])
+		},
+		{
 			file: 'transactions/transfers-desktop.png',
 			url: '/transactions',
 			assert: (page) => assertVisible(page, 'transfers', ['1 transfer between your accounts']),
@@ -1916,6 +1971,18 @@ const GROUPS = {
 			},
 			// `:visible`: the phone's sheet of the same transaction is in the page too, hidden.
 			element: '[role="dialog"]:visible'
+		},
+		{
+			file: 'transactions/note-desktop.png',
+			url: '/transactions?q=DECATHLON',
+			before: async (page) => {
+				await openTransaction(page, 'Decathlon');
+				const field = page.getByRole('textbox', { name: 'Note' }).locator('visible=true').first();
+				await field.fill('Running shoes, two years of warranty.');
+				await showInPanel(page, field);
+			},
+			element: 'role=group[name="Note"] >> visible=true',
+			elementPad: MARGIN
 		},
 		{
 			file: 'transactions/export-formats-desktop.png',
@@ -1981,9 +2048,12 @@ const GROUPS = {
 		},
 		{
 			file: 'account/check-statement-desktop.png',
-			url: '/settings?view=data',
+			url: '/settings/accounts',
 			before: async (page) => {
-				await page.getByRole('link', { name: 'Check a statement for Current account' }).click();
+				await page
+					.getByRole('table')
+					.getByRole('link', { name: /^Current account/ })
+					.click();
 				await page.getByRole('heading', { name: 'Check a statement' }).waitFor();
 				await page
 					.locator('input[name="balance"], input[inputmode="decimal"]')
@@ -2129,10 +2199,9 @@ const GROUPS = {
 		},
 		{
 			file: 'tags/manage-desktop.png',
-			url: '/settings?view=data',
+			url: '/settings/tags',
 			assert: (page) => assertVisible(page, 'manage', ['Portugal 2026']),
-			clipAround: 'Tags',
-			clipMinHeight: 160
+			contentClip: true
 		}
 	],
 	alerts: [
@@ -2392,6 +2461,7 @@ const OPT_IN_GROUPS = new Set(['logging']);
  */
 const LAST_GROUPS = [
 	'net-worth-loan',
+	'net-worth-positions',
 	'yearly-expenses',
 	'two-factor',
 	'two-factor-verify',
@@ -2731,15 +2801,19 @@ const ARRANGE = {
 async function arrangeStatements(page) {
 	await importOnce(page, 'current-account.csv', currentAccountRows());
 
-	await page.goto(`${BASE_URL}/settings?view=data`);
+	await page.goto(`${BASE_URL}/settings/accounts`);
 	await page.waitForLoadState('networkidle');
-	const rename = page.getByRole('button', { name: 'Rename CSV import', exact: true });
-	if ((await rename.count()) > 0) {
-		await rename.click();
+	const menu = page.getByRole('button', { name: 'Actions for CSV import', exact: true });
+	if ((await menu.count()) > 0) {
+		await menu.locator('visible=true').click();
+		await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByRole('textbox').first().fill('Current account');
 		await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-		await page.getByRole('button', { name: 'Rename Current account', exact: true }).waitFor();
+		await page
+			.getByRole('button', { name: 'Actions for Current account', exact: true })
+			.locator('visible=true')
+			.waitFor();
 	}
 
 	await page.goto(`${BASE_URL}/imports`);
@@ -2862,7 +2936,7 @@ ARRANGE.receipts = async (page) => {
 
 /** One tag on one transaction, created the way the page describes. */
 ARRANGE.tags = async (page) => {
-	await page.goto(`${BASE_URL}/settings?view=data`);
+	await page.goto(`${BASE_URL}/settings/tags`);
 	await page.waitForLoadState('networkidle');
 	if ((await page.getByText('Portugal 2026', { exact: true }).count()) > 0) return;
 	await page.goto(`${BASE_URL}/transactions?q=AIRBNB`);
@@ -2920,31 +2994,12 @@ ARRANGE.alerts = async (page) => {
 };
 
 /**
- * The Accounts section's premise, checked before the file is written.
- *
- * The section renders its heading whether or not the user holds an account, and the EMPTY state is
- * a different picture with a different sentence. A capture taken on an instance whose demo user has
- * never imported would photograph that empty state under a caption describing rows, and nothing
- * downstream could tell the two apart. So the assert names the state the image is documenting: at
- * least one Rename control whose accessible name is an ACCOUNT's.
- *
- * Scoped through `accounts_rename_aria`'s own shape rather than through a bare `/^Rename /`. The
- * tags list on this same page carries a rename control too, and its accessible name is the bare
- * verb today only because `tags_rename_aria` is declared and not yet wired: the day somebody wires
- * it, an unscoped matcher starts passing on a page with no accounts at all, which is the exact
- * state this assert exists to refuse.
+ * The premise of the accounts image, checked before the file is written: a user who never imported
+ * gets the page's EMPTY state, under a caption describing rows.
  */
-async function assertDepictsAccountsSection(page) {
-	// `#comptes` and not a `section` element: the card is a `<div id="comptes">` (the settings page
-	// draws every card the same way), so a role or element locator would find nothing here and the
-	// capture would fail for the wrong reason.
-	const card = page.locator('#comptes');
-	const renames = await card.getByRole('button', { name: /^Rename ./ }).count();
-	if (renames < 1) {
-		throw new Error(
-			`[docs] accounts-desktop: expected at least one account row with a Rename control, found ${renames}`
-		);
-	}
+async function assertDepictsAccounts(page) {
+	const rows = await page.getByRole('table').locator('tbody tr').count();
+	if (rows < 1) throw new Error('[docs] accounts-desktop: no account row on /settings/accounts');
 }
 
 const TOTP_PERIOD_MS = 30_000;

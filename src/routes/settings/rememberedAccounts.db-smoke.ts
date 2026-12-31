@@ -19,17 +19,13 @@ if (!process.env.DATABASE_URL) {
  * delete it. ASVS v5.0.0-8.2.2.
  */
 
-// Explicit fixtures: `vitest.db.env-stub.ts` is empty on purpose, and the Settings module reaches
-// the TOTP cipher at import.
-env.TOTP_ENCRYPTION_KEY = 'c1'.repeat(32);
+// Explicit fixture: `vitest.db.env-stub.ts` is empty on purpose.
 env.RATE_LIMIT_HASH_SECRET = 'b8'.repeat(32);
-// Vite's build-time define, absent from this plugin-less config; the page reads it in `load` only.
-(globalThis as Record<string, unknown>).__APP_VERSION__ = 'db-smoke';
 
-let actions: typeof import('./+page.server').actions;
+let actions: typeof import('./remembered-accounts/+page.server').actions;
 
 beforeAll(async () => {
-	({ actions } = await import('./+page.server'));
+	({ actions } = await import('./remembered-accounts/+page.server'));
 });
 
 type ActionOutcome = { status?: number; data?: Record<string, unknown> } & Record<string, unknown>;
@@ -40,10 +36,13 @@ async function forget(userId: string, id: string) {
 	return (await actions.forgetRememberedAccount!(
 		requestEvent({
 			locals: { user: { id: userId } },
-			request: new Request('http://localhost/settings?/forgetRememberedAccount', {
-				method: 'POST',
-				body
-			})
+			request: new Request(
+				'http://localhost/settings/remembered-accounts?/forgetRememberedAccount',
+				{
+					method: 'POST',
+					body
+				}
+			)
 		})
 	)) as ActionOutcome;
 }

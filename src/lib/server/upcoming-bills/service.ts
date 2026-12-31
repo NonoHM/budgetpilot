@@ -42,11 +42,7 @@ import {
 import { splitIndicatorsByTransactionId, type SplitIndicator } from '$lib/domain/allocation';
 import { readDashboardDataForRange, type ReadDashboardRange } from '$lib/server/budget/dashboard';
 import { recurrenceOf } from '$lib/server/forecast/recurrence';
-import {
-	countForeignTransactions,
-	countLeftOutSchedules,
-	totalsCurrency
-} from '$lib/server/money/totalsCurrency';
+import { countLeftOutSchedules, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { mergeCoverage, type Coverage } from '$lib/server/money/conversion';
 import { NOTHING_LEFT_OUT } from '$lib/domain/leftOut';
 import { FORECAST_LOOKBACK_MONTHS } from '$lib/server/forecast';
@@ -295,7 +291,7 @@ export interface UpcomingBillsMonthView {
 	/**
 	 * YYYY-MM of the detection window's own start — the OLDEST month that can hold anything.
 	 *
-	 * Detection is pinned to the 12 months before today (see `loadUpcomingBillsMonth`), and a
+	 * Detection is pinned to the 12 months before today (see `readMonth`), and a
 	 * realized row is resolved through `flow.occurrenceIds`, so a month entirely older than this one
 	 * renders NOTHING while `streamCount` stays non-zero — which the page would otherwise present as
 	 * "no bill due in June 2024, try another month", a false claim about a month the user really did
@@ -315,7 +311,7 @@ export interface UpcomingBillsMonthView {
 	emptyState: UpcomingBillsEmptyState | null;
 	remainingExpenseCents: number;
 	expectedIncomeCents: number;
-	/** Date ascending; the page groups them. */
+	/** Date ascending; `monthPage` groups them for the screen. */
 	rows: UpcomingBillRowView[];
 	/** Only meaningful when `rows` is empty — computed only then. */
 	observationCandidates: { label: string; occurrenceCount: number }[];
@@ -371,11 +367,10 @@ export function getCurrentBillsMonth(): string {
 /**
  * Start of the detector's pinned lookback window: `FORECAST_LOOKBACK_MONTHS` before `now`, in UTC.
  *
- * ONE definition, called by all three places that need it — the month view's fetch range, the
- * widget's, and `computeInertActionCutoff`. It used to be the same `Date.UTC(…)` expression written
- * out three times, and that is a duplicate whose divergence DELETES USER DATA: the prune is safe
- * only because its floor is derived from the same window the read paths render from. Nothing tied
- * the widget's copy to the other two at all.
+ * ONE definition, called by both places that need it — `readMemberFlows`, which the month view
+ * and the widget read through, and `computeInertActionCutoff`. A second `Date.UTC(…)` expression
+ * would be a duplicate whose divergence DELETES USER DATA: the prune is safe only because its floor
+ * is derived from the same window the read paths render from.
  *
  * `Date.UTC` month overflow is load-bearing, and is the reason this must not be reimplemented per
  * call site: on 2028-02-29 `getUTCMonth() - 12` names month 1 of 2027, which has no 29th, so the
@@ -395,7 +390,7 @@ export function computeDetectionLookbackStart(now: Date): Date {
  *
  * Exported so the route can clamp a typed or bookmarked `?month=` to it (a month older than this
  * renders nothing while `streamCount` stays non-zero, i.e. the page's "rien de prévu ici, changez
- * de mois" copy would be a false claim). Derived from the SAME helper the detection filter uses —
+ * de mois" copy would be a false claim). Derived from the SAME helper the detection window uses —
  * never a second `Date.UTC(…)` expression, which is how a boundary and the window it names drift
  * apart.
  */
@@ -407,6 +402,14 @@ export async function loadUpcomingBillsMonth(
 	userId: string,
 	month: string
 ): Promise<UpcomingBillsMonthView> {
+	return (await readMonth(userId, month)).bills;
+}
+
+/** The month, and what its reading did with the rows in another currency. */
+async function readMonth(
+	userId: string,
+	month: string
+): Promise<{ bills: UpcomingBillsMonthView; coverage: Coverage }> {
 	if (!MONTH_PATTERN.test(month)) throw error(400, m.upcoming_bills_error_invalid_month());
 	const year = Number(month.slice(0, 4));
 	const monthNumber = Number(month.slice(5, 7));
@@ -419,84 +422,23 @@ export async function loadUpcomingBillsMonth(
 	const monthStart = new Date(Date.UTC(year, monthNumber - 1, 1));
 	const monthEndExclusive = new Date(Date.UTC(year, monthNumber, 1));
 
-	// The fetch's LOWER bound is the earlier of the displayed month's start and the detector's
-	// 12-month lookback start — NOT the displayed period itself: after task 1, the upper bound below
-	// is pinned to `detectionEndExclusive(todayIso)` regardless of which month is displayed, so the
-	// fetch deliberately does NOT extend to cover the current month in full (it stops mid-month) or
-	// reach into a future one at all. `min()` on the lower bound is what's left, not a `max()` pair.
+	// The same reading as the widget's, whatever the month shown: the twelve months before today and
+	// not a day more. Detection is not monotonic in what it is given: with more history a tentative
+	// stream becomes confirmed and its amounts split otherwise, so one stream would be « Probable » on
+	// one month and « Confirmé » on another. Its end is pinned too (`detectionEndExclusive`): nothing
+	// refuses a transaction dated ahead at import, and one such row must not reach one screen's
+	// detector and miss another's. It stays in the transactions and in every balance.
 	//
-	// The `min()` half is now fully vestigial: since detection is pinned below, a transaction older
-	// than `lookbackStart` reaches no consumer — `buildBillOccurrences` only ever looks a transaction
-	// up by an id that is already in some `flow.occurrenceIds`, and every such id comes from the
-	// pinned set (verified: `flows`, and `toObservationCandidateViews`'s own input, are both built
-	// from `detectionTransactions`, never straight from this fetch's result). It is kept because
-	// narrowing the range is a separate decision (this call site is not the only shape
-	// `readDashboardDataForRange` serves) and because widening back is exactly the regression B2
-	// removed. Do NOT write it back into `detectRecurringFlows`.
-	const lookbackStart = computeDetectionLookbackStart(now);
-	const from = lookbackStart < monthStart ? lookbackStart : monthStart;
-	// Exclusive upper bound pinned to `detectionEndExclusive(todayIso)` — the SAME value the widget
-	// and the forecast use — never `monthEndExclusive` or `now`. Before this pin, viewing a month
-	// whose end lies after today (any current or future month) widened the fetch as far as that
-	// month's own end, so a future-dated transaction reachable from one month view but not another
-	// (or not the widget, or not the forecast) could report a different confidence tier depending
-	// only on which surface, or which month, happened to ask. See
-	// `detection window upper bound pinned to today` in this module's spec.
-	const to = detectionEndExclusive(todayIso);
-
-	const [{ transactions, allocations }, actionRows] = await Promise.all([
-		readDashboardDataForRange(userId, { from, to, budgetMonth: month }),
-		findStreamActions(userId)
-	]);
-	const splitIndicators = splitIndicatorsByTransactionId(allocations);
-
-	const actions = toStreamActionInputs(actionRows);
-	// The DETECTION INPUT is pinned at its LOWER bound to `lookbackStart` — the widget's own
-	// 12-month start — and never widened to reach the viewed month, even though the FETCH above
-	// still does. Navigating to a month older than `lookbackStart` used to hand the detector more
-	// history than the widget's fixed 12 months, and detection is not monotonic in its input: a
-	// 2-occurrence tentative flow becomes confirmed, the amount-grouping (`getSimilarAmountGroups`,
-	// order-dependent) re-splits, `streamCount` moves. The same stream therefore read "Probable" on
-	// one month and "Confirmé" on another, and disagreed with the dashboard widget.
-	//
-	// The UPPER bound is pinned too (see `to` above): `detectionEndExclusive(todayIso)`, the same
-	// value the widget and the forecast use. Before that pin this was a lower-bound pin only, not
-	// full parity with the widget — the fetch used to end at `max(monthEndExclusive, now)` here
-	// versus `today + 30` for the widget, and neither matched the forecast's `now`. Nothing rejects
-	// a future-dated transaction on import, so one such row could reach one surface's detector and
-	// not another's, disagreeing about a stream's tier for a reason that had nothing to do with the
-	// stream itself. Pinning it moves `flow.lastDate` for a stream carrying such a row — a real,
-	// intended behaviour change (see `detection window upper bound pinned to today` in the spec),
-	// not merely a tightened filter: a future-dated transaction inside the displayed month no
-	// longer renders as a settled occurrence, because it now belongs to no flow. It remains visible
-	// in the transaction list and in every balance; only pattern inference stops using it early.
-	//
-	// Accepted consequence, stated at full strength because the comment outlives the report: a month
-	// entirely older than `lookbackStart` renders NOTHING AT ALL. Not "fewer streams" — nothing. A
-	// realized row is resolved through `flow.occurrenceIds`, so a transaction outside this window
-	// belongs to no flow, and `projectFlowOccurrences` only emits dates after `flow.lastDate`, which
-	// is by construction recent. `streamCount` stays non-zero there, which is why the view exports
-	// `oldestNavigableMonth` and the page stops the period navigator at it (see that field).
-	//
-	// Consistency of a stream's tier across every surface is what this buys: a stream showing two
-	// different confidence levels on two screens is actively confusing, while an unreachable month is
-	// merely unreachable. Months INSIDE the lookback are unaffected — their settled rows still
-	// render, including the partial first one.
-	//
-	// Filtered rather than refetched: one query already ran, and re-issuing a narrower one would cost
-	// a round trip to discard rows already in memory.
-	const detectionFromIso = toIsoDate(lookbackStart);
-	const detectionTransactions = transactions.filter(
-		(transaction) => transaction.date >= detectionFromIso
-	);
-	// A changed charge settles its occurrence (#1364); every count below reads the same flows.
-	// The member's declarations join the detected flows (#189), on the same pinned set.
-	const flows = await withMemberDeclaredFlows(
+	// Accepted: a month wholly before that window shows NOTHING, not fewer streams, while
+	// `streamCount` stays above zero. That is why the view gives `oldestNavigableMonth` and the page
+	// stops there. A row is found through `flow.occurrenceIds`, so the part of the oldest month that
+	// is before the window has none either.
+	const { transactions, allocations, coverage, actionRows, actions, flows } = await readMemberFlows(
 		userId,
-		absorbChangedCharges(recurrenceOf(detectionTransactions)),
-		detectionTransactions,
-		todayIso
+		now,
+		readDashboardDataForRange
 	);
+	const splitIndicators = splitIndicatorsByTransactionId(allocations);
 	// Computed ONCE and reused by `streamCount` and `emptyState` below, so the two can never read a
 	// different post-exclusion set — see `streamCount`'s own doc comment for why it stays
 	// all-tiers-including-stale while `emptyState` narrows to live streams only.
@@ -514,7 +456,7 @@ export async function loadUpcomingBillsMonth(
 		toRowView(occurrence, index, splitIndicators)
 	);
 
-	return {
+	const bills: UpcomingBillsMonthView = {
 		month,
 		todayIso,
 		// Both derived from `todayIso` rather than from getCurrentMonth(), which reads the server's
@@ -522,7 +464,7 @@ export async function loadUpcomingBillsMonth(
 		// its own occurrences disagree is worse than one that is an hour off at a month boundary.
 		isCurrentMonth: month === todayIso.slice(0, 7),
 		isFutureMonth: month > todayIso.slice(0, 7),
-		// Through the exported helper, not `detectionFromIso.slice(0, 7)`: the route clamps `?month=`
+		// Through the exported helper, not a month of its own: the route clamps `?month=`
 		// to that function's value, and a view disagreeing with the clamp by even one month is a
 		// redirect loop or an unreachable month.
 		oldestNavigableMonth: getOldestNavigableBillsMonth(now),
@@ -535,45 +477,30 @@ export async function loadUpcomingBillsMonth(
 		// because the `claimedIds` filter inside is what keeps a detected stream out of the
 		// suggestions. Passing the post-exclusion list would resurface, as "en cours d'observation",
 		// exactly the streams the user asked the app to stop detecting.
-		//
-		// Built from the same pinned set as `flows`, never from the wider fetch: the `claimedIds`
-		// filter inside compares against the flows' occurrence ids, so a wider transaction list would
-		// suggest, as "en cours d'observation", groups the detector was never shown.
 		observationCandidates:
-			rows.length === 0 ? toObservationCandidateViews(detectionTransactions, flows) : [],
+			rows.length === 0 ? toObservationCandidateViews(transactions, flows) : [],
 		excludedStreams: toExcludedStreamViews(actionRows)
 	};
+	return { bills, coverage };
 }
 
 /**
  * The month and what another currency left out of it, as the page and the API give them. #313:
- * detection reads the totals currency only, so a subscription in another one is not in the month:
- * counted over the detector's own window. A declaration in another currency is left out the same
- * way, and counted (#1495).
+ * the rows are counted by the read the month is made from, so on the detector's own window and never
+ * by a second query (#1907). A declaration in another currency is left out the same way, and counted
+ * (#1495).
  */
 export async function readBillsMonth(
 	userId: string,
 	month: string
 ): Promise<{ bills: UpcomingBillsMonthView; coverage: Coverage }> {
-	const now = new Date();
-	const currency = await totalsCurrency(userId);
-	const [bills, transactions, schedules] = await Promise.all([
-		loadUpcomingBillsMonth(userId, month),
-		countForeignTransactions(
-			userId,
-			{
-				date: {
-					gte: computeDetectionLookbackStart(now),
-					lt: detectionEndExclusive(now.toISOString().slice(0, 10))
-				}
-			},
-			currency
-		),
-		countLeftOutSchedules(userId, currency)
+	const [{ bills, coverage }, schedules] = await Promise.all([
+		readMonth(userId, month),
+		totalsCurrency(userId).then((currency) => countLeftOutSchedules(userId, currency))
 	]);
 	return {
 		bills,
-		coverage: mergeCoverage(transactions, { converted: NOTHING_LEFT_OUT, leftOut: schedules })
+		coverage: mergeCoverage(coverage, { converted: NOTHING_LEFT_OUT, leftOut: schedules })
 	};
 }
 
@@ -645,7 +572,7 @@ export function liveExpenseFlowsWindow(now = new Date()): { from: Date; to: Date
 async function readMemberFlows(userId: string, now: Date, readRange: ReadDashboardRange) {
 	const todayIso = toIsoDate(now);
 
-	const [{ transactions, allocations }, actionRows] = await Promise.all([
+	const [{ transactions, allocations, coverage }, actionRows] = await Promise.all([
 		readRange(userId, {
 			...liveExpenseFlowsWindow(now),
 			// `to` is pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
@@ -665,7 +592,7 @@ async function readMemberFlows(userId: string, now: Date, readRange: ReadDashboa
 		transactions,
 		todayIso
 	);
-	return { transactions, allocations, actions, flows };
+	return { transactions, allocations, coverage, actionRows, actions, flows };
 }
 
 /**
