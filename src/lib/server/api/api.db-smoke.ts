@@ -2670,6 +2670,30 @@ describe('writing', () => {
 			expect(logged()).toContain('update_net_worth_account');
 		});
 
+		it('leaves the balance of an account to its positions, but for a past day (#1460)', async () => {
+			const e = await member('Willow');
+			const { body } = await add(WORTH, e.token, { ...savings, type: 'investment' });
+			const { id } = body.data;
+			await prisma.investmentPosition.create({
+				data: {
+					userId: e.id,
+					accountId: id,
+					name: 'World ETF',
+					nameKey: computeNameKey('World ETF'),
+					quantity: '10',
+					price: '150',
+					pricedOn: today
+				}
+			});
+			expect((await change(WORTH, e.token, id, { balance: '1600' })).status).toBe(409);
+			expect(await points(id)).toHaveLength(1);
+			const past = await change(WORTH, e.token, id, { balance: '900', date: dayBefore(3) });
+			expect(past.status, past.text).toBe(200);
+			expect((await change(WORTH, e.token, id, { name: 'Shares' })).status).toBe(200);
+			const stored = await prisma.netWorthAccount.findUniqueOrThrow({ where: { id } });
+			expect(stored).toMatchObject({ balanceCents: 150_000, name: 'Shares' });
+		});
+
 		it('keeps what was said last for a day, whatever the hour and the order', async () => {
 			const e = await member('Rue');
 			const token = e.token;
