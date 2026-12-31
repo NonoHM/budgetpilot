@@ -189,7 +189,11 @@
 				ctaHref={resolve('/import')}
 			/>
 		{:else}
-			<LongList paging={data.paging} count={countLine} search={m.accounts_search()}>
+			<LongList
+				paging={data.paging}
+				count={countLine}
+				search={m.settings_remembered_accounts_search()}
+			>
 				<ul class="space-y-2 lg:hidden">
 					{#each data.accounts as account (account.id)}
 						{@const difference = differenceOf(account)}

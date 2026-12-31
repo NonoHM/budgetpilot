@@ -30,8 +30,8 @@
 	const narrowed = $derived(Boolean(page.url.searchParams.get('q')));
 	const countLine = $derived(
 		total === 1
-			? m.accounts_count_one({ count: 1 })
-			: m.accounts_count_many({ count: shownCount(data.paging, locale) })
+			? m.settings_remembered_accounts_count_one({ count: 1 })
+			: m.settings_remembered_accounts_count_many({ count: shownCount(data.paging, locale) })
 	);
 	const used = (count: number) =>
 		count === 1
@@ -118,7 +118,9 @@
 	<input type="hidden" name="id" value={forgetting?.id ?? ''} />
 	<ConfirmDialog
 		open={forgetting !== null}
-		title={m.settings_remembered_accounts_confirm_title()}
+		title={m.settings_remembered_accounts_confirm_title({
+			fragment: forgetting?.fragment ?? ''
+		})}
 		confirmLabel={m.settings_mappings_forget()}
 		tone="danger"
 		phase={dialog.phase}

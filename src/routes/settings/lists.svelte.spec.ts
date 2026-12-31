@@ -328,6 +328,7 @@ describe('/settings/remembered-columns', () => {
 		columns: {},
 		indices: { date: 0, amount: 2 }
 	};
+	const COLUMNS = 'date operation, libelle, montant';
 	const data = (columnMappings: unknown[] = [NAMED, RANKED]) => ({
 		columnMappings,
 		paging: pageOf(columnMappings.length, null),
@@ -361,8 +362,10 @@ describe('/settings/remembered-columns', () => {
 	it('forgets one, saying which past imports lose their link', async () => {
 		await show(Columns, '/settings/remembered-columns', data());
 		await page
-			.getByRole('button', { name: m.settings_mappings_forget_aria({ name: 'libelle' }) })
+			.getByRole('button', { name: m.settings_mappings_forget_aria({ name: COLUMNS }) })
 			.click();
+		// Which one: the rows look alike, and the dialog covers them.
+		await expect.element(page.getByRole('dialog').getByText(COLUMNS)).toBeVisible();
 		await expect
 			.element(page.getByText(m.settings_mappings_confirm_batches({ count: 2 })))
 			.toBeVisible();
@@ -408,6 +411,9 @@ describe('/settings/remembered-accounts', () => {
 		await expect
 			.element(page.getByText(m.settings_remembered_accounts_confirm_body()))
 			.toBeVisible();
+		await expect
+			.element(page.getByRole('dialog').getByRole('heading'))
+			.toHaveTextContent(m.settings_remembered_accounts_confirm_title({ fragment: '0185' }));
 		expect(sentBy('?q=joint&page=2&/forgetRememberedAccount')).toEqual({ id: 'ra-000001' });
 	});
 

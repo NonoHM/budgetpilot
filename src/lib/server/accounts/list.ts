@@ -29,7 +29,11 @@ export async function statementAccountsPage(
 	const inUse = { archivedAt: null };
 	const archived = { archivedAt: { not: null } };
 	const names = (kept: typeof inUse | typeof archived) =>
-		prisma.account.findMany({ where: { ...mine, ...kept }, orderBy: BY_NAME, select: NAMED });
+		prisma.account.findMany({
+			where: { ...mine, ...kept },
+			orderBy: BY_NAME,
+			select: { ...NAMED, discriminant: true }
+		});
 	const read = (where: Prisma.AccountWhereInput, skip: number, take: number) =>
 		prisma.account.findMany({
 			where: { ...mine, ...where },
@@ -54,8 +58,8 @@ export async function statementAccountsPage(
 	return namedPage(asked, {
 		count: (most) => countStatementAccounts(userId, most),
 		names: async () => (await Promise.all([names(inUse), names(archived)])).flat(),
-		// By the name on screen: the bucket of an import is stored under another one.
-		textsOf: (account) => [displayAccountName(account)],
+		// What the row shows, the name on screen first: the bucket of an import is stored under another one.
+		textsOf: (account) => [displayAccountName(account), account.discriminant],
 		read: async (among, { skip, take }) => {
 			const active = await prisma.account.count({ where: { ...mine, ...among, ...inUse } });
 			const first = skip < active ? await read({ ...among, ...inUse }, skip, take) : [];

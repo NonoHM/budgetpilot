@@ -271,6 +271,14 @@ describe('/settings/accounts', () => {
 		]);
 	});
 
+	it('finds an account by the digits its row shows', async () => {
+		await prisma.account.create({
+			data: { ...account(bob, 'Livret numbered'), discriminant: '8642' }
+		});
+		const found = await open<Accounts>('/accounts', bob, '?q=8642');
+		expect(found.accounts.map(({ displayName }) => displayName)).toEqual(['Livret numbered']);
+	});
+
 	it('finds the account of an import by the name shown, and invites to rename it wherever it is', async () => {
 		expect((await open<Accounts>('/accounts', bob)).invitation).toBe(false);
 		// No key: a bucket older than the column.

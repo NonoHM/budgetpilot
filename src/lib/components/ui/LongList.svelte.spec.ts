@@ -97,6 +97,13 @@ describe('LongList.svelte', () => {
 		await expect.element(link(m.common_filters_clear())).toHaveAttribute('href', '/list');
 	});
 
+	it('speaks of the search when only words were asked, on a target a thumb reaches', async () => {
+		await show('?q=rent&page=2', 0);
+		const out = link(m.common_search_clear_aria());
+		await expect.element(out).toHaveAttribute('href', '/list');
+		expect(out.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+	});
+
 	it('goes on past the last page it counted', async () => {
 		await show('?page=200', 10_001);
 		await expect

@@ -49,7 +49,9 @@
 
 	const chosen = (name: string) => page.url.searchParams.get(name) ?? '';
 	/** Any of them, also one whose control is no longer drawn: the way out is always there. */
-	const narrowed = $derived([...listParams(page.url).keys()].some((name) => name !== 'page'));
+	const asked = $derived([...listParams(page.url).keys()].filter((name) => name !== 'page'));
+	const narrowed = $derived(asked.length > 0);
+	const filtered = $derived(asked.some((name) => name !== 'q'));
 
 	/** Once there, it stays: clearing the field must not take it away. */
 	const field = { shown: false };
@@ -154,8 +156,8 @@
 	{:else if narrowed}
 		<div class="flex flex-col items-start gap-2 py-6">
 			<p class="text-sm text-zinc-600" aria-live="polite">{m.common_combobox_no_results()}</p>
-			<Button variant="secondary" size="sm" href={page.url.pathname}>
-				{m.common_filters_clear()}
+			<Button variant="secondary" size="sm" class="max-lg:h-11" href={page.url.pathname}>
+				{filtered ? m.common_filters_clear() : m.common_search_clear_aria()}
 			</Button>
 		</div>
 	{/if}

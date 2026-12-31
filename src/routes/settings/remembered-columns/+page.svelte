@@ -69,9 +69,11 @@
 					: m.settings_mappings_column_position({ index: index + 1 }));
 			return column ? [{ role: ROLES[role](), column }] : [];
 		});
-	/** The label column when there is one: the name a member recognises their own bank by. */
-	const nameOf = ({ columns }: Mapping) =>
-		columns.label ?? columns.date ?? m.settings_mappings_by_position();
+	/** All of them: two banks often share one or two. */
+	const nameOf = (mapping: Mapping) =>
+		carried(mapping)
+			.map(({ column }) => column)
+			.join(', ');
 
 	let forgetting = $state<Mapping | null>(null);
 	const dialog = new ReauthDialog(
@@ -167,6 +169,9 @@
 		error={dialog.error}
 		onClose={dialog.close}
 	>
+		{#if forgetting}
+			<p class="mb-2 text-sm font-medium wrap-anywhere text-zinc-900">{nameOf(forgetting)}</p>
+		{/if}
 		<p class="text-sm text-zinc-600">{m.settings_mappings_confirm_body()}</p>
 		{#if forgetting && forgetting.importBatchCount > 0}
 			<p class="mt-2 text-sm text-zinc-600">{batches(forgetting.importBatchCount)}</p>
