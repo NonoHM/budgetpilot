@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+	asPriceCode,
 	decimalOf,
 	isPriceCode,
 	pricedCurrency,
@@ -153,7 +154,13 @@ export async function findListings(
 	}
 	const listings = found.flatMap(({ code, name, exchange }) =>
 		code && isPriceCode(code)
-			? [{ code, name: (name || code).slice(0, MAX_NAME), exchange: (exchange ?? '').slice(0, 40) }]
+			? [
+					{
+						code: asPriceCode(code),
+						name: (name || code).slice(0, MAX_NAME),
+						exchange: (exchange ?? '').slice(0, 40)
+					}
+				]
 			: []
 	);
 	return { listings: listings.slice(0, MAX_LISTINGS) };

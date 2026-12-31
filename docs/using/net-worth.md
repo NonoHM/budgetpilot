@@ -78,7 +78,7 @@ the positions you haven't added.
 
 ![The page of an investment account: a value of €9,200.00 with a gain of €1,132.10, two positions with their quantity, price and gain, and the cash](../screenshots/net-worth/positions-desktop.png)
 
-A price you type stays until you change it. To enter new ones:
+Unless [the app reads it](#let-the-app-read-a-price), you enter each new price:
 
 1. On the card, select **Positions**.
 2. Select **Update**.

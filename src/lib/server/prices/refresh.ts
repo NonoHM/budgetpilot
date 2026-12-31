@@ -6,22 +6,18 @@ import { activeSource, readQuote, type QuoteAnswer, type SourceFailure } from '.
 
 /**
  * The prices of the positions that have a code (#1955), read once a day each. A code two members
- * hold is asked once. The day a code was asked is stored before the request: a restart, or a second
+ * hold is asked once. When a code was asked is stored before the request: a restart, or a second
  * process on the same database, asks nothing again. Cut halfway, what was read is not written, the
  * last prices stay and the next day's reading replaces them.
  */
 
-/** Under a day, so an hourly check never slips to the next one. */
-const DUE_AFTER_MS = 20 * 60 * 60 * 1000;
 const PERIOD_MS = 60 * 60 * 1000;
 /** Between two requests: a source refuses a burst. */
 const PAUSE_MS = 1500;
 /** The rest goes on at the next check. */
 const MAX_CODES = 200;
+/** Never at the first: one code the source always refuses would then stop every other one. */
 const FAILURES_IN_A_ROW = 3;
-
-/** The source answers nobody now, so asking for the next code would fail too. */
-const STOPS: readonly SourceFailure[] = ['limit', 'refused', 'network'];
 
 export type PricesRun =
 	| { outcome: 'off' | 'not_needed' }
@@ -44,45 +40,38 @@ export async function readDuePrices(options: RunOptions = {}): Promise<PricesRun
 	const now = (options.now ?? (() => new Date()))();
 	const read = options.read ?? ((from, code) => readQuote(from, code, { env: options.env }));
 	const pause = options.pause ?? (() => new Promise((done) => setTimeout(done, PAUSE_MS)));
-	const due = {
-		priceSource: source,
-		OR: [
-			{ priceAskedAt: null },
-			{ priceAskedAt: { lt: new Date(now.getTime() - DUE_AFTER_MS) } },
-			// A clock put back would leave it waiting for as long.
-			{ priceAskedAt: { gt: now } }
-		]
-	};
 
-	const codes = await dueCodes(due);
+	const codes = await dueCodes(source, now);
 	if (codes.length === 0) return { outcome: 'not_needed' };
 	const answers = new Map<string, PriceAnswer>();
 	let outcome: 'done' | SourceFailure = 'done';
-	let failures = 0;
+	/** The last ones, with no answer since. */
+	let failed: string[] = [];
 	for (const [i, code] of codes.entries()) {
 		if (i > 0) await pause();
+		// Turned off, or changed, since the run began.
+		if (activeSource(options.env) !== source) break;
 		const { count } = await prisma.investmentPosition.updateMany({
-			where: { ...due, priceCode: code },
+			where: { priceSource: source, priceCode: code, ...notAskedOn(now) },
 			data: { priceAskedAt: now }
 		});
 		if (count === 0) continue;
 		const answer = await read(source, code);
-		if (!('down' in answer)) {
-			failures = 0;
-			answers.set(priceKey(source, code), answer);
+		if ('down' in answer) {
+			outcome = answer.down;
+			failed.push(code);
+			if (failed.length === FAILURES_IN_A_ROW) break;
 			continue;
 		}
-		failures += 1;
-		outcome = answer.down;
-		if (STOPS.includes(answer.down)) {
-			// Not asked after all: the first one of the next check.
-			await prisma.investmentPosition.updateMany({
-				where: { priceSource: source, priceCode: code, priceAskedAt: now },
-				data: { priceAskedAt: null }
-			});
-			break;
-		}
-		if (failures === FAILURES_IN_A_ROW) break;
+		failed = [];
+		answers.set(priceKey(source, code), answer);
+	}
+	if (failed.length === FAILURES_IN_A_ROW || answers.size === 0 || outcome === 'limit') {
+		// The source answers nobody any more: not asked after all, and the first ones of the next check.
+		await prisma.investmentPosition.updateMany({
+			where: { priceSource: source, priceCode: { in: failed }, priceAskedAt: now },
+			data: { priceAskedAt: null }
+		});
 	}
 
 	await writeAnswers(source, answers, now);
@@ -92,18 +81,45 @@ export async function readDuePrices(options: RunOptions = {}): Promise<PricesRun
 	return run;
 }
 
-/** The oldest asked first, those never asked before them, so a daily limit leaves none behind. */
-async function dueCodes(due: object): Promise<string[]> {
+/** The day in UTC, which is also how EODHD counts its daily limit. */
+const dayStart = (now: Date) => new Date(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+
+const notAskedOn = (now: Date) => ({
+	OR: [
+		{ priceAskedAt: null },
+		{ priceAskedAt: { lt: dayStart(now) } },
+		// A clock put back would leave it waiting for as long.
+		{ priceAskedAt: { gt: now } }
+	]
+});
+
+/**
+ * The codes nobody's position was asked for today, the oldest first, so a daily limit leaves none
+ * behind. One of each member in turn: a member with hundreds does not hold back the others.
+ */
+async function dueCodes(source: PriceSource, now: Date): Promise<string[]> {
 	const rows = await prisma.investmentPosition.groupBy({
-		by: ['priceCode'],
-		where: { ...due, account: LIVE },
-		_min: { priceAskedAt: true }
+		by: ['userId', 'priceCode'],
+		where: { priceSource: source, priceCode: { not: null }, account: LIVE },
+		_max: { priceAskedAt: true }
 	});
-	const age = (row: (typeof rows)[number]) => row._min.priceAskedAt?.getTime() ?? 0;
-	return rows
-		.sort((a, b) => age(a) - age(b))
-		.flatMap(({ priceCode }) => priceCode ?? [])
-		.slice(0, MAX_CODES);
+	const asked = new Map<string, number>();
+	const at = (code: string) => asked.get(code) ?? 0;
+	for (const { priceCode, _max } of rows) {
+		asked.set(priceCode!, Math.max(at(priceCode!), _max.priceAskedAt?.getTime() ?? 0));
+	}
+	const due = rows
+		.map(({ userId, priceCode }) => ({ userId, code: priceCode! }))
+		.filter(({ code }) => at(code) < dayStart(now).getTime() || at(code) > now.getTime())
+		.sort((a, b) => at(a.code) - at(b.code));
+	const turns = new Map<string, number>();
+	const inTurn = due.map(({ userId, code }) => {
+		const turn = turns.get(userId) ?? 0;
+		turns.set(userId, turn + 1);
+		return { code, turn };
+	});
+	inTurn.sort((a, b) => a.turn - b.turn);
+	return [...new Set(inTurn.map(({ code }) => code))].slice(0, MAX_CODES);
 }
 
 async function writeAnswers(
@@ -113,7 +129,6 @@ async function writeAnswers(
 ): Promise<void> {
 	const accounts = await prisma.netWorthAccount.findMany({
 		where: {
-			...LIVE,
 			positions: { some: { priceSource: source, priceCode: { not: null }, priceAskedAt: now } }
 		},
 		select: { id: true, userId: true }

@@ -699,8 +699,8 @@ test.describe('two-account authorization battery', () => {
 	test('a price is looked for on an account of its own alone', async () => {
 		const path = `/net-worth/${ids.investmentId}/price`;
 		const ask = { form: { q: 'CW8.PA' }, headers: { origin: E2E_BASE_URL } };
-		// 409: no source is on, which the owner is told and a stranger is not.
-		expect((await victim.post(path, ask)).status()).toBe(409);
+		// No source is on, which the owner is told and a stranger is not.
+		expect((await victim.post(path, ask)).status()).toBe(200);
 		expect((await attacker.post(path, ask)).status()).toBe(404);
 	});
 

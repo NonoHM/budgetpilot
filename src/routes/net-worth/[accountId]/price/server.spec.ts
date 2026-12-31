@@ -22,7 +22,7 @@ const ask = async (
 	fields: Record<string, string>,
 	user: { id: string } | null = { id: 'user-a' }
 ) => {
-	const body = new URLSearchParams({ userId: 'user-b', ...fields });
+	const body = new URLSearchParams({ userId: 'user-b', source: 'yahoo', ...fields });
 	const request = new Request(url, { method: 'POST', body });
 	return POST(requestEvent({ request, params: { accountId: 'acc' }, locals: { user } }) as never);
 };
@@ -53,7 +53,10 @@ it('sends nothing for a visitor, another account, no source, or a text that is n
 	expect(await said({ q: 'my savings' })).toEqual({ error: m.price_error_code() });
 	expect(await said({})).toEqual({ error: m.price_error_code() });
 	sources.activeSource.mockReturnValue(null);
-	await expect(ask({ q: 'CW8.PA' })).rejects.toMatchObject({ status: 409 });
+	expect(await said({ q: 'CW8.PA' })).toEqual({ error: m.price_error_off() });
+	// Turned on since the window opened, which says that Yahoo receives the code.
+	sources.activeSource.mockReturnValue('eodhd');
+	expect(await said({ q: 'CW8.PA' })).toEqual({ error: m.price_error_changed() });
 	sources.activeSource.mockReturnValue('yahoo');
 	positionsCurrency.mockImplementation(() => error(404, 'gone'));
 	await expect(ask({ q: 'CW8.PA' })).rejects.toMatchObject({ status: 404 });

@@ -24,6 +24,7 @@
 	// element and will break inline text flow.
 	let {
 		id,
+		describedby,
 		href,
 		onclick,
 		type = 'button',
@@ -35,6 +36,8 @@
 		// Set only when something else has to reference this link (a focus target after a mutation,
 		// an aria-labelledby); left off everywhere else.
 		id?: string;
+		/** Button variant: the id of the text it is about. */
+		describedby?: string;
 		href?: string;
 		onclick?: () => void;
 		type?: 'button' | 'submit';
@@ -87,7 +90,15 @@
 	</a>
 	<!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else}
-	<button use:pressable {id} {type} class={classes} {onclick} {disabled}>
+	<button
+		use:pressable
+		{id}
+		aria-describedby={describedby}
+		{type}
+		class={classes}
+		{onclick}
+		{disabled}
+	>
 		{@render children()}
 	</button>
 {/if}

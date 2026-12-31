@@ -23,7 +23,8 @@ if (!process.env.DATABASE_URL || /(^|[/\\])dev\.db(\?|$)/.test(process.env.DATAB
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const HOUR_MS = 3_600_000;
-const later = (hours: number) => new Date(Date.now() + hours * HOUR_MS);
+/** So many hours after midnight, at 1 the next day for 25: a run a day, whatever the time is now. */
+const later = (hours: number) => new Date(Date.parse(TODAY) + hours * HOUR_MS);
 const dayOf = (at: Date) => at.toISOString().slice(0, 10);
 
 let userId: string;
@@ -177,7 +178,7 @@ describe('a price read', () => {
 		expect((await run(answers, later(25))).asked).toEqual(['CW8.PA']);
 		const once = await stored();
 		expect((await run(answers, later(26))).outcome).toBe('not_needed');
-		expect((await run(answers, later(46))).asked).toEqual(['CW8.PA']);
+		expect((await run(answers, later(49))).asked).toEqual(['CW8.PA']);
 		expect(await stored()).toEqual(once);
 	});
 
@@ -189,6 +190,46 @@ describe('a price read', () => {
 		expect((await run({ 'CW8.PA': quote('60') })).asked).toEqual(['CW8.PA']);
 		expect((await stored()).balance).toBe(110_000);
 		expect((await stored(theirs)).balance).toBe(56_000);
+	});
+
+	it('is not asked again the same day for a member who takes it later', async () => {
+		await hold();
+		await run({ 'CW8.PA': quote('60') });
+		const other = await member();
+		await hold({ owner: other, account: await open(other) });
+		expect((await run({}, later(26))).outcome).toBe('not_needed');
+		expect((await run({ 'CW8.PA': quote('60') }, later(49))).asked).toEqual(['CW8.PA']);
+	});
+
+	it('leaves the closed account that holds the same code', async () => {
+		await hold();
+		const other = await member();
+		const theirs = await open(other);
+		await hold({ owner: other, account: theirs });
+		await prisma.netWorthAccount.update({
+			where: { id: theirs },
+			data: { deletedAt: new Date() }
+		});
+		await run({ 'CW8.PA': quote('60') });
+		expect((await stored()).balance).toBe(110_000);
+		expect((await stored(theirs)).balance).toBe(100_000);
+	});
+
+	it('is one code in either case, and written to both', async () => {
+		const other = await member();
+		const theirs = await open(other);
+		await hold();
+		await hold({ owner: other, account: theirs, code: 'cw8.pa' });
+		expect((await run({ 'CW8.PA': quote('60') })).asked).toEqual(['CW8.PA']);
+		expect((await stored(theirs)).balance).toBe(110_000);
+	});
+
+	it('is asked for each member in turn', async () => {
+		for (const name of ['A', 'B', 'C']) await hold({ name, code: `${name}.PA` });
+		const other = await member();
+		await hold({ owner: other, account: await open(other), code: 'Z.PA' });
+		const { asked } = await run(() => quote('55'));
+		expect(asked.indexOf('Z.PA')).toBeLessThan(2);
 	});
 
 	it('in another currency is converted at the rate of that day', async () => {
@@ -275,12 +316,40 @@ describe('a source that does not answer', () => {
 
 	it('at its limit stops the run, writes what it had, and goes on at the next check', async () => {
 		await three();
-		const first = await run((code) => (code === 'C.PA' ? { down: 'limit' } : quote('55')));
+		const first = await run((code) => (code > 'B.PA' ? { down: 'limit' } : quote('55')));
 		expect(first).toMatchObject({ outcome: 'limit', taken: 2 });
-		expect(first.asked).toHaveLength(3);
+		expect(first.asked).toHaveLength(4);
 		const second = await run(() => quote('55'), later(26));
 		expect(second.asked.sort()).toEqual(['C.PA', 'D.PA']);
 		expect((await stored()).positions.map(({ price }) => price)).toEqual(['55', '55', '55', '55']);
+	});
+
+	it('for one code, always, never holds back the others', async () => {
+		await three();
+		for (const day of [25, 49, 73]) {
+			const { asked } = await run(
+				(code) => (code === 'A.PA' ? { down: 'refused' } : quote('55')),
+				later(day)
+			);
+			expect(asked.sort()).toEqual(['A.PA', 'B.PA', 'C.PA', 'D.PA']);
+		}
+	});
+
+	it('for the only code is asked again at the next check', async () => {
+		await hold();
+		await run(() => ({ down: 'network' }));
+		expect((await run({ 'CW8.PA': quote('55') }, later(26))).asked).toEqual(['CW8.PA']);
+	});
+
+	it('stops when the source is turned off meanwhile', async () => {
+		await three();
+		const env = { BP_SECURITY_PRICES: 'yahoo' } as unknown as NodeJS.ProcessEnv;
+		const read = vi.fn(async () => {
+			env.BP_SECURITY_PRICES = 'off';
+			return quote('55');
+		});
+		await readDuePrices({ env, now: () => later(25), read, pause: async () => {} });
+		expect(read).toHaveBeenCalledTimes(1);
 	});
 
 	it('for one code goes on to the others, and past three in a row stops', async () => {

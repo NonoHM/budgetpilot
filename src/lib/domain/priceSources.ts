@@ -36,13 +36,23 @@ export interface Quote {
 
 /**
  * What may be sent to a source: a code or an ISIN. Not a name with a space, nor an account, card or
- * phone number: past the 12 characters of an ISIN a code has a mark in it, and digits alone are few.
+ * phone number, whatever separates their digits: past the 12 characters of an ISIN a code has a mark
+ * in it, and digits alone are few.
  */
-export const isPriceCode = (text: string): boolean =>
-	text.length <= 24 &&
-	/^\^?[A-Za-z0-9]+(?:[.=-][A-Za-z0-9]+)*$/.test(text) &&
-	(text.length <= 12 || /[.=-]/.test(text)) &&
-	!/^\d{7,}$/.test(text);
+export const isPriceCode = (text: string): boolean => {
+	const bare = text.replace(/[.=-]/g, '');
+	return (
+		text.length <= 24 &&
+		/^\^?[A-Za-z0-9]+(?:[.=-][A-Za-z0-9]+)*$/.test(text) &&
+		(text.length <= 12 || /[.=-]/.test(text)) &&
+		!/^\d{7,}$/.test(bare) &&
+		// The start of an IBAN, longer than an ISIN.
+		!/^[A-Z]{2}\d{2}[A-Z0-9]{9,}$/i.test(bare)
+	);
+};
+
+/** One spelling of a code: MariaDB takes two cases for one, a price must not. */
+export const asPriceCode = (text: string): string => text.trim().toUpperCase();
 
 /** Prices quoted in a hundredth of a currency, as the sources write them. */
 const HUNDREDTHS = new Map([

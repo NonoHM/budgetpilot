@@ -39,7 +39,16 @@ describe('the currency of a source', () => {
 });
 
 it('sends a code or an ISIN, never a name with a space nor a path', () => {
-	for (const code of ['CW8.PA', 'FR0010315770', 'BRK-B', '^FCHI', 'AAPL', '7203.T', 'EURUSD=X'])
+	for (const code of [
+		'CW8.PA',
+		'FR0010315770',
+		'BRK-B',
+		'^FCHI',
+		'AAPL',
+		'7203.T',
+		'600519.SS',
+		'EURUSD=X'
+	])
 		expect([code, isPriceCode(code)]).toEqual([code, true]);
 	for (const code of [
 		'',
@@ -52,7 +61,11 @@ it('sends a code or an ISIN, never a name with a space nor a path', () => {
 		'..',
 		'A'.repeat(13),
 		'4242424242424242',
-		'0612345678'
+		'0612345678',
+		'4242-4242-4242-4242',
+		'06-12-34-56-78',
+		'06.12.34.56.78',
+		'BE68-5390-0754-7034'
 	])
 		expect([code, isPriceCode(code)]).toEqual([code, false]);
 });

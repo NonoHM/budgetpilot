@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
@@ -88,7 +88,13 @@
 		source && opened.position?.priceSource === source ? opened.position.priceCode : null;
 	let auto = $state(
 		openedCode && opened.position
-			? { code: openedCode, day: opened.position.pricedOn, issue: opened.position.priceIssue }
+			? {
+					code: openedCode,
+					day: opened.position.pricedOn,
+					issue: opened.position.priceIssue,
+					/** Read in this window: only then is it sent, or a save would clear a warning. */
+					read: false
+				}
 			: null
 	);
 	let finding = $state(false);
@@ -125,14 +131,20 @@
 	function take(code: string, quote: Quote) {
 		const unit = denominationOf(quote.currency) ?? account;
 		price = toTypedDecimal(quote.price, locale, unit.exponent);
-		auto = { code, day: quote.day, issue: null };
+		auto = { code, day: quote.day, issue: null, read: true };
+		// Its day goes with the rate of today, the price unchanged or not.
+		reprice = true;
 		finding = false;
 		void look(quote.currency);
 	}
-	function typeIt() {
+	let prices = $state<HTMLElement>();
+	async function typeIt() {
 		auto = null;
+		reprice = false;
 		finding = false;
 		abroad = currency !== account.currency;
+		await tick();
+		prices?.querySelector<HTMLInputElement>('input[name="price"]')?.focus();
 	}
 	// The one it was typed in may have no rate any more.
 	untrack(() => void look(currency));
@@ -192,6 +204,7 @@
 			{/if}
 		{:else if answer === null}
 			<span class="text-rose-600">{m.positions_error_rate_unread()}</span>
+			<TapLink class="-my-3" onclick={() => void look(currency)}>{m.common_retry()}</TapLink>
 		{:else if answer && 'missing' in answer}
 			<span class="text-rose-600">
 				{m.positions_error_rate({ currency: answer.missing })}
@@ -234,7 +247,7 @@
 			required
 		/>
 	</label>
-	<div class="grid grid-cols-2 gap-3">
+	<div bind:this={prices} class="grid grid-cols-2 gap-3">
 		<label class="block min-w-0 {label}">
 			{m.positions_quantity()}
 			<input
@@ -260,14 +273,14 @@
 			aria-describedby={auto ? autoId : undefined}
 		/>
 	</div>
-	{#if source && (auto || openedCode)}
-		<input type="hidden" name="code" value={auto?.code ?? ''} />
-	{/if}
-	{#if source && auto}
+	{#if auto?.read}
+		<input type="hidden" name="code" value={auto.code} />
 		<input type="hidden" name="source" value={source} />
 		<input type="hidden" name="day" value={auto.day} />
-		<input type="hidden" name="currency" value={currency} />
+	{:else if openedCode && !auto}
+		<input type="hidden" name="code" value="" />
 	{/if}
+	{#if auto}<input type="hidden" name="currency" value={currency} />{/if}
 	{#if source && (auto || finding)}
 		<AutoPrice
 			id={autoId}
@@ -297,7 +310,9 @@
 	{:else}
 		<div class="-mt-2 flex flex-wrap justify-end gap-x-4">
 			{#if source && !finding}{@render autoLink()}{/if}
-			<TapLink onclick={() => (abroad = true)}>{m.positions_other_currency()}</TapLink>
+			{#if !finding}
+				<TapLink onclick={() => (abroad = true)}>{m.positions_other_currency()}</TapLink>
+			{/if}
 		</div>
 	{/if}
 	<MoneyInput

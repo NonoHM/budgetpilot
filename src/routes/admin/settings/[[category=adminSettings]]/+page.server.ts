@@ -28,6 +28,7 @@ import { logUserPseudonym } from '$lib/server/logging/pseudonym';
 import { sendMail, type MailResult } from '$lib/server/mail/send';
 import { readMailServer } from '$lib/server/mail/server';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import { eodhdKey } from '$lib/server/prices/sources';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -174,6 +175,10 @@ async function saveSetting(
 		return fail(400, { settingError: m.admin_settings_error_value() });
 	}
 	if (isFixedInEnv(name)) return fail(409, { settingError: m.admin_settings_error_fixed() });
+
+	if (name === 'BP_SECURITY_PRICES' && value === 'eodhd' && !eodhdKey()) {
+		return fail(409, { settingError: m.admin_settings_prices_no_key() });
+	}
 
 	// #1740: whoever requires it uses it, so the first account it holds back is never their own.
 	if (name === 'BP_REQUIRE_TWO_FACTOR' && value !== 'off' && !admin.totpEnabled) {

@@ -1009,9 +1009,11 @@ What the requests send and read:
   address. It never gets a quantity, an amount, a name, a member or a cookie.
 - A code held by several members is asked for once. The source can still tell which
   securities someone on your server holds.
-- The app checks every hour, asks for each code once a day, and stops until the next
-  check when the source refuses. With EODHD's free plan, 20 codes are the most it can
-  keep up to date, fewer on a day when members look for new ones.
+- The app checks every hour and asks for each code once a day, counted in UTC. When the
+  source stops answering, it tries again an hour later.
+- With EODHD's free plan, 20 requests a day are for everyone on your server: 20 codes at
+  most, and fewer on a day when members look for new ones, which takes up to two
+  requests each.
 
 A new price is left aside, and the position says why, when the code is not found, when
 the currency changed, when the price rose by half or fell by a third or more since the last one, or when
@@ -1023,7 +1025,9 @@ With `off`, the app makes no request. Positions keep their code and their last p
 and members type prices again. If you pick another source, members look for the code of
 each position again, because each source has its own codes.
 
-Any other value stops the server at start, and so does `eodhd` without a key.
+In `.env`, any other value stops the server at start, and so does `eodhd` without a key.
+If you picked EODHD on the admin page and the key is gone, the server starts and reads no
+price.
 
 ## Alerts in the browser
 

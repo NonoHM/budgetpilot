@@ -31,8 +31,9 @@ const WINDOW_MS = 15 * 60 * 1000;
 // holding a copy of the session's cookie can keep it tripped, which logging out ends.
 const REAUTH_WINDOW_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-/** A search and its price are two: enough to enter a whole portfolio, too few to get the server's
- * address refused by the source, or a daily limit spent, by one member. */
+/** A search and its price are two: enough to enter a whole portfolio, too few for one member to get
+ * the server's address refused by the source. It does not guard EODHD's free plan, whose day is
+ * twenty requests: a fixed cap that low would hold back the paid ones, so the documentation says it. */
 const PRICE_LOOKUPS = 40;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAIL_CODES_PER_DAY = 10;

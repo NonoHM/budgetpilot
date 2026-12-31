@@ -26,7 +26,7 @@
 	}
 
 	/** Securities, or one price, from the source in force. The server asks it, never the browser. */
-	async function findPrice(what: { q: string } | { code: string }) {
+	async function findPrice(what: Record<string, string>) {
 		try {
 			const path = resolve('/net-worth/[accountId]/price', { accountId: data.account.id });
 			const body = new URLSearchParams(what);

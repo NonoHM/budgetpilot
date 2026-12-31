@@ -29,7 +29,7 @@ import {
 	QUANTITY,
 	UNIT_PRICE
 } from '$lib/domain/positions';
-import { isPriceCode, PRICE_SOURCES } from '$lib/domain/priceSources';
+import { asPriceCode, isPriceCode, PRICE_SOURCES } from '$lib/domain/priceSources';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { TAG_COLOR_TOKENS, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { RECEIPT_FORMATS, type ReceiptFormat } from '$lib/domain/receipts/file';
@@ -848,7 +848,7 @@ const backupPositionSchema = z
 			.optional(),
 		// Both or neither: where the price is read from (#1955).
 		priceSource: z.enum(PRICE_SOURCES).optional(),
-		priceCode: z.string().refine(isPriceCode).optional()
+		priceCode: z.string().refine(isPriceCode).transform(asPriceCode).optional()
 	})
 	.strict()
 	.refine(

@@ -468,7 +468,10 @@ describe('the automatic price', () => {
 		await page.getByRole('button', { name: /CW8\.PA/ }).click();
 		await expect.element(priceField()).toHaveValue('716,25');
 		await expect.element(priceField()).toHaveAttribute('readonly');
-		expect(findPrice.mock.calls).toEqual([[{ q: 'LU1681043599' }], [{ code: 'CW8.PA' }]]);
+		expect(findPrice.mock.calls).toEqual([
+			[{ source: 'yahoo', q: 'LU1681043599' }],
+			[{ source: 'yahoo', code: 'CW8.PA' }]
+		]);
 		expect(windowText()).toMatch(/CW8\.PA · Yahoo Finance · 31 déc\./);
 		expect(posted()).toMatchObject({
 			code: 'CW8.PA',
@@ -509,6 +512,42 @@ describe('the automatic price', () => {
 		await expect.element(priceField()).not.toHaveAttribute('readonly');
 		expect(posted()).toMatchObject({ code: '', price: '31,84' });
 		expect(posted()).not.toHaveProperty('source');
+	});
+
+	it('says nothing of the code when no price was read, so its warning stays', async () => {
+		await show({ positions: [{ ...read, priceIssue: 'jump' }] }, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await field(m.positions_quantity()).fill('420');
+		expect(posted()).toMatchObject({ quantity: '420', currency: 'EUR' });
+		for (const name of ['code', 'source', 'day', 'reprice'])
+			expect(posted()).not.toHaveProperty(name);
+	});
+
+	it('leaves the price typed since when its answer comes late', async () => {
+		let answer!: (found: { quote: { price: string; currency: string; day: string } }) => void;
+		findPrice.mockReturnValue(new Promise((done) => (answer = done)));
+		await show({ positions: [{ ...read, priceIssue: 'jump' }] }, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await open(m.price_retake());
+		await open(m.price_stop());
+		await priceField().fill('40');
+		answer(quote());
+		await new Promise((done) => setTimeout(done, 50));
+		await expect.element(priceField()).toHaveValue('40');
+		await expect.element(priceField()).not.toHaveAttribute('readonly');
+	});
+
+	it('keeps the keyboard in the window at each step', async () => {
+		findPrice.mockResolvedValueOnce({ listings: [listing('CW8.PA'), listing('CW8.DE')] });
+		findPrice.mockResolvedValueOnce(quote());
+		await show({}, 'yahoo');
+		await act(m.common_edit(), 'ETF Monde');
+		await search('LU1681043599');
+		await expect.element(page.getByRole('button', { name: /CW8\.PA/ })).toHaveFocus();
+		await userEvent.keyboard('{Enter}');
+		await expect.element(page.getByRole('button', { name: m.price_stop() })).toHaveFocus();
+		await userEvent.keyboard('{Enter}');
+		await expect.element(priceField()).toHaveFocus();
 	});
 
 	it('leaves the code of a source no longer on as it is', async () => {

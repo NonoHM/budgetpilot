@@ -1,4 +1,4 @@
-import { error, json } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
 import { PRICE_SOURCE_NAMES, isPriceCode } from '$lib/domain/priceSources';
 import * as m from '$lib/paraglide/messages';
 import { getFormValue } from '$lib/server/net-worth/accountForm';
@@ -20,8 +20,10 @@ export const POST: RequestHandler = async ({ getClientAddress, locals, params, r
 	const user = requireUser(locals.user);
 	await positionsCurrency(user.id, params.accountId);
 	const source = activeSource();
-	if (!source) throw error(409, m.price_error_off());
 	const form = await request.formData();
+	if (!source) return json({ error: m.price_error_off() });
+	// The window names the source its code goes to: never another one, turned on since.
+	if (getFormValue(form, 'source') !== source) return json({ error: m.price_error_changed() });
 	const picked = form.has('code');
 	const code = getFormValue(form, picked ? 'code' : 'q').trim();
 	if (!isPriceCode(code)) return json({ error: m.price_error_code() });

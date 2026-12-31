@@ -21,6 +21,7 @@ import {
 	type Gain
 } from '$lib/domain/positions';
 import {
+	asPriceCode,
 	isPriceCode,
 	isPriceSource,
 	isUnlikelyMove,
@@ -394,7 +395,7 @@ function changed(
 				...(found &&
 					found !== 'none' && {
 						priceSource: found.source,
-						priceCode: found.code,
+						priceCode: asPriceCode(found.code),
 						priceIssue: null,
 						// The day it was traded, which today is not on a Sunday.
 						pricedOn: found.day < today ? found.day : today

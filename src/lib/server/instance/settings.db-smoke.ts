@@ -227,6 +227,13 @@ describe('what is refused writes nothing', () => {
 		expect(await stored()).toEqual([]);
 	});
 
+	it('EODHD without its key', async () => {
+		const admin = await seed();
+		const { answer } = await save(admin.token, 'BP_SECURITY_PRICES', 'eodhd');
+		expect(answer).toEqual(refused(409, m.admin_settings_prices_no_key()));
+		expect(await stored()).toEqual([]);
+	});
+
 	it('a setting .env fixes', async () => {
 		const admin = await seed();
 		vi.stubEnv('SESSION_TTL_DAYS', '45');
