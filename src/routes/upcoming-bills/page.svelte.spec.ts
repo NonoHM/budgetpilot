@@ -902,6 +902,49 @@ describe('/upcoming-bills page', () => {
 		for (const item of items) expect(item.className).toContain('min-h-[52px]');
 	});
 
+	// Closing the sheet empties the row it was opened on, so an action that reads the row after that
+	// acts on nothing: « Marquer comme payée » took the whole page down on a phone.
+	describe('an action chosen in the mobile sheet acts on the row it was opened on', () => {
+		async function chooseInSheet(position: number) {
+			await page.viewport(390, 844);
+			const { container } = await render(Page, { data: buildData() });
+			const rowButton = [...container.querySelectorAll('button')].find((button) =>
+				button.className.includes('lg:hidden')
+			);
+			await userEvent.click(rowButton!);
+			const sheet = document.querySelector('[role="dialog"][aria-label="Netflix"]');
+			await userEvent.click(sheet!.querySelectorAll('button, a')[position]);
+			await expect
+				.poll(() => document.querySelector('[role="dialog"][aria-label="Netflix"]'))
+				.toBeNull();
+		}
+
+		it('marks it paid', async () => {
+			const requestSubmit = vi
+				.spyOn(HTMLFormElement.prototype, 'requestSubmit')
+				.mockImplementation(() => {});
+			try {
+				await chooseInSheet(0);
+				await expect.poll(() => requestSubmit.mock.contexts.length).toBe(1);
+				expect((requestSubmit.mock.contexts[0] as HTMLFormElement).id).toBe(
+					`bill-paid-${toBillRowDomKey(buildRow().rowKey)}`
+				);
+			} finally {
+				requestSubmit.mockRestore();
+			}
+		});
+
+		it.each([
+			['ignores it', 1],
+			['excludes it', 3]
+		])('%s, behind a confirmation that names it', async (_name, position) => {
+			await chooseInSheet(position);
+			await expect
+				.poll(() => document.querySelector('[role="dialog"]')?.textContent ?? '')
+				.toContain('Netflix');
+		});
+	});
+
 	it('gives a settled row no action surface at all, and an ignored row only its restore link', async () => {
 		const { container } = await render(Page, {
 			data: buildData({
