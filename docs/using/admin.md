@@ -163,17 +163,22 @@ each value does, and the way out if something goes wrong, is in
 
 ### Turning on the prices of investments
 
-BudgetPilot can read once a day the price of each position a member gave a code. It is **off** until
-you choose a source.
+BudgetPilot can read the prices of the positions members hold: shares and funds once a day,
+cryptocurrencies twice a day. Each has its own setting, and both are **off** until you turn them on.
 
 1. In the **Settings** tab, select **Rates and prices**.
-2. Beside **Prices of investments**, choose **Yahoo Finance** or **EODHD**. EODHD needs its key in
-   `.env` first.
-3. Read what the page says of the source's terms, and open them. You accept them, not the app.
-4. Confirm.
+2. For shares and funds, choose **Yahoo Finance** or **EODHD** beside **Prices of investments**.
+   EODHD needs its key in `.env` first.
+3. For cryptocurrencies, turn on **Prices of crypto (CoinGecko)**. It needs no key.
+4. Read [the terms of the source](../configuration.md#prices-of-investments). You accept them, not
+   the app.
+5. Confirm.
 
-Only the codes, and what a member types to find one, leave the instance, never an amount or a quantity. EODHD also receives its key. The source also sees the address
-of your server. [Configuration](../configuration.md#prices-of-investments) has the variables and
+![The confirmation before turning on the prices of crypto: what is sent to CoinGecko, codes and the address of the server](../screenshots/admin/crypto-prices-desktop.png)
+
+Only the codes, and what a member types to find one, leave the instance, never an amount or a
+quantity. EODHD, and CoinGecko if you set one, also receive their key. The source sees the address
+of your server too. [Configuration](../configuration.md#prices-of-investments) has the variables and
 the terms of each source.
 
 ### Sending a test email

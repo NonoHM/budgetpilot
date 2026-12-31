@@ -374,6 +374,7 @@ async function openPositions(page) {
 		await dialog.locator('input[name=name]').fill(name);
 		await dialog.locator('input[name=quantity]').fill(quantity);
 		await dialog.locator('input[name=price]').fill(price);
+		await dialog.getByRole('button', { name: 'Cash and price paid' }).click();
 		await dialog.locator('input[name=paid]').fill(paid);
 		await dialog.getByRole('button', { name: 'Save' }).click();
 		await dialog.waitFor({ state: 'hidden' });
@@ -1341,6 +1342,54 @@ const GROUPS = {
 			assert: (page) =>
 				assertVisible(page, 'positions', ['World fund', 'Cash and other', 'Price paid']),
 			contentClip: true
+		},
+		{
+			// The answer of the source is made up here: a capture asks nothing of CoinGecko.
+			file: 'net-worth/automatic-price-desktop.png',
+			url: '/net-worth',
+			before: async (page) => {
+				await page.route('**/net-worth/*/price', (route) =>
+					route.fulfill({
+						json: {
+							listings: [
+								{ code: 'bitcoin', name: 'Bitcoin', exchange: 'BTC' },
+								{ code: 'example-coin', name: 'Example coin', exchange: 'BTC' }
+							]
+						}
+					})
+				);
+				await page.getByRole('link', { name: 'Positions', exact: true }).click();
+				await page.getByRole('button', { name: 'Add', exact: true }).click();
+				const dialog = page.getByRole('dialog');
+				await dialog.getByRole('button', { name: 'Automatic price' }).click();
+				await dialog.getByRole('textbox', { name: 'Symbol or name' }).fill('BTC');
+				await dialog.getByRole('button', { name: 'Find' }).click();
+				await dialog.getByText('Example coin').waitFor();
+				await page.waitForTimeout(400);
+			},
+			element: '[role="dialog"]'
+		}
+	],
+	// Turned on for the group above, which needs a source to look in. No position has a code, so the
+	// instance asks nothing of it.
+	'admin-prices': [
+		{
+			file: 'admin/crypto-prices-desktop.png',
+			url: '/admin/settings/exchange-rates',
+			before: async (page) => {
+				await page.getByRole('switch', { name: /^Prices of crypto/ }).click();
+				await page.getByRole('dialog').waitFor();
+				await page.waitForTimeout(400);
+			},
+			assert: (page) => assertVisible(page, 'crypto-prices', ['Sent to CoinGecko']),
+			element: '[role="dialog"]',
+			after: async (page) => {
+				const dialog = page.getByRole('dialog');
+				const password = dialog.locator('input[type="password"]');
+				if (await password.count()) await password.fill(ADMIN_PASSWORD);
+				await dialog.getByRole('button', { name: 'Apply' }).click();
+				await dialog.waitFor({ state: 'hidden' });
+			}
 		}
 	],
 	'net-worth-loan': [
@@ -2619,6 +2668,7 @@ const OPT_IN_GROUPS = new Set(['logging']);
  */
 const LAST_GROUPS = [
 	'net-worth-loan',
+	'admin-prices',
 	'net-worth-positions',
 	'yearly-expenses',
 	'statement-difference',
@@ -2631,7 +2681,7 @@ const LAST_GROUPS = [
 ];
 
 /** Groups captured as the instance's administrator rather than as the demo user. */
-const ADMIN_GROUPS = new Set(['admin', 'two-factor-require']);
+const ADMIN_GROUPS = new Set(['admin', 'admin-prices', 'two-factor-require']);
 /** The administrator's own key, which requiring two-factor asks for first. */
 let adminTotpSecret = null;
 

@@ -106,7 +106,7 @@ To go back to a single balance, delete every position.
 
 If your administrator turned on
 [a source of prices](../configuration.md#prices-of-investments), the app can read the
-price of a listed share or fund, or of a cryptocurrency, every day.
+price of a listed share or fund every day, and that of a cryptocurrency twice a day.
 
 1. In the position's window, select **Automatic price**.
 2. In **Code or ISIN**, enter the code your bank or broker shows, such as
@@ -120,6 +120,8 @@ without a price.
 
 For a cryptocurrency, select **Crypto** if the window asks, then enter its symbol, such as
 `BTC`, or its name in one word. Several coins can share a symbol: check the name.
+
+![The Automatic price window after a search for BTC: two coins with the same symbol, each with its name and code](../screenshots/net-worth/automatic-price-desktop.png)
 
 Only what you enter there is sent to the source, never the quantity, an amount or the
 position's name. To enter the price yourself again, edit the position and select **Type it**.
