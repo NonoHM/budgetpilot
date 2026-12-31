@@ -18,6 +18,22 @@ export function formatShortDate(iso: string, locale: string, yearShown = false):
 	});
 }
 
+/**
+ * A moment as the reader's clock has it: « 24 déc., 09:30 », or its day alone. The year by
+ * `formatShortDate`'s rule.
+ */
+export function formatMoment(at: Date | string, locale: string, part: 'time' | 'day' = 'time') {
+	const date = new Date(at);
+	const day = date.toLocaleDateString(locale, {
+		day: 'numeric',
+		month: 'short',
+		year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
+	});
+	return part === 'day'
+		? day
+		: `${day}, ${date.toLocaleTimeString(locale, { timeStyle: 'short' })}`;
+}
+
 /** Two days as one short range (« 7–13 déc. »), by `formatShortDate`'s rules. */
 export function formatShortRange(from: string, to: string, locale: string): string {
 	const [start, end] = [from, to].map((iso) => new Date(`${iso}T00:00:00.000Z`));

@@ -4,6 +4,8 @@ import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import type { TransactionClient } from '$lib/server/auth';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
+import type { ActivityFilter } from '$lib/domain/securityActivity';
+import { SUMMARY_ROWS } from '$lib/domain/paging';
 import { readDevice } from '$lib/domain/sessionDevice';
 
 /**
@@ -69,9 +71,6 @@ const API_LIMITS = {
 } as const satisfies Partial<Record<SecurityEventKind, string>>;
 export type ApiCounter = keyof typeof API_LIMITS;
 
-/** How many rows the settings page shows. */
-export const SECURITY_ACTIVITY_SHOWN = 20;
-
 /** A run of failures of one kind folds into its first row for at most this long. */
 const FAILURE_RUN_MS = 24 * 60 * 60 * 1000;
 
@@ -111,7 +110,7 @@ const firstOrigin = (origin: RequestOrigin) => ({ ...origin, originVaries: false
  * A refused sign-in credential, folded into the member's newest row of the same kind when that row
  * started under `FAILURE_RUN_MS` ago and nothing but failures came after it. A flood is then one row
  * a day per kind, even alternating wrong passwords and wrong codes: storage stays bounded below the
- * limiter's rate, and a flood cannot push a real `sign_in` off the page. The row keeps the time of
+ * limiter's rate, and a flood cannot push a real `sign_in` out of the member's list (off the three rows of the settings, it can). The row keeps the time of
  * the FIRST failure, so retention removes the run on the same clock as any row, and the origin of
  * that failure; `originVaries` says that another one came from elsewhere. A row per origin would
  * give the flood back to whoever rotates addresses.
@@ -272,15 +271,42 @@ export type SecurityActivityRow = {
 	originVaries: boolean;
 };
 
-/** The caller's newest rows within retention. `userId` is in the where clause, never a filter after. */
+/** What the list can be narrowed to. `other` is every change that is not a sign-in. */
+const ACTIVITY_KINDS: Record<ActivityFilter, SecurityEventKind[]> = {
+	sign_in: ['sign_in'],
+	failed: FAILED_KINDS,
+	other: SECURITY_EVENT_KINDS.filter(
+		(kind) => kind !== 'sign_in' && !(FAILED_KINDS as string[]).includes(kind)
+	)
+};
+
+/**
+ * The caller's rows within retention, the newest first. `userId` is in the where clause, never a
+ * filter after. A stored kind outside the closed set (a later version's, read after a downgrade) is
+ * neither shown nor counted.
+ */
+const activityOf = (userId: string, filter: ActivityFilter | null, now: Date) => ({
+	userId,
+	occurredAt: { gte: retentionCutoff(now) },
+	kind: { in: filter ? ACTIVITY_KINDS[filter] : [...SECURITY_EVENT_KINDS] }
+});
+
+export const countSecurityActivity = (
+	userId: string,
+	most: number,
+	filter: ActivityFilter | null = null
+) => prisma.securityEvent.count({ where: activityOf(userId, filter, new Date()), take: most });
+
 export async function readSecurityActivity(
 	userId: string,
-	now = new Date()
-): Promise<{ rows: SecurityActivityRow[]; retentionDays: number }> {
+	{ skip, take }: { skip: number; take: number } = { skip: 0, take: SUMMARY_ROWS },
+	filter: ActivityFilter | null = null
+): Promise<SecurityActivityRow[]> {
 	const rows = await prisma.securityEvent.findMany({
-		where: { userId, occurredAt: { gte: retentionCutoff(now) } },
+		where: activityOf(userId, filter, new Date()),
 		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-		take: SECURITY_ACTIVITY_SHOWN,
+		skip,
+		take,
 		select: {
 			id: true,
 			kind: true,
@@ -292,20 +318,15 @@ export async function readSecurityActivity(
 			originVaries: true
 		}
 	});
-	return {
-		// A stored kind outside the closed set (a later version's, read after a downgrade) is not shown.
-		rows: rows
-			.filter((row): row is typeof row & { kind: SecurityEventKind } =>
-				(SECURITY_EVENT_KINDS as readonly string[]).includes(row.kind)
-			)
-			.map(({ id, kind, occurredAt, count, originVaries, ...stored }) => ({
-				id,
-				kind,
-				occurredAt,
-				count,
-				origin: originVaries === null ? null : { ...readDevice(stored), network: stored.network },
-				originVaries: originVaries === true
-			})),
-		retentionDays: readIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS')
-	};
+	return rows.map(({ id, kind, occurredAt, count, originVaries, ...stored }) => ({
+		id,
+		kind: kind as SecurityEventKind,
+		occurredAt,
+		count,
+		origin: originVaries === null ? null : { ...readDevice(stored), network: stored.network },
+		originVaries: originVaries === true
+	}));
 }
+
+export const securityActivityRetentionDays = () =>
+	readIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS');

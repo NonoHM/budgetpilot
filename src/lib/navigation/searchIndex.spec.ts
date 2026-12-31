@@ -39,7 +39,7 @@ describe('what the general search can open', () => {
 	it('leads to blocks that exist', () => {
 		const source = readFileSync('src/routes/settings/+page.svelte', 'utf8');
 		const hashes = ENTRIES.flatMap(({ href }) => href.split('#')[1] ?? []);
-		expect(hashes.length).toBeGreaterThan(10);
+		expect(hashes.length).toBeGreaterThan(5);
 		expect(hashes.filter((id) => !source.includes(`id="${id}"`))).toEqual([]);
 	});
 

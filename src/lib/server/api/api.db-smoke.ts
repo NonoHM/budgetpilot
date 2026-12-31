@@ -2274,7 +2274,7 @@ describe('writing', () => {
 		expect(await counted(e.id)).toEqual([3]);
 		expect((await post(second, row, { key: 'first' })).body).toEqual(first.body);
 
-		const { rows } = await readSecurityActivity(e.id);
+		const rows = await readSecurityActivity(e.id);
 		expect(rows.find(({ kind }) => kind === 'api_write')).toMatchObject({
 			count: 3,
 			origin: { network: expect.any(String) }

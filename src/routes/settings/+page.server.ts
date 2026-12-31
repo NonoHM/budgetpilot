@@ -1,4 +1,3 @@
-import type { AccessMethod } from '$lib/domain/reauthFields';
 import { parseSettingsView } from '$lib/domain/settingsView';
 import { megabytesDown } from '$lib/domain/megabytes';
 import { existsSync } from 'node:fs';
@@ -13,6 +12,7 @@ import {
 	commitEndingSession,
 	commitWithRotatedToken,
 	hashPassword,
+	countLiveSessions,
 	listLiveSessions,
 	readAccessConfirmedUntil,
 	requireUser,
@@ -29,7 +29,7 @@ import { clearTwoFactor } from '$lib/server/auth/twoFactorReset';
 import { isApiOn } from '$lib/server/auth/accessTokenPolicy';
 import { countLiveAccessTokens } from '$lib/server/auth/accessTokens';
 import { claimPasswordChange } from '$lib/server/auth/rateLimit';
-import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
+import { accessToDraw, reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { readFactorState } from '$lib/server/auth/totpAcceptance';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
@@ -67,10 +67,15 @@ import {
 	logSecondFactorChanged,
 	logSessionsRevoked
 } from '$lib/server/logging/authn';
-import { logReferenceRefused } from '$lib/server/logging/authz';
 import { hasOtherAlertAddress } from '$lib/server/auth/alertAddresses';
 import { endOtherAlerts } from '$lib/server/auth/otherAlerts';
-import { readSecurityActivity, recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import {
+	countSecurityActivity,
+	readSecurityActivity,
+	recordSecurityEvent,
+	securityActivityRetentionDays
+} from '$lib/server/auth/securityEvents';
+import { sessionActions } from '$lib/server/auth/sessionActions';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 import { makesPhotosLighter, PHOTO_WEIGHT_COOKIE } from '$lib/domain/receipts/photoFormats';
 import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
@@ -88,7 +93,9 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		sessions,
 		latestSession,
 		factorState,
+		sessionCount,
 		securityActivity,
+		securityActivityCount,
 		accessConfirmedUntil,
 		accessTokens,
 		profile,
@@ -110,8 +117,10 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		}),
 		// The verdict alone: the ciphertext is read and decrypted in `totpAcceptance.ts` (#904).
 		readFactorState(user.id),
+		countLiveSessions(user, COUNTED_ROWS + 1),
 		// #1192: the caller's own rows, newest first, within retention.
-		readSecurityActivity(user.id, now),
+		readSecurityActivity(user.id),
+		countSecurityActivity(user.id, COUNTED_ROWS + 1),
 		readAccessConfirmedUntil(user, now),
 		countLiveAccessTokens(user.id),
 		readProfile(user.id),
@@ -145,11 +154,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			status: factorState,
 			required: isTwoFactorRequired(user.role)
 		},
-		// What ending a session asks for. An unreadable factor can pass no code, so none is offered.
-		access: {
-			confirmed: accessConfirmedUntil !== null,
-			methods: (factorState === 'enabled' ? ['password', 'code'] : ['password']) as AccessMethod[]
-		},
+		// What ending a session asks for.
+		access: accessToDraw(factorState, accessConfirmedUntil),
 		security: {
 			authMode: 'locale',
 			runtime: detectRuntime(),
@@ -157,10 +163,12 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			latestSessionCreatedAt: latestSession?.createdAt ?? null
 		},
 		sessions,
+		sessionCount,
 		accessTokens,
 		otherAlertAddress,
-		securityActivity: securityActivity.rows,
-		securityActivityRetentionDays: securityActivity.retentionDays,
+		securityActivity,
+		securityActivityCount,
+		securityActivityRetentionDays: securityActivityRetentionDays(),
 		primaryLook: readPrimaryLook(cookies),
 		theme: readTheme(cookies),
 		lighterPhotos: makesPhotosLighter(cookies.get(PHOTO_WEIGHT_COOKIE)),
@@ -284,94 +292,7 @@ export const actions: Actions = {
 			alertAddressErased
 		};
 	},
-	// #253, R3 on #841: one factor (7.5.2). Without it, a stolen cookie could evict the owner from
-	// every other device, and the control the owner would reach for is the one that removed them.
-	revokeOtherSessions: async ({ cookies, getClientAddress, locals, request }) => {
-		const user = requireUser(locals.user);
-		const ip = resolveClientAddress({ getClientAddress, request });
-		const origin = requestOrigin({ getClientAddress, request });
-		const formData = await request.formData();
-
-		const reauth = await reauthenticate('revokeOtherSessions', {
-			user,
-			ip,
-			form: formData
-		});
-		if (!reauth.ok) return fail(400, { sessionsError: reauthRefusalMessage(reauth) });
-
-		const { count, tokens } = await commitWithRotatedToken(
-			user,
-			cookies,
-			async (tx) => {
-				const ended = await revokeSessionsOtherThan(tx, user);
-				// #1192: a row only when something was in fact ended, so the activity never claims it. A
-				// token alone has a row of its own kind (#1523).
-				if (ended.count > 0) await recordSecurityEvent(tx, user.id, 'other_sessions_ended', origin);
-				else if (ended.tokens > 0)
-					await recordSecurityEvent(tx, user.id, 'access_token_revoked', origin);
-				return ended;
-			},
-			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
-		);
-		logSessionsRevoked(user.id, count);
-		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
-
-		return {
-			sessionsSuccess: m.settings_success_sessions_revoked()
-		};
-	},
-	revokeSession: async ({ cookies, getClientAddress, locals, request }) => {
-		const user = requireUser(locals.user);
-		const ip = resolveClientAddress({ getClientAddress, request });
-		const origin = requestOrigin({ getClientAddress, request });
-		const formData = await request.formData();
-		const sessionId = getFormValue(formData, 'sessionId');
-
-		if (!sessionId) {
-			return fail(400, { sessionsError: m.settings_error_session_revoke_failed() });
-		}
-
-		// Before the lookup, so a caller who has not re-authenticated learns nothing about which
-		// session ids exist (#253, R3 on #841: one factor, 7.5.2).
-		const reauth = await reauthenticate('revokeSession', { user, ip, form: formData });
-		if (!reauth.ok) return fail(400, { sessionsError: reauthRefusalMessage(reauth) });
-
-		// `userId` IN the where clause (R6 on #841, the revokeSession half of #830): another account's
-		// session id resolves to nothing, exactly like one that does not exist. Asserted against a real
-		// engine in `reauth.db-smoke.ts`.
-		const target = await prisma.session.findFirst({
-			where: { id: sessionId, userId: user.id },
-			select: { id: true }
-		});
-		if (!target) {
-			logReferenceRefused(user.id, 'session');
-			return fail(404, { sessionsError: m.settings_error_session_revoke_failed() });
-		}
-		if (target.id === user.sessionId) {
-			return fail(400, { sessionsError: m.settings_error_session_revoke_current() });
-		}
-
-		const count = await commitWithRotatedToken(
-			user,
-			cookies,
-			async (tx) => {
-				const { count } = await tx.session.updateMany({
-					where: { id: sessionId, userId: user.id, revokedAt: null },
-					data: { revokedAt: new Date() }
-				});
-				// #1192: an already-ended session ends nothing, so it writes no row.
-				if (count > 0) await recordSecurityEvent(tx, user.id, 'session_ended', origin);
-				return count;
-			},
-			{ accessConfirmedUntil: reauth.accessConfirmedUntil }
-		);
-
-		logSessionsRevoked(user.id, count);
-
-		return {
-			sessionsSuccess: m.settings_success_session_revoked()
-		};
-	},
+	...sessionActions,
 	deleteAccount: async ({ cookies, getClientAddress, locals, request, setHeaders }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });

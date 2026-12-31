@@ -3,7 +3,8 @@ import {
 	formatMonthRange,
 	formatReadingDate,
 	formatShortDate,
-	formatShortRange
+	formatShortRange,
+	formatMoment
 } from './dateFormat';
 
 /**
@@ -146,5 +147,20 @@ describe('formatShortDate', () => {
 	it('names another year, unless the reader already has it', () => {
 		expect(formatShortDate('2031-01-05', 'en-US')).toBe('Jan 5, 2031');
 		expect(formatShortDate('2031-01-05', 'en-US', true)).toBe('Jan 5');
+	});
+});
+
+describe('formatMoment', () => {
+	const thisYear = new Date().getFullYear();
+
+	it('gives the day and the time, on the clock of the reader', () => {
+		expect(formatMoment(new Date(thisYear, 11, 24, 9, 30), 'fr')).toBe('24 déc., 09:30');
+		expect(formatMoment(new Date(thisYear, 11, 24, 9, 30), 'fr', 'day')).toBe('24 déc.');
+		expect(formatMoment(new Date(thisYear, 11, 24, 9, 30), 'en')).toMatch(/^Dec 24, 9:30\sAM$/);
+	});
+
+	it('gives the year of another year only', () => {
+		expect(formatMoment(new Date(2021, 11, 24, 9, 30), 'fr')).toBe('24 déc. 2021, 09:30');
+		expect(formatMoment(new Date(2021, 11, 24, 9, 30), 'fr', 'day')).toBe('24 déc. 2021');
 	});
 });
