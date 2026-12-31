@@ -220,3 +220,49 @@ it.runIf((process.env.DATABASE_PROVIDER ?? 'sqlite') === 'sqlite')(
 		expect(seen).toEqual(expected);
 	}
 );
+
+// The batches read under the extension that turns 64-bit amounts into numbers (#1902), so they do it
+// themselves, on every column a select can reach from a row.
+it('hands out plain amounts, on the row and on what hangs from it', async () => {
+	const userId = await seedMember(1);
+	const first = await prisma.transaction.findFirstOrThrow({
+		where: { userId, amountCents: 100 },
+		select: { id: true, accountId: true, categoryId: true }
+	});
+	await prisma.account.update({
+		where: { id: first.accountId! },
+		data: { openingBalanceCents: 700n }
+	});
+	await prisma.transactionSplit.create({
+		data: {
+			transactionId: first.id,
+			categoryId: first.categoryId!,
+			amountCents: 100n,
+			position: 0
+		}
+	});
+
+	const rows: unknown[] = [];
+	await forEachTransactionBatch(
+		{ userId, id: first.id },
+		{
+			amountCents: true,
+			splits: { select: { amountCents: true } },
+			account: { select: { openingBalanceCents: true, statementBalanceCents: true } }
+		},
+		(batch) => {
+			rows.push(...batch.map((row) => Object.getOwnPropertyDescriptors(row)));
+		}
+	);
+
+	expect(rows).toEqual([
+		expect.objectContaining({
+			// A value and not a getter: a getter is what the extension costs.
+			amountCents: expect.objectContaining({ value: 100 }),
+			splits: expect.objectContaining({ value: [{ amountCents: 100 }] }),
+			account: expect.objectContaining({
+				value: { openingBalanceCents: 700, statementBalanceCents: null }
+			})
+		})
+	]);
+});

@@ -33,7 +33,10 @@ const db = vi.hoisted(() => ({
 	}
 }));
 
-vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
+vi.mock('$lib/server/db', async () => {
+	const { withStoredRelations } = await import('$lib/testing/storedRelations');
+	return { prisma: withStoredRelations(db.prisma) };
+});
 
 // The L4b-2 block reads the `sensitive_delete` lines the prune writes.
 vi.hoisted(() => {
