@@ -55,7 +55,8 @@ On a computer, select the title of a column, **Date** or **Amount**. The arrow b
 title shows the order. To reverse it, select the title again. The first
 selection of **Amount** puts your largest expenses at the top.
 
-On a phone, or where the **Date** column has no room, use the menu above the list:
+On a phone, or where the **Date** column has no room, use the menu above the list. A phone
+shows it from eleven transactions on:
 
 | Choice             | First in the list   |
 | ------------------ | ------------------- |
@@ -117,7 +118,8 @@ By default, the search is forgiving: it ignores case and
 accents, so `cafe` finds `Café Crème`. It matches anywhere in the label,
 so `market` finds `CARREFOUR MARKET`.
 
-To search with a regular expression, select **.\*** in the box. This mode ignores
+To search with a regular expression, select **.\*** in the box. On a phone, it appears
+when you select the box. This mode ignores
 case but **not** accents, so `cafe` will not find `Café`. Use it for what a
 plain search cannot express:
 
@@ -132,9 +134,8 @@ matching nothing. A search is at most 120 characters in either mode.
 
 ## Filters
 
-On a computer, the filters are on the left of the search box. On a phone, they are
-under it. Each filter you set shows its
-value on its own button, with a × to remove just that one.
+On a computer, the filters are on the left of the search box. Each filter you set shows
+its value on its own button, with a × to remove just that one.
 
 On a phone, every filter is behind the **Filters** button beside the search box.
 Only the filters you set show under it, each with its ×.
