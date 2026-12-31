@@ -557,24 +557,30 @@ export async function loadUpcomingBillsWidget(
 	};
 }
 
+/** The fixed 12 months `loadLiveExpenseFlows` and the widget look for streams in. */
+export function liveExpenseFlowsWindow(now = new Date()): { from: Date; to: Date } {
+	return {
+		from: computeDetectionLookbackStart(now),
+		to: detectionEndExclusive(toIsoDate(now))
+	};
+}
+
 /**
  * The widget's detection over its fixed 12 months, with the member's declarations and changed
  * charges: one stage the widget and « Fill from history » (#1522) both read, so neither drifts.
  */
 async function readMemberFlows(userId: string, now: Date, readRange: ReadDashboardRange) {
 	const todayIso = toIsoDate(now);
-	const lookbackStart = computeDetectionLookbackStart(now);
 
 	const [{ transactions, allocations, coverage }, actionRows] = await Promise.all([
 		readRange(userId, {
-			from: lookbackStart,
-			// Pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
+			...liveExpenseFlowsWindow(now),
+			// `to` is pinned to `detectionEndExclusive(todayIso)` — the SAME value the month view and the
 			// forecast use — never `today + daysAhead` (the rolling window's own end). The window still
 			// PROJECTS `daysAhead` ahead (`toIsoExclusive`, used below as `buildBillOccurrences`' own
 			// bound); only the detector's INPUT is pinned to today, so a transaction dated inside the
 			// rolling window but after today no longer confirms a stream early on this surface while
 			// the forecast and the month view still see it as tentative. See `detectionEndExclusive`.
-			to: detectionEndExclusive(todayIso),
 			budgetMonth: todayIso.slice(0, 7)
 		}),
 		findStreamActions(userId)
@@ -596,14 +602,14 @@ async function readMemberFlows(userId: string, now: Date, readRange: ReadDashboa
  * A stream with a split payment is left out: its whole amount sits in one category while its parts
  * are spent in several, so budgeting it there would count the other parts twice.
  */
-export async function loadLiveExpenseFlows(userId: string): Promise<RecurringFlow[]> {
+export async function loadLiveExpenseFlows(
+	userId: string,
+	/** The caller's shared read of `liveExpenseFlowsWindow`, where it needs the same months. */
+	readRange: ReadDashboardRange = readDashboardDataForRange
+): Promise<RecurringFlow[]> {
 	const now = new Date();
 	const todayIso = toIsoDate(now);
-	const { allocations, actions, flows } = await readMemberFlows(
-		userId,
-		now,
-		readDashboardDataForRange
-	);
+	const { allocations, actions, flows } = await readMemberFlows(userId, now, readRange);
 	const split = splitIndicatorsByTransactionId(allocations);
 	return applyStreamExclusions(flows, actions).filter(
 		(flow) =>

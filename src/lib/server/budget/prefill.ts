@@ -15,16 +15,16 @@ import { normalizeForMatch } from '$lib/domain/normalize';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { loadLiveExpenseFlows } from '$lib/server/upcoming-bills/service';
+import { liveExpenseFlowsWindow, loadLiveExpenseFlows } from '$lib/server/upcoming-bills/service';
 import {
 	getCurrentMonth,
 	normalizeBudgetCategoryName,
-	readAccountTransactionSpan,
 	readBudgetCategoryOptions,
+	readFirstTransactionDate,
 	readMonthlyBudgets,
 	readOtherCurrencyBudgets,
-	readSpendingByMonth,
 	saveBudgetLimits,
+	shareDashboardReads,
 	spentCentsFor,
 	type BudgetLimit
 } from './dashboard';
@@ -55,20 +55,23 @@ export async function readBudgetProposals(
 	proposals: BudgetProposal[];
 }> {
 	const currentMonth = getCurrentMonth();
-	const [currency, span] = await Promise.all([
+	const [currency, firstDate] = await Promise.all([
 		totalsCurrency(userId),
-		readAccountTransactionSpan(userId)
+		readFirstTransactionDate(userId)
 	]);
-	const months = prefillMonths(currentMonth, window, span.firstDate);
+	const months = prefillMonths(currentMonth, window, firstDate);
 	const from = new Date(`${months.at(-1) ?? currentMonth}-01T00:00:00.000Z`);
 	const to = new Date(`${currentMonth}-01T00:00:00.000Z`);
+	// The months averaged are among those the recurring payments are looked for in: one read (#1907).
+	const reads = shareDashboardReads(userId, liveExpenseFlowsWindow());
 	const [spending, uncategorizedCount, flows, names, budgets, otherBudgets, natures] =
 		await Promise.all([
-			readSpendingByMonth(userId, from, to, currency),
+			reads.spendingByMonth(userId, from, to, currency),
 			countUncategorizedExpenses(userId, from, to),
-			loadLiveExpenseFlows(userId),
+			loadLiveExpenseFlows(userId, reads.readRange),
 			readBudgetCategoryOptions(userId),
-			readMonthlyBudgets(userId, currentMonth),
+			// What is carried is not shown here, so no spend is read for it.
+			readMonthlyBudgets(userId, currentMonth, async () => new Map()),
 			readOtherCurrencyBudgets(userId, currency),
 			prisma.categoryNatureMapping.findMany({
 				where: { userId },
@@ -119,7 +122,7 @@ export async function readBudgetProposals(
 	}
 	return {
 		months,
-		choices: prefillChoices(currentMonth, span.firstDate),
+		choices: prefillChoices(currentMonth, firstDate),
 		uncategorizedCount,
 		proposals
 	};
