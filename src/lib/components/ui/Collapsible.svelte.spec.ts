@@ -1,6 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import Collapsible from './Collapsible.svelte';
@@ -61,5 +61,34 @@ describe('Collapsible.svelte', () => {
 		);
 		expect(ids).toHaveLength(2);
 		expect(new Set(ids).size).toBe(2);
+	});
+
+	describe('phoneOnly (#1979)', () => {
+		const phone = { label: '12 à classer', children: text('Tout'), phoneOnly: true };
+		const shown = () => page.getByText('Tout', { exact: true }).element().checkVisibility();
+		afterEach(() => page.viewport(414, 896));
+
+		it.each([
+			{ width: 390, open: false, heading: true, content: false },
+			{ width: 390, open: true, heading: true, content: true },
+			{ width: 1280, open: false, heading: false, content: true }
+		])('at $width, open $open', async ({ width, open, heading, content }) => {
+			await page.viewport(width, 844);
+			const { container } = await render(Collapsible, { ...phone, open, ontoggle: () => {} });
+			expect(container.querySelector('button')!.checkVisibility()).toBe(heading);
+			expect(shown()).toBe(content);
+		});
+
+		it('draws no heading when nothing is there to unfold', async () => {
+			await page.viewport(390, 844);
+			const { container } = await render(Collapsible, {
+				...phone,
+				label: '',
+				open: false,
+				ontoggle: () => {}
+			});
+			expect(container.querySelector('button')).toBeNull();
+			expect(container.querySelector('[role=group]')).toBeNull();
+		});
 	});
 });

@@ -1,3 +1,10 @@
+<script lang="ts" module>
+	/** The open sheets, the last one on top: only that one answers Escape. */
+	const openSheets: symbol[] = [];
+	/** Once per key press: the top sheet may be gone before the one under it hears the same event. */
+	const answered = new WeakSet<KeyboardEvent>();
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { untrack } from 'svelte';
@@ -211,9 +218,17 @@
 		return `${Math.max(320, viewportBox.height - BACKDROP_GAP_PX)}px`;
 	});
 
+	const self = Symbol('sheet');
+	$effect(() => {
+		if (!open) return;
+		openSheets.push(self);
+		return () => void openSheets.splice(openSheets.indexOf(self), 1);
+	});
+
 	function handleWindowKeydown(event: KeyboardEvent) {
 		if (!open) return;
-		if (event.key === 'Escape') {
+		if (event.key === 'Escape' && openSheets.at(-1) === self && !answered.has(event)) {
+			answered.add(event);
 			event.preventDefault();
 			onClose();
 		}

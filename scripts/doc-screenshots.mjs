@@ -1901,15 +1901,7 @@ const GROUPS = {
 			file: 'transactions/overview-mobile.png',
 			url: '/transactions',
 			viewport: MOBILE,
-			// Down to the list: the bands and the filters fill the first screen.
-			before: async (page) => {
-				await page
-					.getByRole('heading', { level: 3 })
-					.locator('visible=true')
-					.first()
-					.evaluate((node) => window.scrollTo(0, node.getBoundingClientRect().top - 180));
-				await page.waitForTimeout(400);
-			}
+			assert: (page) => assertVisible(page, 'overview-mobile', ['Filters', 'Select'])
 		},
 		{
 			file: 'transactions/columns-desktop.png',

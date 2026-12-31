@@ -33,8 +33,12 @@ test.describe('/transactions — Période built with a finger (6L)', () => {
 			.context()
 			.addCookies([{ name: 'PARAGLIDE_LOCALE', value: E2E_LOCALE, url: E2E_BASE_URL }]);
 		await page.goto('/transactions');
-		await page.getByRole('button', { name: 'Période', exact: true }).first().click();
-		await expect(page.getByRole('dialog')).toBeVisible();
+		await page.getByRole('button', { name: 'Filtres', exact: true }).click();
+		await page
+			.getByRole('dialog', { name: 'Filtres' })
+			.getByRole('button', { name: /^Période/ })
+			.click();
+		await expect(page.getByRole('dialog', { name: 'Période' })).toBeVisible();
 	}
 
 	/**
@@ -107,7 +111,7 @@ test.describe('/transactions — Période built with a finger (6L)', () => {
 		await openSheet(page);
 		const month = await visibleMonth(page);
 
-		const scroller = page.locator('[role="dialog"] .overflow-y-auto');
+		const scroller = page.getByRole('dialog', { name: 'Période' }).locator('.overflow-y-auto');
 		const before = await scroller.evaluate((el) => el.scrollTop);
 
 		const from = await cellPoint(page, `${month}-24`);

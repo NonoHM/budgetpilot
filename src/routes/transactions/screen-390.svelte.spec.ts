@@ -1,7 +1,7 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { restingColumns } from '$lib/domain/tableColumns';
 import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
@@ -96,6 +96,12 @@ const data = {
 	bulkFallback: null,
 	todayIso: '2026-06-17'
 } as unknown as PageData;
+
+const { goto } = vi.hoisted(() => ({ goto: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', async () => ({
+	...(await import('$lib/testing/navigationStub')),
+	goto
+}));
 
 /** Visible leaf elements whose own text is exactly `text`: each width has its own tree. */
 function visibleLeaves(text: string): Element[] {
@@ -220,6 +226,7 @@ describe('/transactions at 390 (#1295)', () => {
 	it('calls the search submit « Chercher », apart from « Filtres »', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });
+		await userEvent.click(page.getByRole('searchbox'));
 		expect(visibleLeaves('Filtrer')).toHaveLength(0);
 		expect(visibleLeaves('Chercher')).toHaveLength(1);
 	});
@@ -287,8 +294,10 @@ describe('/transactions summary at 390 (#1295)', () => {
 		await render(Page, { data: withTotals, form: null });
 		const card = visible('[data-testid="filtered-totals"] [data-hero]');
 		const count = visible('[data-testid="summary-count"]');
-		const [tab] = [...document.querySelectorAll('[role="tab"]')].filter((e) => e.checkVisibility());
-		expect(card.getBoundingClientRect().bottom).toBeLessThan(tab.getBoundingClientRect().top);
+		const search = [...document.querySelectorAll('[type="search"]')].find((e) =>
+			e.checkVisibility()
+		)!;
+		expect(card.getBoundingClientRect().bottom).toBeLessThan(search.getBoundingClientRect().top);
 		expect(card.getBoundingClientRect().bottom).toBeLessThan(count.getBoundingClientRect().top);
 		expect(getComputedStyle(count).fontSize).toBe(size);
 	});
@@ -381,5 +390,161 @@ describe.each([
 		const inputs = [...document.querySelectorAll('main input, main [role="tab"]')];
 		expect(inputs.length).toBeGreaterThan(0);
 		expect(inputs.filter((input) => input.checkVisibility())).toEqual([]);
+	});
+});
+
+// #1979: with a transfer to link and a pile to classify, the first row was at 1,477 px on a phone.
+describe('/transactions brings the list to the first screen of a phone (#1979)', () => {
+	const PAIR = {
+		outId: 'out-1',
+		inId: 'in-1',
+		fromAccount: 'Courant',
+		toAccount: 'Livret',
+		outDate: '2026-06-10',
+		inDate: '2026-06-10',
+		amountCents: 40000,
+		inAmountCents: 40000,
+		currency: 'EUR',
+		exponent: 2,
+		inCurrency: 'EUR',
+		inExponent: 2,
+		outLabel: 'VIR LIVRET',
+		inLabel: 'VIR COURANT'
+	};
+	const waiting = {
+		...data,
+		uncategorizedCount: 12,
+		transferProposals: { pairs: [PAIR], total: 1, ambiguousCount: 0 }
+	} as PageData;
+	const filtered = (filters: Partial<PageData['filters']>) =>
+		({ ...data, filters: { ...data.filters, ...filters } }) as PageData;
+	const band = () => document.querySelector('[data-testid="transfer-pairs-band"]')!;
+	const button = (name: string) => page.getByRole('button', { name, exact: true });
+	const LINE = '12 à classer · 1 virement à lier';
+
+	beforeEach(() => goto.mockClear());
+
+	it('starts the rows above the navigation bar, everything waiting included', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: waiting, form: null });
+		await expect.element(button(LINE)).toBeVisible();
+		const [row] = visibleLeaves('PAUL');
+		// The bar covers the screen from 743 px down.
+		expect(row.getBoundingClientRect().bottom).toBeLessThan(743);
+	});
+
+	it('says what waits in one line, and shows it on a press', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: waiting, form: null });
+		await expect.element(button(LINE)).toHaveAttribute('aria-expanded', 'false');
+		expect(band().checkVisibility()).toBe(false);
+		await userEvent.click(button(LINE));
+		await expect.element(button(LINE)).toHaveAttribute('aria-expanded', 'true');
+		expect(band().checkVisibility()).toBe(true);
+		await expect.element(button('Mode focus')).toBeVisible();
+	});
+
+	it('folds nothing at 1280', async () => {
+		await page.viewport(1280, 800);
+		await render(Page, { data: waiting, form: null });
+		expect(band().checkVisibility()).toBe(true);
+		expect(button(LINE).elements()).toHaveLength(0);
+	});
+
+	it('has no line when nothing waits', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		await expect.element(button('Filtres')).toBeVisible();
+		expect(
+			document.querySelectorAll('button[aria-expanded][aria-controls$="-content"]')
+		).toHaveLength(0);
+	});
+
+	it('keeps the card of the pile open while it is being classified', async () => {
+		await page.viewport(390, 844);
+		await render(Page, {
+			data: { ...waiting, filters: { ...data.filters, type: 'classify' } } as PageData,
+			form: null
+		});
+		expect(visibleLeaves('Terminer')).toHaveLength(1);
+		// Nothing else asks for attention meanwhile.
+		expect(band().checkVisibility()).toBe(false);
+	});
+
+	it('shows only the filters in force, each counted and cleared on its own', async () => {
+		await page.viewport(390, 844);
+		const screen = await render(Page, { data, form: null });
+		const chips = () => page.getByRole('button', { name: /^Retirer le filtre/ }).elements().length;
+		expect(chips()).toBe(0);
+		await screen.rerender({
+			data: filtered({
+				type: 'expense',
+				category: 'Transport',
+				from: '2026-06-01',
+				to: '2026-06-30'
+			})
+		});
+		await expect.element(button('Filtres, 3 actifs')).toBeVisible();
+		expect(chips()).toBe(3);
+		await userEvent.click(button('Retirer le filtre par Type de transaction'));
+		expect(goto).toHaveBeenCalledOnce();
+		expect(String((goto.mock.calls as unknown[][])[0][0])).not.toContain('type=');
+	});
+
+	it('sets the type and the period from the sheet', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		await userEvent.click(button('Filtres'));
+		await userEvent.click(page.getByRole('tab', { name: 'Revenus' }));
+		expect(String((goto.mock.calls as unknown[][])[0][0])).toContain('type=income');
+		await userEvent.click(page.getByRole('button', { name: /^Période/ }));
+		const sheet = (name: string) => page.getByRole('dialog', { name });
+		await expect.element(sheet('Période')).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet('Période')).not.toBeInTheDocument();
+		await expect.element(sheet('Filtres')).toBeVisible();
+	});
+
+	it('lets the keyboard into the type while the pile is being classified', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: filtered({ type: 'classify' }), form: null });
+		await userEvent.click(page.getByRole('button', { name: /^Filtres/ }));
+		await expect
+			.element(page.getByRole('tab', { name: 'Toutes' }).last())
+			.toHaveAttribute('tabindex', '0');
+	});
+
+	it('offers an order from eleven rows on, or once one is chosen', async () => {
+		await page.viewport(390, 844);
+		const total = (totalTransactions: number, sort?: string) =>
+			({
+				...data,
+				...(sort ? { filters: { ...data.filters, sort } } : {}),
+				pagination: { ...data.pagination, totalTransactions, hasNext: false, hasPrevious: false }
+			}) as PageData;
+		const order = () => visibleLeaves('Récentes d’abord').length;
+		const screen = await render(Page, { data: total(10), form: null });
+		expect(order()).toBe(0);
+		await screen.rerender({ data: total(11) });
+		await vi.waitFor(() => expect(order()).toBe(1));
+	});
+
+	it('opens the choices of the search with the field, and folds them when it is left as it was', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		expect(visibleLeaves('Chercher')).toHaveLength(0);
+		await userEvent.click(page.getByRole('searchbox'));
+		await vi.waitFor(() => expect(visibleLeaves('Chercher')).toHaveLength(1));
+		await userEvent.click(button('Filtres'));
+		expect(visibleLeaves('Chercher')).toHaveLength(1);
+		await userEvent.keyboard('{Escape}');
+		(button('Sélectionner').element() as HTMLElement).focus();
+		await vi.waitFor(() => expect(visibleLeaves('Chercher')).toHaveLength(0));
+	});
+
+	it('keeps them open while a pattern is on', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: filtered({ q: 'a.*b', qMode: 'regex' }), form: null });
+		expect(visibleLeaves('Chercher')).toHaveLength(1);
 	});
 });
