@@ -89,6 +89,7 @@ async function member(name: string): Promise<Member> {
 			categoryId: none.id,
 			date: new Date('2026-07-01'),
 			label: `${name} refund`,
+			memberNote: 'to share',
 			amountCents: 1200n,
 			currency: 'JPY',
 			exponent: 0
@@ -157,9 +158,13 @@ describe('the JSON export', () => {
 			['2026-07-02', 'mine split', '-30.00', 'EUR', 'Home', []],
 			['2026-07-01', 'mine refund', '1200', 'JPY', null, []]
 		]);
-		expect(notes.map((row: Record<string, unknown>) => [row.note, row.splits])).toEqual([
-			['card 4242…', []],
-			[null, ['bread', null]]
+		expect(
+			notes.map((row: Record<string, unknown>) => [row.note, row.ownNote, row.splits])
+		).toEqual([
+			['card 4242…', null, []],
+			[null, null, ['bread', null]],
+			// On a row with no text of the bank.
+			[null, 'to share', []]
 		]);
 	});
 

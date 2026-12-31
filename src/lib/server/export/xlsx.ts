@@ -9,8 +9,8 @@ import { natureLabel } from '$lib/domain/natureLabels';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import { displayAccountName } from '$lib/server/accounts/projection';
 import { computeNameKey } from '$lib/server/naming/nameKey';
-import { anonymizeDetailText, maskGroupedNumbers } from '$lib/server/transactions/anonymize';
 import { exportLinesOf } from '$lib/server/transactions/exportLines';
+import { noteTexts } from '$lib/server/transactions/note';
 import { workbookStream, type Cell } from '$lib/server/xlsx/workbook';
 import type { ExportWriter } from './formats';
 import { EXPORT_LINE_SELECT, readExportRows } from './rows';
@@ -23,7 +23,9 @@ export const EXCEL_MAX_TRANSACTIONS = 50_000;
 
 const select = {
 	...EXPORT_LINE_SELECT,
+	source: true,
 	notes: true,
+	memberNote: true,
 	tags: { select: { tag: { select: { name: true } } } },
 	splits: {
 		...EXPORT_LINE_SELECT.splits,
@@ -61,12 +63,7 @@ export const writeXlsx: ExportWriter['write'] = async (userId, scope) => {
 
 	function* rows(): Generator<Cell[]> {
 		for (const row of transactions) {
-			// Masked as on the detail panel, since an import may have put a reference or a card number
-			// there. An import also repeats the label there when the file has nothing else.
-			const note =
-				row.notes === row.label
-					? null
-					: anonymizeDetailText(maskGroupedNumbers(row.notes ?? ''), Infinity);
+			const { own, bank } = noteTexts(row);
 			const tags = row.tags.map(({ tag }) => tag.name).sort((a, b) => a.localeCompare(b, locale));
 			for (const { allocation, amountCents, index, count } of exportLinesOf(
 				row,
@@ -82,7 +79,7 @@ export const writeXlsx: ExportWriter['write'] = async (userId, scope) => {
 					text(natureNames.get(allocation.nature)),
 					text(accountNames.get(row.accountId)),
 					text(tags.join(', ')),
-					text([row.splits[index]?.note, note].filter(Boolean).join('\n')),
+					text([row.splits[index]?.note, own, bank].filter(Boolean).join('\n')),
 					text(count > 1 ? `${index + 1}/${count}` : null)
 				];
 			}

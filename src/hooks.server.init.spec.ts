@@ -28,6 +28,7 @@ const boot = vi.hoisted(() => {
 		ensureDedupeKeyHashesBackfilled: step('ensureDedupeKeyHashesBackfilled'),
 		ensureDedupeKeysAtCurrentVersion: step('ensureDedupeKeysAtCurrentVersion'),
 		ensureStatementAccountsBackfilled: step('ensureStatementAccountsBackfilled'),
+		ensureSearchTextsBackfilled: step('ensureSearchTextsBackfilled'),
 		ensureNoContestedNetWorthLinks: step('ensureNoContestedNetWorthLinks'),
 		reportDatesOutsideStorableRange: step('reportDatesOutsideStorableRange'),
 		applySessionSettingsAtStart: step('applySessionSettingsAtStart'),
@@ -50,6 +51,9 @@ vi.mock('$lib/server/naming/boot', () => ({
 vi.mock('$lib/server/import/dedupeBoot', () => ({
 	ensureDedupeKeyHashesBackfilled: boot.ensureDedupeKeyHashesBackfilled,
 	ensureDedupeKeysAtCurrentVersion: boot.ensureDedupeKeysAtCurrentVersion
+}));
+vi.mock('$lib/server/transactions/searchTextBoot', () => ({
+	ensureSearchTextsBackfilled: boot.ensureSearchTextsBackfilled
 }));
 vi.mock('$lib/server/import/accountBoot', () => ({
 	ensureStatementAccountsBackfilled: boot.ensureStatementAccountsBackfilled

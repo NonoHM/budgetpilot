@@ -347,7 +347,8 @@ describe('everything that cannot move the balance stays open', () => {
 	it.each([
 		['category', 'saveManualCategory', { manualCategory: 'Courses' }],
 		['nature', 'saveManualNature', { manualNature: 'transfer' }],
-		['tags', 'saveTags', { tags: 'Vacances' }]
+		['tags', 'saveTags', { tags: 'Vacances' }],
+		['note', 'saveNote', { note: 'Vacances' }]
 	])('%s', async (_label, action, fields) => {
 		const { accountId, first } = await checkedAccount();
 		const answer = await post(transactionsActions[action as keyof typeof transactionsActions], {

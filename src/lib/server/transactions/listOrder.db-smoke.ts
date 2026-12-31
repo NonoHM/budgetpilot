@@ -8,7 +8,7 @@ import { load } from '../../../routes/transactions/+page.server';
 
 /**
  * The order and the page size of /transactions, on a real engine: both read branches (the plain list
- * and `?q=`, matched in memory) must give the same rows in the same order (#1879).
+ * and a regular expression, matched in memory) must give the same rows in the same order (#1879).
  */
 if (!process.env.DATABASE_URL || /(^|[/\\])dev\.db(\?|$)/.test(process.env.DATABASE_URL)) {
 	throw new Error('Set DATABASE_URL to a throwaway database: this suite writes to it.');
@@ -171,9 +171,15 @@ async function open(query: string, { as = userId, rows }: { as?: string; rows?: 
 const NEWEST = ['tie new', 'tie old', 'refund', 'shoes', 'salary', 'bread', 'rent'];
 const SPENT = ['rent', 'shoes', 'tie new', 'tie old', 'bread', 'refund', 'salary'];
 
+it.each(['', '&qMode=regex'])('lists nothing for a word no label holds (%s)', async (mode) => {
+	const { labels, pagination } = await open(`page=1&q=nothing-holds-this${mode}`);
+	expect([labels, pagination.totalPages]).toEqual([[], 1]);
+});
+
 describe.each([
 	['the list', ''],
-	['a search', '&q=order']
+	['a search', '&q=order'],
+	['a regular expression', '&q=order&qMode=regex']
 ])('the order of %s', (_name, search) => {
 	it('is the newest first at rest, and for an order it does not know', async () => {
 		expect((await open(`page=1${search}`)).labels).toEqual(NEWEST);
@@ -272,15 +278,18 @@ describe('rows per page', () => {
 		expect([seen.length, new Set(seen).size]).toEqual([67, 67]);
 	});
 
-	it.each(['', '&q=pile'])('leaves the pile at 25 rows, newest first (%s)', async (search) => {
-		const query = `type=classify&sort=amount:asc${search}`;
-		const { labels, pagination, filters } = await open(query, { as: pileId, rows: '100' });
-		expect([pagination.pageSize, pagination.totalPages]).toEqual([25, 2]);
-		// The later the row, the smaller its amount: a sort by amount would open with « pile 0 ».
-		expect(labels).toEqual(Array.from({ length: 25 }, (_, n) => `pile ${29 - n}`));
-		// The order comes back once the member leaves the pile.
-		expect(filters.sort).toBe('amount:asc');
-	});
+	it.each(['', '&q=pile', '&q=pile&qMode=regex'])(
+		'leaves the pile at 25 rows, newest first (%s)',
+		async (search) => {
+			const query = `type=classify&sort=amount:asc${search}`;
+			const { labels, pagination, filters } = await open(query, { as: pileId, rows: '100' });
+			expect([pagination.pageSize, pagination.totalPages]).toEqual([25, 2]);
+			// The later the row, the smaller its amount: a sort by amount would open with « pile 0 ».
+			expect(labels).toEqual(Array.from({ length: 25 }, (_, n) => `pile ${29 - n}`));
+			// The order comes back once the member leaves the pile.
+			expect(filters.sort).toBe('amount:asc');
+		}
+	);
 });
 
 describe('a sort by amount deep in a long list', () => {
@@ -350,7 +359,9 @@ describe('a sort by amount deep in a long list', () => {
 		if (!filter.includes('type')) expect(last).toBe(14);
 		for (const page of [1, 2, 6, last - 2, last - 1, last]) {
 			const [list, search] = await Promise.all(
-				['', '&q=order'].map((q) => open(`${query}${q}&page=${page}`, { as: deepId, rows: '100' }))
+				['', '&q=order', '&q=order&qMode=regex'].map((q) =>
+					open(`${query}${q}&page=${page}`, { as: deepId, rows: '100' })
+				)
 			);
 			expect(list.labels.length).toBeGreaterThan(0);
 			expect([page, list.labels]).toEqual([page, search.labels]);

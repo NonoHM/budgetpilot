@@ -1,5 +1,5 @@
 import { page } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
 import SavingsGoalDetailModal from './SavingsGoalDetailModal.svelte';
@@ -68,5 +68,33 @@ describe('SavingsGoalDetailModal', () => {
 			onDelete: noop
 		});
 		await expect.element(screen.getByText(notice, { exact: true })).toBeVisible();
+	});
+
+	it('closes from the cross on a phone, with no second button for it', async () => {
+		await page.viewport(390, 844);
+		const onClose = vi.fn();
+		const screen = await render(SavingsGoalDetailModal, {
+			goal: {
+				name: 'Voyage',
+				currentAmountCents: 90_000,
+				targetAmountCents: 500_000,
+				currency: 'EUR',
+				exponent: 2,
+				targetDate: null,
+				progressPercent: 18,
+				status: 'in_progress',
+				linkedAccount: null,
+				linkStale: false,
+				retypedAccountName: null,
+				history: []
+			},
+			onClose,
+			onEdit: () => {},
+			onDelete: () => {}
+		});
+		await expect.element(screen.getByRole('button', { name: /^Fermer/ })).toBeVisible();
+		await screen.getByRole('button', { name: /^Fermer/ }).click();
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(screen.getByText('Voyage').elements()).toHaveLength(1);
 	});
 });

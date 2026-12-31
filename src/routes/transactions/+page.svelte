@@ -40,6 +40,7 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import TransactionProposalCard from '$lib/components/TransactionProposalCard.svelte';
 	import { encodeSeenRow, seenRowOf } from '$lib/domain/seenRow';
+	import TransactionNoteEditor from '$lib/components/TransactionNoteEditor.svelte';
 	import TransactionTagsEditor from '$lib/components/TransactionTagsEditor.svelte';
 	import RefusedFiles from '$lib/components/receipts/RefusedFiles.svelte';
 	import TransactionReceipts from '$lib/components/TransactionReceipts.svelte';
@@ -324,8 +325,8 @@
 	/**
 	 * The unsaved-changes guard.
 	 *
-	 * Dirtiness has three sources — manual category, manual nature, and tags. The first two are the
-	 * two deriveds above; the third is owned by `TransactionTagsEditor` and mirrored out through its
+	 * Dirtiness has several sources: manual category, manual nature, tags and the note. The first two are the
+	 * two deriveds above; the others are owned by their editor and mirrored out through its
 	 * `dirty` prop rather than recomputed here, so the two surfaces cannot disagree about what
 	 * "unsaved" means. Both mounts are bound and the two flags are OR-ed: the desktop panel and the
 	 * mobile sheet render simultaneously (a documented duplication on this page), the user edits in
@@ -345,18 +346,26 @@
 	 */
 	let tagsDirtyDesktop = $state(false);
 	let tagsDirtyMobile = $state(false);
+	let noteDirtyDesktop = $state(false);
+	let noteDirtyMobile = $state(false);
 	// A fourth source, and it joins the guard for exactly the reason the third did: a répartition in
 	// progress is hand-typed work, and up to twenty rows of it. Losing that to a row click would be
 	// the most expensive silent discard on this page.
 	let splitsDirtyDesktop = $state(false);
 	let splitsDirtyMobile = $state(false);
+	/** Work outside the split editor, which a refresh of the page would throw away. */
+	const panelIsDirty = $derived(
+		// An editor that left with its row cannot take its flag back.
+		data.selectedTransaction !== null &&
+			(categoryIsDirty ||
+				natureIsDirty ||
+				tagsDirtyDesktop ||
+				tagsDirtyMobile ||
+				noteDirtyDesktop ||
+				noteDirtyMobile)
+	);
 	const hasUnsavedChanges = $derived(
-		categoryIsDirty ||
-			natureIsDirty ||
-			tagsDirtyDesktop ||
-			tagsDirtyMobile ||
-			splitsDirtyDesktop ||
-			splitsDirtyMobile
+		panelIsDirty || (data.selectedTransaction !== null && (splitsDirtyDesktop || splitsDirtyMobile))
 	);
 
 	/**
@@ -514,7 +523,7 @@
 	function handleTabReturn() {
 		if (document.visibilityState !== 'visible') return;
 		if (!splitEditorActive) return;
-		if (categoryIsDirty || natureIsDirty || tagsDirtyDesktop || tagsDirtyMobile) return;
+		if (panelIsDirty) return;
 		invalidateAll();
 	}
 
@@ -524,7 +533,7 @@
 	 * the page loaded (#1014's 409), split, or gone. Same guard as above, so no held edit is lost.
 	 */
 	function refreshAfterRefusedAccept() {
-		if (categoryIsDirty || natureIsDirty || tagsDirtyDesktop || tagsDirtyMobile) return;
+		if (panelIsDirty) return;
 		invalidateAll();
 	}
 
@@ -1331,7 +1340,8 @@
 		// reloading is not the next one.
 		if (rowChanged) openSections = new Set();
 		// « Saved » is about the row that was saved.
-		if (rowChanged) for (const saved of [categorySaved, natureSaved, tagsSaved]) saved.clear();
+		if (rowChanged)
+			for (const saved of [categorySaved, natureSaved, tagsSaved, noteSaved]) saved.clear();
 		// The DRAFT only, never a real répartition: `splitParts` is what keeps a saved one on screen.
 		// Keyed on the parts rather than on the row so that REMOVING a répartition still collapses the
 		// editor, which is what closing it on every load used to do by accident.
@@ -1529,9 +1539,11 @@
 	let categorySaving = $state(false);
 	let natureSaving = $state(false);
 	let tagsSaving = $state(false);
+	let noteSaving = $state(false);
 	const categorySaved = createFlash();
 	const natureSaved = createFlash();
 	const tagsSaved = createFlash();
+	const noteSaved = createFlash();
 
 	const enhancePanelForm =
 		(setSaving: (value: boolean) => void, saved: ReturnType<typeof createFlash>): SubmitFunction =>
@@ -3907,6 +3919,17 @@
 									bind:dirty={tagsDirtyDesktop}
 								/>
 
+								<TransactionNoteEditor
+									transactionId={data.selectedTransaction.id}
+									note={data.selectedTransaction.notes}
+									action={panelFormAction('saveNote')}
+									enhanceSubmit={enhancePanelForm((value) => (noteSaving = value), noteSaved)}
+									saving={noteSaving}
+									saved={noteSaved.on}
+									error={form?.noteError}
+									bind:dirty={noteDirtyDesktop}
+								/>
+
 								{@render receiptsBlock()}
 
 								{@render linkedTransferBlock()}
@@ -4068,37 +4091,6 @@
 													</dd>
 												</div>
 											</dl>
-										</div>
-									{/if}
-								</div>
-
-								<!-- Notes -->
-								<div class="rounded-xl border border-zinc-200">
-									<h3 class="m-0">
-										<button
-											type="button"
-											class="flex w-full items-center justify-between rounded-t-md px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none focus-visible:ring-inset"
-											onclick={() => toggleSection('notes')}
-											aria-expanded={openSections.has('notes')}
-										>
-											<span class="text-sm font-semibold">{m.transactions_notes_heading()}</span>
-											<Icon
-												name="chevron-down"
-												class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
-													'notes'
-												)
-													? 'rotate-180'
-													: ''}"
-											/>
-										</button>
-									</h3>
-									{#if openSections.has('notes')}
-										<div class="border-t border-zinc-100 px-4 py-4">
-											{#if data.selectedTransaction.notes}
-												<p class="text-sm text-zinc-600">{data.selectedTransaction.notes}</p>
-											{:else}
-												<p class="text-sm text-zinc-400">{m.transactions_no_notes()}</p>
-											{/if}
 										</div>
 									{/if}
 								</div>
@@ -4885,6 +4877,17 @@
 				bind:dirty={tagsDirtyMobile}
 			/>
 
+			<TransactionNoteEditor
+				transactionId={data.selectedTransaction.id}
+				note={data.selectedTransaction.notes}
+				action={panelFormAction('saveNote')}
+				enhanceSubmit={enhancePanelForm((value) => (noteSaving = value), noteSaved)}
+				saving={noteSaving}
+				saved={noteSaved.on}
+				error={form?.noteError}
+				bind:dirty={noteDirtyMobile}
+			/>
+
 			{@render receiptsBlock()}
 
 			{@render linkedTransferBlock()}
@@ -5023,32 +5026,6 @@
 								</dd>
 							</div>
 						</dl>
-					</div>
-				{/if}
-
-				<button
-					type="button"
-					class="flex min-h-[48px] items-center justify-between py-3 text-left"
-					onclick={() => toggleSection('notes')}
-					aria-expanded={openSections.has('notes')}
-				>
-					<span class="text-sm font-semibold text-zinc-900">{m.transactions_notes_heading()}</span>
-					<Icon
-						name="chevron-down"
-						class="h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 {openSections.has(
-							'notes'
-						)
-							? 'rotate-180'
-							: ''}"
-					/>
-				</button>
-				{#if openSections.has('notes')}
-					<div class="pb-4">
-						{#if data.selectedTransaction.notes}
-							<p class="text-sm text-zinc-600">{data.selectedTransaction.notes}</p>
-						{:else}
-							<p class="text-sm text-zinc-400">{m.transactions_no_notes()}</p>
-						{/if}
 					</div>
 				{/if}
 			</div>

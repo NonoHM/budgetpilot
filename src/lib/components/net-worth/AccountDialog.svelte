@@ -3,6 +3,11 @@
 	import type { NetWorthAccountType } from '$lib/domain/netWorth';
 	import type { TrackedPlan } from '$lib/domain/payoffPlan';
 
+	interface LoanPayment {
+		label: string;
+		amountCents: number;
+	}
+
 	export interface EditedAccount {
 		id: string;
 		name: string;
@@ -54,7 +59,7 @@
 		sayToday = false,
 		base,
 		today,
-		detected = null,
+		findLoanPayment,
 		error,
 		onClose
 	}: {
@@ -71,7 +76,8 @@
 		base: Denomination;
 		/** The server's day, which the balance shown was worked out for. */
 		today: string;
-		detected?: { label: string; amountCents: number } | null;
+		/** Looks for a payment to offer. Asked for a debt only: it reads a year of transactions. */
+		findLoanPayment?: () => Promise<LoanPayment | null>;
 		error?: string;
 		onClose: () => void;
 	} = $props();
@@ -91,6 +97,15 @@
 	let asOfDate = $state(untrack(() => (sayToday ? today : '')));
 	let connect = $state(untrack(() => connected));
 	let submitting = $state(false);
+
+	const kinds = $derived(type === 'debt' && !account?.synced ? 'both' : 'plan');
+	let detected = $state<LoanPayment | null>(null);
+	let asked = false;
+	$effect(() => {
+		if (kinds === 'plan' || asked) return;
+		asked = true;
+		findLoanPayment?.().then((found) => (detected = found));
+	});
 
 	const title = $derived(
 		account ? m.net_worth_modal_update_title() : m.net_worth_modal_create_title()
@@ -213,7 +228,7 @@
 		{:else if repayable}
 			<RepaymentFields
 				{name}
-				kinds={type === 'debt' && !account?.synced ? 'both' : 'plan'}
+				{kinds}
 				{owed}
 				plan={kept && planPaymentCents ? { ...kept, paymentCents: planPaymentCents } : kept}
 				{current}

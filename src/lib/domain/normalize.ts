@@ -4,16 +4,18 @@
  *
  * Used on both sides of the same question, in two shapes that must agree:
  *
- * - **In JavaScript**, wherever names are matched in memory: categorization rules, the label
- *   filter, and the joins that match a transaction's effective category against a budget or
+ * - **In JavaScript**, wherever names are matched in memory: categorization rules, and the joins that match a transaction's effective category against a budget or
  *   a nature mapping.
  * - **In the database**, through `server/naming/nameKey.ts`, which hashes this function's
  *   output into the stored key columns. SQL equality on raw text is decided by the column's
  *   collation and therefore answers differently per database engine, so the comparison is
  *   moved to a value the app computes rather than one the engine interprets.
  *
- * Both derive from here, so two names are equal in memory exactly when their stored keys are
- * equal. Changing the folding rules changes both, and requires recomputing the stored keys.
+ * - **In a text search**, through `server/transactions/searchText.ts`, which stores this function's
+ *   output beside each transaction's label.
+ *
+ * All derive from here, so two names are equal in memory exactly when their stored keys are
+ * equal. Changing the folding rules requires recomputing the stored keys and search texts.
  *
  * Lives in `domain/` rather than beside its server-side callers because it is pure logic with
  * no infrastructure, and because the budget aggregation that needs it also ships to the

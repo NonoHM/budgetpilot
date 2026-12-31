@@ -61,7 +61,7 @@ export interface CategoryTotalsScope {
  *
  * Measured on a seeded instance at `/transactions?type=expense`: the band read 99,47 € against a
  * true 399,47 €, short by exactly twice the 150,00 € of positive-stored magnitudes. The `?q=` path
- * beside it, which goes through `sumFilteredTotals`, was already exact — so two figures for one set
+ * beside it, which then went through `sumFilteredTotals`, was already exact — so two figures for one set
  * disagreed depending on whether the user had typed anything in the search box.
  *
  * Splitting the predicate by sign and SUBTRACTING the negative half is exact and needs no `ABS()`:
@@ -318,7 +318,7 @@ export function matchedMagnitude(row: TransactionRowForTotals, nameKey: string |
 }
 
 /**
- * In-memory counterpart, for the `?q=` path where matching happens in JS and the rows are already
+ * In-memory counterpart, for a regular expression, whose matching happens in JS on rows already
  * loaded. The two must agree; totals.spec.ts pins them against the same fixture, and
  * totals.db-smoke.ts runs the pair against every engine.
  *
@@ -382,7 +382,9 @@ export interface ForeignTotals {
 	kinds: KindCounts;
 }
 
-function countKinds(rows: readonly { amountCents: number; type: string | null }[]): KindCounts {
+export function countKinds(
+	rows: readonly { amountCents: number; type: string | null }[]
+): KindCounts {
 	const kinds = { income: 0, expense: 0 };
 	for (const row of rows) kinds[resolveTransactionType(row)] += 1;
 	return kinds;
