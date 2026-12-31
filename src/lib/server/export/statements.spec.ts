@@ -157,6 +157,14 @@ describe('the QIF file', () => {
 		);
 		expect(text.match(/^M.*/gm)).toEqual(['MCard 123…', 'MCard 4242…']);
 	});
+
+	it("puts the member's note first, on one line with the text of the bank", async () => {
+		const text = await written(
+			writeQif,
+			stored({ notes: 'VIR', memberNote: 'à deux\navec Marie' })
+		);
+		expect(text.match(/^M.*/gm)).toEqual(['Mà deux avec Marie VIR']);
+	});
 });
 
 describe('several files', () => {

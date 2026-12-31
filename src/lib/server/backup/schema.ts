@@ -13,6 +13,7 @@ import {
 	isStorableYear,
 	TRANSACTION_NATURES
 } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH } from '$lib/domain/transactionNote';
 import { CATEGORY_SET_BY } from '$lib/domain/categorySetBy';
 import { parseBirthDate } from '$lib/domain/birthDate';
 import { parsePersonName } from '$lib/domain/personName';
@@ -689,6 +690,8 @@ const backupTransactionSchema = requireDenominationPair(
 			type: transactionKind.nullable(),
 			source: z.string().min(1).max(MAX_PORTABLE_STRING),
 			notes: z.string().max(10_000).nullable(),
+			// Optional so a file written before the column parses.
+			memberNote: z.string().max(MAX_NOTE_LENGTH).nullable().optional(),
 			bankOperationType: z.string().max(500).nullable(),
 			manualCategory: z.string().max(MAX_PORTABLE_STRING).nullable(),
 			// Optional so a file written before #1013 parses, and reads unknown. A closed list: the

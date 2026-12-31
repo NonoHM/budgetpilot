@@ -144,6 +144,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				type: true,
 				source: true,
 				notes: true,
+				memberNote: true,
 				bankOperationType: true,
 				manualCategory: true,
 				manualCategoryKey: true,

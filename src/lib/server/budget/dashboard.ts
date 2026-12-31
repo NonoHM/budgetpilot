@@ -22,6 +22,7 @@ import {
 	STORABLE_YEARS,
 	validateTransaction
 } from '$lib/domain/transaction';
+import { MAX_NOTE_LENGTH, normalizeNote } from '$lib/domain/transactionNote';
 import { leftOutOf } from '$lib/domain/leftOut';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
@@ -542,8 +543,12 @@ export const manualEntryRow = (
 
 export async function createManualTransaction(
 	userId: string,
-	input: CreateTransactionInput
+	input: CreateTransactionInput & { note?: string }
 ): Promise<void> {
+	const note = normalizeNote(input.note);
+	if (note.length > MAX_NOTE_LENGTH)
+		throw error(400, m.transactions_error_note({ max: MAX_NOTE_LENGTH }));
+
 	// A transaction is denominated by the bucket it lands in (#1451), so the amount is read at the
 	// manual bucket's exponent and written in its pair, never in the application default. One read
 	// of the bucket for both: a base change in between moves an empty bucket (#1478), and two reads
@@ -565,7 +570,12 @@ export async function createManualTransaction(
 	const category = await resolveCategoryByName(userId, entry.category);
 
 	await prisma.transaction.create({
-		data: { ...manualEntryRow(account, entry), userId, categoryId: category.id }
+		data: {
+			...manualEntryRow(account, entry),
+			userId,
+			categoryId: category.id,
+			notes: note || null
+		}
 	});
 }
 

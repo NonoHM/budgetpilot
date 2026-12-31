@@ -61,6 +61,7 @@ import {
 	replaceTagsWithin
 } from '$lib/server/tags/service';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
+import { isOwnRow } from '$lib/server/transactions/note';
 import {
 	clearCategoryNatureWithin,
 	InvalidCategoryNatureInputError,
@@ -403,7 +404,7 @@ export async function changeTransaction(
 			}
 		}
 		if (body.note !== undefined) {
-			if (row.source !== 'manual') {
+			if (!isOwnRow(row.source)) {
 				throw new ApiRefusal(
 					409,
 					'note: only a transaction added by hand or by the API takes one.'

@@ -181,7 +181,7 @@ To add a single transaction, such as a payment in cash, follow these steps:
 1. In the header, select **Add**. A form opens without leaving the page.
 2. Choose **Expense** or **Income**.
 3. Enter the date, a label and the amount, without a sign.
-4. Choose a category.
+4. Choose a category. To write a few words about it, select **Add a note**.
 5. Select **Add**. The transaction joins your list.
 
 ![The Add a transaction window filled in for an expense: date, label, amount and category](../screenshots/dashboard/add-transaction-desktop.png)

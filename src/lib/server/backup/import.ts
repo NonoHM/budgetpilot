@@ -557,6 +557,7 @@ export async function restoreBackup(
 			type: transaction.type,
 			source: transaction.source,
 			notes: transaction.notes,
+			memberNote: transaction.memberNote ?? null,
 			bankOperationType: transaction.bankOperationType,
 			// The author is the file's claim (#1013), absent on a file written before it existed,
 			// which reads unknown. A member's own file: what it can claim is bounded by the schema.
