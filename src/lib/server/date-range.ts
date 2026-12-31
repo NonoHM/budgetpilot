@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
-import { formatMonthLabel } from '$lib/domain/dateFormat';
+import { formatMonthLabel, formatShortRange } from '$lib/domain/dateFormat';
 import { PERIOD_FLOOR, type PeriodKey } from '$lib/domain/periodPresets';
 import { isStorableIsoDate, isStorableYear, STORABLE_YEARS } from '$lib/domain/transaction';
 
@@ -118,16 +118,36 @@ export function serializePeriodParams(range: DateRange): string {
 	return params.toString();
 }
 
-export function getPreviousMonthRange(range: DateRange): DateRange | null {
+export interface PeriodComparison {
+	previous: DateRange;
+	/** The last day of the period that has one to be compared with, while its month is not over. */
+	lastDay?: string;
+}
+
+/**
+ * What a period is compared with: the same days of the month before (#435). Three days of August
+ * against the whole of July read as spending cut by nine tenths. A month that is over, its last day
+ * included, is compared whole, however many days each has.
+ */
+export function getComparison(range: DateRange, now = new Date()): PeriodComparison | null {
 	if (!range.comparisonMonth) return null;
 	const [year, month] = range.comparisonMonth.split('-').map(Number);
 	const from = new Date(Date.UTC(year, month - 1, 1));
-	return buildRange({
+	const monthEnd = addUtcMonths(from, 1);
+	const tomorrow = addUtcDays(startOfUtcDay(now), 1);
+	const over = tomorrow >= range.to;
+	const sameDays = addUtcDays(from, startOfUtcDay(now).getUTCDate());
+	const to = over || sameDays > monthEnd ? monthEnd : sameDays;
+	const previous = buildRange({
 		key: 'last-month',
 		label: formatMonthLabel(range.comparisonMonth, getLocale()),
 		from,
-		to: addUtcMonths(from, 1)
+		to
 	});
+	if (to < monthEnd) {
+		previous.label = formatShortRange(previous.fromDate, previous.toDate, getLocale());
+	}
+	return over ? { previous } : { previous, lastDay: formatDate(now) };
 }
 
 function parsePeriodKey(value: string | null): PeriodKey {

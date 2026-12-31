@@ -95,13 +95,16 @@ const eventsOf = (stdout: string): Line[] =>
 		.map((line) => JSON.parse(line) as Line);
 const named = (result: { events: Line[] }) => result.events.map((line) => line.event_name);
 
+/** The database can stay locked for a moment after a boot that failed: without a wait,
+ *  `node:sqlite` answers « database is locked » at once, seen on a slow CI runner. */
+const WAIT = { timeout: 5_000 };
 function sql(path: string, statement: string): void {
-	const db = new DatabaseSync(path);
+	const db = new DatabaseSync(path, WAIT);
 	db.exec(statement);
 	db.close();
 }
 function read(path: string): { labels: string[]; migrations: string[]; tables: string[] } {
-	const db = new DatabaseSync(path, { readOnly: true });
+	const db = new DatabaseSync(path, { ...WAIT, readOnly: true });
 	try {
 		const all = (statement: string) =>
 			db
