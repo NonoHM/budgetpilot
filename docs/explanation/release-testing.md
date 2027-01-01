@@ -36,7 +36,7 @@ below, not through that pass.
 | Known flaws   | The image holds no critical or high vulnerability that already has a fix (Trivy)                                      | Yes              |
 | Compose files | Every documented combination is valid                                                                                 | Yes              |
 | Setup guide   | The documented setup steps work from a clean copy                                                                     | No               |
-| Code analysis | CodeQL looks for unsafe patterns in the code                                                                          | No               |
+| Code analysis | CodeQL looks for unsafe patterns in the code. It reads a pull request from a fork only once merged                    | No               |
 | Private data  | No known form of secret or private data in the change, its commits or its description                                 | No               |
 
 « No » means that the check runs and reports, but GitHub does not refuse the

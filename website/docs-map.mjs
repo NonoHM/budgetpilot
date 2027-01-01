@@ -111,6 +111,7 @@ export const internalPages = [
 	'reference/asvs-deltas',
 	'reference/brand-assets',
 	'reference/design-referential',
+	'reference/osps-baseline',
 	'reference/testing-guides'
 ];
 

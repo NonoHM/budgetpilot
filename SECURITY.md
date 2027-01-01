@@ -28,9 +28,9 @@ for this repository. Include:
 - Steps to reproduce (a minimal repro is very helpful).
 - The affected version/commit.
 
-You should get an initial response within a few days. As a solo-maintained
-project there is no formal SLA, but security reports are treated as the
-highest priority.
+The maintainer, [@NonoHM](https://github.com/NonoHM), reads the reports and
+answers within 14 days. Security reports come before any other work, but
+there is no promised date for a fix: one person maintains this project.
 
 ## Security posture (high level)
 
@@ -127,7 +127,8 @@ that it can be checked rather than taken on trust:
 
 - an owner-authorised penetration test of a local instance, with the retest rule below;
 - a self-assessment against OWASP ASVS 5.0.0 Level 2, summarised in the next section;
-- CodeQL static analysis on every commit and every pull request;
+- CodeQL static analysis on `main` and on pull requests from branches of this
+  repository, those from a fork being read only once merged;
 - Trivy against the built image on every pull request, and against the published image
   daily, with the publish gate refusing a release that carries a fixable critical or
   high finding.

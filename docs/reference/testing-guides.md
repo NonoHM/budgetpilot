@@ -188,7 +188,8 @@ It would not have found #2014. It is here because the other guides on this page 
 little about how the project is run. For example, `OSPS-QA-06.02` (Level 3) reads: « The project
 documentation MUST clearly document when and how tests are run. »
 
-BudgetPilot has not been assessed against it.
+The [OSPS Baseline self-assessment](./osps-baseline.md) gives the position of BudgetPilot on each
+requirement.
 
 ### Google SRE: prepare for failures
 
