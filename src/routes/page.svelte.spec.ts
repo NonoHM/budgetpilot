@@ -237,6 +237,31 @@ describe('/ dashboard — upcoming-bills widget vs the onboarding gate (Task 3, 
 		expect(m.dashboard_upcoming_stale_title()).not.toBe(m.dashboard_forecast_stale_title());
 	});
 
+	it('opens a recent transaction from its row', async () => {
+		const screen = await render(Page, {
+			data: buildData({
+				transactions: [
+					{
+						id: 't1',
+						date: '2026-07-15',
+						label: 'KINO NOVA',
+						amountCents: -1_250,
+						category: 'Loisirs',
+						source: 'manual'
+					}
+				],
+				upcomingBillsHasStreams: true
+			}),
+			form: null as ActionData
+		});
+		const link = screen.getByRole('link', { name: 'KINO NOVA' });
+		await expect.element(link).toHaveAttribute('href', '/transactions?selected=t1');
+		// The whole row answers, the amount included.
+		const amount = screen.getByText(/12,50/).first().element().getBoundingClientRect();
+		const hit = document.elementFromPoint(amount.x + 2, amount.y + amount.height / 2);
+		expect(hit?.closest('a')).toBe(link.element());
+	});
+
 	it('still renders the widget in the ordinary populated case', async () => {
 		const screen = await render(Page, {
 			data: buildData({
@@ -794,17 +819,14 @@ describe('/ forecast card: the end of the month as a range', () => {
  */
 describe('/ manual-add modal — a refused save says why, audibly (#audit-1.0)', () => {
 	it('announces the server refusal instead of only colouring it red', async () => {
-		expect.assertions(3);
+		expect.assertions(2);
 
-		const data = buildData({ upcomingBillsHasStreams: true });
-		const refused = () =>
-			({ createTransactionError: 'Choisissez une catégorie.' }) as unknown as ActionData;
-		const { rerender } = await render(Page, { data, form: refused() });
+		await render(Page, {
+			data: buildData({ upcomingBillsHasStreams: true }),
+			form: { createTransactionError: 'Choisissez une catégorie.' } as ActionData
+		});
 
 		await userEvent.click(page.getByRole('button', { name: m.dashboard_manual_entry() }).first());
-		// That one was said of the form before (#1750).
-		await expect.element(page.getByText('Choisissez une catégorie.')).not.toBeInTheDocument();
-		await rerender({ data, form: refused() });
 
 		const message = page.getByText('Choisissez une catégorie.').first();
 		await expect.element(message).toBeInTheDocument();

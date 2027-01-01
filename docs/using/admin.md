@@ -6,7 +6,8 @@ open the account menu and select **Administration**.
 
 ![The admin panel, Members tab: a table of users with their role, creation date and transaction count](../screenshots/admin/users-desktop.png)
 
-The first account created on an instance becomes the administrator. Who may
+The first account created on an instance becomes an administrator, and an
+administrator can [name others](#naming-an-administrator). Who may
 create an account at all is a setting, in the **Settings** tab.
 
 The page has three tabs. **Members** lists the accounts, **Invitations** the
@@ -19,9 +20,8 @@ One row per account, oldest first, 50 to a page. Each shows the email,
 the role (**Admin** or **Member**), the date the account was created, and
 how many transactions it holds.
 
-Your own row carries **You** and has no menu. You cannot delete
-or reset yourself from here, which is what stops an instance losing its last
-administrator by accident.
+Your own row carries **You** and has no menu: you can't change your own role,
+or delete or reset yourself, from here.
 If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
 
 ### Finding an account
@@ -51,6 +51,29 @@ An administrator sees these counts only, never the transactions themselves.
 **Unknown** as the last activity means that no session of this account is
 recorded.
 
+### Naming an administrator
+
+An administrator can do everything on this page, including deleting accounts. A
+second one can reset your password if you forget it.
+
+1. Open the **⋮** menu at the end of the member's row, and select
+   **Make administrator**.
+2. Type your password, and your two-factor code if the page asks for one.
+3. Select **Give the role**.
+
+If administrators [must use two-factor authentication](#requiring-two-factor-authentication),
+the page asks them to set it up first.
+
+To take the role back, select **Remove administrator role** in the same menu. The
+person can no longer open this page, from the next page they load. Their account
+and its data stay, and so do the invitations they created: to end one, select
+**Revoke** in the **Invitations** tab.
+
+Only another administrator can change your role, so the instance always keeps one.
+For the same reason, the only administrator can't
+[delete their own account](./account.md#delete-your-account) while other people
+have one.
+
 ### Resetting a password or deleting an account
 
 | Action         | What it does                                                                                                                              |
@@ -58,7 +81,7 @@ recorded.
 | Reset password | Issues a temporary password, signs that user out everywhere, revokes their access tokens and stops their alerts to another app or address |
 | Delete         | Removes the account and everything in it                                                                                                  |
 
-To find the two actions, open the **⋮** menu at the end of the row, or the
+To find these actions, open the **⋮** menu at the end of the row, or the
 details of the account. Each one asks for your password first.
 
 **Reset password** shows the temporary password once, in a window, for you to
@@ -226,7 +249,8 @@ To halt AI, press **Halt AI**.
 
 It takes effect at once: a request the model is answering is stopped, and new
 ones are refused. The page then shows who halted it and when. It stays halted
-after the server restarts, and after the account that halted it is deleted.
+after the server restarts, and after the account that halted it is deleted. Any
+administrator can resume it.
 
 To resume AI, follow these steps:
 

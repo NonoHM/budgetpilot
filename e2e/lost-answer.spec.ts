@@ -26,11 +26,11 @@ async function loseNextAnswer(page: Page, action: string) {
 const unconfirmed = (page: Page) =>
 	page.getByRole('dialog').getByText(m.form_error_unconfirmed(), { exact: true });
 
-/** A transaction typed on the dashboard, ready to be sent. */
-async function typeTransaction(page: Page) {
+/** A transaction typed on this page, ready to be sent. */
+async function typeTransaction(page: Page, path: string) {
 	// Letters only: a long number in a label is masked on the page.
 	const label = `Reponse ${crypto.randomUUID().replace(/[^a-f]/g, '')}`;
-	await page.goto('/');
+	await page.goto(path);
 	await page.getByRole('button', { name: m.dashboard_manual_entry(), exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: m.dashboard_manual_modal_title() });
 	await dialog.locator('input[name="label"]').fill(label);
@@ -44,7 +44,7 @@ async function typeTransaction(page: Page) {
 }
 
 test('a transaction whose answer was lost is stored once when sent again', async ({ page }) => {
-	const { label, dialog, submit } = await typeTransaction(page);
+	const { label, dialog, submit } = await typeTransaction(page, '/');
 	const lost = await loseNextAnswer(page, 'createTransaction');
 	await submit.click();
 	await expect(unconfirmed(page)).toBeVisible();
@@ -59,7 +59,7 @@ test('a transaction whose answer was lost is stored once when sent again', async
 });
 
 test('a form closed after a lost answer shows what was stored', async ({ page }) => {
-	const { label, dialog, submit } = await typeTransaction(page);
+	const { label, dialog, submit } = await typeTransaction(page, '/transactions');
 	await loseNextAnswer(page, 'createTransaction');
 	await submit.click();
 	await expect(unconfirmed(page)).toBeVisible();

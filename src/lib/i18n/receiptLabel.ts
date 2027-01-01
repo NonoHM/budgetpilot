@@ -17,6 +17,8 @@ export function receiptRefusalLabel(reason: ReceiptRefusal, maxMegabytes: number
 		case 'empty':
 		case 'damaged':
 			return m.receipts_error_damaged();
+		case 'duplicate':
+			return m.receipts_error_duplicate();
 		case 'too-many':
 			return m.receipts_error_too_many({ max: MAX_RECEIPTS_PER_TRANSACTION });
 		case 'full':

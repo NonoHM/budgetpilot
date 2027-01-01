@@ -225,6 +225,15 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - **List of choices** (`Select`, `Combobox`, `listOption`): a press anywhere on the field opens it.
   Each choice is 44 px on a phone; a list longer than the screen scrolls inside itself. Escape closes
   the list alone, never the dialog around it (#1819).
+- **Bottom sheet** (`BottomSheet`, #1789): a close button at the top right, as on a window; the drag and
+  Escape close it too. It is never where the focus lands. The period sheet alone has none: its own
+  « Cancel » is in its footer. A delete in a sheet's header is the grey bin, apart from the close button.
+- **A row that shows a transaction opens it** (#1789), on the dashboard as in the list.
+- **Keyboard order** (#1990): Tab follows the order on screen (`reading-flow` where a grid places its
+  blocks), and what has the focus is never under the phone's navigation bar (`scroll-padding-bottom`).
+- **The way on belongs in the card, not under it** (owner 2027-01-01): with nothing left to pay, Upcoming bills
+  names the next month where the next bill stands, a figure of `HeroFigures` with a chevron (`link`).
+- **A budget at exactly its limit is « Used up »**, not « Near limit » (#1789): nothing is left, nothing is over.
 - **Required** (#1990): the browser moves to the first empty field and says what is missing there,
   the category of a `Combobox` included. No asterisk where every field on show is required.
 - **Error** (#1273): the rule every screen moves to; sites not on it yet are #1473. A refusal is
@@ -374,7 +383,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   lines: on a narrower phone the longer one takes more of the row (owner 2026-12-27). Tokens `headerActions`,
   `headerActionPair`, `headerAction` (`styles.ts`); `headerActions.testing.ts` asserts it on every
   screen. The one exception is a universal icon (the export arrow, owner 2026-12-04): a named 44 px
-  square beside the primary. The round « + » is gone from headers.
+  square beside the primary. On Transactions, where the list has to start on the first screen, the
+  primary shares that row with « Add », in two equal parts (#1789). The round « + » is gone from headers.
 - **The list starts on a phone's first screen** (transactions, #1979; owner 2026-12-31): the first row is
   whole above the navigation bar on a screen 844 px high, at 390 and at 320, whatever is waiting. What waits for the member (to
   classify, transfers to link) is one line that says how many, closed at first, and opens in place
@@ -536,7 +546,7 @@ be undone, and any refusal. « Livret A: not synced » is the line; why, and wha
 « ⋮ » (`RowMenu`), because a phone card has no room for a row of icons. At most two icons on a row (the
 frequent edit and the delete); a third action, and any rarer one, goes into a « ⋮ » after them, so
 the column never grows and the commonest actions stay one click away. **Three rare actions or more** and none of them frequent:
-the « ⋮ » alone, with no icon beside it (the members of `/admin`: open, reset the password, delete). The same threshold as
+the « ⋮ » alone, with no icon beside it (the members of `/admin`: open, change the role, reset the password, delete). The same threshold as
 [Carbon's data table](https://v10.carbondesignsystem.com/components/data-table/usage/) (fewer than
 three actions: inline icons) and
 [PatternFly's overflow menu](https://www.patternfly.org/components/overflow-menu/design-guidelines)
@@ -548,8 +558,9 @@ A row's menu is « ⋮ » at every width, and an empty page wears its own naviga
 reuses it, `IconButton`, `ListCard` and the other bricks in `src/lib/components/ui/` before drawing anything.
 
 **A row that opens its card** (owner, 2026-12-30, the members of `/admin`). A click anywhere on the
-row opens a `Modal` with all there is to know of that line, then its actions; the list behind keeps
-its page, its search and its scroll. It opens at once, on what the list has already read, so nothing
+row opens a `Modal` with all there is to know of that line, then its actions, one a line, icon then words
+(`ActionRows`, owner 2027-01-01: set left, right and beside a badge, three of them read as loose text), the
+same items and icons as the row's « ⋮ »; the list behind keeps its page, its search and its scroll. It opens at once, on what the list has already read, so nothing
 loads inside it. The click on the row is for the mouse only: the row's name is a real button for the
 keyboard and screen readers, and the « ⋮ » starts with the same « View account ». An action asked
 from the card or the menu is sent without a reload, and its error shows in the dialog that asked.

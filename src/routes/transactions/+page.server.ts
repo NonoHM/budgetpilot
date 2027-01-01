@@ -22,6 +22,8 @@ import { requireUser } from '$lib/server/auth';
 import { readCategoryColors } from '$lib/server/categories/colors';
 import { prisma } from '$lib/server/db';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { findManualAccount } from '$lib/server/budget/dashboard';
+import { createTransaction } from '$lib/server/transactions/manualEntry';
 import { convertRows, NOTHING_FOREIGN, type Coverage } from '$lib/server/money/conversion';
 import { computeNameKey, computeNullableNameKey } from '$lib/server/naming/nameKey';
 import { parseSeenRow } from '$lib/domain/seenRow';
@@ -323,6 +325,9 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	tallyRead?.catch(() => {});
 	const accountsRead = transactionAccounts(user.id);
 	accountsRead.catch(() => {});
+	// A manual entry is in the currency of its own account, or of the totals before the first one.
+	const manualAccountRead = findManualAccount(user.id);
+	manualAccountRead.catch(() => {});
 
 	// The rules and the history every proposal on this page reads, loaded as the accept loads them
 	// (`loadProposalRules`), so a proposal shown is the one the accept recomputes.
@@ -706,6 +711,7 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			? await listWaitingReceipts(user.id, WAITING_SHOWN)
 			: { total: 0, receipts: [] },
 		receiptMaxBytes: receiptMaxBytes(),
+		manualEntryCurrency: (await manualAccountRead)?.currency ?? (await currencyRead).currency,
 		selectedSuggestion,
 		categoryOptions: buildCategoryOptions(categories),
 		splitCategoryOptions: buildSplitCategoryOptions(categories, uncategorizedCategoryId),
@@ -867,6 +873,8 @@ async function receiveReceipt(userId: string, request: Request) {
 }
 
 export const actions: Actions = {
+	createTransaction,
+
 	/**
 	 * Applies one tag to every transaction the CURRENT FILTERS match.
 	 *
@@ -1404,7 +1412,10 @@ export const actions: Actions = {
 				continue;
 			}
 			const receiptError = refusal(result.reason);
-			if (result.reason === 'too-many') return fail(400, { receiptError });
+			// Both references are the member's own: nothing to report.
+			if (result.reason === 'too-many' || result.reason === 'duplicate') {
+				return fail(400, { receiptError });
+			}
 			logReferenceRefused(user.id, result.reason === 'transaction' ? 'transaction' : 'receipt');
 			return fail(404, { receiptError });
 		}

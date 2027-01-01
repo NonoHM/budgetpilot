@@ -49,6 +49,9 @@ Rules, limits and exact values. Look things up here; the pages in
   requirement of OWASP AISVS 1.0 with its verdict, evidence and issue, how
   the repository is developed with an AI assistant, and the OWASP LLM Top 10,
   ANSSI-PA-102 and EU AI Act positions.
+- **[Testing guides beyond the security standards](./testing-guides.md)**: for
+  contributors, which guide to open when planning the tests of a feature or a
+  release, what each one is good for, and its licence.
 
 Settings and environment variables are not here: those are in
 [configuration](../configuration.md), because they belong to the install

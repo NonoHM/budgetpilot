@@ -1,6 +1,7 @@
 import { ATTRIBUTE as A, EVENT as E, type EventName } from './names.ts';
 import type { IntegerSettingName } from '../env/settings.ts';
 import type { ReauthAction } from '../auth/reauth.ts';
+import type { LocalLlmFailureCode } from '../../domain/failureCodes.ts';
 import type { LogPseudonym, LogSubnetPseudonym, LogUserPseudonym } from './pseudonym.ts';
 
 /**
@@ -139,6 +140,9 @@ export type MailOutcome =
 /** How asking the price source for what was due ended (#1955). */
 export type PricesFetchOutcome = 'done' | 'network' | 'status' | 'limit' | 'refused' | 'unreadable';
 
+/** How a question to the assistant ended (#1995): `withheld` is a sentence the app refused to show. */
+export type AssistantOutcome = 'answered' | 'withheld' | 'failed' | 'cancelled' | 'error';
+
 /** How one ECB reference-rate request ended (#1452). */
 export type RatesFetchOutcome =
 	'stored' | 'network' | 'status' | 'too_large' | 'refused_file' | 'not_stored';
@@ -238,12 +242,13 @@ export type AuthzFailure =
 	| { [A.authzReason]: 'scope_missing'; [A.tokenId]: string };
 
 /** The admin actions that name an account as their target. */
-export type TargetedAdminAction = 'delete_user' | 'reset_password' | 'create_account';
+export type TargetedAdminAction =
+	'delete_user' | 'reset_password' | 'create_account' | 'grant_admin' | 'revoke_admin';
 /** The admin actions that name no account. */
 export type UntargetedAdminAction = 'create_invitation' | 'revoke_invitation' | 'change_pdf_style';
 export type AdminAction = TargetedAdminAction | UntargetedAdminAction;
 
-/** The target's pseudonym on the three actions that have one, and on no other (same shape as above). */
+/** The target's pseudonym on the actions that have one, and on no other (same shape as above). */
 export type AdminActionFields =
 	| { [A.adminAction]: TargetedAdminAction; [A.targetUserPseudonym]: LogUserPseudonym }
 	| { [A.adminAction]: UntargetedAdminAction };
@@ -448,6 +453,7 @@ export type LogEvent =
 	| { event: typeof E.configOriginSet; attributes: { [A.configOrigin]: string } }
 	| { event: typeof E.configOriginUnset; attributes: Record<never, never> }
 	| { event: typeof E.configTrustedProxiesUnset; attributes: Record<never, never> }
+	| { event: typeof E.configClientAddressHidden; attributes: Record<never, never> }
 	| { event: typeof E.configInsecureCookies; attributes: Record<never, never> }
 	| { event: typeof E.configBootstrapTokenEmpty; attributes: Record<never, never> }
 	| {
@@ -633,6 +639,7 @@ export type LogEvent =
 				[A.suppressedStatus]?: number;
 				[A.suppressedRoute]?: string;
 				[A.suppressedErrorType]?: string;
+				[A.assistantOutcome]?: AssistantOutcome;
 				// The summarised event's own `floodBy` values, so a summary still says which kind it counted.
 				[A.rateLimitKind]?: AuthAttemptKind | WorkAttemptKind;
 				[A.rateLimitCounter]?: RateLimitCounter;
@@ -803,6 +810,19 @@ export type LogEvent =
 			};
 	  }
 	| {
+			event: typeof E.assistantQuestion;
+			attributes: NoClientFields & {
+				[A.assistantOutcome]: AssistantOutcome;
+				[A.assistantFailure]?: LocalLlmFailureCode;
+				[A.assistantProvider]: 'ollama' | 'openai-compatible';
+				[A.assistantModel]: string;
+				[A.assistantGenerations]: number;
+				[A.assistantTools]: string;
+				[A.assistantPromptTokens]: number;
+				[A.assistantOutputTokens]: number;
+			};
+	  }
+	| {
 			event: typeof E.receiptStorageFailed;
 			attributes: ErrorFields & { [A.receiptOperation]: ReceiptOperation };
 	  }
@@ -968,6 +988,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	[E.configTrustedProxiesUnset]: {
 		severity: 'WARN',
 		body: 'TRUSTED_PROXIES is unset, so X-Forwarded-For is not trusted and rate limiting keys on the socket peer. Behind a reverse proxy, set it, or every visitor shares the proxy address (docs/reverse-proxy.md).',
+		flood: false,
+		security: false,
+		attributes: {}
+	},
+	[E.configClientAddressHidden]: {
+		severity: 'WARN',
+		body: 'A sign-in reached the app under an address that TRUSTED_PROXIES names as a proxy, so visitors who come the same way cannot be told apart: password and authenticator-code attempts are limited per account only. docs/reverse-proxy.md, « Visitors who share one address », says how to fix it.',
 		flood: false,
 		security: false,
 		attributes: {}
@@ -1381,6 +1408,24 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.pricesRefused]: 'Operational'
 		}
 	},
+	// A question the model did no work on is not charged, so the hourly quota does not bound the lines.
+	[E.assistantQuestion]: {
+		severity: 'INFO',
+		body: 'The assistant was asked a question. The line says how it ended, which tools ran and what it cost the model, never the question, a figure or the answer.',
+		flood: true,
+		floodBy: [A.assistantOutcome],
+		security: false,
+		attributes: {
+			[A.assistantOutcome]: 'Operational',
+			[A.assistantFailure]: 'Operational',
+			[A.assistantProvider]: 'Operational',
+			[A.assistantModel]: 'Operational',
+			[A.assistantGenerations]: 'Operational',
+			[A.assistantTools]: 'Operational',
+			[A.assistantPromptTokens]: 'Operational',
+			[A.assistantOutputTokens]: 'Operational'
+		}
+	},
 	// Summarised: a full or unmounted disk fails every upload the same way.
 	[E.receiptStorageFailed]: {
 		severity: 'ERROR',
@@ -1760,6 +1805,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.suppressedStatus]: 'Operational',
 			[A.suppressedRoute]: 'Operational',
 			[A.suppressedErrorType]: 'Operational',
+			[A.assistantOutcome]: 'Operational',
 			[A.rateLimitKind]: 'Operational',
 			[A.rateLimitCounter]: 'Operational',
 			[A.authnReason]: 'Operational',

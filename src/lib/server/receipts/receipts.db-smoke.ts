@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanReceipt } from '$lib/domain/receipts/file';
-import { jpeg, pdf, PLANTED, png } from '$lib/domain/receipts/fixtures.testing';
+import { jpeg, pdf, pdfNumber, PLANTED, png } from '$lib/domain/receipts/fixtures.testing';
 import {
 	MAX_PROPOSED,
 	MAX_RECEIPTS_PER_MEMBER,
@@ -233,9 +233,10 @@ describe('attaching a receipt', () => {
 
 	it('holds the count per transaction when uploads race for the last place', async () => {
 		const target = await transaction(alice);
-		for (let n = 1; n < MAX_RECEIPTS_PER_TRANSACTION; n++) await attached(alice, target);
+		for (let n = 1; n < MAX_RECEIPTS_PER_TRANSACTION; n++)
+			await attached(alice, target, pdfNumber(n));
 		const raced = await Promise.all(
-			[1, 2, 3].map(() => attachReceipt(alice, target, { name: 'a.jpg', bytes: jpeg() }))
+			[jpeg(), pdf(), png()].map((bytes) => attachReceipt(alice, target, { name: 'a.jpg', bytes }))
 		);
 		expect({
 			outcomes: raced.map((r) => (r.ok ? 'stored' : r.reason)).sort(),
@@ -250,6 +251,23 @@ describe('attaching a receipt', () => {
 		});
 	});
 
+	it('takes the same file once on a transaction, attached or linked (#1789)', async () => {
+		const [mine, another] = [await transaction(alice), await transaction(alice)];
+		const first = await attached(alice, mine);
+		const again = await attachReceipt(alice, mine, { name: 'copy.jpg', bytes: jpeg() });
+		const waiting = await kept(alice);
+		expect([again, await linkReceipt(alice, waiting, mine)]).toEqual([
+			{ ok: false, reason: 'duplicate' },
+			{ ok: false, reason: 'duplicate' }
+		]);
+		expect((await listReceipts(alice, mine)).map(({ id }) => id)).toEqual([first]);
+		// One ticket can pay for two transactions, and a file lost from the disk can be sent again.
+		await attached(alice, another);
+		for (const file of onDisk(alice)) rmSync(join(root, alice, file));
+		expect((await attachReceipt(alice, mine, { name: 'again.jpg', bytes: jpeg() })).ok).toBe(true);
+		expect(await pending(alice)).toBe(0);
+	});
+
 	it("counts the member's own bytes and files, not another's", async () => {
 		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');
 		const row = (userId: string, transactionId: string, sizeBytes: number, n = 0) => ({
@@ -260,15 +278,15 @@ describe('attaching a receipt', () => {
 			sizeBytes,
 			sha256: hash(new Uint8Array([n]))
 		});
-		const outcome = async (userId: string, target: string) => {
-			const result = await attachReceipt(userId, target, { name: 'a.jpg', bytes: jpeg() });
+		const outcome = async (userId: string, target: string, bytes = jpeg()) => {
+			const result = await attachReceipt(userId, target, { name: 'a.jpg', bytes });
 			return result.ok ? 'stored' : result.reason;
 		};
 		const mine = await transaction(alice);
 		await prisma.receipt.create({ data: row(bob, await transaction(bob), 1_000_000) });
 		const besideBob = await outcome(alice, mine);
 		await prisma.receipt.create({ data: row(alice, await transaction(alice), 1_000_000) });
-		const overBytes = await outcome(alice, mine);
+		const overBytes = await outcome(alice, mine, pdf());
 
 		await prisma.receipt.deleteMany({ where: { transaction: { userId: alice } } });
 		const crowded = await transaction(alice);
@@ -688,7 +706,8 @@ describe('a receipt with no transaction yet', () => {
 
 	it('does not go past the limit of a transaction when links race for the last place', async () => {
 		const target = await transaction(alice);
-		for (let n = 1; n < MAX_RECEIPTS_PER_TRANSACTION; n++) await attached(alice, target);
+		for (let n = 1; n < MAX_RECEIPTS_PER_TRANSACTION; n++)
+			await attached(alice, target, pdfNumber(n));
 		const ids = [await kept(alice), await kept(alice, pdf()), await kept(alice, png())];
 		const raced = await Promise.all(ids.map((id) => outcome(linkReceipt(alice, id, target))));
 		expect([
@@ -1077,7 +1096,7 @@ describe('a restored backup gets its files back', () => {
 
 	it('and the files lost beside it take no room either', async () => {
 		const target = await transaction(alice);
-		const ids = [await attached(alice, target), await attached(alice, target)];
+		const ids = [await attached(alice, target), await attached(alice, target, pdf())];
 		const { bytes } = (await readReceipt(alice, ids[0])) ?? {};
 		rmSync(join(root, alice), { recursive: true });
 		vi.stubEnv('BP_RECEIPTS_MEMBER_QUOTA_MB', '1');

@@ -101,13 +101,15 @@ docker compose up -d
 
 The overlay also stops publishing the app's own port on the host, so Caddy
 becomes the only way in. Reaching the container directly on `APP_PORT` no
-longer works, which is the point. It sets `TRUSTED_PROXIES` to the pinned
-Compose network subnet (`172.28.5.0/24`), so the app trusts the real client
-in `X-Forwarded-For` only when the request actually came from Caddy, and the
-per-IP rate limits keep working instead of counting everyone as one client.
+longer works, which is the point. It sets `TRUSTED_PROXIES` to the two pinned
+ranges of the Compose network (`172.28.5.0/24` and `fd5f:9c1e:7b42:5::/64`),
+so the app trusts the real client in `X-Forwarded-For` only when the request
+actually came from Caddy, and the per-IP rate limits keep working instead of
+counting everyone as one client.
 
 The allowlist and the closed port go together. The app trusts a forwarded
-address only from a peer inside `TRUSTED_PROXIES`, which here is only Caddy.
+address only from a peer inside `TRUSTED_PROXIES`, which here is only this
+stack's own network.
 A client reaching the app any other way is on a different peer address, so
 its forged `X-Forwarded-For` is ignored and it is rate limited on its own
 socket address. Do NOT set `ADDRESS_HEADER`: that made an older setup trust
@@ -214,6 +216,41 @@ rejected, which means the browser isn't actually on HTTPS. Check the address
 bar really says `https://`, and that `PUBLIC_INSTANCE=false` is not still
 sitting in your `.env`.
 
+## Visitors who share one address
+
+The app limits wrong passwords per account and per address. For the second, the
+visitor's own address has to reach the app. When it doesn't, every visitor who
+comes the same way arrives under one address: your proxy's.
+
+Passwords and authenticator codes are then limited per account only. Otherwise
+one stranger's wrong passwords would stop everyone from signing in. An account
+still gets five wrong tries in 15 minutes, but tries spread over many accounts
+are no longer held back. The app checks at most two of these passwords at a time,
+which leaves room for the visitors whose address does arrive. Registrations, invitation links and recovery codes
+still count the shared address, so a stranger can use those up for everyone.
+
+The app tells you once per start, in its log:
+`budgetpilot.config.client_address_hidden`. Look for the cause here:
+
+- **The bundled overlay, with IPv6 visitors, on Docker Engine 26 or earlier.**
+  By default, those versions don't pass on the address of an IPv6 visitor.
+  Update to Docker Engine 27 or later.
+- **The bundled overlay with `BP_PROXY_IPV6=false`.** The network then has no
+  IPv6, and Docker forwards every IPv6 visitor from its own address. Remove the
+  line from `.env` if the host's kernel has IPv6. If it can't, remove the `AAAA`
+  record of your domain, so that visitors use IPv4.
+- **Rootless Docker.** By default, it doesn't pass on any visitor's address. See
+  Docker's own page,
+  [Rootless mode: troubleshooting](https://docs.docker.com/engine/security/rootless/troubleshoot/).
+- **Your own proxy.** It doesn't send `X-Forwarded-For`, or writes an entry the
+  app can't read. See [Using your own proxy instead](#using-your-own-proxy-instead).
+- **A visitor on a network you trust.** The app skips every address in
+  `TRUSTED_PROXIES`. Trust your proxy's address rather than your whole network.
+
+**Docker can't create the network**, with `Cannot read IPv6 setup for bridge` in
+the message. IPv6 is off in the host's kernel. Set `BP_PROXY_IPV6=false` in
+`.env` and start again.
+
 ## Using your own proxy instead
 
 nginx, Traefik, HAProxy or an existing Caddy all work. There's nothing
@@ -243,8 +280,8 @@ Three things to carry over yourself:
 
   If your proxy writes the port after the address, it must put IPv6
   addresses in brackets, like `[2001:db8::7]:51234`. When BudgetPilot meets an
-  entry it cannot read, it counts the request as coming from your proxy, so
-  every such visitor shares one limit.
+  entry it cannot read, it counts the request as coming from your proxy: see
+  [Visitors who share one address](#visitors-who-share-one-address).
 
 - Remove the whole query string from the logged request address and from
   the logged `Location` response header, not a list of parameters by name. The bank sync callback's `code` and `state`, the

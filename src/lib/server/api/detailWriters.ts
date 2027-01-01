@@ -213,6 +213,7 @@ const RECEIPT_REFUSALS: Record<
 	'too-large': [413, 'The file is larger than this server takes.'],
 	format: [415, 'Not a JPEG, PNG, WebP or HEIC picture, nor a PDF.'],
 	damaged: [400, 'The file is damaged or incomplete.'],
+	duplicate: [409, 'The transaction has this very file already.'],
 	'too-many': [409, 'The transaction has as many receipts as it can.'],
 	full: [409, 'The account has no room left for receipts added with a token.']
 };

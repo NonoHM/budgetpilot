@@ -114,6 +114,7 @@ const data = (
 		receiptMaxBytes: 10_000_000,
 		tagScopeTotal: 0,
 		bulkFallback: null,
+		manualEntryCurrency: 'EUR',
 		todayIso: '2026-07-17',
 		...rest
 	}) as unknown as PageData;

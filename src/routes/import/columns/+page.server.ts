@@ -40,7 +40,7 @@ import {
 } from '$lib/server/import/persist';
 import { writeImport } from '$lib/server/import/writeImport';
 import { rememberAnsweredAccount } from '$lib/server/import/accountMemory';
-import { importFileErrorLabel } from '$lib/i18n/importFileErrorLabel';
+import { importFileErrorLabel, statementTooLarge } from '$lib/i18n/importFileErrorLabel';
 import { describeIncomingBatch, findCollidingBatch } from '$lib/server/import/collision';
 import { deleteImportBatch } from '$lib/server/import/deleteBatch';
 import { periodsOverlap } from '$lib/domain/periodOverlap';
@@ -105,7 +105,7 @@ export const actions: Actions = {
 
 		if (importFile.size > importFileMaxBytes()) {
 			return fail(400, {
-				error: m.import_error_too_large({ size: importFile.size, max: importFileMaxBytes() })
+				error: statementTooLarge(importFile.size, importFileMaxBytes())
 			});
 		}
 

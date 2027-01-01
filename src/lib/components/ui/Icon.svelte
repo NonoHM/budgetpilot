@@ -53,6 +53,8 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Shapes from '@lucide/svelte/icons/shapes';
+	import ShieldOff from '@lucide/svelte/icons/shield-off';
+	import ShieldUser from '@lucide/svelte/icons/shield-user';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import Split from '@lucide/svelte/icons/split';
 	import Star from '@lucide/svelte/icons/star';
@@ -112,6 +114,8 @@
 		upload: Upload,
 		add: Plus,
 		user: User,
+		administrator: ShieldUser,
+		'administrator-off': ShieldOff,
 		less: Minus,
 		'sign-up': UserPlus,
 		close: X,

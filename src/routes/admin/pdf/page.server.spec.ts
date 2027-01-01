@@ -8,6 +8,10 @@ const store = vi.hoisted(() => ({
 	resetPdfStyle: vi.fn(async () => {})
 }));
 vi.mock('$lib/server/pdf/style', () => store);
+// Who is an administrator still, once the files are here: `auth/administrators.db-smoke.ts`'s.
+vi.mock('$lib/server/auth/administrators', () => ({
+	asAdministrator: async (_: object, change: () => Promise<unknown>) => change()
+}));
 const logAdminAction = vi.hoisted(() => vi.fn());
 vi.mock('$lib/server/logging/authz', async (original) => ({
 	...(await original<object>()),

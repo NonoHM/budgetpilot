@@ -17,9 +17,14 @@ const fs = vi.hoisted(() => ({
 const tx = vi.hoisted(() => ({
 	user: {
 		update: vi.fn(),
-		// Turning two-factor off, by its own column: `clearTwoFactor`.
+		// Turning two-factor off, by its own column: `clearTwoFactor`. And the lock of an account that
+		// deletes itself; who may is `auth/administrators.db-smoke.ts`'s, on an engine: here it is alone.
 		updateMany: vi.fn(async (_: { data: Record<string, unknown> }) => ({ count: 1 })),
+		count: vi.fn(async () => 0),
 		delete: vi.fn()
+	},
+	invitation: {
+		updateMany: vi.fn(async () => ({ count: 0 }))
 	},
 	session: {
 		updateMany: vi.fn(),
@@ -46,6 +51,7 @@ const db = vi.hoisted(() => ({
 		user: {
 			findUnique: vi.fn(),
 			findUniqueOrThrow: vi.fn(),
+			findMany: vi.fn(async () => []),
 			update: vi.fn(),
 			// The step a valid code records (#818): accepted. The engine's answer is
 			// `totpSingleUse.db-smoke.ts`'s; here the action's outcome is what is tested.
@@ -1465,6 +1471,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 
 	type SettingsReauthAction = Exclude<
 		keyof typeof reauth.REAUTH_FACTORS,
+		| 'setRole'
 		| 'deleteUser'
 		| 'resetPassword'
 		| 'liftInferenceHalt'
@@ -1673,6 +1680,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		expect(Object.keys(reauth.REAUTH_FACTORS).filter((name) => !(name in actions))).toEqual([
 			'deleteUser',
 			'resetPassword',
+			'setRole',
 			'liftInferenceHalt',
 			'createAccessToken',
 			'pushOn',
