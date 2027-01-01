@@ -1747,7 +1747,7 @@ function mapTransactionDetail(
 		date: transaction.date.toISOString().slice(0, 10),
 		// The day of the checked statement that covers it (#187): deleting it then asks to unlock.
 		lockedBy: lockedBy(transaction),
-		apiToken: transaction.apiCreation?.tokenName ?? null,
+		apiToken: transaction.apiCreation?.tokenName || null,
 		label: shownLabel,
 		payee: payeeName(transaction.label, shownLabel),
 		// Signed by direction, for the same reason as in `mapTransactionListItem` above. The split

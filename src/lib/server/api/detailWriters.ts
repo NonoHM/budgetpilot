@@ -25,7 +25,8 @@ import {
 import { normalizeId } from '$lib/server/transactions/where';
 import type { ApiAnswer, ApiBody } from './contract';
 import { ApiRefusal } from './problem';
-import { countBefore, isKeyKnown, keyHashOf, once, stillThere, writeAsMember } from './writers';
+import { stillThere } from '$lib/server/database/idempotency';
+import { countBefore, isKeyKnown, keyHashOf, once, writeAsMember } from './writers';
 
 /**
  * Splits, natures, transfers, receipts and statement balances through the API (#1802), written by the

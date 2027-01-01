@@ -249,14 +249,16 @@ export const actions: Actions = {
 		}
 
 		try {
-			await createManualTransaction(user.id, {
+			const entry = {
 				date: getFormValue(formData, 'date'),
 				label: getFormValue(formData, 'label'),
 				amount,
 				category: getFormValue(formData, 'category'),
 				note: getFormValue(formData, 'note')
-			});
-			logSensitiveCreate(user.id, 'create_transaction');
+			};
+			const formKey = getFormValue(formData, 'formKey') || undefined;
+			const { added } = await createManualTransaction(user.id, entry, formKey);
+			if (added) logSensitiveCreate(user.id, 'create_transaction');
 		} catch (caught) {
 			return fail(400, { createTransactionError: getErrorMessage(caught) });
 		}

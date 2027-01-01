@@ -18,7 +18,7 @@ vi.mock('$lib/server/logging', async (importOriginal) => ({
 }));
 
 const dashboard = vi.hoisted(() => ({
-	createManualTransaction: vi.fn(async () => undefined),
+	createManualTransaction: vi.fn(async () => ({ id: 'transaction-a', added: true })),
 	readAccountTransactionSpan: vi.fn()
 }));
 vi.mock('$lib/server/budget/dashboard', async (importOriginal) => ({
@@ -67,7 +67,10 @@ describe('#1087: createTransaction writes sensitive_create', () => {
 
 	afterEach(() => {
 		dashboard.createManualTransaction.mockReset();
-		dashboard.createManualTransaction.mockImplementation(async () => undefined);
+		dashboard.createManualTransaction.mockImplementation(async () => ({
+			id: 'transaction-a',
+			added: true
+		}));
 	});
 
 	// Separates "the route logs a created transaction" from "the route writes nothing on create".
@@ -89,8 +92,22 @@ describe('#1087: createTransaction writes sensitive_create', () => {
 		await createTransaction({ ...FIELDS, note: 'Pour Léa' });
 		expect(dashboard.createManualTransaction).toHaveBeenCalledWith(
 			testUser.id,
-			expect.objectContaining({ note: 'Pour Léa' })
+			expect.objectContaining({ note: 'Pour Léa' }),
+			undefined
 		);
+	});
+
+	// #1750. Separates "sent again, the first answer" from "a second line for one transaction".
+	it('a form sent again is saved all the same, and writes no second line', async () => {
+		dashboard.createManualTransaction.mockResolvedValueOnce({ id: 'transaction-a', added: false });
+		const result = await createTransaction({ ...FIELDS, formKey: 'key-of-the-form' });
+		expect(result).toEqual({ createTransactionSuccess: true });
+		expect(dashboard.createManualTransaction).toHaveBeenCalledWith(
+			testUser.id,
+			expect.anything(),
+			'key-of-the-form'
+		);
+		expect(creates()).toEqual([]);
 	});
 
 	// Green today; separates "line after the create returned" from "line before the call".

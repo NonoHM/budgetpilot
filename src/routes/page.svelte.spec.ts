@@ -794,14 +794,17 @@ describe('/ forecast card: the end of the month as a range', () => {
  */
 describe('/ manual-add modal — a refused save says why, audibly (#audit-1.0)', () => {
 	it('announces the server refusal instead of only colouring it red', async () => {
-		expect.assertions(2);
+		expect.assertions(3);
 
-		await render(Page, {
-			data: buildData({ upcomingBillsHasStreams: true }),
-			form: { createTransactionError: 'Choisissez une catégorie.' } as ActionData
-		});
+		const data = buildData({ upcomingBillsHasStreams: true });
+		const refused = () =>
+			({ createTransactionError: 'Choisissez une catégorie.' }) as unknown as ActionData;
+		const { rerender } = await render(Page, { data, form: refused() });
 
 		await userEvent.click(page.getByRole('button', { name: m.dashboard_manual_entry() }).first());
+		// That one was said of the form before (#1750).
+		await expect.element(page.getByText('Choisissez une catégorie.')).not.toBeInTheDocument();
+		await rerender({ data, form: refused() });
 
 		const message = page.getByText('Choisissez une catégorie.').first();
 		await expect.element(message).toBeInTheDocument();
@@ -848,6 +851,23 @@ describe('/ manual-add modal: the type decides the sign', () => {
 		await expect.poll(form).toBeNull();
 		await open();
 		expect(posted()).toBe('expense');
+	});
+
+	// #1750: the key is what the server tells a form sent again from another one by.
+	it('keeps one key while it is open, and takes another the next time', async () => {
+		await render(Page, { data: buildData({ upcomingBillsHasStreams: true }), form: null });
+		const key = () => new FormData(form()).get('formKey');
+		await open();
+		const first = key();
+		expect(first).toMatch(/^[0-9a-f-]{36}$/);
+		await chooseIncome();
+		form().reset();
+		expect(key()).toBe(first);
+		await userEvent.click(page.getByRole('button', { name: m.common_cancel() }));
+		await expect.poll(form).toBeNull();
+		await open();
+		expect(key()).toMatch(/^[0-9a-f-]{36}$/);
+		expect(key()).not.toBe(first);
 	});
 
 	it('opens the note on demand, ready to type, and empty the next time', async () => {

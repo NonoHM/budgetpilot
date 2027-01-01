@@ -3,12 +3,13 @@
 	import { formatBalanceRange, formatCents } from '$lib/money/display';
 	import { getTransactionKind } from '$lib/domain/transaction';
 	import type { TransactionNature } from '$lib/domain/transaction';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { isOpening } from '$lib/navigation/isOpening';
 	import { enhance } from '$lib/forms/enhance';
 	import Modal from '$lib/components/Modal.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import FormKey from '$lib/components/FormKey.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import type { BlockDescriptions } from '$lib/components/blocks/BlockCatalogue.svelte';
 	import BlockGrid, {
@@ -247,6 +248,15 @@
 	let manualNote = $state('');
 	let manualNoteOpen = $state(false);
 	let createTransactionSubmitting = $state(false);
+	let createTransactionUnconfirmed = $state(false);
+	// The answer already there when the form opens belongs to the one before it.
+	let formWhileClosed = $state.raw<ActionData>(null);
+	const createTransactionError = $derived(
+		form === formWhileClosed ? undefined : form?.createTransactionError
+	);
+	// The page may lack what a lost answer stored. Refreshed once the form is closed: a refresh that
+	// fails replaces the whole page, and what is typed with it.
+	let createTransactionBehind = false;
 	let analysisOpen = $state(false);
 	$effect(() => {
 		if (form?.createTransactionSuccess) showManualModal = false;
@@ -264,10 +274,14 @@
 
 	$effect(() => {
 		if (showManualModal) return;
+		formWhileClosed = form;
 		manualTransactionCategory = '';
 		manualDirection = 'expense';
 		manualNote = '';
 		manualNoteOpen = false;
+		createTransactionUnconfirmed = false;
+		if (createTransactionBehind) void invalidateAll();
+		createTransactionBehind = false;
 	});
 
 	/**
@@ -890,6 +904,7 @@
 	title={m.dashboard_manual_modal_title()}
 	description={m.dashboard_manual_modal_description()}
 	variant="compact"
+	busy={createTransactionSubmitting}
 	onClose={() => (showManualModal = false)}
 >
 	<!-- Visible mobile title: Modal's default header goes sr-only below lg
@@ -904,12 +919,16 @@
 		action="?/createTransaction"
 		use:enhance={() => {
 			createTransactionSubmitting = true;
-			return async ({ update }) => {
-				await update();
+			return async ({ result, update }) => {
+				createTransactionUnconfirmed = result.type === 'error';
+				// The form stays open as typed, with its key.
+				if (createTransactionUnconfirmed) createTransactionBehind = true;
+				else await update();
 				createTransactionSubmitting = false;
 			};
 		}}
 	>
+		<FormKey />
 		<label class="grid gap-1 text-sm font-medium">
 			{m.dashboard_field_date()}
 			<input
@@ -983,12 +1002,14 @@
 				{m.transactions_note_add()}
 			</TapLink>
 		{/if}
-		{#if form?.createTransactionError}
+		{#if createTransactionUnconfirmed || createTransactionError}
 			<!-- `AlertBanner variant="error"` rather than a red paragraph, because a refused save that
 			     only changes colour is not perceivable to a screen-reader user: the banner carries
 			     `aria-live="assertive"`, a hand-rolled `<p>` carries nothing. This is the surface the
 			     category field's refusal now arrives on — see `Combobox.svelte`'s `required`. -->
-			<AlertBanner variant="error">{form.createTransactionError}</AlertBanner>
+			<AlertBanner variant="error">
+				{createTransactionUnconfirmed ? m.form_error_unconfirmed() : createTransactionError}
+			</AlertBanner>
 		{/if}
 		<div class="flex gap-2 border-t border-zinc-100 pt-3 lg:justify-end">
 			<TapLink

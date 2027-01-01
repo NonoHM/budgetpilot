@@ -356,7 +356,7 @@ Nine readings the table needs.
 - **`Transaction.dedupeKey` is Financial, and so is its hash.** The key is a `|`-joined
   fingerprint of date, label, amount, type, reference and account id
   (`src/lib/server/import/dedupeKey.ts`), and the hash is an unkeyed SHA-256 of it. So is
-  `ApiCreation.requestHash`, the same kind of hash over what an API request sent.
+  `ApiCreation.requestHash`, the same kind of hash over what an API request or a form sent.
 - **`AlertRead.alertKey` and `AlertSent.alertKey` are Financial.** A key names the alert and what
   raised it, such as a budget, its month and its status, so it says that a limit was passed.
 - **`AlertPush.topicSeed` is Operational.** The proposed topic is an HMAC of it under a key kept
