@@ -690,7 +690,7 @@ describe('/reports donut — counts every category in the total (#1408)', () => 
 				expenseCategoryCount: 6,
 				topCategories: shares.map((share, i) => ({
 					category: `Category ${i}`,
-					amountCents: -share * 10_000,
+					amountCents: share * 10_000,
 					transactionCount: 1,
 					percentageOfExpenses: share
 				}))
@@ -705,6 +705,16 @@ describe('/reports donut — counts every category in the total (#1408)', () => 
 		// textContent, not toHaveTextContent: that one collapses formatCents' narrow no-break space.
 		const meta = page.getByText(count, { exact: false }).element();
 		expect(meta.textContent).toBe(`${formatCents(10_000)} · ${count}`);
+	});
+
+	// #2021: the amounts said add up to the total in the middle, the remainder included.
+	it('says the amount of every slice, the remainder included', async () => {
+		expect.assertions(1);
+		const screen = await render(Page, { data: sixCategoryData() });
+		const said = [...(screen.container as HTMLElement).querySelectorAll('[data-slice] button')].map(
+			(slice) => slice.getAttribute('aria-label')!.split(' · ')[1]
+		);
+		expect(said).toEqual([4_000, 2_500, 1_500, 1_000, 700, 300].map((cents) => formatCents(cents)));
 	});
 
 	it('renders when a category is literally named like the remainder row', async () => {

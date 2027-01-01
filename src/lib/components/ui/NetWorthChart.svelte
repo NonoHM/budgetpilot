@@ -3,7 +3,7 @@
 	import { formatChange, formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import type { NetWorthTimelinePoint } from '$lib/domain/netWorth';
+	import { lastOfEachDay, type NetWorthTimelinePoint } from '$lib/domain/netWorth';
 	import type { Denomination } from '$lib/domain/money';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 
@@ -30,15 +30,7 @@
 		{ months: 6, label: () => m.net_worth_chart_period_6m() },
 		{ months: 12, label: () => m.net_worth_chart_period_1y() }
 	];
-	// One point per day, the day's last snapshot: the chart's unit is the day (#204), and two
-	// snapshots on one day drew a vertical tail at the curve's end (#1295).
-	const daily = $derived(
-		series.filter(
-			(point, i) =>
-				i === series.length - 1 ||
-				series[i + 1].capturedAt.slice(0, 10) !== point.capturedAt.slice(0, 10)
-		)
-	);
+	const daily = $derived(lastOfEachDay(series));
 	const ALL = 0;
 	let periodMonths = $state(ALL);
 

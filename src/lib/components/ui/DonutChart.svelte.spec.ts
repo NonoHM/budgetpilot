@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
+import { tick } from 'svelte';
+import { page, userEvent } from 'vitest/browser';
 import '../../../routes/layout.css';
 import DonutChart from './DonutChart.svelte';
 import { apportionPercentages } from '$lib/domain/apportion';
@@ -21,7 +22,12 @@ function legendPercents(container: HTMLElement): number[] {
 }
 
 function segments(pcts: number[]): DonutSegment[] {
-	return pcts.map((pct, i) => ({ label: `C${i}`, color: '#111111', pct }));
+	return pcts.map((pct, i) => ({
+		label: `C${i}`,
+		color: '#111111',
+		pct,
+		amount: `${pct},00 €`
+	}));
 }
 
 async function renderDonut(pcts: number[]) {
@@ -153,7 +159,7 @@ describe('DonutChart.svelte legend percentages', () => {
 	])('holds the total inside the ring (%i, %s)', async (width, centerValue, atLeast, ring) => {
 		await page.viewport(width, 800);
 		const { container } = await render(DonutChart, {
-			segments: [{ label: 'Logement', color: '#123456', pct: 100 }],
+			segments: [{ label: 'Logement', color: '#123456', pct: 100, amount: centerValue }],
 			othersColor: '#999999',
 			title: 'Sorties',
 			meta: '',
@@ -170,5 +176,143 @@ describe('DonutChart.svelte legend percentages', () => {
 		expect(text.right).toBeLessThanOrEqual(hole.right);
 		expect(parseFloat(getComputedStyle(figure).fontSize)).toBeGreaterThanOrEqual(atLeast);
 		expect(container.querySelector('[role=img]')!.getBoundingClientRect().width).toBe(ring);
+	});
+});
+
+// #2021: a slice says its amount, in the middle of the ring.
+describe('DonutChart.svelte read slice by slice', () => {
+	/** 50 %, 30 % and 20 %, clockwise from the top: to the right, lower left, upper left. */
+	async function donut() {
+		await page.viewport(1280, 900);
+		const { container, rerender } = await renderDonut([50, 30, 20]);
+		const ring = container.querySelector<HTMLElement>('[role=img]')!;
+		const rows = [...container.querySelectorAll<HTMLElement>('li')];
+		async function press(type: string, target: Element, x = 0, y = 0, pointerType = 'mouse') {
+			target.dispatchEvent(
+				new PointerEvent(type, { bubbles: true, pointerType, clientX: x, clientY: y })
+			);
+			await tick();
+		}
+		return {
+			rerender,
+			ring,
+			rows,
+			press,
+			/** At a share of the turn and of the radius. */
+			async onRing(type: string, turn: number, radius = 0.8, pointerType = 'mouse') {
+				const box = ring.getBoundingClientRect();
+				const angle = turn * 2 * Math.PI;
+				const reach = (radius * box.width) / 2;
+				await press(
+					type,
+					ring,
+					box.left + box.width / 2 + Math.sin(angle) * reach,
+					box.top + box.height / 2 - Math.cos(angle) * reach,
+					pointerType
+				);
+			},
+			middle: () =>
+				[...ring.querySelectorAll('span')].map((part) => part.textContent?.trim()).join(' '),
+			/** The slices and the rows set apart, by rank. */
+			lit: () => [
+				[...ring.querySelectorAll('circle')].flatMap((arc, i) =>
+					arc.hasAttribute('data-faded') ? [] : [i]
+				),
+				rows.flatMap((row, i) => (row.hasAttribute('data-read') ? [i] : []))
+			]
+		};
+	}
+	const REST = [[0, 1, 2], []];
+
+	it('says the amount of the slice under the mouse, and lights its row', async () => {
+		const { onRing, middle, lit } = await donut();
+		expect(middle()).toBe('Total 200,00 €');
+		expect(lit()).toEqual(REST);
+		for (const [turn, rank, text] of [
+			[0.02, 0, 'C0 50,00 €'],
+			[0.48, 0, 'C0 50,00 €'],
+			[0.52, 1, 'C1 30,00 €'],
+			[0.78, 1, 'C1 30,00 €'],
+			[0.82, 2, 'C2 20,00 €'],
+			[0.98, 2, 'C2 20,00 €']
+		] as const) {
+			await onRing('pointermove', turn);
+			expect(middle()).toBe(text);
+			expect(lit()).toEqual([[rank], [rank]]);
+		}
+	});
+
+	it('gives the total back in the middle, in the corners and when the mouse leaves', async () => {
+		const { onRing, middle, lit, ring } = await donut();
+		for (const radius of [0.3, 1.2]) {
+			await onRing('pointermove', 0.6);
+			expect(middle()).toBe('C1 30,00 €');
+			await onRing('pointermove', 0.6, radius);
+			expect(middle()).toBe('Total 200,00 €');
+		}
+		await onRing('pointermove', 0.6);
+		ring.parentElement!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+		await tick();
+		expect(lit()).toEqual(REST);
+	});
+
+	it('lights the slice of the row under the mouse', async () => {
+		const { press, rows, middle, lit } = await donut();
+		await press('pointermove', rows[2].querySelector('span')!);
+		expect(middle()).toBe('C2 20,00 €');
+		expect(lit()).toEqual([[2], [2]]);
+	});
+
+	it('keeps what a finger touched, until a tap elsewhere', async () => {
+		const { onRing, press, rows, ring, middle } = await donut();
+		await press('pointerdown', rows[1], 0, 0, 'touch');
+		ring.parentElement!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+		await tick();
+		expect(middle()).toBe('C1 30,00 €');
+		await onRing('pointerdown', 0.1, 0.8, 'touch');
+		expect(middle()).toBe('C0 50,00 €');
+		await press('pointerdown', document.body, 0, 0, 'touch');
+		expect(middle()).toBe('Total 200,00 €');
+	});
+
+	it('is one tab stop, with every amount said to a screen reader', async () => {
+		const { middle, lit } = await donut();
+		const focused = () => document.activeElement?.getAttribute('aria-label')?.replace(/\s/g, ' ');
+		await userEvent.tab();
+		expect(focused()).toBe('C0 · 50,00 € · 50 %');
+		expect(middle()).toBe('C0 50,00 €');
+		await userEvent.keyboard('{ArrowDown}');
+		expect(focused()).toBe('C1 · 30,00 € · 30 %');
+		expect(lit()).toEqual([[1], [1]]);
+		await userEvent.keyboard('{End}');
+		expect(middle()).toBe('C2 20,00 €');
+		await userEvent.keyboard('{Escape}');
+		expect(middle()).toBe('Total 200,00 €');
+		await userEvent.keyboard('{Home}');
+		expect(middle()).toBe('C0 50,00 €');
+		await userEvent.tab();
+		expect(middle()).toBe('Total 200,00 €');
+	});
+
+	// 24 px is the smallest target of WCAG 2.2, 2.5.8.
+	it('leaves no gap between the rows, each tall enough to be pressed', async () => {
+		const { rows } = await donut();
+		const boxes = rows.map((row) => row.getBoundingClientRect());
+		for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(24);
+		expect(boxes[1].top).toBe(boxes[0].bottom);
+	});
+
+	it('cuts a long name rather than leave the ring', async () => {
+		const { rerender, press, rows, ring } = await donut();
+		await rerender({
+			segments: [
+				{ label: 'Restaurants et sorties '.repeat(4), color: '#1', pct: 100, amount: '9 €' }
+			]
+		});
+		await press('pointermove', rows[0].isConnected ? rows[0] : document.querySelector('li')!);
+		const hole = ring.querySelector('[data-donut-total]')!.parentElement!.getBoundingClientRect();
+		const caption = ring.querySelector('span')!.getBoundingClientRect();
+		expect(caption.left).toBeGreaterThanOrEqual(hole.left);
+		expect(caption.right).toBeLessThanOrEqual(hole.right);
 	});
 });

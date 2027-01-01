@@ -582,6 +582,12 @@ figures above stay whole; on a tall curve (`top`) it stands on the day read. The
 not being read fade back. The exception is a curve under its own headline (net worth): its value goes
 there.
 
+**A ring says the slice read in its middle** (`DonutChart`, #2021). On the ring or on its row, each lights the
+other: the other slices fade back, the row takes a ground, and the middle, which holds the total at rest,
+gives the name and the amount. Nothing floats over it. Same gestures as `ChartReader`, through
+`ChartReading`, which a chart of another shape takes too. In a dialog, a first Escape closes the
+reading alone.
+
 **Airy, quiet controls.** Settings > Display preferences is the reference screen: full-width rows
 that are the target themselves, a chevron for a row that leads somewhere, selects without a border
 inside a table, and room between groups on the phone. Labels are short: a label that wraps at 390
