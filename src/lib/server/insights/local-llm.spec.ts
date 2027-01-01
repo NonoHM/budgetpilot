@@ -22,7 +22,7 @@ const LISTED_DIGEST = 'b'.repeat(64);
 function listsTheModel() {
 	return new Response(
 		JSON.stringify({
-			models: [localLlmModel({}), 'qwen3.5:4b-q8_0'].map((name) => ({
+			models: [localLlmModel({}), 'qwen3.5:4b-q8_0', 'phi4-mini:3.8b'].map((name) => ({
 				name,
 				digest: LISTED_DIGEST,
 				details: { format: 'gguf' }
@@ -991,13 +991,9 @@ describe('requestLocalModel generation request', () => {
 		// the endpoint does not carry it, which is why the source of the answer is named here.
 		const capture = chatBody();
 		try {
-			// No LLM_MODEL: the default is `phi4-mini:3.8b`, whose `ollama show` on 0.32.5 lists the
-			// capabilities `completion` and `tools`, no `thinking` (checked when it became the default,
-			// #971; `qwen2.5:0.5b` before it had none either). The name is retyped from
-			// `qualified-model.json` rather than imported, and the assertion on it is deliberate rather
-			// than incidental: it pins the PREMISE this test rests on, so changing the default to some
-			// other model reddens here and forces someone to confirm the new default cannot reason either.
-			await requestLocalModel(REQUEST, baseEnv);
+			// Named here, since the default (`gemma4:e4b`, #1995) can think. `ollama show phi4-mini:3.8b`
+			// on 0.32.5 lists `completion` and `tools`, no `thinking`.
+			await requestLocalModel(REQUEST, { ...baseEnv, LLM_MODEL: 'phi4-mini:3.8b' });
 
 			expect(capture.body().model).toBe('phi4-mini:3.8b');
 			expect(capture.body().think).toBe(false);
