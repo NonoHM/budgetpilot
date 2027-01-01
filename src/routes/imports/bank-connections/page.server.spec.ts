@@ -268,6 +268,36 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 		]);
 	});
 
+	it('names an account the consent leaves out, after the currency lines and their own next step (#1996)', async () => {
+		service.syncBankConnection.mockResolvedValue({
+			outcome: 'synced',
+			importedRows: 1,
+			duplicateRows: 0,
+			otherCurrency: [{ currency: 'USD', account: 'EUR', accountName: 'Checking', rows: 2 }],
+			skippedAccounts: ['Savings', 'Joint']
+		});
+		expect(((await sync()) as { notAdded?: string[] }).notAdded).toEqual([
+			'Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.',
+			'Aucune synchro ne les ajoutera : saisissez-les à la main.',
+			"Savings : non synchronisé, le consentement bancaire ne l'inclut pas.",
+			"Joint : non synchronisé, le consentement bancaire ne l'inclut pas.",
+			'Pour ajouter un compte, renouveler la connexion et le sélectionner auprès de la banque.'
+		]);
+	});
+
+	it('names an account the consent leaves out, with no line about a currency (#1996)', async () => {
+		service.syncBankConnection.mockResolvedValue({
+			outcome: 'synced',
+			importedRows: 0,
+			duplicateRows: 0,
+			skippedAccounts: ['Savings']
+		});
+		expect(((await sync()) as { notAdded?: string[] }).notAdded).toEqual([
+			"Savings : non synchronisé, le consentement bancaire ne l'inclut pas.",
+			'Pour ajouter un compte, renouveler la connexion et le sélectionner auprès de la banque.'
+		]);
+	});
+
 	it('adds no warning when every row was in the account currency', async () => {
 		service.syncBankConnection.mockResolvedValue({
 			outcome: 'synced',

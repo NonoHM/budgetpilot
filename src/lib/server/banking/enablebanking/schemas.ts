@@ -19,6 +19,8 @@ const partySchema = z.object({ name: z.string().nullish() });
 /** Full account resource as returned by POST /sessions (authorization completion). */
 export const accountResourceSchema = z.object({
 	uid: z.string(),
+	/** What matches the account across sessions: `uid` is only valid in its own (#1996). */
+	identification_hash: z.string().nullish(),
 	name: z.string().nullish(),
 	currency: z.string().nullish(),
 	product: z.string().nullish(),
@@ -55,10 +57,13 @@ export const createSessionResponseSchema = z.object({
 	access: z.object({ valid_until: z.string().nullish() }).nullish()
 });
 
-/** GET /sessions/{id} — accounts come back as bare uids here, not full resources. */
+/** GET /sessions/{id} — accounts come back as bare uids here, beside their hashes, without names. */
 export const sessionStatusResponseSchema = z.object({
 	status: z.string(),
 	accounts: z.array(z.string()).nullish(),
+	accounts_data: z
+		.array(z.object({ uid: z.string().nullish(), identification_hash: z.string().nullish() }))
+		.nullish(),
 	access: z.object({ valid_until: z.string().nullish() }).nullish()
 });
 

@@ -1505,6 +1505,8 @@
 	"bank_connections_sync_success": "Sync finished: {imported} transaction(s) imported, {duplicates} duplicate(s) skipped.",
 	"bank_connections_sync_other_currency": "{name}: {rows} transaction(s) in {currency} not imported, the account is in {account}.",
 	"bank_connections_sync_other_currency_next": "No later sync adds them: enter them by hand.",
+	"bank_connections_sync_account_left_out": "{name}: not synced, the bank consent leaves it out.",
+	"bank_connections_sync_account_left_out_next": "To add an account, renew the connection and select it at the bank.",
 	"bank_connections_sync_throttled": "Already synced recently. Try again later.",
 	"bank_connections_sync_consent_expired": "The bank consent has expired. Reconnect the bank.",
 	"bank_connections_sync_unavailable": "This connection is no longer usable. Reconnect the bank.",

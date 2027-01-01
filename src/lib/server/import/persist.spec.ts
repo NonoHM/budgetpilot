@@ -21,6 +21,7 @@ const prismaMock = vi.hoisted(() => ({
 		update: vi.fn(),
 		upsert: vi.fn()
 	},
+	bankConnection: { findFirst: vi.fn() },
 	importBatch: {
 		create: vi.fn(),
 		findFirst: vi.fn(),
@@ -277,22 +278,48 @@ describe('resolveImportBucketAccount', () => {
 		});
 	});
 
-	it('never overwrites a non-null bankConnectionId link on an existing bucket', async () => {
-		prismaMock.account.findFirst.mockResolvedValueOnce({
-			id: 'account-linked',
-			bankConnectionId: 'conn-old'
+	describe('a bucket held by another connection', () => {
+		async function resolveHeldBy(
+			connection: { status: string; consentExpiresAt: Date | null } | null
+		) {
+			prismaMock.account.findFirst.mockResolvedValueOnce({
+				id: 'account-linked',
+				bankConnectionId: 'conn-old'
+			});
+			prismaMock.bankConnection.findFirst.mockResolvedValueOnce(connection);
+			prismaMock.account.update.mockResolvedValue({ netWorthAccountId: null });
+			prismaMock.$transaction.mockImplementation(async (run) => run(prismaMock));
+
+			const result = await resolveImportBucketAccount({
+				userId: 'user-1',
+				name: 'Compte courant',
+				source: 'enablebanking',
+				bankConnectionId: 'conn-new',
+				providerAccountId: 'provider-acc-1'
+			});
+			expect(result).toEqual({ accountId: 'account-linked', created: false });
+			expect(prismaMock.bankConnection.findFirst).toHaveBeenCalledWith(
+				expect.objectContaining({ where: { id: 'conn-old', userId: 'user-1' } })
+			);
+			return prismaMock.account.update.mock.calls.length;
+		}
+		const ahead = new Date(Date.now() + 86_400_000);
+		const past = new Date(Date.now() - 86_400_000);
+
+		it.each([
+			['active, until a later date', { status: 'active', consentExpiresAt: ahead }],
+			['active, with no known end', { status: 'active', consentExpiresAt: null }]
+		])('stays on a connection that still works: %s', async (_name, connection) => {
+			expect(await resolveHeldBy(connection)).toBe(0);
 		});
 
-		const result = await resolveImportBucketAccount({
-			userId: 'user-1',
-			name: 'Compte courant',
-			source: 'enablebanking',
-			bankConnectionId: 'conn-new',
-			providerAccountId: 'provider-acc-1'
+		it.each([
+			['expired', { status: 'expired', consentExpiresAt: null }],
+			['refused by the bank', { status: 'error', consentExpiresAt: ahead }],
+			['past its end, not synced since', { status: 'active', consentExpiresAt: past }]
+		])('follows the new consent when the old one is %s (#1996)', async (_name, connection) => {
+			expect(await resolveHeldBy(connection)).toBe(1);
 		});
-
-		expect(result).toEqual({ accountId: 'account-linked', created: false });
-		expect(prismaMock.account.update).not.toHaveBeenCalled();
 	});
 
 	it('creates a new bucket under the exact requested name when providerAccountId lookup misses and the name is free', async () => {

@@ -12,7 +12,8 @@ import {
 	listBankAspsps,
 	listUserBankConnections,
 	startBankAuthorization,
-	syncBankConnection
+	syncBankConnection,
+	type SyncOutcome
 } from '$lib/server/banking/sync/service';
 import {
 	createNetWorthAccount,
@@ -171,22 +172,7 @@ export const actions: Actions = {
 							imported: String(result.importedRows),
 							duplicates: String(result.duplicateRows)
 						}),
-						// #695: rows the bank declared in another currency than their account's, never
-						// written. The code is off the ISO 4217 grammar the connector enforced.
-						// #1502: one line per account and currency, then the next step once.
-						...(result.otherCurrency && {
-							notAdded: [
-								...result.otherCurrency.map(({ currency, account, accountName, rows }) =>
-									m.bank_connections_sync_other_currency({
-										name: accountName,
-										rows: String(rows),
-										currency,
-										account
-									})
-								),
-								m.bank_connections_sync_other_currency_next()
-							]
-						})
+						...leftOutOfSync(result)
 					};
 				case 'throttled':
 					// Informational for the member, and still a refused repeat, so logged like the
@@ -271,6 +257,30 @@ export const actions: Actions = {
 		return { success: m.net_worth_success_updated() };
 	}
 };
+
+/** What a sync left out, as the warning's lines: each group, then its own next step once. */
+function leftOutOfSync({
+	otherCurrency = [],
+	skippedAccounts = []
+}: Extract<SyncOutcome, { outcome: 'synced' }>): { notAdded?: string[] } {
+	// #695: rows the bank declared in another currency than their account's, never written. The code
+	// is off the ISO 4217 grammar the connector enforced. #1502: one line per account and currency.
+	const notAdded = otherCurrency.map(({ currency, account, accountName, rows }) =>
+		m.bank_connections_sync_other_currency({
+			name: accountName,
+			rows: String(rows),
+			currency,
+			account
+		})
+	);
+	if (otherCurrency.length > 0) notAdded.push(m.bank_connections_sync_other_currency_next());
+	// #1996: accounts the member did not agree to at the last consent.
+	notAdded.push(
+		...skippedAccounts.map((name) => m.bank_connections_sync_account_left_out({ name }))
+	);
+	if (skippedAccounts.length > 0) notAdded.push(m.bank_connections_sync_account_left_out_next());
+	return notAdded.length > 0 ? { notAdded } : {};
+}
 
 function getFormValue(formData: FormData, key: string): string {
 	const value = formData.get(key);
