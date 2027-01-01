@@ -1293,7 +1293,13 @@ describe('/admin test mail (#1735)', () => {
 		await expect(run(ADMIN, form)).resolves.toEqual({ mailSent: true });
 		expect(mail.sendMail).toHaveBeenCalledExactlyOnceWith(
 			expect.objectContaining({ host: 'smtp.example.test' }),
-			{ to: ADMIN.email, subject: m.admin_mail_subject(), text: m.admin_mail_text() },
+			{
+				to: ADMIN.email,
+				locale: 'fr',
+				subject: m.admin_mail_subject(),
+				lines: [m.admin_mail_line()],
+				aside: m.admin_mail_aside()
+			},
 			'test'
 		);
 	});

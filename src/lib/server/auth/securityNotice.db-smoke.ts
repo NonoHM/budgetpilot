@@ -7,7 +7,7 @@ import { createSession, hashPassword, readSessionUser, SESSION_COOKIE } from '$l
 import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { prisma } from '$lib/server/db';
 import { holdStoredSettings } from '$lib/server/env/instanceSettings';
-import { startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
+import { readMail, startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { signResetLink } from './passwordReset';
 import { sendSecurityNotice } from './securityNotice';
@@ -143,35 +143,12 @@ const twoFactor = (secret: string) => ({
 	totpSecretEncrypted: encryptTotpSecret(secret)
 });
 
-/** What a mail says, out of the encodings it travels in. */
-function read(message: string) {
-	const [head, ...rest] = message.replace(/\r\n/g, '\n').split('\n\n');
-	const bytes = (quoted: string) =>
-		Buffer.from(
-			quoted.replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))),
-			'latin1'
-		).toString('utf8');
-	const header = (name: string) =>
-		new RegExp(`^${name}:(.*(?:\n[ \t].*)*)`, 'm')
-			.exec(head)?.[1]
-			.replace(/\n[ \t]/g, ' ')
-			.trim() ?? '';
-	return {
-		to: header('To'),
-		subject: header('Subject')
-			.replace(/\?= =\?/g, '?==?')
-			.replace(/=\?UTF-8\?Q\?(.*?)\?=/gi, (_, words) => bytes(words.replace(/_/g, ' ')))
-			.replace(/=\?UTF-8\?B\?(.*?)\?=/gi, (_, words) => Buffer.from(words, 'base64').toString()),
-		text: bytes(rest.join('\n\n').replace(/=\n/g, ''))
-	};
-}
-
 /** The one mail that arrived since the test began, or since the last call. */
 async function mail() {
 	await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBeGreaterThan(0);
 	await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
 	expect(smtp.messages).toHaveLength(1);
-	return read(smtp.messages.pop()!);
+	return readMail(smtp.messages.pop()!);
 }
 async function noMail() {
 	await noMore(0);
@@ -350,19 +327,22 @@ describe('a change of how an account signs in', () => {
 		'%s: its address is told once, with no link',
 		async (_, change) => {
 			const { email } = await change.make();
-			const { to, subject, text } = await mail();
+			const { to, subject, text, html } = await mail();
 
 			expect(to).toBe(email);
-			expect(subject).toBe(m.security_notice_subject({ what: change.what() }));
-			expect(text.startsWith(`${change.what()}.\n`)).toBe(true);
+			expect(subject).toBe(change.what());
+			expect(text.startsWith(`${change.what()}\n`)).toBe(true);
 			expect(text).toMatch(WHEN);
 			expect(text).toContain(' UTC');
 			// Whose browser it was, only when it was the member's own request.
 			expect(text.includes('Firefox')).toBe(change.own);
 			expect(text.trimEnd().endsWith(change.advice())).toBe(true);
-			expect(text).not.toMatch(/https?:|www\.|budget\.example/);
-			// Never what the mail is there to protect, nor where the request came from.
-			for (const kept of [PASSWORD, CHOSEN, '2001:']) expect(text).not.toContain(kept);
+			for (const version of [text, html]) {
+				expect(version).toContain(change.what());
+				expect(version).not.toMatch(/https?:|www\.|budget\.example|href=/);
+				// Never what the mail is there to protect, nor where the request came from.
+				for (const kept of [PASSWORD, CHOSEN, '2001:']) expect(version).not.toContain(kept);
+			}
 		}
 	);
 
@@ -391,10 +371,7 @@ describe('a change of how an account signs in', () => {
 		await logServerResets();
 		const locale = 'fr';
 		expect((await mail()).subject).toBe(
-			m.security_notice_subject(
-				{ what: m.settings_activity_password_reset_on_server({}, { locale }) },
-				{ locale }
-			)
+			m.settings_activity_password_reset_on_server({}, { locale })
 		);
 	});
 
@@ -420,10 +397,7 @@ describe('a sign-in', () => {
 
 		await signIn(user.email, CHROME);
 		const { to, subject, text } = await mail();
-		expect([to, subject]).toEqual([
-			user.email,
-			m.security_notice_subject({ what: m.security_notice_sign_in() })
-		]);
+		expect([to, subject]).toEqual([user.email, m.security_notice_sign_in()]);
 		expect(text).toContain('Chrome');
 		expect(text).toContain('Windows');
 		expect(text.trimEnd().endsWith(m.security_notice_change_password())).toBe(true);

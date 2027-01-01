@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { composeMail, type MailContent } from './compose';
+import { sendMail } from './send';
+import { readMail, startSmtpServer } from './smtpServer.testing';
+
+const LINK = 'https://budget.example.test/login/mail#k-1.a_b~c';
+const FULL: MailContent = {
+	subject: 'Sign in',
+	locale: 'en',
+	lines: ['Works once.', 'For 10 minutes.'],
+	action: { label: 'Open BudgetPilot', url: LINK },
+	code: '1234 5678',
+	aside: 'Not requested? Ignore this message.',
+	footer: 'To stop these emails: Settings.'
+};
+
+/** What a person reads of the drawn version: no style, no hidden preview, one line per element. */
+const seen = (html: string) =>
+	html
+		.replace(/<head>[^]*?<\/head>|<div style="display:none[^]*?<\/div>|<!--[^]*?-->/g, '')
+		.replace(/<[^>]+>/g, '\n')
+		.split(/\n+/)
+		.map((line) => line.trim())
+		.filter(Boolean);
+
+describe('the one look of every mail', () => {
+	it('says the same words in both versions, in the same order', () => {
+		const { text, html } = composeMail(FULL);
+		expect(text).toBe(
+			[
+				'Sign in',
+				'Works once.\nFor 10 minutes.',
+				`Open BudgetPilot\n${LINK}`,
+				'Or type this code:\n1234 5678',
+				'Not requested? Ignore this message.',
+				'-- \nTo stop these emails: Settings.\n'
+			].join('\n\n')
+		);
+		expect(seen(html)).toEqual([
+			'BudgetPilot',
+			...text.split('\n').filter((line) => line && line !== '-- ' && line !== LINK)
+		]);
+		expect(html.match(/<a\s[^>]*>/g)).toEqual([expect.stringContaining(`href="${LINK}"`)]);
+	});
+
+	it('leaves out what a mail does not have', () => {
+		const { text, html } = composeMail({ subject: '2 new alerts', locale: 'en' });
+		expect(text).toBe('2 new alerts\n');
+		expect(seen(html)).toEqual(['BudgetPilot', '2 new alerts']);
+		expect(html).not.toMatch(/undefined|<a\s|<hr|border-top/);
+	});
+
+	it('offers a code as the other way only beside a button', () => {
+		const { text, html } = composeMail({ ...FULL, action: undefined });
+		expect(text).toContain('\n\n1234 5678\n\n');
+		expect(text + html).not.toContain('Or type this code');
+	});
+
+	it('shows markup in a name as the text it is', () => {
+		const hostile = `"><img src=x onerror='a()'>&amp;`;
+		const { html } = composeMail({
+			subject: hostile,
+			locale: 'en',
+			lines: [hostile],
+			action: { label: hostile, url: `https://budget.example.test/"><script>` },
+			code: hostile,
+			aside: hostile,
+			footer: hostile
+		});
+		const shown = '&quot;&gt;&lt;img src=x onerror=&#39;a()&#39;&gt;&amp;amp;';
+		// Title, preview, heading, line, button, code, aside and footer.
+		expect(html.split(shown)).toHaveLength(9);
+		expect(html.match(/<img/g)).toHaveLength(1);
+		expect(html).not.toContain('<script');
+	});
+
+	it('fetches nothing when it is opened', () => {
+		const { html, attachments } = composeMail({ ...FULL, action: undefined });
+		const [, id] = /src="cid:([^"]+)"/.exec(html) ?? [];
+		expect(attachments.map(({ cid }) => cid)).toEqual([id]);
+		expect(html.match(/\bsrc=/g)).toHaveLength(1);
+		expect(html).not.toMatch(/https?:|url\(|@import|<link/);
+	});
+
+	it('is written in the language of the member', () => {
+		const { text, html } = composeMail({ ...FULL, locale: 'fr' });
+		expect(html).toContain('<html lang="fr">');
+		expect(text).toContain('Ou saisir ce code :\n1234 5678');
+	});
+
+	it('arrives whole: both versions, and the icon as a part of the drawn one', async () => {
+		const smtp = await startSmtpServer({ key: '', cert: '' }, { offersStartTls: false });
+		try {
+			const server = { host: '127.0.0.1', port: smtp.port, from: 'budget@example.test' };
+			const content = { ...FULL, subject: 'Connexion à l’été', lines: ['Été.'] };
+			await sendMail(
+				{ ...server, encryption: 'off', auth: null },
+				{ to: 'paul.mercier@example.test', ...content },
+				'test'
+			);
+			const [raw] = smtp.messages;
+			const { text, html } = composeMail(content);
+			expect(readMail(raw)).toEqual({
+				to: 'paul.mercier@example.test',
+				subject: content.subject,
+				text: text.trimEnd(),
+				html: html.trimEnd()
+			});
+			expect(raw).toMatch(/multipart\/alternative[^]*text\/plain[^]*multipart\/related/);
+			expect(raw).toMatch(/Content-Type: image\/png\r\n/);
+			// A name, or « attachment », is what makes a reader list it under the mail.
+			expect(raw).not.toMatch(/;\s*(file)?name=|Disposition: attachment/);
+		} finally {
+			await smtp.close();
+		}
+	});
+});

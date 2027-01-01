@@ -2,6 +2,7 @@ import { fail, type Actions, type RequestEvent } from '@sveltejs/kit';
 import { isOffered, SECURITY_SETTINGS } from '$lib/domain/instanceSettings';
 import type { AccessMethod } from '$lib/domain/reauthFields';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 import { haltInference, liftInferenceHalt, readInferenceHalt } from '$lib/server/ai/inferenceHalt';
 import {
 	commitWithRotatedToken,
@@ -123,7 +124,13 @@ export const actions: Actions = {
 		}
 		const result = await sendMail(
 			server,
-			{ to: admin.email, subject: m.admin_mail_subject(), text: m.admin_mail_text() },
+			{
+				to: admin.email,
+				locale: getLocale(),
+				subject: m.admin_mail_subject(),
+				lines: [m.admin_mail_line()],
+				aside: m.admin_mail_aside()
+			},
 			'test'
 		);
 		if (result.outcome === 'sent') return { mailSent: true };

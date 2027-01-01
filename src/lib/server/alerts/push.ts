@@ -298,11 +298,11 @@ export async function testMail(
 		server,
 		row.address,
 		{
+			locale,
 			subject: m.admin_mail_subject({}, { locale }),
-			text: m.alert_push_test_body({}, { locale })
+			lines: [m.alert_push_test_body({}, { locale })]
 		},
-		'test',
-		locale
+		'test'
 	);
 	if (outcome === 'sent') await recordMailOutcome(prisma, userId, row.address, outcome);
 	return { outcome, address: row.address };
@@ -548,14 +548,19 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 		body: pushBody(fresh, details, locale),
 		url: details && app ? `${app}/alerts` : null
 	};
+	const count = pushBody(fresh, false, locale);
 	const mailed = {
-		subject: m.alert_mail_subject({ count: pushBody(fresh, false, locale) }, { locale }),
-		text: message.url ? `${message.body}\n\n${message.url}` : message.body
+		locale,
+		subject: count,
+		lines: message.body.split('\n').filter((line) => line !== count),
+		...(message.url && {
+			action: { label: m.alert_mail_open({}, { locale }), url: message.url }
+		})
 	};
 	const outcomes = await Promise.all(
 		ways.map(async (way): Promise<{ way: WayOut; outcome: Outcome; mayHaveArrived?: true }> => {
 			if (way.to === 'mail') {
-				const result = await sendAlertMail(way.server, way.address, mailed, 'alert', locale);
+				const result = await sendAlertMail(way.server, way.address, mailed, 'alert');
 				return { way, ...result };
 			}
 			const { target } = way;

@@ -143,20 +143,23 @@ async function deliver({ to, kind, locale, origin, at = new Date() }: SecurityNo
 	}
 	const options = { locale };
 	const notice: Notice = NOTICES[kind];
-	const what = notice.what({}, options);
 	const when = formatUtc(at, locale);
-	const text = [
-		`${what}.`,
-		origin
-			? m.security_notice_when_from({ when, device: sessionDeviceLabel(origin, options) }, options)
-			: m.security_notice_when({ when }, options),
-		'',
-		notice.ifUnexpected(options),
-		''
-	].join('\n');
 	await sendMail(
 		server,
-		{ to, subject: m.security_notice_subject({ what }, options), text },
+		{
+			to,
+			locale,
+			subject: notice.what({}, options),
+			lines: [
+				origin
+					? m.security_notice_when_from(
+							{ when, device: sessionDeviceLabel(origin, options) },
+							options
+						)
+					: m.security_notice_when({ when }, options)
+			],
+			aside: notice.ifUnexpected(options)
+		},
 		'security_notice'
 	);
 }

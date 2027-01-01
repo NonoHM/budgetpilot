@@ -491,6 +491,14 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   after the member changed something. It is for the headline totals of a screen (dashboard, reports, budgets, transactions), never in
   a list, and never where a pointer changes the figure as it moves (the net worth chart).
 
+- **A mail** (`composeMail`, `src/lib/server/mail/compose.ts`, owner 2027-01-01): one look for all of
+  them, and a caller gives words, never markup. The icon and the name, then one card: the subject as
+  its title, short lines, one lime button, a code in large digits, and under a hairline what to do if
+  it was not expected. How to stop them stands below the card. The subject does not repeat
+  « BudgetPilot », which is the sender. The plain text version is made from the same fields. Nothing
+  is fetched: system fonts, and the icon travels in the mail, on its own tile since some readers turn
+  the colours over. A mail about a changed access has no button, so a link in one is a fake.
+
 ## 7. Do's and Don'ts
 
 ### Do
