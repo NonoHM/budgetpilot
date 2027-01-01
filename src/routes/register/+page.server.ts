@@ -6,6 +6,7 @@ import {
 	createSession,
 	hashPassword,
 	isNonAsciiEmail,
+	SignInSuperseded,
 	validateNewEmail,
 	type AuthUser
 } from '$lib/server/auth';
@@ -283,7 +284,13 @@ export const actions: Actions = {
 		}
 
 		if (!locals.user) {
-			await createSession(user.id, cookies, requestOrigin({ getClientAddress, request }));
+			try {
+				await createSession(user.id, cookies, requestOrigin({ getClientAddress, request }));
+			} catch (caught) {
+				// Suspended since it was created (#2032): signing in gives the answer.
+				if (caught instanceof SignInSuperseded) throw redirect(303, '/login');
+				throw caught;
+			}
 			throw redirect(303, '/');
 		}
 

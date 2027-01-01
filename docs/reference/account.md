@@ -112,8 +112,10 @@ own message.
 | Logging out | asks for the password or a code, then not for 15 min, `BP_ACCESS_CONFIRMATION_MINUTES` |
 
 A session ends when it expires, when it goes unused for 7 days, when it is
-logged out from this page, or when another session changes the password or turns
-two-factor authentication on or off. An ended session leaves the list. A
+logged out from this page, when another session changes the password or turns
+two-factor authentication on or off, or when an administrator resets the
+password, logs the member out everywhere or
+[suspends them](../using/admin.md#suspending-a-member). An ended session leaves the list. A
 visitor whose session ended from going unused is told so on the sign-in page.
 
 **The device is a hint, not proof.** It is a browser and a system, such as
@@ -152,19 +154,19 @@ session open behind it.
 
 ## Recent security activity
 
-|                 |                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------- |
-| Lines shown     | the last **3** in Settings, all of them under **See all**                                |
-| Kept            | **180 days**, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                        |
-| Device          | browser and system, the same hint as in the sessions list                                |
-| IPv4 address    | first three numbers, shown as `203.0.113.x`                                              |
-| IPv6 address    | first 48 bits, shown as `2001:db8:abc:x`                                                 |
-| Repeated errors | one line for up to 24 hours, with the details of the first attempt                       |
-| Without details | lines from before version 1.6, and a password reset by an administrator or on the server |
+|                 |                                                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| Lines shown     | the last **3** in Settings, all of them under **See all**                                                   |
+| Kept            | **180 days**, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                           |
+| Device          | browser and system, the same hint as in the sessions list                                                   |
+| IPv4 address    | first three numbers, shown as `203.0.113.x`                                                                 |
+| IPv6 address    | first 48 bits, shown as `2001:db8:abc:x`                                                                    |
+| Repeated errors | one line for up to 24 hours, with the details of the first attempt                                          |
+| Without details | lines from before version 1.6, what an administrator did to the account, and a password reset on the server |
 
 The full address is never stored. A mobile connection or a VPN changes the
-address, so an unfamiliar one isn't proof of a break-in. An administrator's
-reset shows no details because they would be the administrator's own. A reset
+address, so an unfamiliar one isn't proof of a break-in. What an
+administrator did shows no details because they would be the administrator's own. A reset
 [on the server](../troubleshooting.md#reset-it-on-the-server) has none to show.
 
 ## Language

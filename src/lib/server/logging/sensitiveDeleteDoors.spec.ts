@@ -71,7 +71,7 @@ const WRITER_SITES: Record<string, number> = {
 	'src/lib/server/backup/import.ts': 18,
 	'src/lib/server/ai/inferenceHalt.ts': 1,
 	// The pending challenges a sign-in ends with the account's sessions, and the sessions a reset ends.
-	'src/lib/server/auth/endAccess.ts': 2,
+	'src/lib/server/auth/endAccess.ts': 3,
 	'src/lib/server/auth/mfaChallenge.ts': 3,
 	'src/lib/server/auth/rateLimit.ts': 4,
 	// The recovery codes a new set replaces, and the ones two-factor turned off drops.
@@ -335,7 +335,7 @@ const NOT_A_DOOR: [path: string, reason: string][] = [
 	],
 	[
 		'src/lib/server/auth/endAccess.ts',
-		"pending second-factor challenges: sign-in material, the L3 sign-in events; and the sessions a reset ends, recorded by authz_admin reset_password or the server's reset event"
+		"pending second-factor challenges: sign-in material, the L3 sign-in events; and the sessions a reset, a suspension or an administrator ends, recorded by authz_admin or the server's reset event"
 	],
 	[
 		'src/lib/server/auth/mfaChallenge.ts',
@@ -407,7 +407,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 72, WRITER_SITES]);
+		]).toEqual([true, 73, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.

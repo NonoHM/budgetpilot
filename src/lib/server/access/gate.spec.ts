@@ -76,9 +76,9 @@ describe('handleAccess', () => {
 						});
 				} else for (const method of Object.keys(line)) await open(user, route, { method });
 			}
-		// Every one under /admin, and nothing else: 4 pages and 12 actions.
+		// Every one under /admin, and nothing else: 4 pages and 15 actions.
 		expect(refused.filter((each) => !each.startsWith('USER /admin'))).toEqual([]);
-		expect(refused).toHaveLength(16);
+		expect(refused).toHaveLength(19);
 	});
 
 	describe('an action refused', () => {

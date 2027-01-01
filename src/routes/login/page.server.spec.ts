@@ -51,9 +51,10 @@ const db = vi.hoisted(() => {
 /**
  * `user.updateMany` answers two claims on the password step: the seeding's (`count: 0`, already
  * seeded) and the compare-and-set that the verified hash is still the password (#923, `count: 1`).
+ * `createSession` then asks whether the account is active (#2032).
  */
 function answerUserUpdateMany(args: { data: Record<string, unknown> }) {
-	return { count: 'passwordHash' in args.data ? 1 : 0 };
+	return { count: 'passwordHash' in args.data || 'suspendedAt' in args.data ? 1 : 0 };
 }
 
 /** The claim every admitted attempt holds, so a settle can be matched to it. */
@@ -127,7 +128,8 @@ describe('/login action', () => {
 				passwordHash: true,
 				totpEnabled: true,
 				forcePasswordChange: true,
-				temporaryPasswordExpiresAt: true
+				temporaryPasswordExpiresAt: true,
+				suspendedAt: true
 			}
 		});
 		expect(db.prisma.session.create.mock.calls[0][0].data).toMatchObject({
@@ -204,7 +206,8 @@ describe('/login action', () => {
 				passwordHash: true,
 				totpEnabled: true,
 				forcePasswordChange: true,
-				temporaryPasswordExpiresAt: true
+				temporaryPasswordExpiresAt: true,
+				suspendedAt: true
 			}
 		});
 	});

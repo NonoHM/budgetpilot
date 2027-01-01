@@ -25,6 +25,20 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, an administrator suspends a member or ends their sessions
+
+Closes #2032 and #252. The letters are this change's own reading. `suspension.db-smoke.ts` covers each on
+three engines.
+
+| Row                  | Letter | Ground                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-7.4.2`       | `C`    | « Verify that the application terminates all active sessions when a user account is disabled or deleted (such as an employee leaving the company). » Suspending ends the sessions, the sign-ins at their code step and the access tokens in its own transaction. Every session is written by one function, which refuses a suspended account in the session's own transaction, so no way to sign in has to know about it. The readers of a session and of a token refuse one too. |
+| `v5.0.0-7.4.5`       | `C`    | « Verify that application administrators are able to terminate active sessions for an individual user or for all users. » **Log out everywhere** does it for one member, after the administrator's own password and code.                                                                                                                                                                                                                                                         |
+| `v5.0.0-15.4.2` (L3) | none   | Two administrators cannot suspend each other, or one suspend the other while leaving, into an instance with none: a suspended one no longer counts, under the lock #438 put there.                                                                                                                                                                                                                                                                                                |
+
+Not covered: a request whose session was judged before the suspension finishes, and so do a bank sync
+and an alert already being sent.
+
 ## 2027-01-01, a member changes their own email address
 
 Refs #2030. The letters are this change's own reading. `emailChange.db-smoke.ts` covers them on three engines.

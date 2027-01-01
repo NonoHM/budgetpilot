@@ -154,7 +154,7 @@ export type LoginFailure =
 	| { [A.authnStep]: 'password'; [A.authnReason]: 'unknown_account' }
 	| ({
 			[A.authnStep]: 'password';
-			[A.authnReason]: 'wrong_password' | 'superseded' | 'temporary_password_ended';
+			[A.authnReason]: 'wrong_password' | 'superseded' | 'suspended' | 'temporary_password_ended';
 	  } & UserFields)
 	| ({
 			[A.authnStep]: 'second_factor';
@@ -187,7 +187,12 @@ export type TokenRefusal =
 	'malformed' | 'unknown' | 'expired' | 'password_change_required' | 'two_factor_required';
 /** What ended access tokens: the member on their page, or a change that ends the other sessions. */
 export type TokenRevocation =
-	'member' | 'other_sessions_ended' | 'password_reset_by_admin' | 'password_reset_by_mail';
+	| 'member'
+	| 'other_sessions_ended'
+	| 'password_reset_by_admin'
+	| 'password_reset_by_mail'
+	| 'suspended_by_admin'
+	| 'sessions_ended_by_admin';
 /** Where a member changed their password (#938): in the settings, or in place of a temporary one. By mail, it is `reset_by_mail` (#2029). */
 export type PasswordChange = 'settings' | 'temporary_password';
 export type SecondFactorChange = 'enabled' | 'replaced' | 'disabled';
@@ -250,7 +255,14 @@ export type AuthzFailure =
 
 /** The admin actions that name an account as their target. */
 export type TargetedAdminAction =
-	'delete_user' | 'reset_password' | 'create_account' | 'grant_admin' | 'revoke_admin';
+	| 'delete_user'
+	| 'reset_password'
+	| 'create_account'
+	| 'grant_admin'
+	| 'revoke_admin'
+	| 'suspend_user'
+	| 'reactivate_user'
+	| 'end_sessions';
 /** The admin actions that name no account. */
 export type UntargetedAdminAction = 'create_invitation' | 'revoke_invitation' | 'change_pdf_style';
 export type AdminAction = TargetedAdminAction | UntargetedAdminAction;

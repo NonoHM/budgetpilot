@@ -50,6 +50,9 @@
 			label: m.admin_member_last_seen(),
 			value: member.lastSeenAt ? day(member.lastSeenAt) : m.admin_member_last_seen_unknown()
 		},
+		...(member.suspendedAt
+			? [{ label: m.admin_suspended_since(), value: day(member.suspendedAt) }]
+			: []),
 		{ label: m.admin_member_sessions(), value: number.format(member.sessionCount) },
 		{
 			label: m.admin_member_two_factor(),
@@ -90,6 +93,7 @@
 			{member.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user()}
 		</Badge>
 		{#if self}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
+		{#if member.suspendedAt}<Badge tone="warning">{m.admin_suspended()}</Badge>{/if}
 	</div>
 	<div class="divide-y divide-zinc-100">
 		{@render lines(account)}

@@ -4,6 +4,7 @@ import { judgeSession, type AuthUser } from '$lib/server/auth';
 import type { TransactionClient } from '$lib/server/database/types';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
+import { ACTIVE } from '$lib/server/auth/suspension';
 import { logRoleRefused } from '$lib/server/logging/authz';
 
 /**
@@ -12,10 +13,11 @@ import { logRoleRefused } from '$lib/server/logging/authz';
  */
 export const UNCLAIMED = 'BACKFILL_LOGIN_DISABLED';
 
-/** An account somebody can sign in as. */
+/** An account somebody registered. */
 const REAL = { passwordHash: { not: UNCLAIMED } };
 
-export const ADMINISTRATOR = { role: 'ADMIN' as const, ...REAL };
+/** One who is suspended administers nothing (#2032), and stays a member the instance has. */
+export const ADMINISTRATOR = { role: 'ADMIN' as const, ...REAL, ...ACTIVE };
 
 /**
  * An instance that has members keeps an administrator (#438). What could take the last one away, or

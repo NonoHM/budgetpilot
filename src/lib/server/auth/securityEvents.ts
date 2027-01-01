@@ -28,6 +28,8 @@ import { readDevice } from '$lib/domain/sessionDevice';
  * - `two_factor_reset_on_server`: `resetTwoFactor` (#155), stored and logged the same way.
  * - `password_reset_by_mail`: `resetPassword`, by the link sent to the account's address (#2029).
  * - `email_changed`: `writeNewEmail`, with the new address (#2030).
+ * - `suspended_by_admin` / `reactivated_by_admin` / `sessions_ended_by_admin`: `suspension.ts`
+ *   (#2032, #252), with no origin, since somebody else did it.
  * - the rest: the settings and forced-change actions, inside the change's transaction, and
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
@@ -52,6 +54,9 @@ export const SECURITY_EVENT_KINDS = [
 	// #2030.
 	'email_changed',
 	'two_factor_reset_on_server',
+	'suspended_by_admin',
+	'reactivated_by_admin',
+	'sessions_ended_by_admin',
 	'session_ended',
 	'other_sessions_ended',
 	'access_token_created',
