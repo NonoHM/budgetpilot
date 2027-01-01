@@ -25,6 +25,7 @@
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
 	import NewPasswordField from '$lib/components/ui/NewPasswordField.svelte';
@@ -997,6 +998,9 @@
 
 				{#if form?.restoreSuccess}
 					<AlertBanner variant="success" class="mt-3">{form.restoreSuccess}</AlertBanner>
+				{/if}
+				{#if form?.consentsKept}
+					<BannerLines {...form.consentsKept} variant="warning" class="mt-3" />
 				{/if}
 				<ReceiptReturn
 					bind:this={receiptReturn}

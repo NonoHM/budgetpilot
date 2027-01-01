@@ -35,6 +35,15 @@ Refs #2030. The letters are this change's own reading. `emailChange.db-smoke.ts`
 | `v5.0.0-6.3.7` (L3) | none   | The old address is told of the change, when a mail server is set and `BP_SECURITY_MAIL` is `on`, its default.                                                                             |
 | `v5.0.0-6.3.8` (L3) | none   | With a mail server, an address another account uses gets the same answer as a free one. Without one the change cannot be made, and the refusal shows it: 5 tries in 15 minutes, 10 a day. |
 
+## 2027-01-01, a deletion withdraws the bank consent
+
+Closes #832. The letters do not move.
+
+| Row             | Letter | Ground                                                                                                                                                                                                                                                                                         |
+| --------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-14.2.4` | `C`    | The data classification said a deleted account's bank consent is revoked at the bank, and nothing did it. Forgetting a connection, deleting an account or a member, and a restore now ask the provider. `withdrawnConsent.db-smoke.ts` counts the requests on each of the four, three engines. |
+| `v5.0.0-8.2.2`  | `C`    | The consents withdrawn are read by the member's own id, and the same suite leaves another member's connection alone.                                                                                                                                                                           |
+
 ## 2027-01-01, a change of access is told by email
 
 Closes #2031. No letter moves: the first two rows are Level 3, above the level we are held to.

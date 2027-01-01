@@ -142,6 +142,9 @@ export class MockBankConnector implements BankConnector {
 		return transactions;
 	}
 
+	/** The demo bank keeps no consent. */
+	async withdrawConsent(): Promise<void> {}
+
 	async getConnectionStatus(connection: ConnectionContext): Promise<BankConnectionLifecycleStatus> {
 		if (!connection.providerSessionId) return 'revoked';
 		if (!connection.credentialsEncrypted) return 'error';

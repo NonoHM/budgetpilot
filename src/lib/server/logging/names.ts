@@ -335,6 +335,7 @@ export const EVENT = {
 	databaseOverprivileged: 'budgetpilot.database.overprivileged',
 
 	bankBalanceFetchFailed: 'budgetpilot.bank.balance_fetch_failed',
+	bankConsentWithdrawalFailed: 'budgetpilot.bank.consent_withdrawal_failed',
 	rulesCatalogEntrySkipped: 'budgetpilot.rules.catalog_entry_skipped',
 	importWriteFailed: 'budgetpilot.import.write_failed',
 	importAccountNotRemembered: 'budgetpilot.import.account_not_remembered',

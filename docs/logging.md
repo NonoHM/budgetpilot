@@ -433,6 +433,7 @@ below asks nothing.
 | `budgetpilot.dates.outside_storable_range`     | Some rows have a date that can display in the wrong century, and a backup holding them is refused on restore. Nothing was changed: correct those dates.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `budgetpilot.database.overprivileged`          | Reduce the PostgreSQL account's rights as `docs/database-providers.md` describes, under « The app's database account ». The app works meanwhile.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `budgetpilot.bank.balance_fetch_failed`        | The transactions of that sync were kept; only the balance is missing. A `sync_failed` or an HTTP status from the bank is usually temporary: retry later, and reconnect the bank if it persists.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `budgetpilot.bank.consent_withdrawal_failed`   | The connection is deleted here and nothing reads it any more, but the consent may still be live at the provider until it expires. The person who deleted was told on screen: after an administrator deleted a member, the member does not know. Only the member can withdraw it sooner, at their bank or on the provider's page. If it repeats, check the bank sync settings.                                                                                                                                                                                                                                                                                                                                                                          |
 | `budgetpilot.rules.catalog_entry_skipped`      | A shipped default rule was not loaded. Nothing to do on your side: report it, with the reason and the file name from the line.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `budgetpilot.import.write_failed`              | An import failed while writing. Read the stage, the error class and code, and the cause fields; rows written before the failure are counted in `landed_rows`. Delete the partial import and try again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `budgetpilot.receipt.storage_failed`           | Read `budgetpilot.error.code`. `EACCES` or `EROFS`: the app user cannot write to the receipts directory. `ENOSPC`: the disk is full. `ENOENT`: the volume is not mounted. Fix the cause: a file still to be removed is tried again every hour. See [Receipts](./configuration.md#receipts).                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -1347,7 +1348,7 @@ Severity WARN. Summarised when repeated.
 | `budgetpilot.redirect.upstream` | Operational |
 
 `budgetpilot.redirect.reason` is `target_not_allowed` when the redirect pointed at a host the
-allowlist refuses, `unresolvable_location` when its address could not be read, and
+allowlist refuses or answered the withdrawal of a bank consent, which follows none, `unresolvable_location` when its address could not be read, and
 `too_many_redirects` when the chain went past five hops. `budgetpilot.redirect.upstream` is
 `bank_provider`, `model_host`, `reference_rates` (the ECB, #1452), `price_source` (#1955) or `alert_push` (a member's push
 service, #1458); no page reaches the model host in this release, so only the other four can appear. The line carries neither the host nor the address the redirect
@@ -1766,6 +1767,19 @@ Severity WARN.
 Severity WARN.
 
 > A bank balance fetch failed; the transactions of the same sync are kept.
+
+| Attribute                        | Level       |
+| -------------------------------- | ----------- |
+| `budgetpilot.bank.connection_id` | Operational |
+| `error.type`                     | Operational |
+| `http.response.status_code`      | Operational |
+| `budgetpilot.bank.provider_code` | Operational |
+
+### `budgetpilot.bank.consent_withdrawal_failed`
+
+Severity WARN.
+
+> The provider did not confirm the withdrawal of the consent behind a bank connection deleted here.
 
 | Attribute                        | Level       |
 | -------------------------------- | ----------- |

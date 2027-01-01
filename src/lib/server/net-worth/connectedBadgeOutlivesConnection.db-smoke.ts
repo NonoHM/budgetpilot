@@ -147,7 +147,7 @@ describe('/net-worth — the Connecté badge does not outlive the connection', (
 			name: 'Banque Imaginaire courant'
 		});
 
-		expect(await deleteBankConnection(userId, connectionId)).toBe(true);
+		expect(await deleteBankConnection(userId, connectionId)).not.toBeNull();
 		expect(await connectedOf(netWorthAccountId)).toBe(false);
 	});
 

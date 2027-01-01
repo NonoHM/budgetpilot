@@ -2,6 +2,7 @@ import type { BankListFailureCode } from '$lib/domain/failureCodes';
 import type { FailureRecogniser } from '$lib/server/errors';
 import { EnableBankingApiError } from './enablebanking/http';
 import { EnableBankingConfigurationError } from './enablebanking/jwt';
+import { ATTRIBUTE } from '$lib/server/logging/names';
 
 /**
  * Recognises the two failures the banking layer has ALREADY classified for itself.
@@ -20,3 +21,28 @@ export const recogniseBankListFailure: FailureRecogniser<BankListFailureCode> = 
 	if (caught instanceof EnableBankingApiError) return 'provider_error';
 	return null;
 };
+
+/** The shape a provider code must have to be logged; anything else is dropped, never cut. */
+const LOGGABLE_PROVIDER_CODE = /^[A-Z0-9_]{1,64}$/;
+
+/** A failed call to the bank as log attributes: the connection id, and the status and code only. */
+export function bankFailureFields<Otherwise extends string>(
+	connectionId: string,
+	caught: unknown,
+	otherwise: Otherwise
+) {
+	if (!(caught instanceof EnableBankingApiError)) {
+		return {
+			[ATTRIBUTE.bankConnectionId]: connectionId,
+			[ATTRIBUTE.errorType]: otherwise
+		};
+	}
+	return {
+		[ATTRIBUTE.bankConnectionId]: connectionId,
+		[ATTRIBUTE.errorType]: 'http_error' as const,
+		[ATTRIBUTE.httpStatus]: caught.status,
+		...(caught.providerCode && LOGGABLE_PROVIDER_CODE.test(caught.providerCode)
+			? { [ATTRIBUTE.bankProviderCode]: caught.providerCode }
+			: {})
+	};
+}
