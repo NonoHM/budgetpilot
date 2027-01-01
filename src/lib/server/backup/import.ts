@@ -34,6 +34,7 @@ import type { BackupIntegrityReason } from '$lib/server/logging/data';
 import { linkRefusal, type PairLeg } from '$lib/domain/transferPair';
 import { resolveTransactionType } from '$lib/server/transactions/totals';
 import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
+import { heldConsents, type HeldConsent } from '$lib/server/banking/sync/consent';
 import { restoreReceipts, takeHeldReceipts } from '$lib/server/receipts/backup';
 
 /**
@@ -139,6 +140,8 @@ const plainTransaction: RestoreCommit = (change, options) => prisma.$transaction
 export interface RestoreCounts {
 	deleted: number;
 	restored: number;
+	/** The bank consents of the connections it replaced, for the caller to withdraw (#832). */
+	consents: HeldConsent[];
 }
 
 /**
@@ -178,6 +181,7 @@ export async function restoreBackup(
 		await tx.savingsGoal.deleteMany({ where: { userId } });
 		await tx.netWorthSnapshot.deleteMany({ where: { userId } });
 		await tx.netWorthAccount.deleteMany({ where: { userId } });
+		const consents = await heldConsents(tx, userId);
 		await tx.bankConnection.deleteMany({ where: { userId } });
 		// No table references a RecurringStreamAction and it references none by foreign key (its
 		// anchors are transaction ids inside a JSON cell), so its position here is free.
@@ -913,7 +917,7 @@ export async function restoreBackup(
 			});
 		}
 
-		return { deleted: purged.count, restored };
+		return { deleted: purged.count, restored, consents };
 	}, LONG_TRANSACTION_OPTIONS);
 }
 

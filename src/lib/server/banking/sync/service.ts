@@ -9,6 +9,7 @@ import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { getBankSyncRedirectUrl, isBankSyncEnabled } from '$lib/server/banking/config';
 import { getBankConnector } from '$lib/server/banking/connectors/registry';
 import { EnableBankingApiError } from '$lib/server/banking/enablebanking/http';
+import { bankFailureFields } from '$lib/server/banking/failures';
 import {
 	createImportBatch,
 	ImportWriteError,
@@ -19,7 +20,7 @@ import { recordSyncedBalance } from '$lib/server/net-worth/service';
 import { log } from '$lib/server/logging';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
-import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
+import { EVENT } from '$lib/server/logging/names';
 import type { TransactionSource } from '$lib/domain/transaction';
 import type {
 	BankAspsp,
@@ -35,6 +36,7 @@ import {
 	needsStableIds,
 	storedIdFor
 } from './accountIdentity';
+import { heldConsents, withdrawConsents } from './consent';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveUpdate } from '$lib/server/logging/data';
 
@@ -728,7 +730,7 @@ export async function syncBankConnection(
 					// because it is text a remote host chose.
 					log({
 						event: EVENT.bankBalanceFetchFailed,
-						attributes: balanceFailureFields(connection.id, caught)
+						attributes: bankFailureFields(connection.id, caught, 'sync_failed')
 					});
 				}
 			}
@@ -958,9 +960,22 @@ function isHistoryRefusal(caught: unknown): boolean {
  * A user who wants the link back after re-authorising re-links on /imports/bank-connections. That
  * is a real change: before, a reconnect through `resolveImportBucketAccount`'s relink silently
  * resumed balance sync into whatever the link had been.
+ *
+ * ## The consent at the bank (#832)
+ *
+ * Withdrawn first, while the row still names it: a server stopped or a write refused in between
+ * leaves a connection the member deletes again, and the second withdrawal finds the consent already
+ * over. Null when the member has no such connection, and then nobody was asked anything; a request
+ * that another one overtook while the provider answered still says what it was told.
  */
-export async function deleteBankConnection(userId: string, connectionId: string): Promise<boolean> {
-	return prisma.$transaction(async (tx) => {
+export async function deleteBankConnection(
+	userId: string,
+	connectionId: string,
+	env: NodeJS.ProcessEnv = process.env
+): Promise<{ consentsKept: string[] } | null> {
+	const held = await heldConsents(prisma, userId, connectionId);
+	const consentsKept = await withdrawConsents(held, env);
+	const found = await prisma.$transaction(async (tx) => {
 		await tx.account.updateMany({
 			where: { userId, bankConnectionId: connectionId },
 			data: { syncedBalanceDate: null, syncedBalanceCents: null }
@@ -974,6 +989,7 @@ export async function deleteBankConnection(userId: string, connectionId: string)
 		});
 		return deleted.count > 0;
 	});
+	return found || held.length > 0 ? { consentsKept } : null;
 }
 
 /** A balance a statement can state: booked, on a named day, and final for that day. */
@@ -1020,27 +1036,6 @@ function needsRenewal(caught: unknown): boolean {
  * request payloads). Our own Error messages are safe static strings but are still
  * reduced to a generic marker: lastSyncError is a diagnostic slot, not a log.
  */
-/** The shape a provider code must have to be logged; anything else is dropped, never cut. */
-const LOGGABLE_PROVIDER_CODE = /^[A-Z0-9_]{1,64}$/;
-
-/** A failed balance fetch as log attributes: the connection id, and the status and code only. */
-function balanceFailureFields(connectionId: string, caught: unknown) {
-	if (!(caught instanceof EnableBankingApiError)) {
-		return {
-			[ATTRIBUTE.bankConnectionId]: connectionId,
-			[ATTRIBUTE.errorType]: 'sync_failed' as const
-		};
-	}
-	return {
-		[ATTRIBUTE.bankConnectionId]: connectionId,
-		[ATTRIBUTE.errorType]: 'http_error' as const,
-		[ATTRIBUTE.httpStatus]: caught.status,
-		...(caught.providerCode && LOGGABLE_PROVIDER_CODE.test(caught.providerCode)
-			? { [ATTRIBUTE.bankProviderCode]: caught.providerCode }
-			: {})
-	};
-}
-
 function toSafeSyncErrorSummary(caught: unknown): string {
 	if (caught instanceof EnableBankingApiError) {
 		const code = caught.providerCode ? `:${caught.providerCode}` : '';

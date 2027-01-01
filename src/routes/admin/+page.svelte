@@ -4,6 +4,7 @@
 	import { SETTING_ROWS } from '$lib/components/admin/settingRows';
 	import MemberCard from '$lib/components/admin/MemberCard.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -226,6 +227,13 @@
 		<div class="space-y-4">
 			{#if form?.deleteSuccess || form?.roleSuccess}
 				<AlertBanner variant="success">{form.deleteSuccess ?? form.roleSuccess}</AlertBanner>
+			{/if}
+			{#if form?.consentKept}
+				<BannerLines
+					lines={[m.admin_delete_consent_kept()]}
+					help={m.admin_delete_consent_kept_help()}
+					variant="warning"
+				/>
 			{/if}
 
 			<LongList
