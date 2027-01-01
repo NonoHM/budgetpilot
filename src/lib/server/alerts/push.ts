@@ -10,9 +10,8 @@ import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
-import { errorFields, log } from '$lib/server/logging';
 import type { AlertPushOutcome, MailOutcome } from '$lib/server/logging/events';
-import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import type { MailServer } from '$lib/server/mail/server';
 import { configuredOrigin } from '$lib/server/origin';
 import { PUSH_MAX_FAILURES } from './channels';
@@ -626,20 +625,9 @@ export async function pushAllNewAlerts({ fetchImpl, now }: RunOptions = {}): Pro
 			const row = await readRow(userId);
 			if (row) await pushNewAlerts(row, at, { fetchImpl });
 		} catch (caught) {
-			logFailure(caught);
+			logRequestFailure(caught);
 		}
 	}
-}
-
-function logFailure(caught: unknown): void {
-	log({
-		event: E.requestFailed,
-		attributes: {
-			...errorFields(caught),
-			[A.httpStatus]: 500,
-			[A.errorId]: crypto.randomUUID()
-		}
-	});
 }
 
 // ── When it runs ────────────────────────────────────────────────────────────────────────────────
@@ -654,7 +642,7 @@ async function run(): Promise<void> {
 	try {
 		await pushAllNewAlerts();
 	} catch (caught) {
-		logFailure(caught);
+		logRequestFailure(caught);
 	} finally {
 		running = false;
 	}

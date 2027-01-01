@@ -122,8 +122,13 @@ function fakeConnector(overrides: Partial<BankConnector> = {}): BankConnector {
 	} as unknown as BankConnector;
 }
 
+/** What an unexpected failure left in the log (#2022). */
+const failures = () =>
+	logged.filter(({ event }) => event === E.requestFailed).map(({ attributes }) => attributes);
+
 beforeEach(() => {
 	vi.clearAllMocks();
+	logged.length = 0;
 	// Default: the atomic throttle-claim in syncBankConnection succeeds. Renewal tests
 	// that specifically exercise bankConnection.updateMany override this per-call.
 	prismaMock.bankConnection.updateMany.mockResolvedValue({ count: 1 });
@@ -506,6 +511,9 @@ describe('completeBankAuthorization', () => {
 		expect(caught).toMatchObject({ code: 'authorization_failed' });
 		expect((caught as Error).message).not.toContain('super-secret-auth-code');
 		expect((caught as Error).message).not.toContain('leaked secret code XYZ');
+		// #2022: the reason reaches the log by its class only.
+		expect(failures()).toMatchObject([{ [A.errorType]: 'Error' }]);
+		expect(JSON.stringify(logged)).not.toMatch(/super-secret-auth-code|leaked secret code XYZ/);
 	});
 
 	it('on success, creates the BankConnection and resolves one bucket per returned account', async () => {
@@ -1555,6 +1563,11 @@ describe('syncBankConnection', () => {
 			where: { id: 'conn-1' },
 			data: { lastSyncAt: NOW, lastSyncStatus: 'error', lastSyncError: 'http_500:SOME_CODE' }
 		});
+		// #2022: the class and the status, never what the provider wrote.
+		expect(failures()).toMatchObject([
+			{ [A.errorType]: 'EnableBankingApiError', [A.errorCode]: 'HTTP_500' }
+		]);
+		expect(JSON.stringify(logged)).not.toMatch(/raw sensitive body|SOME_CODE/);
 	});
 
 	it('sets status "error" when the EnableBankingApiError is a 401 (auth rejection)', async () => {
@@ -1669,6 +1682,8 @@ describe('syncBankConnection', () => {
 			});
 			expect(sync.statusWrites).toEqual([]);
 			expect(sync.refusals).toEqual([refusal]);
+			// The refusal is the line: no second one for the same sync.
+			expect(failures()).toEqual([]);
 		});
 
 		it('asks for a renewal when the consent covers no account of the connection', async () => {

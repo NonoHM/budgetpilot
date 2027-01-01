@@ -1,7 +1,9 @@
-import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
+import { fail, redirect, type Actions } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import * as m from '$lib/paraglide/messages';
+import { actionFailure } from '$lib/server/actionFailure';
 import { requireUser } from '$lib/server/auth';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { isBankSyncEnabled } from '$lib/server/banking/config';
 import { BANK_LIST_FALLBACK_CODE, type BankListFailureCode } from '$lib/domain/failureCodes';
 import { recogniseBankListFailure } from '$lib/server/banking/failures';
@@ -60,6 +62,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		try {
 			banks = (await listBankAspsps(PROVIDER, country, { env })).map((bank) => bank.name);
 		} catch (caught) {
+			logRequestFailure(caught);
 			banks = null;
 			banksFailureCode = failureCode(caught, recogniseBankListFailure, BANK_LIST_FALLBACK_CODE);
 		}
@@ -109,7 +112,7 @@ export const actions: Actions = {
 			);
 			authorizationUrl = started.authorizationUrl;
 		} catch (caught) {
-			return fail(400, { error: mapBankSyncError(caught) });
+			return bankSyncRefused(caught);
 		}
 		// Outside the try block: a thrown redirect must never be swallowed by the catch. The bank's page
 		// is another origin, which SvelteKit 3 refuses unless allowed; the URL is the provider's reply,
@@ -147,7 +150,7 @@ export const actions: Actions = {
 			);
 			authorizationUrl = started.authorizationUrl;
 		} catch (caught) {
-			return fail(400, { error: mapBankSyncError(caught) });
+			return bankSyncRefused(caught);
 		}
 		// Outside the try block: a thrown redirect must never be swallowed by the catch. The bank's page
 		// is another origin, which SvelteKit 3 refuses unless allowed; the URL is the provider's reply,
@@ -191,7 +194,7 @@ export const actions: Actions = {
 					return fail(502, { error: m.bank_connections_sync_error() });
 			}
 		} catch (caught) {
-			return fail(400, { error: mapBankSyncError(caught) });
+			return bankSyncRefused(caught);
 		}
 	},
 
@@ -247,10 +250,7 @@ export const actions: Actions = {
 				return fail(400, { error: m.bank_connections_error_generic() });
 			}
 		} catch (caught) {
-			const status = isHttpError(caught) ? caught.status : 400;
-			const message = isHttpError(caught)
-				? caught.body.message
-				: m.bank_connections_error_generic();
+			const { status, message } = actionFailure(caught);
 			return fail(status, { error: message });
 		}
 
@@ -290,8 +290,21 @@ function getFormValue(formData: FormData, key: string): string {
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-function mapBankSyncError(caught: unknown): string {
-	if (!(caught instanceof BankSyncError)) return m.bank_connections_error_generic();
+/** The answer to an error caught while talking to the bank provider. */
+function bankSyncRefused(caught: unknown) {
+	if (caught instanceof BankSyncError) return fail(400, { error: mapBankSyncError(caught) });
+	const { status, message } = actionFailure(caught);
+	switch (recogniseBankListFailure(caught)) {
+		case 'not_configured':
+			return fail(status, { error: m.bank_connections_banks_not_configured() });
+		case 'provider_error':
+			return fail(status, { error: m.bank_connections_banks_provider_error() });
+		default:
+			return fail(status, { error: message });
+	}
+}
+
+function mapBankSyncError(caught: BankSyncError): string {
 	switch (caught.code) {
 		case 'disabled':
 			return m.bank_connections_disabled_notice();
@@ -318,6 +331,8 @@ function mapCallbackError(code: string | null): string | null {
 			return m.bank_connections_error_authorization();
 		case 'disabled':
 			return m.bank_connections_disabled_notice();
+		case 'failed':
+			return m.error_generic_description();
 		default:
 			return m.bank_connections_error_generic();
 	}

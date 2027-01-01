@@ -1,5 +1,5 @@
-import { userFacingErrorMessage } from '$lib/server/errors';
-import { fail, isHttpError, redirect } from '@sveltejs/kit';
+import { actionFailure } from '$lib/server/actionFailure';
+import { fail, redirect } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import type { StreamActionKind } from '$lib/domain/upcomingBills';
 import { requireUser } from '$lib/server/auth';
@@ -97,7 +97,8 @@ export const actions: Actions = {
 				firstDate: getFormValue(formData, 'firstDate')
 			});
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { scheduleError: getErrorMessage(caught) });
+			const { status, message } = actionFailure(caught);
+			return fail(status, { scheduleError: message });
 		}
 		logSensitiveCreate(user.id, 'create_scheduled_transaction');
 		return { scheduleCreated: true };
@@ -109,7 +110,8 @@ export const actions: Actions = {
 		try {
 			await deleteScheduledTransaction(user.id, getFormValue(formData, 'scheduledId'));
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { billError: getErrorMessage(caught) });
+			const { status, message } = actionFailure(caught);
+			return fail(status, { billError: message });
 		}
 		logSensitiveDelete(user.id, 'delete_scheduled_transaction');
 		return { scheduleDeleted: true };
@@ -128,7 +130,8 @@ export const actions: Actions = {
 				kept: texts('kept')
 			});
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { yearlyError: getErrorMessage(caught) });
+			const { status, message } = actionFailure(caught);
+			return fail(status, { yearlyError: message });
 		}
 		if (answer.added > 0) logSensitiveCreate(user.id, 'create_scheduled_transaction');
 		if (answer.refused > 0) logSensitiveCreate(user.id, BILL_OPERATION.exclude);
@@ -146,7 +149,8 @@ export const actions: Actions = {
 			// forged id belonging to another account is indistinguishable from one that never existed.
 			undone = await undoStreamAction(user.id, actionId);
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { billError: getErrorMessage(caught) });
+			const { status, message } = actionFailure(caught);
+			return fail(status, { billError: message });
 		}
 		logSensitiveDelete(user.id, 'undo_bill_action');
 
@@ -211,7 +215,8 @@ async function recordAction(kind: StreamActionKind, { locals, request }: ActionE
 		};
 		return { billAction: result };
 	} catch (caught) {
-		return fail(getErrorStatus(caught), { billError: getErrorMessage(caught) });
+		const { status, message } = actionFailure(caught);
+		return fail(status, { billError: message });
 	}
 }
 
@@ -234,20 +239,4 @@ function parseAnchorIds(raw: string): string[] | null {
 	if (!Array.isArray(parsed)) return null;
 	if (!parsed.every((id) => typeof id === 'string')) return null;
 	return parsed;
-}
-
-/**
- * Only an `error()` thrown by the service carries a message meant for a user; anything else (a
- * Prisma failure, say) is reported through a generic key rather than by echoing `caught.message`,
- * which can hold connection or query detail.
- */
-function getErrorMessage(caught: unknown): string {
-	// This one was already correct, written independently and never leaking. It moves to the shared
-	// helper anyway: four copies that agree are four copies free to drift, and this is the copy that
-	// proves the rule was known.
-	return userFacingErrorMessage(caught, m.upcoming_bills_error_invalid_action());
-}
-
-function getErrorStatus(caught: unknown): number {
-	return isHttpError(caught) ? caught.status : 400;
 }

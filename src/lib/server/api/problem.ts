@@ -1,5 +1,4 @@
-import { errorFields, log, requestErrorId } from '$lib/server/logging';
-import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 
 /**
  * Every answer of the API that is not data (#1523), as `application/problem+json` (RFC 9457). In
@@ -33,14 +32,7 @@ export function problem(
 
 /** An unexpected failure: its cause goes to the log, and none of it to the caller. */
 export function serverError(caught: unknown): Response {
-	log({
-		event: E.requestFailed,
-		attributes: {
-			...errorFields(caught),
-			[A.httpStatus]: 500,
-			[A.errorId]: requestErrorId() ?? crypto.randomUUID()
-		}
-	});
+	logRequestFailure(caught);
 	return problem(500, 'The server could not answer. Its log says why.');
 }
 

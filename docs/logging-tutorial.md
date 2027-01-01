@@ -295,7 +295,7 @@ use the reference.
      "budgetpilot.log.boot_id": "201187db-785a-4363-b514-a1607c30afd2",
      "budgetpilot.log.seq": 6,
      "budgetpilot.log.prev": "6dfed0076931c0bd8fc94f874dd2256d434f45de91a3ed692ed92bcdee83f1f1",
-     "body": "A request failed on an unexpected error. The error id is the reference the visitor was shown."
+     "body": "A request failed on an unexpected error. When the visitor met an error page, the error id is the reference it showed."
    }
    ```
 

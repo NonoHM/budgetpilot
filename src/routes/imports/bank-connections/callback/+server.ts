@@ -1,6 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { requireUser } from '$lib/server/auth';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { BankSyncError, completeBankAuthorization } from '$lib/server/banking/sync/service';
 import type { RequestHandler } from './$types';
 
@@ -29,6 +30,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		// process.env being backfilled from .env (which vite.config.ts only does in dev).
 		await completeBankAuthorization({ userId: user.id, params }, { env });
 	} catch (caught) {
+		if (!(caught instanceof BankSyncError)) logRequestFailure(caught);
 		failureCode = caught instanceof BankSyncError ? caught.code : 'failed';
 	}
 

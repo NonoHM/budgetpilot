@@ -24,8 +24,7 @@ import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
 import { BACKFILL_USER_EMAIL, normalizeEmail, validateEmail } from '$lib/server/auth/emailAddress';
 import { logRoleRefused } from '$lib/server/logging/authz';
-import { errorFields, log, requestErrorId } from '$lib/server/logging';
-import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 
 export const SESSION_COOKIE = 'budgetpilot_session';
 export const BACKFILL_USER_ID = 'local-backfill-user';
@@ -343,16 +342,7 @@ export async function createSession(
 	if (device && followed) setDeviceCookie(cookies, device, areSecureCookiesEnabled());
 	// After the cookie, and never fatal (security review, #1192): a prune lost to a lock is retried
 	// by the next sign-in, and the read filters by the same cutoff meanwhile.
-	await pruneSecurityEvents(now).catch((caught: unknown) =>
-		log({
-			event: E.requestFailed,
-			attributes: {
-				...errorFields(caught),
-				[A.httpStatus]: 500,
-				[A.errorId]: requestErrorId() ?? crypto.randomUUID()
-			}
-		})
-	);
+	await pruneSecurityEvents(now).catch(logRequestFailure);
 }
 
 /**

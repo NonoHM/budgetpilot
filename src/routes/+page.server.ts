@@ -1,6 +1,6 @@
 import { BILLS_DAYS_COOKIE, parseBillsDays } from '$lib/domain/lookAhead';
 import { isFlowDirection, signedByDirection } from '$lib/domain/forecast';
-import { userFacingErrorMessage } from '$lib/server/errors';
+import { actionFailure } from '$lib/server/actionFailure';
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { countedInIncomeAndExpense, splitIndicatorsByTransactionId } from '$lib/domain/allocation';
@@ -258,7 +258,8 @@ export const actions: Actions = {
 			});
 			logSensitiveCreate(user.id, 'create_transaction');
 		} catch (caught) {
-			return fail(400, { createTransactionError: getErrorMessage(caught) });
+			const { status, message } = actionFailure(caught);
+			return fail(status, { createTransactionError: message });
 		}
 
 		return { createTransactionSuccess: true };
@@ -268,8 +269,4 @@ export const actions: Actions = {
 function getFormValue(formData: FormData, key: string): string {
 	const value = formData.get(key);
 	return typeof value === 'string' ? value : '';
-}
-
-function getErrorMessage(caught: unknown): string {
-	return userFacingErrorMessage(caught, m.dashboard_error_generic());
 }

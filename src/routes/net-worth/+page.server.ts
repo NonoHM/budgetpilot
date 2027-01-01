@@ -1,4 +1,4 @@
-import { fail, type Actions } from '@sveltejs/kit';
+import { type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { isSavingsGoalLinkableAccountType } from '$lib/domain/savingsGoal';
@@ -13,8 +13,7 @@ import {
 	setManualAccountNetWorthLink
 } from '$lib/server/net-worth/service';
 import {
-	getErrorMessage,
-	getErrorStatus,
+	refused,
 	getFormValue,
 	repaymentEntryOf,
 	shouldConnectToTransactions,
@@ -123,7 +122,7 @@ export const actions: Actions = {
 				await setManualAccountNetWorthLink(user.id, created.id);
 			}
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return refused(caught);
 		}
 
 		return { success: m.net_worth_success_created() };
@@ -136,7 +135,7 @@ export const actions: Actions = {
 		try {
 			await deleteNetWorthAccount(user.id, getFormValue(formData, 'id'));
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return refused(caught);
 		}
 		logSensitiveDelete(user.id, 'delete_net_worth_account');
 
@@ -157,7 +156,7 @@ export const actions: Actions = {
 			});
 			logSensitiveCreate(user.id, 'create_savings_goal');
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return refused(caught);
 		}
 
 		return { success: m.savings_goal_success_created() };
@@ -176,7 +175,7 @@ export const actions: Actions = {
 				targetDate: getFormValue(formData, 'targetDate') || undefined
 			});
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return refused(caught);
 		}
 
 		return { success: m.savings_goal_success_updated() };
@@ -188,7 +187,7 @@ export const actions: Actions = {
 		try {
 			await deleteSavingsGoal(user.id, getFormValue(formData, 'id'));
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return refused(caught);
 		}
 		logSensitiveDelete(user.id, 'delete_savings_goal');
 
@@ -201,7 +200,7 @@ export const actions: Actions = {
 		try {
 			await dismissReachedBanner(user.id, formData.getAll('id').map(String));
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return refused(caught);
 		}
 
 		return { success: true };

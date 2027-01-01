@@ -1071,7 +1071,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.requestFailed]: {
 		severity: 'ERROR',
-		body: 'A request failed on an unexpected error. The error id is the reference the visitor was shown.',
+		body: 'A request failed on an unexpected error. When the visitor met an error page, the error id is the reference it showed.',
 		flood: true,
 		security: false,
 		attributes: { ...ERROR_LEVELS, [A.httpStatus]: 'Operational', [A.errorId]: 'Operational' }

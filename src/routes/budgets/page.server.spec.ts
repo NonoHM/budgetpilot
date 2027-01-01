@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { error } from '@sveltejs/kit';
 import type { CategorySpending } from '$lib/server/budget/dashboard';
 
 const db = vi.hoisted(() => ({
@@ -360,9 +361,17 @@ describe('#1087: create writes sensitive_create', () => {
 
 	// Green today; separates "line after saveBudget returned" from "line before the call".
 	it('a refused save writes none', async () => {
-		budgetService.saveBudget.mockRejectedValueOnce(new Error('refused'));
+		budgetService.saveBudget.mockImplementationOnce(() => error(400, 'refused'));
 		const result = await runAction('create', { category: 'Alimentation', amount: 'x' });
-		expect({ status: result.status, lines: creates() }).toEqual({ status: 400, lines: [] });
+		expect({ status: result.status, lines: logged }).toEqual({ status: 400, lines: [] });
+	});
+
+	// #2022: a full disk was answered « Invalid input », with no line.
+	it('a write that fails is not blamed on the member, and leaves a line', async () => {
+		budgetService.saveBudget.mockRejectedValueOnce(new Error('disk full'));
+		const result = await runAction('create', { category: 'Alimentation', amount: '100' });
+		expect(result).toMatchObject({ status: 500, data: { error: m.error_generic_description() } });
+		expect(logged).toMatchObject([{ event: E.requestFailed }]);
 	});
 });
 

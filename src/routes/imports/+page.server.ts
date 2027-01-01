@@ -1,6 +1,7 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { normalizeId } from '$lib/server/transactions/where';
 import { findCollidingPairs } from '$lib/server/import/collision';
 import { deleteImportBatch } from '$lib/server/import/deleteBatch';
@@ -113,7 +114,8 @@ export const actions: Actions = {
 			if (lockedRows > 0 && getFormValue(formData, 'unlock') !== '1')
 				return fail(409, { lockedRows });
 			deleted = await deleteImportBatch(user.id, batchId);
-		} catch {
+		} catch (caught) {
+			logRequestFailure(caught);
 			return fail(500, { error: m.imports_error_delete_failed() });
 		}
 		// `null`, not falsy: a batch holding no transactions resolves and is deleted with a count of 0.

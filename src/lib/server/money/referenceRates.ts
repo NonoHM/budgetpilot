@@ -2,6 +2,7 @@ import { prisma } from '$lib/server/db';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
 import { readChoiceSetting } from '$lib/server/env/readSetting';
 import { logReferenceRatesFetch } from '$lib/server/logging/rates';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { readBounded } from '$lib/server/net/boundedBody';
 import { fetchWithRedirectGuard } from '$lib/server/net/redirectGuard';
 import {
@@ -251,7 +252,10 @@ export function requestReferenceRefresh(
 			return result;
 		})
 		// Only a database failure before any request reaches here: it holds nothing back.
-		.catch(() => ({ outcome: 'failed', file: 'daily', reason: 'not_stored' }) as const)
+		.catch((caught: unknown) => {
+			logRequestFailure(caught);
+			return { outcome: 'failed', file: 'daily', reason: 'not_stored' } as const;
+		})
 		.finally(() => {
 			inFlight = null;
 		});

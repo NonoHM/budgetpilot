@@ -23,6 +23,7 @@ import {
 	storeSetting
 } from '$lib/server/instance/settings';
 import { log } from '$lib/server/logging';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { logUserPseudonym } from '$lib/server/logging/pseudonym';
@@ -230,7 +231,7 @@ async function saveSetting(
 		});
 	}
 	// Stored already, so a failure here is not a refused change: the minute's reload applies it.
-	await refreshStoredSettings().catch(() => {});
+	await refreshStoredSettings().catch(logRequestFailure);
 	return { settingSaved: name };
 }
 
