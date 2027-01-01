@@ -93,6 +93,8 @@
 	"security_notice_two_factor": "Not expected? Choose another password first: \"Forgot password?\" on the sign-in page. Then ask the person who runs the server to turn two-factor authentication off.",
 	"security_notice_two_factor_ask": "Not expected? Ask the person who runs the server to reset the password first, then to turn two-factor authentication off.",
 	"security_notice_ask_admin": "Not expected? Ask an administrator.",
+	"security_notice_mails_off": "Emails about access turned off",
+	"security_notice_turn_back_on": "No member is told any more when a password or two-factor authentication changes.\n\nNot expected? Turn them back on in Administration > Settings > Sign-in, and ask every administrator to change their password.",
 	"security_notice_ask_operator": "Not expected? Ask the person who runs the server.",
 	"mfa_verify_page_title": "Two-factor verification - BudgetPilot",
 	"mfa_verify_heading": "Two-factor verification",
