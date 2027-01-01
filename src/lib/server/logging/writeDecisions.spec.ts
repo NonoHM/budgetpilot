@@ -192,11 +192,16 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: expired or spent second-factor challenges, sign-in material recorded by the sign-in events'
 		]
 	},
+	'src/lib/server/auth/passwordReset.ts': {
+		sites: 1,
+		decisions: ['logged: authn_password_change']
+	},
 	'src/lib/server/auth/rateLimit.ts': {
-		sites: 5,
+		sites: 6,
 		decisions: [
 			"exempt: the limiter's own record of an attempt and its expiry; a refused attempt writes excess_rate_limit_exceeded",
-			'exempt: a sign-in attempt claims its row before the credential is checked and withdraws it when refused or settled right; the request is logged as the sign-in or the refusal it was'
+			'exempt: a sign-in attempt claims its row before the credential is checked and withdraws it when refused or settled right; the request is logged as the sign-in or the refusal it was',
+			'exempt: the wrong passwords typed before a reset by mail, forgotten with the change, which is logged'
 		]
 	},
 	'src/lib/server/auth/recoveryCodes.ts': {
@@ -711,7 +716,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(417);
+		).toBe(419);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -741,6 +746,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([94, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([95, []]);
 	});
 });

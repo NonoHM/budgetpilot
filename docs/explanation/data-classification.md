@@ -174,9 +174,9 @@ Each statement was read in the file named.
 - `LoginAttempt.emailHash` and `ipHash` are HMAC-SHA256 under `RATE_LIMIT_HASH_SECRET`
   (`hashRateLimitKey`, `src/lib/server/auth/rateLimit.ts`). `emailHash` is not always an email:
   for the `IMPORT`, `BANK_SYNC_START`, `ALERT_PUSH`, `MAIL_TEST` and `EXPORT` kinds it holds an HMAC of the user id, for `REAUTH`
-  and `PASSWORD_CHANGE` an HMAC of the session id (#879), for `MFA` (a code from the
+  and `PASSWORD_CHANGE` an HMAC of the session id (#879), or of the account's for a password changed with a link, for `MFA` (a code from the
   authenticator app) an HMAC of the user id, and for `MFA_RECOVERY` (a recovery code) an HMAC of the challenge id (#833 tabulates
-  this). `MAIL_CODE` rows, kept 24 hours, hold an HMAC of the user id or of the address a code was asked for (#1735).
+  this). `MAIL_CODE` and `RESET_MAIL` rows, kept 24 hours, hold an HMAC of the user id or of the address a code (#1735) or a reset link (#2029) was asked for.
 - Rows older than four rate-limit windows (60 minutes) are deleted, but only as a side effect of
   recording a later failed attempt (`recordAttempt` and `settleAttempt`, `rateLimit.ts`). A
   sign-in attempt's row is written before its credential is checked and deleted again when the
@@ -481,7 +481,8 @@ logged, and the browser posts it rather than putting it in an address.
 The mail server (`src/lib/server/mail/send.ts`, #1735) is the one the operator sets in `BP_SMTP_HOST`.
 It receives its account's name and password, the sender, the recipient and the message. It also sees
 the app's address and the name of its machine, which SMTP says in its greeting. A
-message is an administrator's test, a six-digit code, or a member's alerts (`src/lib/server/alerts/mail.ts`): how many are new
+message is an administrator's test, a six-digit code, a link to choose a forgotten password (#2029; it opens the account for an hour) or
+the word that it was changed, or a member's alerts (`src/lib/server/alerts/mail.ts`): how many are new
 and, with « Alert details », the same lines as the push service. Alerts go only to an address whose
 code came back; that address is stored in clear, as the account's own is, and erased when the member
 turns them off.

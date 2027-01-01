@@ -55,7 +55,7 @@ async function erasedByLastReset(userId: string): Promise<boolean> {
 			userId,
 			OR: [
 				{ kind: 'alert_address_erased', originVaries: null },
-				{ kind: { in: ['password_changed', 'alert_push_enabled'] } }
+				{ kind: { in: ['password_changed', 'password_reset_by_mail', 'alert_push_enabled'] } }
 			]
 		},
 		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],

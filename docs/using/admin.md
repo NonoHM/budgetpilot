@@ -22,7 +22,8 @@ how many transactions it holds.
 
 Your own row carries **You** and has no menu: you can't change your own role,
 or delete or reset yourself, from here.
-If you forgot your own password, [reset it on the server](../troubleshooting.md#i-forgot-my-password).
+If you forgot your own password, use **Forgot password?** on the sign-in page, or
+[reset it on the server](../troubleshooting.md#reset-it-on-the-server).
 
 ### Finding an account
 
@@ -147,16 +148,16 @@ lasts, whether exchange rates are downloaded, which services members may use
 for their alerts, whether they and their AI assistants can reach their account through the API, and how
 much room their receipts take. The settings are in categories. Each one has a page of its own:
 
-| Category                 | What you decide there                                                                                                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sign-up**              | who can create an account, how long an invitation is valid, the currency of a new member, the shortest password                                                              |
-| **Sign-in**              | two-factor authentication, how long a session lasts, how long a confirmed password counts, how long a temporary password can be used, how long the security activity is kept |
-| **Alerts and email**     | which services members may send their alerts to, and the test of the mail server                                                                                             |
-| **API access**           | access by token, AI assistants, how long a token lives, how many a member may have, and the limits                                                                           |
-| **Imports and backups**  | how large a statement or a backup can be, and how many days can separate the two sides of a transfer                                                                         |
-| **Receipts and exports** | the size of a receipt, the room of each member, the exports per 15 minutes, and the PDF style                                                                                |
-| **Rates and prices**     | exchange rates from the European Central Bank, and [prices of investments](#turning-on-the-prices-of-investments)                                                            |
-| **AI**                   | whether the AI features can run                                                                                                                                              |
+| Category                 | What you decide there                                                                                                                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sign-up**              | who can create an account, how long an invitation is valid, the currency of a new member, the shortest password                                                                                                                    |
+| **Sign-in**              | two-factor authentication, how long a session lasts, how long a confirmed password counts, whether a forgotten password can be chosen again by email, how long a temporary one can be used, how long the security activity is kept |
+| **Alerts and email**     | which services members may send their alerts to, and the test of the mail server                                                                                                                                                   |
+| **API access**           | access by token, AI assistants, how long a token lives, how many a member may have, and the limits                                                                                                                                 |
+| **Imports and backups**  | how large a statement or a backup can be, and how many days can separate the two sides of a transfer                                                                                                                               |
+| **Receipts and exports** | the size of a receipt, the room of each member, the exports per 15 minutes, and the PDF style                                                                                                                                      |
+| **Rates and prices**     | exchange rates from the European Central Bank, and [prices of investments](#turning-on-the-prices-of-investments)                                                                                                                  |
+| **AI**                   | whether the AI features can run                                                                                                                                                                                                    |
 
 [The configuration page](../configuration.md#settings-on-the-admin-page) gives the variable behind each.
 
