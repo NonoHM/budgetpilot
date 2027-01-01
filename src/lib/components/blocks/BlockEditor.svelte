@@ -113,7 +113,7 @@
 	<div
 		class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between {stacked
 			? ''
-			: 'transition-[margin] duration-[180ms] ease-out motion-reduce:transition-none lg:sticky lg:top-0 lg:z-20 lg:-mt-4 lg:bg-zinc-50 lg:py-4'}"
+			: 'transition-[margin] duration-[250ms] ease-out motion-reduce:transition-none lg:sticky lg:top-0 lg:z-20 lg:-mt-4 lg:bg-zinc-50 lg:py-4'}"
 		style:margin-right={stacked ? null : `${given}px`}
 	>
 		<h1 class={pageTitle} tabindex="-1" {@attach (node) => node.focus({ preventScroll: true })}>
