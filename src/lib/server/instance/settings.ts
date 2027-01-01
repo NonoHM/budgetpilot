@@ -182,7 +182,9 @@ export function readPanelSettings(): Record<InstanceSettingName, PanelSetting> {
 					fallback: String(SETTINGS[name].default),
 					fixed: isFixedInEnv(name),
 					noServer:
-						name === 'BP_ALERT_MAIL' || name === 'BP_PASSWORD_RESET_MAIL'
+						name === 'BP_ALERT_MAIL' ||
+						name === 'BP_SECURITY_MAIL' ||
+						name === 'BP_PASSWORD_RESET_MAIL'
 							? !readMailServer() ||
 								// A link is built on the app's own address.
 								(name === 'BP_PASSWORD_RESET_MAIL' && !configuredOrigin(process.env))

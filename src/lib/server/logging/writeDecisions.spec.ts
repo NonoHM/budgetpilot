@@ -513,6 +513,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 1,
 		decisions: ['covered: #1080, the alerts a member chose (#1458)']
 	},
+	'src/lib/server/assistant/access.ts': {
+		sites: 1,
+		decisions: ['covered: #1080, whether a member uses the assistant (#1995)']
+	},
 	'src/lib/server/dashboard/layout.ts': {
 		sites: 1,
 		decisions: ['covered: #1080, the dashboard layout a member chose (#1882)']
@@ -716,7 +720,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(419);
+		).toBe(420);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -746,6 +750,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([95, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([96, []]);
 	});
 });

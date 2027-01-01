@@ -123,7 +123,7 @@ export type RedirectUpstream =
 export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
 
 /** What a mail was for (#1735). */
-export type MailPurpose = 'test' | 'code' | 'alert' | 'reset_link' | 'reset_notice';
+export type MailPurpose = 'test' | 'code' | 'alert' | 'reset_link' | 'security_notice';
 
 /** How handing one mail to the operator's server ended (#1735). */
 export type MailOutcome =
@@ -855,7 +855,8 @@ export type LogEvent =
 			event: typeof E.mailSend;
 			attributes: NoClientFields & {
 				[A.mailPurpose]: MailPurpose;
-				[A.mailOutcome]: MailOutcome;
+				/** `limited`: too many to this address today, so the server was not asked (#2031). */
+				[A.mailOutcome]: MailOutcome | 'limited';
 				[A.mailReply]?: number;
 			};
 	  }

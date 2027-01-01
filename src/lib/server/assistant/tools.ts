@@ -20,6 +20,7 @@ import type { ModelTool } from '$lib/server/insights/modelProtocol';
 import { convertBalances, type Coverage } from '$lib/server/money/conversion';
 import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { readNetWorthAccounts, readNetWorthSeries } from '$lib/server/net-worth/service';
+import { refusingParse } from '$lib/server/refusingParse';
 import { readForecastWithCoverage, readTransactionsForRange } from '$lib/server/reports/read';
 import { viewSavingsGoals } from '$lib/server/savings-goals/service';
 import { getCurrentBillsMonth, readBillsMonth } from '$lib/server/upcoming-bills/service';
@@ -968,10 +969,10 @@ export async function runTool(
 	reader: Reader
 ): Promise<ToolAnswer & { arguments?: Record<string, unknown> }> {
 	const { arguments: schema, run } = TOOLS[name] as Tool<z.ZodType<Record<string, unknown>>>;
-	const asked = schema.safeParse(given);
+	const asked = refusingParse(schema, given);
 	if (!asked.success) {
 		// The paths and codes of our own schema, never the value: it can hold what the member typed.
-		const wrong = asked.error.issues.map((issue) => issue.path.join('.') || issue.code);
+		const wrong = (asked.error?.issues ?? []).map(({ path, code }) => path.join('.') || code);
 		return { error: `arguments not accepted: ${[...new Set(wrong)].slice(0, 5).join(', ')}` };
 	}
 	try {

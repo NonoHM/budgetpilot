@@ -136,6 +136,10 @@ model User {
   /// Which blocks the dashboard shows and where (#1882), as JSON read by `dashboardBlocks.stored`
   /// alone. NULL: the default layout, so a member who never chose follows it when it changes.
   dashboardLayout                 String?
+  /// What the member said about the assistant (#1995), read by `assistant/access.ts` alone. NULL: never
+  /// chose. `off`: turned off. `host:<name>`: agreed that their data goes to that model host, which is
+  /// not on this machine; another host asks again.
+  assistantChoice                 String?
   createdAt                       DateTime                   @default(now())
   updatedAt                       DateTime                   @updatedAt
   accounts                        Account[]

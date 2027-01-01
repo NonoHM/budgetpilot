@@ -91,3 +91,29 @@ describe('CashFlowForecastChart.svelte', () => {
 		expect(stops.filter((stop) => stop === 0)).toHaveLength(1);
 	});
 });
+
+// #2016
+it('moves to another horizon, its dots on the line, and not when its figures change', async () => {
+	await page.viewport(1280, 844);
+	const { container, rerender } = await render(CashFlowForecastChart, {
+		days,
+		todayIndex: 30,
+		hasBalanceAnchor: true
+	});
+	const drawn = () =>
+		[...container.querySelectorAll('svg path')].map((p) => p.getAttribute('d')).join();
+	const dots = () => [...container.querySelectorAll('svg circle')].map((c) => c.getAttribute('cy'));
+	await expect.poll(() => container.querySelector('svg')!.viewBox.baseVal.width).not.toBe(600);
+
+	await rerender({ days: days.map((day, i) => ({ ...day, balanceCents: 100_000 - i * 900 })) });
+	const still = drawn();
+	await new Promise((done) => setTimeout(done, 100));
+	expect(drawn()).toBe(still);
+
+	await rerender({ days: days.slice(0, 45) });
+	await new Promise((done) => setTimeout(done, 200));
+	const [moving, riding] = [drawn(), dots()];
+	expect(moving).not.toBe(still);
+	await expect.poll(drawn).not.toBe(moving);
+	expect(dots()).not.toEqual(riding);
+});

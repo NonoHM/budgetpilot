@@ -1,5 +1,7 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 import {
 	createSession,
 	signInFactorsStillCurrent,
@@ -124,6 +126,7 @@ export const actions: Actions = {
 			// changed while bcrypt ran is the old password, refused as any wrong one is, and two-factor
 			// turned on or off meanwhile means this step is no longer the one the account asks for.
 			const read = { passwordHash: user.passwordHash, totpEnabled: user.totpEnabled };
+			let newBrowser: boolean;
 			try {
 				if (read.totpEnabled) {
 					await createMfaChallenge(user.id, read, cookies);
@@ -133,9 +136,9 @@ export const actions: Actions = {
 
 				await ensureDefaultCategoriesSeeded(user.id);
 				await ensureDefaultRulesSeeded(user.id);
-				await createSession(user.id, cookies, origin, (tx) =>
+				({ newBrowser } = await createSession(user.id, cookies, origin, (tx) =>
 					signInFactorsStillCurrent(tx, user.id, read)
-				);
+				));
 			} catch (caught) {
 				if (caught instanceof TemporaryPasswordEnded) return ended();
 				if (!(caught instanceof SignInSuperseded)) throw caught;
@@ -148,6 +151,9 @@ export const actions: Actions = {
 				return invalid();
 			}
 			logSignInSucceeded(ip, user.id, 'password');
+			if (newBrowser) {
+				sendSecurityNotice({ to: user.email, kind: 'sign_in', locale: getLocale(), origin });
+			}
 			redirectAfterSignIn(url);
 		} finally {
 			await settleAttempt(attempt.claim, passwordWrong);

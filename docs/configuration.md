@@ -290,6 +290,7 @@ An administrator can change these settings in **Administration** >
 | Two-factor authentication                                                                                                       | `BP_REQUIRE_TWO_FACTOR`                                                                                                                                                 |
 | Session length, Sign out when inactive                                                                                          | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                                                     |
 | Forgotten password by email                                                                                                     | `BP_PASSWORD_RESET_MAIL`                                                                                                                                                |
+| Access changes by email                                                                                                         | `BP_SECURITY_MAIL`                                                                                                                                                      |
 | Access confirmed for, Temporary password, Security history kept                                                                 | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                    |
 | Exchange rates (ECB)                                                                                                            | `BP_EXCHANGE_RATES`                                                                                                                                                     |
 | Prices of investments                                                                                                           | `BP_SECURITY_PRICES`                                                                                                                                                    |
@@ -329,8 +330,8 @@ every time, and for the code when two-factor authentication is on:
 `REGISTRATION_MODE`, `BP_PASSWORD_MIN_LENGTH`, `BP_REQUIRE_TWO_FACTOR`,
 `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`,
 `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`,
-`BP_PASSWORD_RESET_MAIL`, `BP_SECURITY_EVENTS_RETENTION_DAYS`, `BP_API`,
-`BP_API_ASSISTANT` and `BP_API_TOKEN_MAX_DAYS`. The other settings accept a
+`BP_PASSWORD_RESET_MAIL`, `BP_SECURITY_MAIL`, `BP_SECURITY_EVENTS_RETENTION_DAYS`,
+`BP_API`, `BP_API_ASSISTANT` and `BP_API_TOKEN_MAX_DAYS`. The other settings accept a
 [recent confirmation](#passwords-and-sessions). Each change is written to the
 [log](logging.md#budgetpilotconfigsetting_changed) with the previous value.
 
@@ -401,6 +402,7 @@ BP_ACCESS_CONFIRMATION_MINUTES=15  # how long a confirmed access lasts: 1 to 120
 INVITATION_TTL_HOURS=72            # how long an invitation link stays valid: 1 to 720 hours
 BP_TEMPORARY_PASSWORD_HOURS=24     # how long a temporary password can be used: 1 to 168 hours
 BP_PASSWORD_RESET_MAIL=on          # a forgotten password is chosen again by email: on or off
+BP_SECURITY_MAIL=on                # a change of how an account signs in is told by email: on or off
 ```
 
 A value outside its range stops the app at startup with a message naming the
@@ -513,6 +515,15 @@ password in any way ends it. Whoever reads the mailbox can then open the account
 unless it uses two-factor authentication, which a link never turns off. The app
 never checked that an account's address exists or belongs to its member: look at
 the list in **Admin** before you set a mail server up.
+
+**`BP_SECURITY_MAIL`** sends a member a short email when their password or their
+two-factor authentication changes, whoever changed it, and when their account is
+signed in to from a new browser. It needs [a mail server](#mail). The email has
+no link. A change never waits for it, and an email that could not leave is not
+sent again. A browser counts as new when the
+[recent security activity](#recent-security-activity) has no sign-in from the same
+browser and system, so a short `BP_SECURITY_EVENTS_RETENTION_DAYS` means more of
+these emails.
 
 Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
 you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,
@@ -1196,7 +1207,8 @@ start.
 BudgetPilot can send mail through a mail server you already have. It is
 optional: without it, an administrator resets a forgotten password. It sends
 [alerts by email](#alerts-by-email) to the members who ask for them, a link to
-whoever [forgot their password](#passwords-and-sessions), and a test when you want one.
+whoever [forgot their password](#passwords-and-sessions), word of a
+[change to how a member signs in](#passwords-and-sessions), and a test when you want one.
 
 1. Add the server to `.env`:
 
@@ -1264,7 +1276,7 @@ start and names the variable.
 Both are off by default, and neither makes a single network call while off.
 
 ```dotenv
-LLM_ENABLED=false         # model connection, no feature calls it: docs/reference/ai-model.md
+LLM_ENABLED=false         # the assistant's model, no screen yet: docs/reference/ai-model.md
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 

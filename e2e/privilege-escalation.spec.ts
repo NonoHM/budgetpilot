@@ -1,7 +1,8 @@
 import { request as httpRequest } from 'node:http';
 import { request as apiRequest, type APIRequestContext } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
+import * as m from '../src/lib/paraglide/messages';
+import { E2E_API_HEADERS, E2E_BASE_URL, E2E_LOCALE } from './config';
 import { E2E_BOOTSTRAP_ADMIN_EMAIL, E2E_BOOTSTRAP_ADMIN_PASSWORD, submitForm } from './seed';
 
 /**
@@ -114,12 +115,15 @@ test('no spelling of the address, and no header, opens the panel to a member', a
 		for (const extra of headers) {
 			const response = await member.get(address, { headers: extra, maxRedirects: 0 });
 			const body = await response.text();
-			// A data request answers 200 whatever the page does: what it holds tells them apart.
 			const holds = [E2E_BOOTSTRAP_ADMIN_EMAIL, 'reauthAsksCode', 'panelOff', '"paging"'];
-			const isPage = response.ok() && !address.includes('__data.json');
-			if (isPage || holds.some((part) => body.includes(part)))
+			if (response.ok() || holds.some((part) => body.includes(part)))
 				opened.push(`${address} ${JSON.stringify(extra)} -> ${response.status()}`);
 		}
+	// SvelteKit loads the data of a page whatever the method.
+	for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+		const response = await member.fetch('/admin/__data.json', { method, form: { a: '1' } });
+		if (response.status() !== 403) opened.push(`${method} -> ${response.status()}`);
+	}
 	expect(opened).toEqual([]);
 	// Calibration: what this looks for is in what an administrator is sent.
 	const sent = await (await admin.get('/admin/__data.json')).text();
@@ -167,6 +171,26 @@ test('the role counts from the next request, given or taken back, on a session a
 	expect((await setRole('USER')).type).toBe('success');
 	expect(await adminStatus(member)).toBe(403);
 	expect((await member.get('/settings', { maxRedirects: 0 })).status()).toBe(200);
+});
+
+test('a tab left open on the panel says so, inside the application, once the role was taken back', async ({
+	browser
+}) => {
+	await setRole('ADMIN');
+	const context = await browser.newContext({ storageState: await member.storageState() });
+	await context.addCookies([
+		{ name: 'PARAGLIDE_LOCALE', value: E2E_LOCALE, url: E2E_BASE_URL, sameSite: 'Lax' }
+	]);
+	const page = await context.newPage();
+	const title = page.getByRole('main').getByRole('heading', { level: 1 });
+	await page.goto('/admin', { waitUntil: 'networkidle' });
+	await expect(title).not.toHaveText(m.error_generic_title());
+	await setRole('USER');
+	// A link of the application, so its script asks for the data and not for the page.
+	await page.locator('a[href="/admin/invitations"]').first().click();
+	await expect(title).toHaveText(m.error_generic_title());
+	await expect(page.locator('a[href="/transactions"]').first()).toBeVisible();
+	await context.close();
 });
 
 /** A form whose last byte waits: the server has read the headers, and judged the role, before it. */

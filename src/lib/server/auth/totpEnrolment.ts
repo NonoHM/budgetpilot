@@ -20,6 +20,8 @@ import {
 	logSessionsRevoked
 } from '$lib/server/logging/authn';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 
 /**
  * TURNING TWO-FACTOR ON, or setting it up again, and the only code that does: from Settings, and from
@@ -172,6 +174,7 @@ async function putInForce(
 		}
 	);
 	logSecondFactorChanged(user.id, kind === 'two_factor_enabled' ? 'enabled' : 'replaced');
+	sendSecurityNotice({ to: user.email, kind, locale: getLocale(), origin });
 	logSessionsRevoked(user.id, count);
 	logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 

@@ -64,10 +64,24 @@ On the page that replaces a temporary password, the temporary one is refused.
 | Ends         | every session, access token and alert to another app or address                              |
 | Two-factor   | stays on: the next sign-in asks for its code                                                 |
 | Same answer  | whether an account uses the address or not                                                   |
-| Confirmation | a mail to the account's address, with no link                                                |
+| Confirmation | an [email to the account's address](#emails-about-access), with no link                      |
 
 A refused new password says which rule it broke. A wrong current password has its
 own message.
+
+## Emails about access
+
+|              |                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| Sent when    | the password changes or is reset; two-factor is turned on, off or replaced; a sign-in comes from a new browser |
+| Goes to      | the account's address                                                                                          |
+| Needs        | a mail server, and `BP_SECURITY_MAIL` at **`on`**, its default                                                 |
+| Says         | what happened, when (UTC), the browser and system when it was the account itself, and what to do               |
+| Never holds  | a link, an IP address or an amount                                                                             |
+| New browser  | no sign-in from the same browser and system in the [security activity](#recent-security-activity)              |
+| Not sent for | the sign-up, a refused sign-in                                                                                 |
+| Limit        | 20 a day to one address for changes, and 20 for sign-ins; a reset by somebody else is always told              |
+| If it fails  | the change stands; the email is not sent again                                                                 |
 
 ## Sessions
 

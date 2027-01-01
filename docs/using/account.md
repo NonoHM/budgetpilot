@@ -171,6 +171,17 @@ session, this one included, and ends the rest of the list. So does two-factor
 removed on the server: only your security activity then says that alerts were
 stopped.
 
+## Get an email when your access changes
+
+If the person who runs the instance has set up a mail server, you get an email
+when your password or your two-factor authentication changes, and when somebody
+signs in to your account from a browser you have not used lately. There is
+nothing to turn on.
+
+The email has no link. If you do not recognise what it describes, do what its
+last line says. [What the email says](../reference/account.md#emails-about-access)
+has the details.
+
 ## See where you are signed in
 
 ![The Sessions card: up to three active sessions, each with its device and when it signed in. The others also have a day they were active and a "Log out" button. "Log out other sessions" is beside the title](../screenshots/account/sessions-desktop.png)

@@ -35,8 +35,8 @@ services:
   budgetpilot:
     # No depends_on on ollama, deliberately. With one, a failed volume step below leaves the app
     # created and never started (measured; `required: false` does not change that, it covers an
-    # absent service, not a failed one). In 1.3 the app makes no model call, and when one exists
-    # it probes Ollama on each request, so it needs no start order: Ollama must not hold it down.
+    # absent service, not a failed one). The app probes Ollama on each question, so it needs no
+    # start order: Ollama must not hold it down.
     # `default` stays listed: naming any network replaces the implicit one, and the app reaches
     # the internet (bank sync) and Caddy through it. `ai` is the only way to Ollama.
     networks:

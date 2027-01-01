@@ -1,5 +1,9 @@
 import { endPendingSignIns, revokeAllAccessTokens } from '$lib/server/auth/endAccess';
-import { pruneSecurityEvents, recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import {
+	isNewBrowser,
+	pruneSecurityEvents,
+	recordSecurityEvent
+} from '$lib/server/auth/securityEvents';
 import { CHANGE_SESSION_MS, useTemporaryPassword } from '$lib/server/auth/temporaryPassword';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcrypt';
@@ -278,13 +282,14 @@ export function getSessionCookieOptions(expires: Date) {
  * Every session starts here, so a temporary password is judged and used up here whatever the factor
  * (#1429): throws `TemporaryPasswordEnded`. The session it opens lasts an hour at most.
  * The session keeps the device of `origin` and not its network (#1640); the member's row keeps both.
+ * Answers whether the account was never seen in such a browser, which the sign-in then tells (#2031).
  */
 export async function createSession(
 	userId: string,
 	cookies: Cookies,
 	origin: RequestOrigin | null,
 	stillProven?: (tx: TransactionClient) => Promise<void>
-): Promise<void> {
+): Promise<{ newBrowser: boolean }> {
 	// `v5.0.0-7.2.4`, « terminates the current session token », at sign-in (#249). `/login`'s load
 	// sends a signed-in visitor away, but its action never looks, so a POST from a browser that
 	// still holds a live cookie would otherwise leave that session live for every copy of it.
@@ -296,7 +301,7 @@ export async function createSession(
 	const now = new Date();
 	const device = cookies.get(ALERT_DEVICE_COOKIE);
 
-	const followed = await withConcurrentWriteRetry(
+	const { followed, newBrowser } = await withConcurrentWriteRetry(
 		() =>
 			prisma.$transaction(async (tx) => {
 				await stillProven?.(tx);
@@ -324,8 +329,9 @@ export async function createSession(
 				});
 				const followed = await moveDeviceToSession(tx, device, userId, session.id);
 				// #1192: the member's own row, committed with the session it records.
+				const newBrowser = origin !== null && (await isNewBrowser(tx, userId, origin));
 				await recordSecurityEvent(tx, userId, 'sign_in', origin);
-				return followed;
+				return { followed, newBrowser };
 			}),
 		isTransientWriteConflict
 	);
@@ -347,6 +353,7 @@ export async function createSession(
 			}
 		})
 	);
+	return { newBrowser };
 }
 
 /**
