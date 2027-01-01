@@ -22,10 +22,9 @@ import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import type { Prisma } from '$lib/server/database/types';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
-import { errorFields, log } from '$lib/server/logging';
 import { logReferenceRefused, logScopeRefused } from '$lib/server/logging/authz';
 import { logSensitiveUpdate } from '$lib/server/logging/data';
-import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { flushReceiptRemovals } from '$lib/server/receipts/removals';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { RouteWith } from './contract';
@@ -346,7 +345,7 @@ export async function carryOutDeletions(now = new Date()): Promise<void> {
 			try {
 				await carryOut(row, row.kind);
 			} catch (caught) {
-				logFailure(caught);
+				logRequestFailure(caught);
 			}
 			await letOthersIn();
 		}
@@ -389,17 +388,6 @@ async function carryOut(
 	logIt?.({ tokenId });
 }
 
-function logFailure(caught: unknown): void {
-	log({
-		event: E.requestFailed,
-		attributes: {
-			...errorFields(caught),
-			[A.httpStatus]: 500,
-			[A.errorId]: crypto.randomUUID()
-		}
-	});
-}
-
 const PERIOD_MS = 60 * 60 * 1000;
 let running = false;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -410,7 +398,7 @@ async function run(): Promise<void> {
 	try {
 		await carryOutDeletions();
 	} catch (caught) {
-		logFailure(caught);
+		logRequestFailure(caught);
 	} finally {
 		running = false;
 	}

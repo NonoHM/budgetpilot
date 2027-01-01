@@ -365,7 +365,7 @@ describe('/upcoming-bills actions', () => {
 
 		const result = await runAction('markPaid', CREATOR_FIELDS);
 
-		expect(result).toMatchObject({ status: 400 });
+		expect(result).toMatchObject({ status: 500 });
 		expect((result as { data: { billError: string } }).data.billError).not.toContain(
 			'ECONNREFUSED'
 		);

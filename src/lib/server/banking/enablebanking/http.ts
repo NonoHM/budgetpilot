@@ -1,5 +1,6 @@
 import { getBankProviderBaseUrl, isBankSyncEnabled } from '$lib/server/banking/config';
 import { fetchWithRedirectGuard } from '$lib/server/net/redirectGuard';
+import { OperatorFacingError } from '$lib/server/operatorFacingError';
 import {
 	createEnableBankingJwt,
 	EnableBankingConfigurationError,
@@ -29,6 +30,11 @@ export class EnableBankingApiError extends Error {
 		super(message);
 		this.name = 'EnableBankingApiError';
 	}
+
+	/** What the log shows (#2022). Not the provider's code, which is text a remote host chose. */
+	get code(): string {
+		return `HTTP_${this.status}`;
+	}
 }
 
 export interface EnableBankingHttpOptions {
@@ -57,7 +63,9 @@ export async function enableBankingRequest(
 
 	const baseUrl = getBankProviderBaseUrl(env.ENABLE_BANKING_BASE_URL || DEFAULT_BASE_URL, env);
 	if (!baseUrl) {
-		throw new Error('Enable Banking base URL is not allowlisted (BANK_SYNC_ALLOWED_HOSTS)');
+		throw new OperatorFacingError(
+			'The bank provider address is not allowlisted (ENABLE_BANKING_BASE_URL, BANK_SYNC_ALLOWED_HOSTS)'
+		);
 	}
 
 	const credentials = getEnableBankingCredentials(env);

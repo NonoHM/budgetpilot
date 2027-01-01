@@ -26,8 +26,7 @@ import { readDashboardData, readDashboardDataForRange } from '$lib/server/budget
 import { rankAlertedBudgets } from '$lib/server/dashboard/insights';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
-import { errorFields, log, requestErrorId } from '$lib/server/logging';
-import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { convertBalances, convertRows, utcDay } from '$lib/server/money/conversion';
 import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { collectAllTransactions } from '$lib/server/transactions/batch';
@@ -365,14 +364,7 @@ export async function countUnreadAlerts(userId: string, now = new Date()): Promi
 		const alerts = await currentAlerts(userId, await readAlertSettings(userId), now);
 		return alerts.length - (await readKeys(userId, alerts)).size;
 	} catch (caught) {
-		log({
-			event: E.requestFailed,
-			attributes: {
-				...errorFields(caught),
-				[A.httpStatus]: 500,
-				[A.errorId]: requestErrorId() ?? crypto.randomUUID()
-			}
-		});
+		logRequestFailure(caught);
 		return 0;
 	}
 }

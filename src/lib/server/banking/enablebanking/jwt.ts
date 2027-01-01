@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { importPKCS8, SignJWT } from 'jose';
+import { OperatorFacingError } from '../../operatorFacingError.ts';
 
 /**
  * Enable Banking application JWT (RS256). Every API call is authenticated with a
@@ -11,7 +12,7 @@ import { importPKCS8, SignJWT } from 'jose';
  * Secrets discipline: the app id and private key come exclusively from env
  * (ENABLE_BANKING_APP_ID, and ENABLE_BANKING_PRIVATE_KEY OR
  * ENABLE_BANKING_PRIVATE_KEY_PATH — mutually exclusive), are never logged and never
- * appear in error messages (a file PATH may appear in errors; key CONTENT never does).
+ * appear in error messages.
  */
 
 // Well below the provider's 24h maximum; a token is signed per request batch, not cached.
@@ -29,20 +30,16 @@ const JWT_AUDIENCE = 'api.enablebanking.com';
  * pour le moment. Réessayez plus tard. » Waiting fixes none of these, so the screen was telling the
  * one person who could fix it to do the one thing that cannot.
  *
- * The `message` stays operator-facing and never reaches a user: `$lib/server/errors` recognises the
- * TYPE and hands the interface a code, which the interface turns into its own sentence. That split
- * is what lets the message keep naming the variable without leaking an English internal string into
- * a French screen (#277).
+ * The `message` goes to the operator's log (#2022) and never reaches a user: `$lib/server/errors`
+ * recognises the TYPE and hands the interface a code, which the interface turns into its own
+ * sentence. That split is what lets the message keep naming the variable without leaking an English
+ * internal string into a French screen (#277).
  *
- * Carries no key material by construction: every site below passes a variable name or a path, and
- * the module docstring's rule ("a file PATH may appear in errors; key CONTENT never does") is what
- * bounds it.
+ * Carries no key material by construction: every message below is a fixed text that names a
+ * variable, never its value.
  */
-export class EnableBankingConfigurationError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = 'EnableBankingConfigurationError';
-	}
+export class EnableBankingConfigurationError extends OperatorFacingError {
+	override name = 'EnableBankingConfigurationError';
 }
 
 export interface EnableBankingCredentialsConfig {
@@ -82,18 +79,24 @@ export function getEnableBankingCredentials(
  * Reads the PEM file referenced by ENABLE_BANKING_PRIVATE_KEY_PATH. A relative path is
  * tried against process.cwd() first, then against the project root located by walking
  * up from this module to the nearest package.json — cwd is not guaranteed to be the
- * project root across `npm run dev`, tests, and the Docker runtime. Errors carry the
- * tried paths only, never any file content.
+ * project root across `npm run dev`, tests, and the Docker runtime. Errors name
+ * the variable, never its value: a key pasted there by mistake would reach the log.
  */
 function readPrivateKeyFile(rawPath: string): string {
 	const candidates = privateKeyPathCandidates(rawPath);
 	const found = candidates.find((candidate) => existsSync(candidate));
 	if (!found) {
 		throw new EnableBankingConfigurationError(
-			`Enable Banking private key file not found (ENABLE_BANKING_PRIVATE_KEY_PATH); tried: ${candidates.join(', ')}`
+			'Enable Banking private key file not found: no file is at the path set in ENABLE_BANKING_PRIVATE_KEY_PATH'
 		);
 	}
-	return readFileSync(found, 'utf8').trim();
+	try {
+		return readFileSync(found, 'utf8').trim();
+	} catch {
+		throw new EnableBankingConfigurationError(
+			'Enable Banking private key file cannot be read by the app: check its owner and mode (ENABLE_BANKING_PRIVATE_KEY_PATH)'
+		);
+	}
 }
 
 /**
@@ -118,12 +121,16 @@ function resolveProjectRoot(): string {
 	}
 }
 
-/** Signs a fresh application JWT. Throws if the PEM is not a valid PKCS8 RSA key. */
+/** Signs a fresh application JWT. A PEM that is no PKCS8 RSA key is a configuration error. */
 export async function createEnableBankingJwt(
 	credentials: EnableBankingCredentialsConfig,
 	now: Date = new Date()
 ): Promise<string> {
-	const key = await importPKCS8(credentials.privateKeyPem, 'RS256');
+	const key = await importPKCS8(credentials.privateKeyPem, 'RS256').catch(() => {
+		throw new EnableBankingConfigurationError(
+			'The Enable Banking private key cannot be read: a PKCS8 PEM key is expected (ENABLE_BANKING_PRIVATE_KEY or ENABLE_BANKING_PRIVATE_KEY_PATH)'
+		);
+	});
 	const issuedAt = Math.floor(now.getTime() / 1000);
 	return await new SignJWT({})
 		.setProtectedHeader({ typ: 'JWT', alg: 'RS256', kid: credentials.appId })

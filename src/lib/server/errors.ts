@@ -1,40 +1,12 @@
-import { isHttpError } from '@sveltejs/kit';
 import { MAX_CRASH_SITE_LENGTH } from './logging/serialize.ts';
 import { OperatorFacingError } from './operatorFacingError.ts';
 
 export { OperatorFacingError };
 
 /**
- * The one rule for what a caught error is allowed to say to a user: **only errors the application
- * AUTHORED are user-facing** (#277).
- *
- * `isHttpError` identifies exactly those. `error(400, m.dashboard_error_invalid_amount())` is a
- * sentence somebody chose for a reader, in their language, naming something they can act on.
- * Everything else — a Prisma message, a Zod internal, a null dereference, a `RangeError` — is an
- * implementation detail that happens to have a `.message`, and rendering it puts an English string
- * a user cannot act on into a French form.
- *
- * The branch this replaces was `caught instanceof Error ? caught.message : fallback`, which reads
- * as a graceful degradation and is the opposite: `instanceof Error` is true for every internal
- * failure in the runtime, so the fallback was reached only by a thrown non-Error, which is the
- * rarest case.
- *
- * It lives here and takes `fallback` as an argument because each screen owns its own sentence, and
- * because a private copy per route is what produced the divergence in the first place: three of the
- * four copies leaked, one did not, and nothing could see that they disagreed.
- *
- * NOT a place to log the detail. This module has no logger and the repository has none — adding
- * one is a decision with retention and content questions attached (see CLAUDE.md on sensitive
- * logs), not a side effect of a copy fix. The detail is currently dropped.
- */
-export function userFacingErrorMessage(caught: unknown, fallback: string): string {
-	return isHttpError(caught) ? caught.body.message : fallback;
-}
-
-/**
  * THE THIRD CATEGORY, and the reason it had to exist.
  *
- * The rule above is a BINARY classifier: authored, or one fallback sentence. That is correct about
+ * `actionFailure.ts` holds a BINARY classifier: authored, or one fallback sentence. That is correct about
  * what an error may SAY and silent about what the application already KNOWS, and the second half is
  * where four generic messages came from (#524). A caught error at the edge of a subsystem has
  * usually been classified twice already — `EnableBankingApiError` carries a status and a provider
@@ -85,7 +57,7 @@ export function isTimeoutError(caught: unknown): boolean {
 }
 
 /**
- * The other face of the rule at the top of this file: what a caught error may say to the
+ * The other face of the rule in `actionFailure.ts`: what a caught error may say to the
  * OPERATOR's log rather than to a user (#816).
  *
  * **A class name and a short code, never a message and never a stack** (`crashSite` reads the places

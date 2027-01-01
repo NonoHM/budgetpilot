@@ -1,4 +1,5 @@
 import { prisma } from '$lib/server/db';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import type { TransactionClient } from '$lib/server/auth';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
 
@@ -90,7 +91,8 @@ export async function isInferenceHalted(): Promise<boolean> {
 			select: { id: true }
 		});
 		return row !== null;
-	} catch {
+	} catch (caught) {
+		logRequestFailure(caught);
 		return true;
 	}
 }

@@ -17,6 +17,7 @@ import {
 } from '$lib/server/import/persist';
 import { recordSyncedBalance } from '$lib/server/net-worth/service';
 import { log } from '$lib/server/logging';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
@@ -348,8 +349,10 @@ export async function completeBankAuthorization(
 			params: input.params,
 			expectedState: decryptSecret(request.stateEncrypted)
 		});
-	} catch {
-		// Never propagate the connector's error (params-adjacent context): machine code only.
+	} catch (caught) {
+		// Never propagate the connector's error (params-adjacent context): machine code only. Its class
+		// and code reach the log, never its message.
+		logRequestFailure(caught);
 		throw new BankSyncError('authorization_failed');
 	}
 
@@ -786,6 +789,8 @@ export async function syncBankConnection(
 				'sync_bank_connection'
 			);
 		}
+		// An account outside the consent has written its own line.
+		if (!(caught instanceof AccountOutsideConsentError)) logRequestFailure(caught);
 		// `lastSyncAt` records the ATTEMPT, so the throttle counts a failed call against the PSD2
 		// budget like any other. The cursor is deliberately absent: a failure fetched nothing it
 		// can vouch for.

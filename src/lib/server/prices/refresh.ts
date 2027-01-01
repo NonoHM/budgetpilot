@@ -1,6 +1,7 @@
 import { PRICE_SOURCES, type PriceSource } from '$lib/domain/priceSources';
 import { prisma } from '$lib/server/db';
 import { logPricesRead } from '$lib/server/logging/prices';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { applyPrices, priceKey, type PriceAnswer } from '$lib/server/net-worth/positions';
 import {
 	activeSources,
@@ -171,7 +172,7 @@ async function writeAnswers(
 	});
 	for (const { id, userId } of accounts) {
 		// One account that cannot be written takes nothing from the others: it is read again tomorrow.
-		await applyPrices(userId, id, answers, now).catch(() => {});
+		await applyPrices(userId, id, answers, now).catch(logRequestFailure);
 	}
 }
 
@@ -181,7 +182,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 /** One run at a time. Never throws: a database that does not answer is tried at the next check. */
 function check(): void {
 	running ??= Promise.all(
-		PRICE_SOURCES.map((source) => readDuePrices(source).catch(() => {}))
+		PRICE_SOURCES.map((source) => readDuePrices(source).catch(logRequestFailure))
 	).finally(() => {
 		running = null;
 	});

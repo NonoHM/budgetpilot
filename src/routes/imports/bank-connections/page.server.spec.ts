@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { error } from '@sveltejs/kit';
+import * as m from '$lib/paraglide/messages';
+import { EnableBankingApiError } from '$lib/server/banking/enablebanking/http';
+import { EnableBankingConfigurationError } from '$lib/server/banking/enablebanking/jwt';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
 import { logUserPseudonym } from '$lib/server/logging/pseudonym';
 
@@ -231,7 +235,7 @@ describe('#1087: linkAccount writes sensitive_create', () => {
 
 	// Green today; separates "line after the create returned" from "line before the call".
 	it('mode=create refused by the service writes none', async () => {
-		netWorth.createNetWorthAccount.mockRejectedValue(new Error('invalid balance'));
+		netWorth.createNetWorthAccount.mockImplementation(() => error(400, 'invalide'));
 		const result = await link({ ...CREATE, balance: 'abc' });
 		expect({ status: result.status, lines: creates() }).toEqual({ status: 400, lines: [] });
 	});
@@ -299,5 +303,48 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 			duplicateRows: 0
 		});
 		expect(((await sync()) as { notAdded: unknown }).notAdded).toEqual([]);
+	});
+});
+
+/** #2022: a wrong setting answered « Invalid operation » and left nothing in the log. */
+describe('?/start when the bank provider cannot be reached or is not set up', () => {
+	const start = async () => {
+		const body = new FormData();
+		body.set('bank', 'Example Bank');
+		body.set('country', 'FR');
+		const request = new Request('http://localhost/imports/bank-connections?/start', {
+			method: 'POST',
+			body
+		});
+		return await actions.start({
+			locals: { user: USER },
+			request,
+			url: new URL(request.url),
+			getClientAddress: () => '192.0.2.1'
+		} as never);
+	};
+
+	beforeEach(() => {
+		logged.length = 0;
+	});
+
+	it.each([
+		[
+			'missing credentials',
+			new EnableBankingConfigurationError('Set ENABLE_BANKING_APP_ID'),
+			m.bank_connections_banks_not_configured,
+			{ 'budgetpilot.error.operator_message': 'Set ENABLE_BANKING_APP_ID' }
+		],
+		[
+			'a refusal',
+			new EnableBankingApiError(403, null, 'refused'),
+			m.bank_connections_banks_provider_error,
+			{ 'error.type': 'EnableBankingApiError', 'budgetpilot.error.code': 'HTTP_403' }
+		],
+		['anything else', new Error('boom'), m.error_generic_description, { 'error.type': 'Error' }]
+	])('%s: says so, and leaves a line', async (_, caught, sentence, attributes) => {
+		service.startBankAuthorization.mockRejectedValueOnce(caught);
+		expect(await start()).toMatchObject({ status: 500, data: { error: sentence() } });
+		expect(logged).toMatchObject([{ event: EVENT.requestFailed, attributes }]);
 	});
 });

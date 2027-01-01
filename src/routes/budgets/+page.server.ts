@@ -1,5 +1,5 @@
-import { userFacingErrorMessage } from '$lib/server/errors';
-import { fail, isHttpError, type Actions } from '@sveltejs/kit';
+import { actionFailure } from '$lib/server/actionFailure';
+import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { money, toInputValue, type Denomination } from '$lib/domain/money';
@@ -109,7 +109,8 @@ export const actions: Actions = {
 			const count = await applyBudgetProposals(user.id, window, picks);
 			return { success: m.budgets_prefill_success({ count }) };
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught), fill: true });
+			const { status, message } = actionFailure(caught);
+			return fail(status, { error: message, fill: true });
 		}
 	},
 	delete: async ({ locals, request }) => {
@@ -119,7 +120,8 @@ export const actions: Actions = {
 		try {
 			await deleteBudget(user.id, getFormValue(formData, 'id'));
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			const { status, message } = actionFailure(caught);
+			return fail(status, { error: message });
 		}
 		logSensitiveDelete(user.id, 'delete_budget');
 
@@ -140,18 +142,8 @@ function saveFailure(caught: unknown) {
 			...(caught.budgetId ? { existingBudgetId: caught.budgetId } : {})
 		});
 	}
-	return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
-}
-
-function getErrorMessage(caught: unknown): string {
-	// Was the literal 'Validation invalide', byte-identical to the catalogue's own
-	// `budgets_error_generic` — so an English user was shown French on the one path that reached
-	// it. Same class as the import layer's rendered French (#304), found by the same sweep.
-	return userFacingErrorMessage(caught, m.budgets_error_generic());
-}
-
-function getErrorStatus(caught: unknown): number {
-	return isHttpError(caught) ? caught.status : 400;
+	const { status, message } = actionFailure(caught);
+	return fail(status, { error: message });
 }
 
 /** In the totals pair, the one every budget on this page is read in (#313, #1451). */

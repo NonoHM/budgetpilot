@@ -135,6 +135,7 @@ interface Forced {
 /** Output of the server that served the requests, up to its stop. */
 let requestCapture = '';
 let actionFailure: Forced;
+let caughtFailure: { type: string; status: number; data: string };
 let pageFailure: { status: number; html: string };
 let recomputeBoot: { exitCode: number | null; captured: string };
 let refusedBoot: { exitCode: number | null; captured: string };
@@ -228,6 +229,22 @@ test.beforeAll(async () => {
 			message: actionBody.error?.message,
 			errorId: actionBody.error?.errorId ?? ''
 		};
+
+		// 1b. An action that catches its errors itself (#2022): the same refused write, on a row that
+		//     was once answered « Invalid input » with no line.
+		sql(`CREATE TRIGGER errorprinter_caught BEFORE INSERT ON "Transaction"
+			WHEN NEW.label LIKE 'Refused %' BEGIN SELECT RAISE(ABORT, 'refused row ' || NEW.label); END`);
+		const caught = await api.post('/?/createTransaction', {
+			form: {
+				date: '2026-09-15',
+				label: `Refused ${MARKER}`,
+				direction: 'expense',
+				amount: '12.34',
+				category: 'Transport'
+			},
+			maxRedirects: 0
+		});
+		caughtFailure = (await caught.json()) as typeof caughtFailure;
 
 		// 2. A page whose load fails: the table it reads is renamed away, then back.
 		sql('ALTER TABLE "Category" RENAME TO "Category_errorprinter"');
@@ -330,6 +347,27 @@ test.describe('request path', () => {
 			'budgetpilot.error.code': 'P2003',
 			body: expect.any(String)
 		});
+	});
+
+	test('a failure the action catches is answered as the server’s, not the member’s', () => {
+		expect([caughtFailure.type, caughtFailure.status]).toEqual(['failure', 500]);
+		expect(caughtFailure.data).toContain('The problem is on the server.');
+	});
+
+	test('a failure the action catches leaves one line, class and code only', () => {
+		const lines = events(requestCapture).filter(
+			(entry) =>
+				entry.event_name === 'budgetpilot.request.failed' &&
+				entry['http.request.method'] === 'POST' &&
+				entry['http.route'] === '/'
+		);
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toMatchObject({
+			'http.response.status_code': 500,
+			'error.type': 'PrismaClientKnownRequestError',
+			'budgetpilot.error.code': 'P2003'
+		});
+		expect(count(JSON.stringify(lines), MARKER)).toBe(0);
 	});
 
 	test('the database message is not in the log', () => {

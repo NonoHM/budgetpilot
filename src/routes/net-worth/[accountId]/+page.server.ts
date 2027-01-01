@@ -1,4 +1,4 @@
-import { error, fail, redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { money, toInputValue } from '$lib/domain/money';
 import * as m from '$lib/paraglide/messages';
@@ -6,12 +6,7 @@ import { getLocale } from '$lib/paraglide/runtime';
 import { requireUser } from '$lib/server/auth';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import {
-	getErrorMessage,
-	getErrorStatus,
-	getFormValue,
-	updateAccountAction
-} from '$lib/server/net-worth/accountForm';
+import { refused, getFormValue, updateAccountAction } from '$lib/server/net-worth/accountForm';
 import {
 	changePositions,
 	readPositions,
@@ -81,7 +76,7 @@ const changing =
 				getLocale()
 			);
 		} catch (caught) {
-			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+			return refused(caught);
 		}
 		return { success: m.net_worth_success_updated() };
 	};

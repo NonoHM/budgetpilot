@@ -117,7 +117,7 @@ None of these costs you data:
 - Rules cannot be reordered, and the oldest one that matches wins. The ready-made set ships switched on and is the oldest, so one of its rules can win over yours: **Preview** names the rule that applies
   ([#437](https://github.com/NonoHM/budgetpilot/issues/437)).
 - Account email addresses must be plain ASCII ([configuration](docs/configuration.md#database)).
-- Bank sync is demanding to set up. A wrong setting shows a short message at best, and nothing in the logs: follow [bank sync](docs/bank-sync.md) step by step.
+- Bank sync is demanding to set up. A wrong setting shows a short message, and the log adds little beyond the variable or the provider's refusal: follow [bank sync](docs/bank-sync.md) step by step.
 
 ## Documentation
 

@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getEnableBankingCredentials } from './jwt';
+import { loggableError } from '$lib/server/errors';
+import { createEnableBankingJwt, getEnableBankingCredentials } from './jwt';
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const TEST_PRIVATE_KEY_PEM = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
@@ -72,7 +73,7 @@ describe('getEnableBankingCredentials — ENABLE_BANKING_PRIVATE_KEY_PATH', () =
 		).toThrow(/ENABLE_BANKING_PRIVATE_KEY.*ENABLE_BANKING_PRIVATE_KEY_PATH.*not both/);
 	});
 
-	it('throws with the tried paths and the variable name, and never leaks any file content, when the file is missing', () => {
+	it('names the variable and never its value when the file is missing', () => {
 		tmpDir = mkdtempSync(join(tmpdir(), 'enablebanking-jwt-'));
 		const missingPath = join(tmpDir, 'does-not-exist.pem');
 
@@ -85,9 +86,29 @@ describe('getEnableBankingCredentials — ENABLE_BANKING_PRIVATE_KEY_PATH', () =
 		} catch (caught) {
 			const message = (caught as Error).message;
 			expect(message).toContain('ENABLE_BANKING_PRIVATE_KEY_PATH');
-			expect(message).toContain(missingPath);
+			expect(message).not.toContain(missingPath);
 			expect(message).not.toContain('PRIVATE KEY');
 			expect(message).not.toContain(TEST_PRIVATE_KEY_PEM);
+		}
+	});
+});
+
+// #2022: the message reaches the log, and the two variables are easy to swap.
+describe('getEnableBankingCredentials — a key pasted in ENABLE_BANKING_PRIVATE_KEY_PATH', () => {
+	it('puts no part of the key in what the log may say', () => {
+		let caught: unknown;
+		try {
+			getEnableBankingCredentials({
+				ENABLE_BANKING_APP_ID: 'test-app',
+				ENABLE_BANKING_PRIVATE_KEY_PATH: TEST_PRIVATE_KEY_PEM
+			} as unknown as NodeJS.ProcessEnv);
+		} catch (error) {
+			caught = error;
+		}
+		const line = loggableError(caught);
+		expect(line.message).toContain('ENABLE_BANKING_PRIVATE_KEY_PATH');
+		for (const part of TEST_PRIVATE_KEY_PEM.split('\n').filter(Boolean)) {
+			expect(line.message).not.toContain(part);
 		}
 	});
 });
@@ -117,5 +138,21 @@ describe('getEnableBankingCredentials — unconfigured', () => {
 		} as unknown as NodeJS.ProcessEnv);
 
 		expect(credentials).toBeNull();
+	});
+});
+
+/** #2022: a key pasted wrong was logged nowhere, and read « Invalid operation » on screen. */
+describe('createEnableBankingJwt with a key it cannot read', () => {
+	it('names the settings in the log, and no part of the key', async () => {
+		const caught: unknown = await createEnableBankingJwt({
+			appId: 'test-app',
+			privateKeyPem: 'KEYPART-3f1c'
+		}).catch((error: unknown) => error);
+
+		expect(loggableError(caught)).toEqual({
+			name: 'EnableBankingConfigurationError',
+			message: expect.stringContaining('ENABLE_BANKING_PRIVATE_KEY')
+		});
+		expect(JSON.stringify(loggableError(caught))).not.toContain('KEYPART');
 	});
 });

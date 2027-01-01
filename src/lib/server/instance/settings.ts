@@ -22,6 +22,7 @@ import { holdStoredSettings, inForce, isFixedInEnv } from '$lib/server/env/insta
 import { readChoiceSetting, readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
 import { log } from '$lib/server/logging';
+import { logRequestFailure } from '$lib/server/logging/requestFailure';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { readMailServer } from '$lib/server/mail/server';
 import { requestReferenceRefresh } from '$lib/server/money/referenceRates';
@@ -103,7 +104,7 @@ export async function loadStoredSettingsAtStart(): Promise<void> {
 			}
 		});
 	}
-	timer ??= setInterval(() => void refreshStoredSettings().catch(() => {}), RELOAD_MS);
+	timer ??= setInterval(() => void refreshStoredSettings().catch(logRequestFailure), RELOAD_MS);
 	timer.unref();
 }
 

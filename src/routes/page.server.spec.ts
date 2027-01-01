@@ -1,4 +1,5 @@
 import * as m from '$lib/paraglide/messages';
+import { error } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The action under test reaches the database only through `createManualTransaction`, mocked below;
@@ -95,9 +96,20 @@ describe('#1087: createTransaction writes sensitive_create', () => {
 
 	// Green today; separates "line after the create returned" from "line before the call".
 	it('a refused transaction writes none', async () => {
-		dashboard.createManualTransaction.mockRejectedValueOnce(new Error('invalid amount'));
+		dashboard.createManualTransaction.mockImplementationOnce(() => error(400, 'invalide'));
 		const result = await createTransaction({ ...FIELDS, amount: 'abc' });
-		expect({ status: result.status, lines: creates() }).toEqual({ status: 400, lines: [] });
+		expect(result).toMatchObject({ status: 400, data: { createTransactionError: 'invalide' } });
+		expect(logged).toEqual([]);
+	});
+
+	// #2022: a full disk was answered « Invalid input », with no line.
+	it('a write that fails is not blamed on the member, and leaves a line', async () => {
+		dashboard.createManualTransaction.mockRejectedValueOnce(new Error('disk full'));
+		expect(await createTransaction(FIELDS)).toMatchObject({
+			status: 500,
+			data: { createTransactionError: m.error_generic_description() }
+		});
+		expect(logged).toMatchObject([{ event: 'budgetpilot.request.failed' }]);
 	});
 });
 

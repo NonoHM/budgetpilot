@@ -145,7 +145,7 @@ and only one of them tells you which setting is wrong.
 | ------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `ORIGIN`                             | Every form submission returns HTTP 403, `Cross-site POST form submissions are forbidden` |
 | `BANK_SYNC_REDIRECT_ALLOWED_ORIGINS` | "The return URL is not allowed (BANK_SYNC_REDIRECT_ALLOWED_ORIGINS)"                     |
-| The URL registered in Control Panel  | "Invalid operation." and nothing else                                                    |
+| The URL registered in Control Panel  | "The bank provider refused the request. [...]"                                           |
 
 A wrong `ORIGIN` blocks the **Connect** button itself, so the consent flow never
 starts. You never leave BudgetPilot and no bank page opens. A 403 on a form
@@ -156,11 +156,10 @@ and `ORIGIN` left at `http://localhost:3000`, the request is refused. Setting
 request return 200.
 
 A wrong registered URL is the quiet one. The provider rejects the authorization
-request, and the app shows only "Invalid operation." (message key
-`bank_connections_error_generic`). There's no log line, no variable name, and no
-mention of a redirect URL. The provider's error isn't a `BankSyncError`, so it
-falls through to the generic branch in
-`src/routes/imports/bank-connections/+page.server.ts`.
+request, and the app shows only "The bank provider refused the request. [...]"
+(message key `bank_connections_banks_provider_error`). The log holds the status
+the provider answered, in a [`budgetpilot.request.failed`](./logging.md#budgetpilotrequestfailed)
+line, such as `HTTP_422`, and no mention of a redirect URL.
 
 Note that the compose files default `ORIGIN` to
 `http://localhost:${APP_PORT:-3000}`. As soon as you serve HTTPS, that default
@@ -352,12 +351,10 @@ against a file with tight permissions.
 Setting both variables is a deliberate startup error, so that a stale copy of
 one can't silently mask the other.
 
-**If you skip this step:** the app throws
-`Enable Banking private key file not found (ENABLE_BANKING_PRIVATE_KEY_PATH); tried: ...`
-internally, and you never see it. The bank list says that the credentials
-are missing or unusable, actions report "Invalid operation.", and nothing is
-written to the logs. The error naming the exact paths it tried is built and then
-discarded.
+**If you skip this step:** the page says that the credentials are missing or
+unusable, and the log names the variable to fix, in a
+[`budgetpilot.request.failed`](./logging.md#budgetpilotrequestfailed) line. The line never
+holds the value of the variable.
 
 ## Step 7: Confirm the container can read the key
 
@@ -409,9 +406,8 @@ Read any other result as follows:
 only the container's user can read it, and on the host it's readable only by
 root.
 
-**If you skip this step:** you get the same silence as step 6. The permission
-error is thrown, caught, and discarded, and every screen tells you to try again
-later.
+**If you skip this step:** the page says that the credentials are missing or
+unusable, and the log says that the app can't read the key file.
 
 ## Step 8: Turn bank sync on
 
@@ -602,24 +598,27 @@ work.
 
 ## Troubleshooting
 
-**Read this before you go looking in the logs.** The app tells you very little
-about this path, and knowing that saves you an afternoon.
+Start with the log. An unexpected failure of the bank list, the **Connect**
+button, the callback, or a sync writes a
+[`budgetpilot.request.failed`](./logging.md#budgetpilotrequestfailed) line:
 
-Every failure in the connect path, whether it's the bank list, the **Connect**
-button, or the callback, shows one short message and writes **nothing** to the
-logs. Once a bank is connected, the logs do say something: a sync whose balance
-could not be read writes
-[`budgetpilot.bank.balance_fetch_failed`](./logging.md#budgetpilotbankbalance_fetch_failed). An empty `docker compose logs` is the normal state during a
-broken setup. It isn't evidence that nothing went wrong.
+- A wrong setting gives `budgetpilot.error.operator_message`, which names the
+  variable.
+- A refusal by the provider gives its status in `budgetpilot.error.code`, such as
+  `HTTP_403`.
 
-So diagnose from the outside in:
+A sync whose balance could not be read writes
+[`budgetpilot.bank.balance_fetch_failed`](./logging.md#budgetpilotbankbalance_fetch_failed)
+instead.
+
+Then diagnose from the outside in:
 
 | Symptom                                                                         | Check, in this order                                                                               |
 | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | "The bank provider credentials are missing or unusable on this instance. [...]" | The key probe (step 7), then the app ID (step 4).                                                  |
 | "The bank provider refused the request. [...]"                                  | The Control Panel says `Active` (step 5). Then the app ID, and that the key is the registered one. |
+| The same message when you select **Connect**                                    | The registered redirect URL against your origin, character by character (step 2).                  |
 | "The bank provider could not be reached. [...]"                                 | Outbound network access from the container.                                                        |
-| "Invalid operation." when you select **Connect**                                | The registered redirect URL against your origin, character by character (step 2).                  |
 | HTTP 403, `Cross-site POST form submissions are forbidden`                      | `ORIGIN` (step 2).                                                                                 |
 | "The return URL is not allowed (BANK_SYNC_REDIRECT_ALLOWED_ORIGINS)"            | `BANK_SYNC_REDIRECT_ALLOWED_ORIGINS` (step 2).                                                     |
 | A browser connection error after you authorize at the bank                      | TLS isn't actually served on the registered URL (step 1).                                          |
@@ -631,17 +630,15 @@ page rather than on the text.
 
 ### Diagnosing a connection that already exists
 
-For a connection that's already established and fails on sync, there's one real
-diagnostic, and it isn't in the logs either. The `BankConnection` row keeps a
-sanitized `lastSyncError`, of the form `http_403`. It's deliberately kept
-server-side and never rendered, so reading it means querying the database
-directly.
+For a connection that's already established and fails on sync, the log line gives
+the status, such as `HTTP_403`. The `BankConnection` row keeps the last one too,
+in `lastSyncError`. It's deliberately kept server-side and never rendered.
 
 The status is the useful part. `401` and `403` point at credentials or
 activation, `429` at the provider's rate limit, and consent expiry surfaces on
 the connection card by itself.
 
-The format allows a `:PROVIDER_CODE` suffix, but in practice it stays empty
+The stored value allows a `:PROVIDER_CODE` suffix, but in practice it stays empty
 against Enable Banking. The reader requires the response's `code` field to be a
 string, and this provider sends a number, so the code is dropped. Expect the
 bare status.

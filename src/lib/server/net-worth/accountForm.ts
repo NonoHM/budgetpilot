@@ -1,10 +1,10 @@
-import { fail, isHttpError, type RequestEvent } from '@sveltejs/kit';
+import { fail, type RequestEvent } from '@sveltejs/kit';
 import { isLinkableNetWorthAccountType, isNetWorthAccountType } from '$lib/domain/netWorth';
 import type { LoanEntry } from '$lib/domain/loanTracking';
 import type { PlanEntry } from '$lib/domain/payoffPlan';
 import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
-import { userFacingErrorMessage } from '$lib/server/errors';
+import { actionFailure } from '$lib/server/actionFailure';
 import {
 	getManualAccountNetWorthLink,
 	setManualAccountNetWorthLink,
@@ -47,13 +47,10 @@ export function shouldConnectToTransactions(formData: FormData, type: string): b
 	return isNetWorthAccountType(type) && isLinkableNetWorthAccountType(type);
 }
 
-export function getErrorMessage(caught: unknown): string {
-	// See the note in budgets/+page.server.ts: this was the same hardcoded French literal.
-	return userFacingErrorMessage(caught, m.net_worth_error_generic());
-}
-
-export function getErrorStatus(caught: unknown): number {
-	return isHttpError(caught) ? caught.status : 400;
+/** The answer to an error caught on a net worth page. */
+export function refused(caught: unknown) {
+	const { status, message } = actionFailure(caught);
+	return fail(status, { error: message });
 }
 
 /** The `update` action of `/net-worth` and of a loan's own page. */
@@ -84,7 +81,7 @@ export async function updateAccountAction({
 			await setManualAccountNetWorthLink(user.id, null);
 		}
 	} catch (caught) {
-		return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
+		return refused(caught);
 	}
 
 	return { success: m.net_worth_success_updated() };
