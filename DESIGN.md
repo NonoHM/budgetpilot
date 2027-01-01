@@ -222,6 +222,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   rose-600, positive for a money-in confirmation; secondary and ghost are neutral. Beside a field it takes `size="field"` so both are exactly 44 px.
 - **Field** (`inputBase`): 44 px high, 12 px radius, zinc-200 border, a zinc-400 focus ring. The one
   exception is `inputTableMini`, inside table rows.
+- **List of choices** (`Select`, `Combobox`, `listOption`): a press anywhere on the field opens it.
+  Each choice is 44 px on a phone; a list longer than the screen scrolls inside itself. Escape closes
+  the list alone, never the dialog around it (#1819).
+- **Required** (#1990): the browser moves to the first empty field and says what is missing there,
+  the category of a `Combobox` included. No asterisk where every field on show is required.
 - **Error** (#1273): the rule every screen moves to; sites not on it yet are #1473. A refusal is
   an `AlertBanner` (`src/lib/components/AlertBanner.svelte`), or a line under the one field it is
   about. It sits beside what caused it: a refused file above the file picker, a refusal that asks

@@ -265,6 +265,7 @@ describe('an export with its receipts', () => {
 		expect((await available(`ids=${shop},${theirShop}`)).receipts.count).toBe(2);
 		expect(await available(`ids=${theirShop}`)).toEqual({
 			count: 0,
+			elsewhere: 0,
 			receipts: { count: 0, photos: 0, heic: 0, bytes: 0 }
 		});
 		expect((await available(`account=${theirs.account}`)).receipts.count).toBe(0);

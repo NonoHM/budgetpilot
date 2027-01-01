@@ -208,7 +208,7 @@ describe('/receipts (#1759)', () => {
 					`Garage 29 déc. 2025 ${m.receipts_attached_aria()} -55,00 €`
 				])
 			);
-			expect(sent).toEqual([[PROPOSE, { receiptId: 'w0', amount: '' }]]);
+			expect(sent).toEqual([[PROPOSE, { receiptId: 'w0', text: '' }]]);
 			await expect
 				.element(dialog.getByText(m.receipts_match_around({ date: '30 déc. 2025' })))
 				.toBeVisible();
@@ -239,43 +239,43 @@ describe('/receipts (#1759)', () => {
 			expect(invalidateAll).toHaveBeenCalledTimes(2);
 		});
 
-		it('searches once the amount is typed, and shows the answer to the last one alone', async () => {
+		it('searches once something is typed, and shows the answer to the last one alone', async () => {
 			const held: Record<string, (value: object) => void> = {};
 			serve({
-				[PROPOSE]: ({ amount }) =>
-					amount === ''
+				[PROPOSE]: ({ text }) =>
+					text === ''
 						? proposed(transaction('of that day'))
-						: new Promise<object>((done) => (held[String(amount)] = done))
+						: new Promise<object>((done) => (held[String(text)] = done))
 			});
 			await show(data(1));
 			await open();
 			await vi.waitFor(() => expect(matches()).toHaveLength(1));
-			const field = dialog.getByRole('textbox', { name: m.receipts_match_amount() });
+			const field = dialog.getByRole('searchbox', { name: m.receipts_match_search() });
 			await userEvent.fill(field, '5');
 			await vi.waitFor(() => expect(Object.keys(held)).toEqual(['5']));
 			await userEvent.fill(field, '55');
 			await vi.waitFor(() => expect(Object.keys(held)).toEqual(['5', '55']));
 			held['55'](proposed());
-			await expect.element(dialog.getByText(m.receipts_match_none_amount())).toBeVisible();
+			await expect.element(dialog.getByText(m.receipts_match_none_found())).toBeVisible();
 			held['5'](proposed(transaction('late')));
 			await new Promise((done) => setTimeout(done, 50));
 			expect(matches()).toEqual([]);
 		});
 
-		it('says what to do when nothing is near, or when the text is no amount', async () => {
-			serve({
-				[PROPOSE]: ({ amount }) =>
-					amount ? refusal(m.dashboard_error_invalid_amount()) : proposed()
-			});
+		it('says what to do when nothing is near, and goes back to it once the field is cleared', async () => {
+			serve({ [PROPOSE]: () => proposed() });
 			await show(data(1));
 			await open();
 			await expect
 				.element(dialog.getByText(m.receipts_match_none_around({ date: '30 déc. 2025' })))
 				.toBeVisible();
-			const field = dialog.getByRole('textbox');
+			const field = dialog.getByRole('searchbox');
 			await userEvent.fill(field, 'abc');
-			await expect.element(field).toHaveAttribute('aria-invalid', 'true');
-			await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument();
+			await expect.element(dialog.getByText(m.receipts_match_none_found())).toBeVisible();
+			await dialog.getByRole('button', { name: m.common_search_clear_aria() }).click();
+			await expect
+				.element(dialog.getByText(m.receipts_match_none_around({ date: '30 déc. 2025' })))
+				.toBeVisible();
 		});
 
 		it('searches again after an answer that was lost', async () => {
@@ -332,19 +332,17 @@ describe('/receipts (#1759)', () => {
 
 		it('takes the last list away once the next one is slow to come', async () => {
 			serve({
-				[PROPOSE]: ({ amount }) =>
-					amount === '55' ? new Promise(() => {}) : proposed(transaction('of 5'))
+				[PROPOSE]: ({ text }) =>
+					text === '55' ? new Promise(() => {}) : proposed(transaction('of 5'))
 			});
 			await show(data(1));
 			await open();
-			const field = dialog.getByRole('textbox');
+			const field = dialog.getByRole('searchbox');
 			await userEvent.fill(field, '5');
-			await expect.element(dialog.getByText(m.receipts_match_same_amount())).toBeVisible();
+			await expect.element(dialog.getByText(m.receipts_match_found())).toBeVisible();
 			await userEvent.fill(field, '55');
 			await vi.waitFor(() => expect(matches()).toEqual([]));
-			await expect
-				.element(dialog.getByText(m.receipts_match_same_amount()))
-				.not.toBeInTheDocument();
+			await expect.element(dialog.getByText(m.receipts_match_found())).not.toBeInTheDocument();
 		});
 
 		it('keeps the undo when its answer is lost, without reloading a page the network cannot give', async () => {

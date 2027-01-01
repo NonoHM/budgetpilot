@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { Combobox } from 'bits-ui';
 	import * as m from '$lib/paraglide/messages';
+	import { listOption } from '$lib/styles';
 	import Icon from './Icon.svelte';
 
 	type Option = { value: string; label: string };
@@ -52,8 +53,9 @@
 		softDisabled?: boolean;
 		'aria-describedby'?: string;
 		/**
-		 * Announces the field as required (`aria-required` on the visible input). It deliberately does
-		 * NOT install a native `required` constraint, and that is a fix rather than a shortcut.
+		 * Announces the field as required (`aria-required` on the visible input), and while nothing is
+		 * chosen gives that input a validity message (#1990): the browser moves there and says it, as
+		 * for the other fields of the form. It deliberately does NOT install a native `required`.
 		 *
 		 * Forwarded to `Combobox.Root`, `required` lands on bits-ui's hidden mirror input — which
 		 * carries `srOnlyStyles` (`transform: translateX(-100%)`, 1x1px, clipped), `aria-hidden="true"`
@@ -63,14 +65,13 @@
 		 * button simply does nothing. Measured on the manual-add modal (the app's only hand-entry
 		 * path), the new-budget dialog and the linked savings-goal form.
 		 *
-		 * The refusal belongs to the server, which already owns it: every action behind these forms
-		 * returns `fail(400)` with a localised message and every call site renders it. The defect was
-		 * that the server was never asked.
+		 * The server still refuses an empty choice by itself.
 		 *
-		 * Not solvable by moving `required` onto the visible `Combobox.Input` either: that input holds
+		 * Nor can `required` itself go on the visible `Combobox.Input`: that input holds
 		 * the SEARCH TEXT, not the selected value. It is cleared on open while a value is still
 		 * selected (see the `$effect` below), and it is non-empty after typing a search that matched
-		 * nothing — so it would refuse a valid field and accept an empty one, in that order.
+		 * nothing — so it would refuse a valid field and accept an empty one, in that order. The
+		 * validity message follows the value instead.
 		 */
 		required?: boolean;
 		/**
@@ -113,6 +114,19 @@
 			? options
 			: options.filter((o) => o.label.toLowerCase().includes(searchTerm.toLowerCase()))
 	);
+
+	$effect(() => {
+		if (input instanceof HTMLInputElement)
+			input.setCustomValidity(required && !value ? m.common_combobox_required() : '');
+	});
+
+	/** One Escape closes the list alone, not the dialog or the panel around it (as `Select`). */
+	function handleKeydown(event: KeyboardEvent): void {
+		if (event.key !== 'Escape' || !open) return;
+		event.preventDefault();
+		event.stopPropagation();
+		open = false;
+	}
 
 	// When the dropdown opens: clear input and search for a fresh start.
 	// When it closes: restore the selected label (or empty string).
@@ -188,6 +202,8 @@
 				aria-describedby={ariaDescribedby}
 				aria-label={ariaLabel ?? placeholder}
 				aria-required={required ? 'true' : undefined}
+				onclick={() => (open = true)}
+				onkeydown={handleKeydown}
 				placeholder={open ? m.common_combobox_search_placeholder() : placeholder}
 				oninput={(e) => {
 					inputValue = e.currentTarget.value;
@@ -214,11 +230,7 @@
 						</p>
 					{:else}
 						{#each filteredOptions as option (option.value)}
-							<Combobox.Item
-								value={option.value}
-								label={option.label}
-								class="relative flex cursor-pointer items-center justify-between rounded px-3 py-1.5 text-sm text-zinc-700 outline-none select-none data-[highlighted]:bg-zinc-100 data-[highlighted]:text-zinc-900 data-[selected]:font-medium data-[selected]:text-zinc-900"
-							>
+							<Combobox.Item value={option.value} label={option.label} class={listOption}>
 								{#snippet children({ selected })}
 									{option.label}
 									{#if selected}

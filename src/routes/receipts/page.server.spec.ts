@@ -90,22 +90,13 @@ describe('/receipts (#1759)', () => {
 		expect(formData).not.toHaveBeenCalled();
 	});
 
-	it('proposes transactions to the signed-in member for an amount, and says when it is none', async () => {
+	it('proposes transactions to the signed-in member for what was typed', async () => {
 		const found = { id: 'transaction-1' };
-		proposals.proposeTransactions
-			.mockResolvedValueOnce({ ok: true, transactions: [found] })
-			.mockResolvedValueOnce({ ok: false, reason: 'amount' });
-		expect([
-			await post('propose', { userId: 'user-b', receiptId: 'receipt-1', amount: '12,50' }),
-			await post('propose', { receiptId: 'receipt-1', amount: 'abc' })
-		]).toMatchObject([
-			{ proposed: [found] },
-			{ status: 400, data: { receiptError: m.dashboard_error_invalid_amount() } }
-		]);
-		expect(proposals.proposeTransactions.mock.calls).toEqual([
-			['user-a', 'receipt-1', '12,50'],
-			['user-a', 'receipt-1', 'abc']
-		]);
+		proposals.proposeTransactions.mockResolvedValueOnce({ ok: true, transactions: [found] });
+		expect(
+			await post('propose', { userId: 'user-b', receiptId: 'receipt-1', text: ' Garage\0 ' })
+		).toEqual({ proposed: [found] });
+		expect(proposals.proposeTransactions.mock.calls).toEqual([['user-a', 'receipt-1', 'Garage']]);
 		expect(lines()).toEqual([]);
 	});
 

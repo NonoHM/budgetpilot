@@ -11,7 +11,7 @@ import { receiptMaxBytes } from '$lib/server/receipts/quota';
 import { readReceiptFile } from '$lib/server/receipts/received';
 import { deleteReceipt, keepReceipt, waitingReceiptsPage } from '$lib/server/receipts/service';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
-import { normalizeId } from '$lib/server/transactions/where';
+import { normalizeId, normalizeSearch } from '$lib/server/transactions/where';
 import type { PageServerLoad } from './$types';
 
 /** The receipts kept without a transaction (#1759), one page at a time (#1912). */
@@ -52,12 +52,9 @@ export const actions: Actions = {
 		const user = requireUser(locals.user);
 		const formData = await request.formData();
 		const receiptId = normalizeId(getFormValue(formData, 'receiptId'));
-		const amount = getFormValue(formData, 'amount') ?? '';
-		const result = receiptId ? await proposeTransactions(user.id, receiptId, amount) : null;
+		const text = normalizeSearch(getFormValue(formData, 'text'));
+		const result = receiptId ? await proposeTransactions(user.id, receiptId, text) : null;
 		if (result?.ok) return { proposed: result.transactions };
-		if (result?.reason === 'amount') {
-			return fail(400, { receiptError: m.dashboard_error_invalid_amount() });
-		}
 		logReferenceRefused(user.id, 'receipt');
 		return fail(404, { receiptError: m.receipts_error_moved() });
 	},
