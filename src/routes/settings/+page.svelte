@@ -1128,7 +1128,7 @@
 			<!-- ZONE DANGER -->
 			<div id="delete-account">
 				<div class="flex items-center gap-2">
-					<h2 class="{sectionTitle} text-rose-600">
+					<h2 class="{sectionTitle} text-rose-700">
 						{m.settings_danger_heading()}
 					</h2>
 					<div class="h-px flex-1 bg-rose-100"></div>
@@ -1141,7 +1141,7 @@
 							<div class="text-sm font-medium text-rose-700">
 								{m.settings_delete_account_title()}
 							</div>
-							<div class="mt-0.5 text-xs text-rose-500/90">
+							<div class="mt-0.5 text-xs text-rose-700">
 								{data.lastAdministrator
 									? m.settings_error_last_admin()
 									: m.settings_delete_account_description()}
