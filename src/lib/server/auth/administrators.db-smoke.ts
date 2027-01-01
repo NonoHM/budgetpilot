@@ -491,43 +491,44 @@ describe('two administrators at the same moment', () => {
  */
 describe('a request whose body ends after its sender lost the right to it', () => {
 	const style = JSON.stringify(DEFAULT_PDF_STYLE);
-	const ACTIONS: [string, (by: Person, invitationId: string) => Promise<() => Promise<unknown>>][] =
+	type Act = (by: Person, invitationId: string, other: string) => Promise<() => Promise<unknown>>;
+	const ACTIONS: [string, Act][] = [
+		['createInvitation', (by) => request(invitationActions, 'createInvitation', by, {})],
 		[
-			['createInvitation', (by) => request(invitationActions, 'createInvitation', by, {})],
-			[
-				'revokeInvitation',
-				(by, invitationId) => request(invitationActions, 'revokeInvitation', by, { invitationId })
-			],
-			[
-				'saveSecuritySetting',
-				(by) =>
-					request(panelActions, 'saveSecuritySetting', by, {
-						name: 'REGISTRATION_MODE',
-						value: 'open'
-					})
-			],
-			[
-				'saveInstanceSetting',
-				(by) =>
-					request(panelActions, 'saveInstanceSetting', by, {
-						name: 'BP_EXCHANGE_RATES',
-						value: 'off'
-					})
-			],
-			['liftInferenceHalt', (by) => request(panelActions, 'liftInferenceHalt', by, {})],
-			['the instance style of the PDF', (by) => request(pdfActions, 'save', by, { style })],
-			[
-				'the account of somebody else',
-				(by) =>
-					request(registerActions, 'default', by, {
-						email: freshEmail(),
-						password: 'a-long-enough-password'
-					})
-			],
-			['setRole', (by) => setRole(by, by.id, 'ADMIN')]
-		];
+			'revokeInvitation',
+			(by, invitationId) => request(invitationActions, 'revokeInvitation', by, { invitationId })
+		],
+		[
+			'saveSecuritySetting',
+			(by) =>
+				request(panelActions, 'saveSecuritySetting', by, {
+					name: 'REGISTRATION_MODE',
+					value: 'open'
+				})
+		],
+		[
+			'saveInstanceSetting',
+			(by) =>
+				request(panelActions, 'saveInstanceSetting', by, {
+					name: 'BP_EXCHANGE_RATES',
+					value: 'off'
+				})
+		],
+		['liftInferenceHalt', (by) => request(panelActions, 'liftInferenceHalt', by, {})],
+		['the instance style of the PDF', (by) => request(pdfActions, 'save', by, { style })],
+		[
+			'the account of somebody else',
+			(by) =>
+				request(registerActions, 'default', by, {
+					email: freshEmail(),
+					password: 'a-long-enough-password'
+				})
+		],
+		['setRole', (by, _, other) => setRole(by, other, 'USER')]
+	];
 
-	const traces = async () => ({
+	const traces = async (other: string) => ({
+		role: await roleOf(other),
 		people: await prisma.user.count(),
 		open: await prisma.invitation.count({ where: { revokedAt: null } }),
 		settings: await prisma.instanceSetting.count(),
@@ -554,30 +555,33 @@ describe('a request whose body ends after its sender lost the right to it', () =
 			await prisma.inferenceHalt.create({
 				data: { id: 1, haltedAt: new Date(), haltedById: one.id }
 			});
-			const before = await traces();
-			const run = await act(two, id);
+			const before = await traces(one.id);
+			const run = await act(two, id, one.id);
 			await lose(two);
 
 			const answer = await run();
-			expect(await traces()).toEqual(before);
+			expect(await traces(one.id)).toEqual(before);
 			expect(answer).toSatisfy(
 				(a: { error?: number; redirect?: string; status?: number }) =>
 					a.error === 403 || a.redirect !== undefined || a.status === 400
 			);
+			if (lost === 'the role') {
+				expect(written.events.map(({ event }) => event)).toContain(EVENT.authzFail);
+			}
 		});
 	}
 
-	it.each(ACTIONS.slice(0, -1))('calibration: %s changes something with both', async (_, act) => {
-		const two = await person('ADMIN');
-		const { id } = await createInvitation(two.id, null);
+	it.each(ACTIONS)('calibration: %s changes something with both', async (_, act) => {
+		const [one, two] = [await person('ADMIN'), await person('ADMIN')];
+		const { id } = await createInvitation(one.id, null);
 		await prisma.inferenceHalt.create({
-			data: { id: 1, haltedAt: new Date(), haltedById: two.id }
+			data: { id: 1, haltedAt: new Date(), haltedById: one.id }
 		});
-		const before = await traces();
+		const before = await traces(one.id);
 		await (
-			await act(two, id)
+			await act(two, id, one.id)
 		)();
-		expect(await traces()).not.toEqual(before);
+		expect(await traces(one.id)).not.toEqual(before);
 	});
 });
 
