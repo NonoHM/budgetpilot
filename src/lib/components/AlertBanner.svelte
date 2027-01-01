@@ -83,7 +83,7 @@
 	});
 
 	const variantClasses = {
-		success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+		success: 'border-emerald-200 bg-emerald-50 text-positive',
 		// #1273: red marks an error (border, glyph) and never carries the sentence; the text and the
 		// ground are the chrome roles, so a dark theme (#1462) repaints them once.
 		error: 'border-rose-300 bg-surface text-ink',
@@ -92,8 +92,8 @@
 	} as const;
 
 	const iconWrapClasses = {
-		success: 'bg-emerald-100/60 text-emerald-700',
-		error: 'bg-rose-50 text-rose-600',
+		success: 'bg-emerald-100/60 text-positive',
+		error: 'bg-rose-50 text-negative',
 		warning: 'bg-amber-100/60 text-amber-700',
 		info: 'bg-zinc-200/70 text-zinc-700'
 	} as const;
@@ -150,7 +150,8 @@
 		eighteen errors on two lines, in CI only, because `eslint .` cannot run in this working tree.
 	-->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<p
+	<!-- A div: an `action` can hold a form, which the browser moves out of a paragraph (#2024). -->
+	<div
 		bind:this={bannerEl}
 		class="flex items-start gap-2.5 border font-medium {variantClasses[variant]} {sizeClasses[
 			size
@@ -186,10 +187,13 @@
 				<Icon name="info" class="{svgSizeClasses[size]} stroke-[2.25]" />
 			{/if}
 		</span>
-		<span class="min-w-0 flex-1">{@render children()}</span>
-		{#if action}
-			{@render action()}
-		{/if}
+		<!-- The action goes under the message once both no longer fit, large text included. -->
+		<div class="flex min-w-0 flex-1 flex-wrap items-start gap-x-2.5 gap-y-1">
+			<span class="min-w-0 flex-[1_1_6rem] wrap-break-word">{@render children()}</span>
+			{#if action}
+				{@render action()}
+			{/if}
+		</div>
 		<!-- -my-2.5 keeps the 44px close button from inflating the banner and
 		     centers its glyph on the first text line (items-start container). -->
 		<IconButton
@@ -202,5 +206,5 @@
 		>
 			<Icon name="close" />
 		</IconButton>
-	</p>
+	</div>
 {/if}

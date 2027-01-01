@@ -164,9 +164,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a token ended for 30 days, deleted when the member next creates one, and the write that only locks the member row'
 		]
 	},
+	'src/lib/server/auth/emailChange.ts': {
+		sites: 1,
+		decisions: ['logged: budgetpilot.authn.email_change']
+	},
 	'src/lib/server/auth/alertAddresses.ts': {
-		sites: 5,
+		sites: 9,
 		decisions: [
+			'logged: budgetpilot.authn.email_change',
 			'logged: authz_admin',
 			'logged: budgetpilot.authn.password_reset_on_server',
 			'logged: authn_password_change',
@@ -660,6 +665,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/auth/sessionActions.ts': {
 		sites: 1,
 		decisions: ['logged: budgetpilot.session.revoked']
+	},
+	'src/routes/settings/alerts/+page.server.ts': {
+		sites: 1,
+		decisions: ['exempt: the same address written back, to hold its row (#2030)']
 	},
 	'src/routes/settings/+page.server.ts': {
 		sites: 4,

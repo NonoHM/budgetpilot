@@ -134,7 +134,7 @@ Each statement was read in the file named.
   (`createSessionToken`, `hashSessionToken` in `auth.ts`; `createMfaChallenge` in
   `src/lib/server/auth/mfaChallenge.ts`).
 - Two-factor secrets, bank credentials, push addresses (`AlertPush`), browser subscriptions
-  (`AlertDevice`) and the code of a mail address to confirm (`AlertMail`): AES-256-GCM, 12-byte random IV, key from
+  (`AlertDevice`), the code of a mail address to confirm (`AlertMail`) and, in a cookie of the member's browser only, a new account address with its code (#2030): AES-256-GCM, 12-byte random IV, key from
   `TOTP_ENCRYPTION_KEY` (`src/lib/server/crypto.ts`). The bank authorisation `state` is stored
   hashed and encrypted (`BankAuthorizationRequest`, model comment in `prisma/schema.prisma`).
 - The Enable Banking connector sets `credentialsEncrypted` to null on purpose, because its
@@ -176,7 +176,7 @@ Each statement was read in the file named.
   for the `IMPORT`, `BANK_SYNC_START`, `ALERT_PUSH`, `MAIL_TEST` and `EXPORT` kinds it holds an HMAC of the user id, for `REAUTH`
   and `PASSWORD_CHANGE` an HMAC of the session id (#879), or of the account's for a password changed with a link, for `MFA` (a code from the
   authenticator app) an HMAC of the user id, and for `MFA_RECOVERY` (a recovery code) an HMAC of the challenge id (#833 tabulates
-  this). `MAIL_CODE`, `RESET_MAIL` and `SECURITY_MAIL` rows, kept 24 hours, hold an HMAC of the user id or of the address a code (#1735), a reset link (#2029) or word of a change of access (#2031) was for. `SECURITY_MAIL` keeps nothing of the client's address.
+  this). `MAIL_CODE`, `RESET_MAIL` and `SECURITY_MAIL` rows, kept 24 hours, hold an HMAC of the user id or of the address a code (#1735, #2030), a reset link (#2029) or word of a change of access (#2031) was for. `SECURITY_MAIL` keeps nothing of the client's address. `EMAIL_CODE` rows hold an HMAC of the code's random id.
 - Rows older than four rate-limit windows (60 minutes) are deleted, but only as a side effect of
   recording a later failed attempt (`recordAttempt` and `settleAttempt`, `rateLimit.ts`). A
   sign-in attempt's row is written before its credential is checked and deleted again when the
@@ -485,7 +485,7 @@ It receives its account's name and password, the sender, the recipient and the m
 the app's address and the name of its machine, which SMTP says in its greeting. A
 message is an administrator's test, a six-digit code, a link to choose a forgotten password (#2029; it opens the account for an hour),
 the word that a way to sign in changed (`src/lib/server/auth/securityNotice.ts`, #2031: what, when, and the
-browser and system, never the network), or a member's alerts (`src/lib/server/alerts/mail.ts`): how many are new
+browser and system, never the network), the word to a mailbox that another account tried to use its address (#2030), or a member's alerts (`src/lib/server/alerts/mail.ts`): how many are new
 and, with « Alert details », the same lines as the push service. Alerts go only to an address whose
 code came back; that address is stored in clear, as the account's own is, and erased when the member
 turns them off.

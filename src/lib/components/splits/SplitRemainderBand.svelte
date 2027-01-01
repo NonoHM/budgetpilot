@@ -107,7 +107,7 @@
 
 	const surfaceClass = $derived(
 		remainder.kind === 'negative'
-			? 'border-rose-300 bg-rose-50 text-rose-700'
+			? 'border-rose-300 bg-rose-50 text-negative'
 			: 'border-zinc-200 bg-zinc-50 text-zinc-700'
 	);
 </script>
@@ -138,7 +138,7 @@
 			{formatCents(remainder.magnitudeCents, getLocale(), unit)}
 		</span>
 	</div>
-	<p class="text-xs {remainder.kind === 'negative' ? 'text-rose-700' : 'text-zinc-500'}">{hint}</p>
+	<p class="text-xs {remainder.kind === 'negative' ? 'text-negative' : 'text-zinc-500'}">{hint}</p>
 </div>
 
 <!--

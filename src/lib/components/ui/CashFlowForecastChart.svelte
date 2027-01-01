@@ -305,7 +305,7 @@
 			{#if day.bounds}
 				<div class="mt-0.5 text-zinc-600 tabular-nums">{rangeText(day.bounds)}</div>
 			{/if}
-			<div class="mt-0.5 text-zinc-400">{pointDateLabel(day.index, day.date)}</div>
+			<div class="mt-0.5 text-zinc-500">{pointDateLabel(day.index, day.date)}</div>
 			{#each day.events as event, i (i)}
 				<div class="mt-1 flex items-center gap-1.5 border-t border-zinc-100 pt-1 text-zinc-500">
 					<span class="truncate">{event.label}</span>

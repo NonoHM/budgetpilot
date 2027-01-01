@@ -15,10 +15,10 @@
 	// #1451: every figure here is a total, in the member's base.
 	const baseUnit = $derived(baseDenomination());
 
-	// Validated pair (docs: f3-colour-decision): emerald-500 / rose-700 keep deutan ΔE 17.0, where
-	// the text pair emerald-600 / rose-600 scored 5.8. Amounts in text keep the text tokens.
-	const INCOME_FILL = '#10b981';
-	const EXPENSE_FILL = '#be123c';
+	// The app's own green and red (#2024). To a colour-blind eye they are 9.2 apart in the light theme
+	// and 19.2 in the dark one (deutan ΔE), so the side of the month and the legend say it too.
+	const INCOME_FILL = 'var(--role-positive)';
+	const EXPENSE_FILL = 'var(--role-negative-solid)';
 	const PLOT_TOP = 8;
 	const AXIS_TEXT = 11;
 	// Up to here an axis amount is written in full (« 100 000 € »), past it in short (« 1 M HUF »).
@@ -153,11 +153,11 @@
 			<div>
 				<div class="mb-2 flex gap-4 text-xs text-zinc-600" aria-hidden="true">
 					<span class="inline-flex items-center gap-1.5">
-						<span class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></span>
+						<span class="h-2.5 w-2.5 rounded-sm bg-positive"></span>
 						{m.reports_kpi_income()}
 					</span>
 					<span class="inline-flex items-center gap-1.5">
-						<span class="h-2.5 w-2.5 rounded-sm bg-rose-700"></span>
+						<span class="h-2.5 w-2.5 rounded-sm bg-negative-solid"></span>
 						{m.reports_kpi_expense()}
 					</span>
 				</div>
@@ -285,9 +285,9 @@
 							</div>
 							<div
 								class="shrink-0 text-sm font-semibold tabular-nums {difference < 0
-									? 'text-rose-600'
+									? 'text-negative'
 									: difference > 0
-										? 'text-emerald-600'
+										? 'text-positive'
 										: 'text-zinc-500'}"
 							>
 								{formatCents(difference, getLocale(), baseUnit, 'exceptZero')}

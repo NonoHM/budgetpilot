@@ -390,10 +390,10 @@
 	{@render figureCell(importedRows, 'text-zinc-700')}
 {/snippet}
 {#snippet duplicatesCell({ duplicateRows }: Batch)}
-	{@render figureCell(duplicateRows, 'text-amber-600')}
+	{@render figureCell(duplicateRows, 'text-amber-700')}
 {/snippet}
 {#snippet invalidCell({ invalidRows }: Batch)}
-	{@render figureCell(invalidRows, 'text-rose-600')}
+	{@render figureCell(invalidRows, 'text-negative')}
 {/snippet}
 {#snippet actionsCell(batch: Batch)}
 	<div class="-my-1.5 flex items-center justify-end gap-2">
@@ -534,15 +534,15 @@
 										{m.imports_table_imported()}
 										<span class="font-semibold text-zinc-900">{batch.importedRows}</span>
 									</span>
-									<span class:text-amber-600={batch.duplicateRows > 0}>
+									<span class:text-amber-700={batch.duplicateRows > 0}>
 										{m.imports_table_duplicates()}
-										<span class="font-semibold" class:text-amber-600={batch.duplicateRows > 0}>
+										<span class="font-semibold" class:text-amber-700={batch.duplicateRows > 0}>
 											{batch.duplicateRows}
 										</span>
 									</span>
-									<span class:text-rose-600={batch.invalidRows > 0}>
+									<span class:text-negative={batch.invalidRows > 0}>
 										{m.imports_table_invalid()}
-										<span class="font-semibold" class:text-rose-600={batch.invalidRows > 0}>
+										<span class="font-semibold" class:text-negative={batch.invalidRows > 0}>
 											{batch.invalidRows}
 										</span>
 									</span>

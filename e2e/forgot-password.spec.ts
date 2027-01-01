@@ -1,5 +1,9 @@
 import type { APIRequestContext } from '@playwright/test';
-import { startSmtpServer, type SmtpServer } from '../src/lib/server/mail/smtpServer.testing';
+import {
+	readMail,
+	startSmtpServer,
+	type SmtpServer
+} from '../src/lib/server/mail/smtpServer.testing';
 import { expect, test } from './fixtures';
 import {
 	bootOwnInstance,
@@ -22,11 +26,8 @@ let smtp: SmtpServer;
 let instance: OwnInstance | undefined;
 let owner: APIRequestContext | undefined;
 
-const text = (message: string) =>
-	message
-		.replace(/=\r?\n/g, '')
-		.replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-const linkIn = (message: string) => /http\S+\/reset-password#\S+/.exec(text(message))?.[0] ?? '';
+const linkIn = (message: string) =>
+	/^http\S+\/reset-password#\S+$/m.exec(readMail(message).text)?.[0] ?? '';
 
 test.beforeAll(async () => {
 	smtp = await startSmtpServer({ key: '', cert: '' }, { offersStartTls: false });

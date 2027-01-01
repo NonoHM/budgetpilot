@@ -362,15 +362,15 @@ test.describe('/upcoming-bills — desktop 1280x800', () => {
 			.first();
 		const colors = await paintedColors(badge);
 
-		// The `!text-zinc-400 !border-zinc-400` the page adds — not the palette entry a v3-era hex
+		// The `!text-zinc-500 !border-zinc-400` the page adds — not the palette entry a v3-era hex
 		// literal would name, which is why the reference is painted rather than written down.
-		const zinc400 = await paintTailwind(page, 'text-zinc-400 border-zinc-400');
-		expect(colors.color).toEqual(zinc400.color);
-		expect(colors.border).toEqual(zinc400.border);
+		const expected = await paintTailwind(page, 'text-zinc-500 border-zinc-400');
+		expect(colors.color).toEqual(expected.color);
+		expect(colors.border).toEqual(expected.border);
 
 		// ...and it genuinely OVERRODE something: an un-overridden neutral Badge on the same page is
 		// a different colour. Without this the assertion above would also pass if Badge happened to
-		// be zinc-400 already, i.e. if the `!` did nothing.
+		// be zinc-500 already, i.e. if the `!` did nothing.
 		// Since #1295 no plain neutral badge sits on this page, so Badge's own bordered neutral
 		// classes are painted instead.
 		const plainBadge = await paintTailwind(page, 'border border-zinc-200 text-zinc-600');

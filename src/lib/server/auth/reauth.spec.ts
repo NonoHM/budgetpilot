@@ -140,6 +140,7 @@ describe('R3 on #841, as data', () => {
 			revokeSession: 'one-factor',
 			revokeOtherSessions: 'one-factor',
 			changePassword: 'password+totp-when-enabled',
+			changeEmail: 'password+totp-when-enabled',
 			deleteAccount: 'password+totp-when-enabled',
 			disableTotp: 'password+totp',
 			confirmTotpSetup: 'password+new-secret-code',
@@ -1071,6 +1072,7 @@ describe('#904: a stored secret that does not decrypt', () => {
 	it('the table names the actions that ask the stored factor for a code', () => {
 		expect(asksStoredCode).toEqual([
 			'changePassword',
+			'changeEmail',
 			'deleteAccount',
 			'disableTotp',
 			'replaceTotp',

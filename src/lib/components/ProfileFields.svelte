@@ -64,7 +64,7 @@
 
 {#snippet refusal(name: 'firstName' | 'lastName' | 'birthDate')}
 	{#if shown?.name === name}
-		<p id="{uid}-refusal" role="alert" class="text-xs text-rose-700">{shown.why}</p>
+		<p id="{uid}-refusal" role="alert" class="text-xs text-negative">{shown.why}</p>
 	{/if}
 {/snippet}
 

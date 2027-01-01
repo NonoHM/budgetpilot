@@ -11,9 +11,9 @@
 
 <span
 	class="whitespace-nowrap tabular-nums {gain.cents > 0
-		? 'text-emerald-600'
+		? 'text-positive'
 		: gain.cents < 0
-			? 'text-rose-600'
+			? 'text-negative'
 			: 'text-zinc-500'}"
 >
 	<span class="sr-only">{labelledValue(m.positions_gain(), '')}</span>

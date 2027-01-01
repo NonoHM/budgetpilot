@@ -204,7 +204,7 @@
 										columns carry a role. It is dimmed, never hidden: a column the user did
 										not designate is exactly what they scan for when a value is missing.
 									-->
-									<span class="block truncate text-[11.5px] leading-[16px] text-zinc-400">
+									<span class="block truncate text-[11.5px] leading-[16px] text-zinc-500">
 										{columnName}
 									</span>
 								{/if}
@@ -220,7 +220,7 @@
 								<td
 									class="h-[44px] truncate border-b border-zinc-100 pr-4 text-[12.5px] {role
 										? 'text-zinc-900'
-										: 'text-zinc-400'}"
+										: 'text-zinc-500'}"
 									style="max-width: {widthAt(index)}px;"
 								>
 									{row[index] ?? ''}

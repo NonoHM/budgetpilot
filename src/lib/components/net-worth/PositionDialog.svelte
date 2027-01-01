@@ -236,17 +236,17 @@
 				</TapLink>
 			{/if}
 		{:else if answer === null}
-			<span class="text-rose-600">{m.positions_error_rate_unread()}</span>
+			<span class="text-negative">{m.positions_error_rate_unread()}</span>
 			<TapLink class="-my-3" onclick={() => void look(currency)}>{m.common_retry()}</TapLink>
 		{:else if answer && 'missing' in answer}
-			<span class="text-rose-600">
+			<span class="text-negative">
 				{m.positions_error_rate({ currency: answer.missing })}
 			</span>
 			<TapLink class="-my-3" href="{resolve('/settings/exchange-rates')}?currency={answer.missing}">
 				{m.positions_rate_type()}
 			</TapLink>
 		{:else}
-			<span class="text-zinc-400">{m.positions_rate_loading()}</span>
+			<span class="text-zinc-500">{m.positions_rate_loading()}</span>
 		{/if}
 	</div>
 {/snippet}

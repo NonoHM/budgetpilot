@@ -38,6 +38,7 @@
 	import LinkHorizontalOff from '@lucide/svelte/icons/link-horizontal-off';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Mail from '@lucide/svelte/icons/mail';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
@@ -107,6 +108,7 @@
 		image: Image,
 		document: FileText,
 		lock: Lock,
+		mail: Mail,
 		edit: Pencil,
 		delete: Trash,
 		key: Key,

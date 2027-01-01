@@ -7,7 +7,7 @@ import { createSession, hashPassword, readSessionUser, SESSION_COOKIE } from '$l
 import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { prisma } from '$lib/server/db';
 import { holdStoredSettings } from '$lib/server/env/instanceSettings';
-import { startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
+import { readMail, startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { signResetLink } from './passwordReset';
 import { sendSecurityNotice } from './securityNotice';
@@ -143,35 +143,12 @@ const twoFactor = (secret: string) => ({
 	totpSecretEncrypted: encryptTotpSecret(secret)
 });
 
-/** What a mail says, out of the encodings it travels in. */
-function read(message: string) {
-	const [head, ...rest] = message.replace(/\r\n/g, '\n').split('\n\n');
-	const bytes = (quoted: string) =>
-		Buffer.from(
-			quoted.replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))),
-			'latin1'
-		).toString('utf8');
-	const header = (name: string) =>
-		new RegExp(`^${name}:(.*(?:\n[ \t].*)*)`, 'm')
-			.exec(head)?.[1]
-			.replace(/\n[ \t]/g, ' ')
-			.trim() ?? '';
-	return {
-		to: header('To'),
-		subject: header('Subject')
-			.replace(/\?= =\?/g, '?==?')
-			.replace(/=\?UTF-8\?Q\?(.*?)\?=/gi, (_, words) => bytes(words.replace(/_/g, ' ')))
-			.replace(/=\?UTF-8\?B\?(.*?)\?=/gi, (_, words) => Buffer.from(words, 'base64').toString()),
-		text: bytes(rest.join('\n\n').replace(/=\n/g, ''))
-	};
-}
-
 /** The one mail that arrived since the test began, or since the last call. */
 async function mail() {
 	await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBeGreaterThan(0);
 	await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
 	expect(smtp.messages).toHaveLength(1);
-	return read(smtp.messages.pop()!);
+	return readMail(smtp.messages.pop()!);
 }
 async function noMail() {
 	await noMore(0);
@@ -181,7 +158,7 @@ async function noMore(count: number) {
 	expect(smtp.messages).toHaveLength(count);
 }
 
-const WHEN = /\n(?:On|Le) \d{1,2} \S+ \d{4}|\n(?:On|Le) \S+ \d{1,2}, \d{4}/;
+const WHEN = /\n(?:When|Date ?): \d{1,2} \S+ \d{4}|\n(?:When|Date ?): \S+ \d{1,2}, \d{4}/;
 
 /** Each change of how an account signs in, made where the app makes it. */
 const CHANGES: Record<
@@ -263,6 +240,26 @@ const CHANGES: Record<
 		what: m.settings_activity_password_reset_on_server,
 		advice: m.security_notice_ask_operator,
 		own: false
+	},
+	// To the address left behind, the one `seed` returned (#2030).
+	'the address': {
+		make: async () => {
+			const user = await seed();
+			const browser = { session: await signedIn(user.id) };
+			const newEmail = `security-notice-${crypto.randomUUID()}@budgetpilot.invalid`;
+			await post(
+				await settingsRoute(),
+				'changeEmail',
+				{ newEmail, currentPassword: PASSWORD },
+				browser
+			);
+			const emailCode = /^\d{6}$/m.exec((await mail()).text)![0];
+			await post(await settingsRoute(), 'confirmEmail', { emailCode }, browser);
+			return user;
+		},
+		what: m.settings_activity_email_changed,
+		advice: m.security_notice_ask_reset,
+		own: true
 	},
 	'two-factor, turned on': {
 		make: async () => {
@@ -350,19 +347,22 @@ describe('a change of how an account signs in', () => {
 		'%s: its address is told once, with no link',
 		async (_, change) => {
 			const { email } = await change.make();
-			const { to, subject, text } = await mail();
+			const { to, subject, text, html } = await mail();
 
 			expect(to).toBe(email);
-			expect(subject).toBe(m.security_notice_subject({ what: change.what() }));
-			expect(text.startsWith(`${change.what()}.\n`)).toBe(true);
+			expect(subject).toBe(change.what());
+			expect(text.startsWith(`${change.what()}\n`)).toBe(true);
 			expect(text).toMatch(WHEN);
 			expect(text).toContain(' UTC');
 			// Whose browser it was, only when it was the member's own request.
 			expect(text.includes('Firefox')).toBe(change.own);
 			expect(text.trimEnd().endsWith(change.advice())).toBe(true);
-			expect(text).not.toMatch(/https?:|www\.|budget\.example/);
-			// Never what the mail is there to protect, nor where the request came from.
-			for (const kept of [PASSWORD, CHOSEN, '2001:']) expect(text).not.toContain(kept);
+			for (const version of [text, html]) {
+				expect(version).toContain(change.what());
+				expect(version).not.toMatch(/https?:|www\.|budget\.example|href=/);
+				// Never what the mail is there to protect, nor where the request came from.
+				for (const kept of [PASSWORD, CHOSEN, '2001:']) expect(version).not.toContain(kept);
+			}
 		}
 	);
 
@@ -391,10 +391,7 @@ describe('a change of how an account signs in', () => {
 		await logServerResets();
 		const locale = 'fr';
 		expect((await mail()).subject).toBe(
-			m.security_notice_subject(
-				{ what: m.settings_activity_password_reset_on_server({}, { locale }) },
-				{ locale }
-			)
+			m.settings_activity_password_reset_on_server({}, { locale })
 		);
 	});
 
@@ -420,10 +417,7 @@ describe('a sign-in', () => {
 
 		await signIn(user.email, CHROME);
 		const { to, subject, text } = await mail();
-		expect([to, subject]).toEqual([
-			user.email,
-			m.security_notice_subject({ what: m.security_notice_sign_in() })
-		]);
+		expect([to, subject]).toEqual([user.email, m.security_notice_sign_in()]);
 		expect(text).toContain('Chrome');
 		expect(text).toContain('Windows');
 		expect(text.trimEnd().endsWith(m.security_notice_change_password())).toBe(true);
@@ -551,6 +545,65 @@ describe('what the mail can never do', () => {
 			const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { email } });
 			expect(passwordHash === 'x' || (await hashedFrom(CHOSEN, passwordHash))).toBe(true);
 		}
+		await noMail();
+	});
+});
+
+describe('the mails turned off in Admin', () => {
+	const settingsPage = () =>
+		import('../../../routes/admin/settings/[[category=adminSettings]]/+page.server');
+	const turn = async (
+		administrator: { id: string },
+		value: 'on' | 'off',
+		currentPassword = PASSWORD
+	) =>
+		post(
+			await settingsPage(),
+			'saveSecuritySetting',
+			{ name: 'BP_SECURITY_MAIL', value, currentPassword },
+			{ session: await signedIn(administrator.id) }
+		);
+	const told = () => smtp.messages.map(readMail);
+	afterEach(() => prisma.instanceSetting.deleteMany({ where: { name: 'BP_SECURITY_MAIL' } }));
+
+	it('are told to every administrator, each in their language, and to no member', async () => {
+		const [thief, other, member] = [
+			await seed({ role: 'ADMIN' }),
+			await seed({
+				role: 'ADMIN',
+				alertPush: {
+					create: { topicSeed: 'seed', locale: 'fr', details: false, primed: false, failures: 0 }
+				}
+			}),
+			await seed()
+		];
+		expect(await turn(thief, 'off')).toMatchObject({ settingSaved: 'BP_SECURITY_MAIL' });
+		await expect
+			.poll(() => told().map(({ to }) => to), { timeout: 5000 })
+			.toEqual(expect.arrayContaining([thief.email, other.email]));
+		await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
+		const mails = told();
+		expect(mails.filter(({ to }) => to === other.email)).toHaveLength(1);
+		expect(mails.some(({ to }) => to === member.email || to.startsWith('local-backfill'))).toBe(
+			false
+		);
+		const locale = 'fr';
+		const { subject, text } = mails.find(({ to }) => to === other.email)!;
+		expect(subject).toBe(m.security_notice_mails_off({}, { locale }));
+		expect(text).toContain(m.security_notice_nobody_told({}, { locale }));
+		expect(text).toMatch(WHEN);
+		expect(text.trimEnd().endsWith(m.security_notice_turn_back_on({}, { locale }))).toBe(true);
+
+		// Off already, then on again: nothing to say.
+		smtp.messages.length = 0;
+		await turn(thief, 'off');
+		await turn(thief, 'on');
+		await noMail();
+	});
+
+	it('send nothing when the change is refused', async () => {
+		const administrator = await seed({ role: 'ADMIN' });
+		expect(await turn(administrator, 'off', 'not it')).toMatchObject({ status: 400 });
 		await noMail();
 	});
 });

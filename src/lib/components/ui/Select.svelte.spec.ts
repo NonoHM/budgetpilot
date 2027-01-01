@@ -16,7 +16,7 @@ describe('Select.svelte', () => {
 		const words = () => page.getByRole('combobox').element().querySelector('span')!.className;
 		expect(words()).toContain('text-zinc-900');
 		await rerender({ options, value: '' });
-		expect(words()).toContain('text-zinc-400');
+		expect(words()).toContain('text-zinc-500');
 	});
 
 	// The dialog, the sheet or the panel around it listens on the window, and closes on Escape.

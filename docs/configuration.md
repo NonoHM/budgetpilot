@@ -523,7 +523,8 @@ no link. A change never waits for it, and an email that could not leave is not
 sent again. A browser counts as new when the
 [recent security activity](#recent-security-activity) has no sign-in from the same
 browser and system, so a short `BP_SECURITY_EVENTS_RETENTION_DAYS` means more of
-these emails.
+these emails. Turned off in **Admin**, it sends every administrator one last email
+that says so.
 
 Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
 you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,
@@ -1236,6 +1237,11 @@ whoever [forgot their password](#passwords-and-sessions), word of a
 The password can also come [from a file](#secrets-in-files). These settings are
 in `.env` only: the admin page shows the server and the sender, and never the
 password.
+
+Every message comes in two versions: one with the logo, a button or a code, and
+one in plain text for a mailbox that shows only that. Nothing in it is loaded
+from the internet or from your server, so opening a message tells nobody, and it
+looks the same when the app is reachable only at home.
 
 ### Encryption
 

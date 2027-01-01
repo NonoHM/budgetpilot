@@ -191,6 +191,8 @@ export type TokenRevocation =
 /** Where a member changed their password (#938): in the settings, or in place of a temporary one. By mail, it is `reset_by_mail` (#2029). */
 export type PasswordChange = 'settings' | 'temporary_password';
 export type SecondFactorChange = 'enabled' | 'replaced' | 'disabled';
+/** Whether a member's new address (#2030) answered with its code, or no mail server could ask it. */
+export type EmailChange = 'confirmed' | 'unconfirmed';
 /** Who holds the token, as the `User-Agent` says (#1951): declared, never proven. */
 export type ApiClient = 'assistant' | 'other';
 /** The setting that turned an API request away, whoever asked. */
@@ -757,6 +759,10 @@ export type LogEvent =
 			attributes: UserFields & NoClientFields & { [A.authnChange]: SecondFactorChange };
 	  }
 	| {
+			event: typeof E.authnEmailChange;
+			attributes: UserFields & NoClientFields & { [A.authnChange]: EmailChange };
+	  }
+	| {
 			event: typeof E.authnTokenCreated;
 			attributes: ClientFields & UserFields & { [A.tokenId]: string };
 	  }
@@ -1234,6 +1240,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	[E.authnSecondFactorChange]: {
 		severity: 'WARN',
 		body: 'A member turned two-factor authentication on or off, or replaced it. The recovery codes it had stopped working.',
+		flood: false,
+		security: true,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }
+	},
+	[E.authnEmailChange]: {
+		severity: 'WARN',
+		body: 'A member changed the address of their account. The field says whether the new one was confirmed with a code.',
 		flood: false,
 		security: true,
 		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }

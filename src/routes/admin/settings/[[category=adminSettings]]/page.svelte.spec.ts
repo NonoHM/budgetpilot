@@ -124,11 +124,11 @@ describe('the AI page', () => {
 	it('stops AI as a secondary action while it is off, and in red once it runs', async () => {
 		const halt = () => page.getByRole('button', { name: m.admin_ai_halt(), exact: true });
 		const off = await show('ai');
-		await expect.element(halt()).not.toHaveClass(/bg-rose-600/);
+		await expect.element(halt()).not.toHaveClass(/bg-negative/);
 		await off.unmount();
 
 		await show('ai', build({ aiConfigured: true }));
-		await expect.element(halt()).toHaveClass(/bg-rose-600/);
+		await expect.element(halt()).toHaveClass(/bg-negative/);
 	});
 
 	it('offers to resume once stopped, which the list says too', async () => {

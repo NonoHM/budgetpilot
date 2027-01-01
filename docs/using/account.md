@@ -18,8 +18,7 @@ Settings has three tabs.
 | **Account and security** | **Account** (your name, email, role and date of birth), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, [**API access**](./api-access.md), **Danger zone**              |
 | **Data**                 | [**Export**](./transactions.md#export), [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), [**PDF style**](./transactions.md#changing-how-it-looks), **Accounts**, **Remembered columns**, **Remembered accounts** |
 
-Your email cannot be changed from here, and your role is shown rather than
-chosen: only [another administrator](./admin.md#naming-an-administrator) changes it.
+Your role is shown rather than chosen: only [another administrator](./admin.md#naming-an-administrator) changes it.
 
 ## Add your name
 
@@ -39,6 +38,31 @@ save.
 The administrators of the instance see these three in
 [the details of your account](./admin.md#seeing-the-details-of-an-account), and no other member does.
 BudgetPilot works nothing out from your date of birth.
+
+## Change your email address
+
+You sign in with this address, so BudgetPilot checks that the new one is yours before using it.
+
+1. On the **Account and security** tab, click **Change email address**.
+2. Enter the new address and your password. If
+   [two-factor authentication](./two-factor.md) is on, enter a code from your
+   app too.
+3. Click **Get a code**. BudgetPilot sends an email to the new address.
+4. Open the link in that email, in the browser you asked from: it fills in the
+   code. Or enter the 6 digits yourself.
+5. Check the address, then click **Confirm**.
+
+Until then, you keep signing in with the old address. The link and the code work for
+10 minutes, as long as you stay signed in to the browser that asked for them. You can close the window to read your
+email: **To confirm** stays beside **Change email address**.
+
+Unless whoever runs BudgetPilot turned these emails off, your old address gets one that says the
+address changed. Alerts that
+went to your old address now go to the new one.
+
+If you see **Save** instead of **Get a code**, whoever runs BudgetPilot has not
+set up a mail server. The new address then applies at once, so check it before
+you save. Alerts by email stop.
 
 ## Change your language
 
@@ -174,7 +198,7 @@ stopped.
 ## Get an email when your access changes
 
 If the person who runs the instance has set up a mail server, you get an email
-when your password or your two-factor authentication changes, and when somebody
+when your password, your email address or your two-factor authentication changes, and when somebody
 signs in to your account from a browser you have not used lately. There is
 nothing to turn on.
 

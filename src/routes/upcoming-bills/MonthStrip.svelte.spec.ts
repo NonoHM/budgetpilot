@@ -68,7 +68,7 @@ describe('MonthStrip', () => {
 		expect([3, 4, 20, 21].map(shades)).toEqual([
 			['bg-amber-700'],
 			['bg-zinc-400'],
-			['bg-emerald-600'],
+			['bg-positive'],
 			['bg-zinc-950']
 		]);
 		expect(bar(22)).toBeNull();

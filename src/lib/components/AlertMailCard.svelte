@@ -8,7 +8,8 @@
 	import { inputBase } from '$lib/styles';
 	import AccessConfirmDialog from './AccessConfirmDialog.svelte';
 	import Button from './Button.svelte';
-	import InfoTip from './ui/InfoTip.svelte';
+	import SentCodeField from './ui/SentCodeField.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
 	import SwitchSetting from './ui/SwitchSetting.svelte';
 	import TapLink from './ui/TapLink.svelte';
 
@@ -91,7 +92,7 @@
 
 {#snippet saidLine()}
 	{#if said}
-		<p id="alert-mail-said" role={error ? 'alert' : 'status'} class="text-sm text-rose-700">
+		<p id="alert-mail-said" role={error ? 'alert' : 'status'} class="text-sm text-negative">
 			{said}
 		</p>
 	{/if}
@@ -137,25 +138,24 @@
 			onchange={stop}
 		/>
 	{:else}
-		<div class="flex min-h-14 items-center gap-1">
-			<span class="text-sm font-medium text-zinc-900">{m.alert_mail_title()}</span>
-			<InfoTip text={m.alert_push_info()} />
-			<span class="flex-1"></span>
-			{#if step === 'closed'}
-				<Button
-					type="submit"
-					variant="secondary"
-					size="field"
-					class="shrink-0"
-					data-setup
-					loading={running === 'mailCode'}
-					busyLabel={m.alert_push_testing()}
-					aria-describedby={error ? 'alert-mail-said' : undefined}
-				>
-					{m.alert_device_on()}
-				</Button>
-			{/if}
-		</div>
+		<SettingRow label={m.alert_mail_title()} info={m.alert_push_info()}>
+			{#snippet control()}
+				{#if step === 'closed'}
+					<Button
+						type="submit"
+						variant="secondary"
+						size="field"
+						class="shrink-0"
+						data-setup
+						loading={running === 'mailCode'}
+						busyLabel={m.alert_push_testing()}
+						aria-describedby={error ? 'alert-mail-said' : undefined}
+					>
+						{m.alert_device_on()}
+					</Button>
+				{/if}
+			{/snippet}
+		</SettingRow>
 	{/if}
 
 	{#if step === 'address'}
@@ -195,27 +195,19 @@
 		</div>
 	{:else if step === 'code'}
 		<input type="hidden" name="address" value={mail.pending} />
-		<div class="space-y-4 pb-1">
-			<p class="text-sm break-words text-zinc-700">
-				{m.alert_mail_sent({ address: mail.pending ?? '' })}
-			</p>
-			<div class="space-y-2">
-				<label for="alert-mail-code" class="block text-sm text-zinc-700">
-					{m.alert_mail_code()}
-				</label>
-				<input
-					id="alert-mail-code"
-					name="code"
-					type="text"
-					inputmode="numeric"
-					autocomplete="one-time-code"
-					maxlength="12"
-					bind:value={code}
-					aria-invalid={error ? 'true' : undefined}
-					aria-describedby={error ? 'alert-mail-said' : undefined}
-					class="{inputBase} w-full max-w-xs tabular-nums"
-				/>
-			</div>
+		<div class="space-y-4 pb-4">
+			<SentCodeField
+				id="alert-mail-code"
+				name="code"
+				address={mail.pending ?? ''}
+				bind:value={code}
+				resent={resent.on}
+				disabled={running !== ''}
+				invalid={error !== ''}
+				describedby={error ? 'alert-mail-said' : undefined}
+				onresend={() => form?.requestSubmit(resend)}
+				onother={() => type(true)}
+			/>
 			{@render saidLine()}
 			<div class="flex flex-wrap gap-2">
 				<Button
@@ -230,14 +222,6 @@
 				<Button type="submit" variant="ghost" size="field" formaction="?/mailCancel">
 					{m.common_cancel()}
 				</Button>
-			</div>
-			<div class="-mt-2 flex flex-wrap gap-x-6">
-				<TapLink disabled={running !== ''} onclick={() => form?.requestSubmit(resend)}>
-					<span aria-live="polite">
-						{resent.on ? m.alert_mail_resent() : m.alert_mail_resend()}
-					</span>
-				</TapLink>
-				<TapLink onclick={() => type(true)}>{m.alert_push_other()}</TapLink>
 			</div>
 		</div>
 	{:else if on}

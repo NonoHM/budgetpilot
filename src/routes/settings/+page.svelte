@@ -3,6 +3,7 @@
 	import { enhance } from '$lib/forms/enhance';
 	import { tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import EmailDialog from '$lib/components/EmailDialog.svelte';
 	import ProfileDialog from '$lib/components/ProfileDialog.svelte';
 	import RecoveryCodes from '$lib/components/RecoveryCodes.svelte';
 	import TotpSetupFields from '$lib/components/TotpSetupFields.svelte';
@@ -43,8 +44,10 @@
 		sectionTitle,
 		transitionHover
 	} from '$lib/styles';
+	import { emailLinkCode } from '$lib/domain/emailLink';
 	import { pageOf, shownCount } from '$lib/domain/paging';
 	import Badge from '$lib/components/ui/Badge.svelte';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getEmailInitials } from '$lib/domain/initials';
 	import { nameInitials } from '$lib/domain/personName';
@@ -80,6 +83,22 @@
 	};
 
 	let profileOpen = $state(false);
+	let emailOpen = $state(false);
+	/** The code of the mail's link, or whether this browser has nothing waiting for it. */
+	let emailCode = $state('');
+	let emailLinkElsewhere = $state(false);
+	async function readEmailLink(): Promise<void> {
+		const code = emailLinkCode(location.hash);
+		if (!code) return;
+		// Once the router has started, which the first call does not wait for.
+		await tick();
+		replaceState(resolve('/settings?view=account'), {});
+		emailLinkElsewhere = data.pendingEmail === null;
+		if (emailLinkElsewhere) return;
+		emailCode = code;
+		emailOpen = true;
+	}
+	afterNavigate(readEmailLink);
 	let exportOpen = $state(false);
 	const exportFormatNames = new Intl.ListFormat(getLocale()).format(
 		EXPORT_FORMATS.map((id) => EXPORT_FORMAT_TEXT[id].label)
@@ -210,7 +229,11 @@
 		}
 	});
 
-	const accessChanged = $derived(form?.passwordSuccess ?? form?.totpDisableSuccess);
+	const accessChanged = $derived(
+		form?.passwordSuccess ??
+			form?.totpDisableSuccess ??
+			(form?.emailChanged ? m.email_change_done() : undefined)
+	);
 
 	// TOTP modal (disabling)
 	let mfaDisableModalOpen = $state(false);
@@ -340,6 +363,8 @@
 	const card = `${cardBase} p-5`;
 </script>
 
+<!-- The link opened in a tab already on this page. -->
+<svelte:window onhashchange={readEmailLink} />
 <svelte:head>
 	<title>{m.settings_page_title()}</title>
 </svelte:head>
@@ -349,7 +374,7 @@
 		<!-- Titre -->
 		<h1 class={pageTitle}>{m.settings_heading()}</h1>
 		<nav aria-label={m.settings_heading()}>
-			<ul class="flex gap-5 border-b border-zinc-200">
+			<ul class="flex flex-wrap gap-x-5 border-b border-zinc-200">
 				{#each views as option (option.id)}
 					<li>
 						<a
@@ -388,6 +413,10 @@
 			{:else}
 				<AlertBanner variant="success">{accessChanged}</AlertBanner>
 			{/if}
+		{/if}
+
+		{#if emailLinkElsewhere}
+			<AlertBanner variant="info">{m.email_change_link_elsewhere()}</AlertBanner>
 		{/if}
 
 		{#if view === 'account'}
@@ -450,10 +479,22 @@
 						type="button"
 						id="profile"
 						onclick={() => (profileOpen = true)}
-						class="-mb-3 flex min-h-12 w-full items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-left text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+						class="flex min-h-12 w-full items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-left text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 					>
 						{m.profile_edit()}
 						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
+					</button>
+					<button
+						type="button"
+						id="email"
+						onclick={() => (emailOpen = true)}
+						class="-mb-3 flex min-h-12 w-full items-center gap-3 border-t border-zinc-100 pt-1 text-left text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+					>
+						<span class="flex-1">{m.email_change_title()}</span>
+						{#if data.pendingEmail}
+							<span class="text-xs font-normal text-zinc-500">{m.email_change_pending()}</span>
+						{/if}
+						<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400 rtl:-scale-x-100" />
 					</button>
 				</div>
 
@@ -684,7 +725,10 @@
 							<legend class="mb-1.5 text-sm font-medium text-zinc-600">
 								{m.settings_primary_look_label()}
 							</legend>
-							<div class="grid grid-cols-2 gap-2 lg:max-w-xs" data-testid="primary-look">
+							<div
+								class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] gap-2 lg:max-w-xs"
+								data-testid="primary-look"
+							>
 								{#each PRIMARY_LOOKS as look (look)}
 									<label data-primary={look} class={choiceTile}>
 										<input
@@ -727,7 +771,7 @@
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>
-					<div class="flex items-start gap-3">
+					<div class="flex max-w-full items-start gap-3">
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
@@ -761,13 +805,13 @@
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>
-					<div class="flex items-start gap-3">
+					<div class="flex max-w-full items-start gap-3">
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
 							<Icon name="phone" class="h-5 w-5" />
 						</span>
-						<div>
+						<div class="min-w-0 wrap-break-word">
 							<div class="text-sm font-medium text-zinc-900">{m.settings_mfa_title()}</div>
 							<!-- #904: a secret the server can no longer decrypt is still a factor (the switch stays
 						     on), and no code can pass it; the line says the one way back. -->
@@ -1014,7 +1058,7 @@
 						</div>
 						<button
 							type="button"
-							class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:h-auto"
+							class="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:min-h-0"
 							aria-expanded={restoreOpen}
 							onclick={() => (restoreOpen = !restoreOpen)}
 						>
@@ -1029,7 +1073,7 @@
 					{#if restoreOpen}
 						<div class="border-t border-zinc-100 px-4 py-4">
 							<p
-								class="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-600 lg:block lg:rounded-none lg:bg-transparent lg:px-0 lg:py-0"
+								class="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-medium text-negative lg:block lg:rounded-none lg:bg-transparent lg:px-0 lg:py-0"
 							>
 								<Icon name="warning" class="mt-0.5 h-3.5 w-3.5 shrink-0 lg:hidden" />
 								{m.settings_restore_warning()}
@@ -1073,19 +1117,19 @@
 									{m.settings_restore_submit()}
 								</Button>
 								{#if restoreSource === 'unreadable'}
-									<p class="mt-2 text-xs text-rose-600" role="alert">
+									<p class="mt-2 text-xs text-negative" role="alert">
 										{m.receipts_restore_unreadable()}
 									</p>
 								{/if}
 								{#if restoreSource === 'too_large'}
-									<p class="mt-2 text-xs text-rose-600" role="alert">
+									<p class="mt-2 text-xs text-negative" role="alert">
 										{m.settings_error_restore_too_large({
 											max: megabytesDown(data.backupMaxBytes)
 										})}
 									</p>
 								{/if}
 								{#if form?.restoreError}
-									<p class="mt-2 text-xs text-rose-600" role="alert" aria-live="assertive">
+									<p class="mt-2 text-xs text-negative" role="alert" aria-live="assertive">
 										{form.restoreError}
 									</p>
 								{/if}
@@ -1140,7 +1184,7 @@
 			<!-- ZONE DANGER -->
 			<div id="delete-account">
 				<div class="flex items-center gap-2">
-					<h2 class="{sectionTitle} text-rose-700">
+					<h2 class="{sectionTitle} text-negative">
 						{m.settings_danger_heading()}
 					</h2>
 					<div class="h-px flex-1 bg-rose-100"></div>
@@ -1150,10 +1194,10 @@
 					<!-- Trigger row — seul le bouton est interactif, pas toute la ligne -->
 					<div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
 						<div>
-							<div class="text-sm font-medium text-rose-700">
+							<div class="text-sm font-medium text-negative">
 								{m.settings_delete_account_title()}
 							</div>
-							<div class="mt-0.5 text-xs text-rose-700">
+							<div class="mt-0.5 text-xs text-negative">
 								{data.lastAdministrator
 									? m.settings_error_last_admin()
 									: m.settings_delete_account_description()}
@@ -1166,7 +1210,7 @@
 						{:else}
 							<button
 								type="button"
-								class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 lg:h-auto"
+								class="inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-negative hover:bg-rose-50 lg:min-h-0"
 								aria-expanded={dangerOpen}
 								onclick={() => (dangerOpen = !dangerOpen)}
 							>
@@ -1188,7 +1232,7 @@
 								class="space-y-3"
 							>
 								<div>
-									<label for="danger-confirm" class="block text-xs font-medium text-rose-700">
+									<label for="danger-confirm" class="block text-xs font-medium text-negative">
 										{m.settings_delete_confirm_instruction({
 											phrase: m.settings_delete_confirmation_phrase()
 										})}
@@ -1200,11 +1244,11 @@
 										placeholder={m.settings_delete_confirmation_phrase()}
 										autocomplete="off"
 										bind:value={dangerConfirmValue}
-										class="mt-2 h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-rose-300 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 focus:outline-none lg:w-64"
+										class="mt-2 h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 focus:outline-none lg:w-64"
 									/>
 								</div>
 
-								<label class="block space-y-1.5 text-xs font-medium text-rose-700">
+								<label class="block space-y-1.5 text-xs font-medium text-negative">
 									<span>{m.settings_delete_confirm_password_label()}</span>
 									<PasswordInput
 										name={REAUTH_FIELDS.password}
@@ -1216,7 +1260,7 @@
 								{#if hasSecondFactor}
 									<label
 										for="danger-code"
-										class="block space-y-1.5 text-xs font-medium text-rose-700"
+										class="block space-y-1.5 text-xs font-medium text-negative"
 									>
 										<span>{m.settings_delete_confirm_code_label()}</span>
 										<input
@@ -1242,7 +1286,7 @@
 								</Button>
 
 								{#if form?.deleteError}
-									<p class="mt-2 text-xs text-rose-600" role="alert" aria-live="assertive">
+									<p class="mt-2 text-xs text-negative" role="alert" aria-live="assertive">
 										{form.deleteError}
 									</p>
 								{/if}
@@ -1269,6 +1313,17 @@
 	accessTokens={data.accessTokens}
 />
 
+<EmailDialog
+	open={emailOpen}
+	byCode={data.emailByCode}
+	pending={data.pendingEmail}
+	asksCode={hasSecondFactor}
+	linkCode={emailCode}
+	onClose={() => {
+		emailOpen = false;
+		emailCode = '';
+	}}
+/>
 <ProfileDialog open={profileOpen} profile={data.account} onClose={() => (profileOpen = false)} />
 
 <!-- Modale : modifier le mot de passe -->
@@ -1315,7 +1370,7 @@
 					onblur={() => (confirmPasswordTouched = true)}
 				/>
 				{#if passwordMismatch}
-					<p class="text-xs text-rose-600">{m.settings_password_mismatch()}</p>
+					<p class="text-xs text-negative">{m.settings_password_mismatch()}</p>
 				{/if}
 			</label>
 		</div>

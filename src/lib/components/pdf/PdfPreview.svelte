@@ -7,6 +7,7 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { formatCents } from '$lib/domain/budget';
+	import { POSITIVE_HEX } from '$lib/domain/colors';
 	import { formatMonthLabel, formatReadingDate } from '$lib/domain/dateFormat';
 	import {
 		HEAD_HEIGHT,
@@ -61,7 +62,11 @@
 	const amount = (cents: number) => formatCents(cents, getLocale());
 	const figures = $derived([
 		{ label: m.transactions_totals_expense_label(), value: amount(-148_250), color: '#09090b' },
-		{ label: m.transactions_totals_income_label(), value: `+${amount(215_000)}`, color: '#047857' }
+		{
+			label: m.transactions_totals_income_label(),
+			value: `+${amount(215_000)}`,
+			color: POSITIVE_HEX
+		}
 	]);
 	const categories = $derived([
 		{ name: m.category_default_housing(), cents: 72_000 },

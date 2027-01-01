@@ -12,6 +12,7 @@ import { prisma } from '$lib/server/db';
 import { readMailServer } from '$lib/server/mail/server';
 import {
 	makeCertificate,
+	readMail,
 	startSmtpServer,
 	type SmtpScript,
 	type SmtpServer
@@ -59,13 +60,8 @@ async function serve(script: SmtpScript = {}): Promise<void> {
 	process.env.BP_SMTP_PORT = String(smtp.port);
 }
 
-/** What the mailbox shows: who it was for, the subject and the text. */
-const mails = () =>
-	smtp.messages.map((raw) => {
-		const [head, ...body] = raw.split('\r\n\r\n');
-		const field = (name: string) => new RegExp(`^${name}: (.*)$`, 'm').exec(head)?.[1].trim();
-		return { to: field('To'), subject: field('Subject'), text: body.join('\r\n\r\n') };
-	});
+/** What the mailbox shows. */
+const mails = () => smtp.messages.map(readMail);
 const lastCode = () => /\b\d{6}\b/.exec(mails().at(-1)!.text)![0];
 const otherCode = (code: string) => (code === '000000' ? '000001' : '000000');
 
@@ -180,7 +176,8 @@ describe('confirming an address', () => {
 			{
 				to: member.email,
 				subject: m.alert_mail_code_subject({}, { locale: 'en' }),
-				text: expect.stringContaining(lastCode())
+				text: expect.stringContaining(lastCode()),
+				html: expect.stringContaining(`>${lastCode()}</p>`)
 			}
 		]);
 		expect(await status()).toEqual({
@@ -425,9 +422,14 @@ describe('what leaves', () => {
 		await run(2);
 		await run(3);
 		expect(mails()).toEqual([
-			{ to: member.email, subject: 'BudgetPilot: 2 new alerts', text: expect.any(String) }
+			{
+				to: member.email,
+				subject: '2 new alerts',
+				text: `2 new alerts\n\n-- \n${m.alert_mail_footer({}, { locale: 'en' })}`,
+				html: expect.any(String)
+			}
 		]);
-		expect(mails()[0].text).not.toMatch(/Savings|Holidays|12\.34|https:/);
+		expect(mails()[0].html).not.toMatch(/Savings|Holidays|12\.34|https:/);
 	});
 
 	it('names the alerts once asked to, with a link and no amount', async () => {
@@ -435,10 +437,13 @@ describe('what leaves', () => {
 		await setPushDetails(member.id, true, 'en');
 		await low(member.id, 'Savings');
 		await run();
-		expect(mails()).toMatchObject([{ subject: 'BudgetPilot: 1 new alert' }]);
+		expect(mails()).toMatchObject([{ subject: '1 new alert' }]);
 		expect(mails()[0].text).toContain('Savings');
 		expect(mails()[0].text).toContain('https://budget.example.test/alerts');
-		expect(mails()[0].text).not.toContain('12.34');
+		expect(mails()[0].html).toContain('href="https://budget.example.test/alerts"');
+		expect(mails()[0].html).toContain('Savings');
+		for (const version of [mails()[0].text, mails()[0].html])
+			expect(version).not.toContain('12.34');
 	});
 
 	// Who can read the messages there is another question for each address.

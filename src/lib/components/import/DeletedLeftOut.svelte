@@ -40,7 +40,7 @@
 				<TapLink type="submit" disabled={submitting}>{m.deleted_left_out_bring_back()}</TapLink>
 			</form>
 		{/if}
-		<span role="status" class={outcome === 'failed' ? 'text-rose-700' : 'font-semibold'}>
+		<span role="status" class={outcome === 'failed' ? 'text-negative' : 'font-semibold'}>
 			{#if outcome === 'done'}
 				{bank ? m.deleted_left_out_done_bank() : m.deleted_left_out_done_file()}
 			{:else if outcome === 'failed'}

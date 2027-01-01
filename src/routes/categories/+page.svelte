@@ -199,7 +199,7 @@
 				}}
 			/>
 			{#if savedNatureIds.has(cat.id)}
-				<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-emerald-600" />
+				<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-positive" />
 			{/if}
 		</div>
 	</form>
@@ -293,7 +293,7 @@
 					<form
 						method="POST"
 						action={actionHere(page.url, 'adoptDefaultNames')}
-						class="shrink-0"
+						class="max-w-full shrink-0"
 						use:enhance={() => {
 							adoptSubmitting = true;
 							return async ({ update }) => {
@@ -417,7 +417,7 @@
 									</span>
 									{#if isUnclassified}
 										<span
-											class="flex h-[18px] shrink-0 items-center rounded-md bg-zinc-100 px-1.5 text-[10px] font-bold tracking-wide text-zinc-500 uppercase"
+											class="flex h-[18px] shrink-0 items-center rounded-md bg-zinc-100 px-1.5 text-[10px] font-bold tracking-wide text-zinc-600 uppercase"
 										>
 											{m.categories_system_badge()}
 										</span>
