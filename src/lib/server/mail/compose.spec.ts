@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { composeMail, type MailContent } from './compose';
 import { sendMail } from './send';
@@ -78,6 +79,7 @@ describe('the one look of every mail', () => {
 		const { html, attachments } = composeMail({ ...FULL, action: undefined });
 		const [, id] = /src="cid:([^"]+)"/.exec(html) ?? [];
 		expect(attachments.map(({ cid }) => cid)).toEqual([id]);
+		expect(attachments[0].content).toEqual(readFileSync('static/brand/icon-192.png'));
 		expect(html.match(/\bsrc=/g)).toHaveLength(1);
 		expect(html).not.toMatch(/https?:|url\(|@import|<link/);
 	});
