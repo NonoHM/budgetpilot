@@ -6,9 +6,15 @@ import {
 	createSession,
 	hashPassword,
 	isNonAsciiEmail,
-	validateNewEmail
+	validateNewEmail,
+	type AuthUser
 } from '$lib/server/auth';
-import { administratorIds, isOneLeft, UNCLAIMED } from '$lib/server/auth/administrators';
+import {
+	administratorIds,
+	isOneLeft,
+	judgeAdministratorSession,
+	UNCLAIMED
+} from '$lib/server/auth/administrators';
 import { isBootstrapTokenValid } from '$lib/server/auth/bootstrapToken';
 import {
 	parseProfile,
@@ -226,6 +232,7 @@ export const actions: Actions = {
 			user = await withConcurrentWriteRetry(
 				() =>
 					createUser({
+						admin: byAdmin ? locals.user : null,
 						canClaimBackfillUser,
 						email,
 						passwordHash,
@@ -296,7 +303,12 @@ interface NewMember {
 }
 
 async function createUser(
-	input: NewMember & { canClaimBackfillUser: boolean; userCount: number; invitationId?: string }
+	input: NewMember & {
+		admin: AuthUser | null;
+		canClaimBackfillUser: boolean;
+		userCount: number;
+		invitationId?: string;
+	}
 ) {
 	if (input.invitationId) {
 		return await createUserFromInvitation(input.invitationId, input);
@@ -304,6 +316,8 @@ async function createUser(
 	if (input.canClaimBackfillUser) return await claimBackfillUser(input);
 	const administrators = await administratorIds();
 	return await prisma.$transaction(async (tx) => {
+		// Judged when the request arrived, and its body may have taken minutes to follow (#438).
+		if (input.admin) await judgeAdministratorSession(tx, input.admin);
 		// Waits for an only administrator who is leaving (#438), so that the count sees it.
 		const administered = await isOneLeft(tx, administrators);
 		const currentCount = await tx.user.count();

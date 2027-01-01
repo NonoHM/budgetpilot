@@ -6,12 +6,17 @@ import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { prisma } from '$lib/server/db';
 import { EVENT } from '$lib/server/logging/names';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+import { DEFAULT_PDF_STYLE } from '$lib/pdf/style';
+import { refreshStoredSettings } from '$lib/server/instance/settings';
 import * as m from '$lib/paraglide/messages';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { isLastAdministrator, UNCLAIMED } from '$lib/server/auth/administrators';
 import { lockMember } from '$lib/server/database/lockMember';
 import { createInvitation } from '$lib/server/auth/invitations';
 import { actions as adminActions } from '../../../routes/admin/+page.server';
+import { actions as invitationActions } from '../../../routes/admin/invitations/+page.server';
+import { actions as pdfActions } from '../../../routes/admin/pdf/+page.server';
+import { actions as panelActions } from '../../../routes/admin/settings/[[category=adminSettings]]/+page.server';
 import { actions as registerActions } from '../../../routes/register/+page.server';
 import { actions as settingsActions } from '../../../routes/settings/+page.server';
 
@@ -61,6 +66,7 @@ const address = () => `10.${[...crypto.getRandomValues(new Uint8Array(3))].join(
 beforeAll(async () => {
 	env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
 	env.TOTP_ENCRYPTION_KEY = 'f6'.repeat(32);
+	env.ORIGIN = 'http://localhost';
 	passwordHash = await hashPassword(PASSWORD);
 	// « Alone » is about every account there is, and other files leave made-up ones behind.
 	for (const domain of ['@budgetpilot.invalid', '@example.test']) {
@@ -476,6 +482,102 @@ describe('two administrators at the same moment', () => {
 		expect(await reset()).toEqual({ error: 403 });
 		expect(await roleOf(three.id)).toBe('ADMIN');
 		expect(await roleOf(one.id)).toBe('ADMIN');
+	});
+});
+
+/**
+ * The role is read when a request arrives, and its body may take minutes to follow: whoever sends it
+ * slowly acts long after the role, or the session, was taken from them.
+ */
+describe('a request whose body ends after its sender lost the right to it', () => {
+	const style = JSON.stringify(DEFAULT_PDF_STYLE);
+	const ACTIONS: [string, (by: Person, invitationId: string) => Promise<() => Promise<unknown>>][] =
+		[
+			['createInvitation', (by) => request(invitationActions, 'createInvitation', by, {})],
+			[
+				'revokeInvitation',
+				(by, invitationId) => request(invitationActions, 'revokeInvitation', by, { invitationId })
+			],
+			[
+				'saveSecuritySetting',
+				(by) =>
+					request(panelActions, 'saveSecuritySetting', by, {
+						name: 'REGISTRATION_MODE',
+						value: 'open'
+					})
+			],
+			[
+				'saveInstanceSetting',
+				(by) =>
+					request(panelActions, 'saveInstanceSetting', by, {
+						name: 'BP_EXCHANGE_RATES',
+						value: 'off'
+					})
+			],
+			['liftInferenceHalt', (by) => request(panelActions, 'liftInferenceHalt', by, {})],
+			['the instance style of the PDF', (by) => request(pdfActions, 'save', by, { style })],
+			[
+				'the account of somebody else',
+				(by) =>
+					request(registerActions, 'default', by, {
+						email: freshEmail(),
+						password: 'a-long-enough-password'
+					})
+			],
+			['setRole', (by) => setRole(by, by.id, 'ADMIN')]
+		];
+
+	const traces = async () => ({
+		people: await prisma.user.count(),
+		open: await prisma.invitation.count({ where: { revokedAt: null } }),
+		settings: await prisma.instanceSetting.count(),
+		halts: await prisma.inferenceHalt.count(),
+		styles: await prisma.pdfStyle.count()
+	});
+
+	afterEach(async () => {
+		await prisma.inferenceHalt.deleteMany();
+		await prisma.instanceSetting.deleteMany();
+		await prisma.pdfStyle.deleteMany();
+		await refreshStoredSettings();
+	});
+
+	const LOSSES: [string, (two: Person) => Promise<unknown>][] = [
+		['the role', ({ id }) => prisma.user.update({ where: { id }, data: { role: 'USER' } })],
+		['the session', ({ id }) => prisma.session.deleteMany({ where: { userId: id } })]
+	];
+
+	for (const [lost, lose] of LOSSES) {
+		it.each(ACTIONS)(`%s changes nothing without ${lost}`, async (_, act) => {
+			const [one, two] = [await person('ADMIN'), await person('ADMIN')];
+			const { id } = await createInvitation(one.id, null);
+			await prisma.inferenceHalt.create({
+				data: { id: 1, haltedAt: new Date(), haltedById: one.id }
+			});
+			const before = await traces();
+			const run = await act(two, id);
+			await lose(two);
+
+			const answer = await run();
+			expect(await traces()).toEqual(before);
+			expect(answer).toSatisfy(
+				(a: { error?: number; redirect?: string; status?: number }) =>
+					a.error === 403 || a.redirect !== undefined || a.status === 400
+			);
+		});
+	}
+
+	it.each(ACTIONS.slice(0, -1))('calibration: %s changes something with both', async (_, act) => {
+		const two = await person('ADMIN');
+		const { id } = await createInvitation(two.id, null);
+		await prisma.inferenceHalt.create({
+			data: { id: 1, haltedAt: new Date(), haltedById: two.id }
+		});
+		const before = await traces();
+		await (
+			await act(two, id)
+		)();
+		expect(await traces()).not.toEqual(before);
 	});
 });
 

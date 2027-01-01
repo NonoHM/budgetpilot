@@ -1,7 +1,7 @@
 import { COUNTED_ROWS, pageOf, type Paging } from '$lib/domain/paging';
 import { createSessionToken, hashSessionToken, normalizeEmail } from '$lib/server/auth';
 import { creationOrder, searchedText } from '$lib/server/database/longList';
-import type { Prisma } from '$lib/server/database/types';
+import type { Prisma, TransactionClient } from '$lib/server/database/types';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 
@@ -20,13 +20,14 @@ export interface CreatedInvitation {
 
 export async function createInvitation(
 	createdByUserId: string,
-	email: string | null
+	email: string | null,
+	client: Pick<TransactionClient, 'invitation'> = prisma
 ): Promise<CreatedInvitation> {
 	const token = createSessionToken();
 	const expiresAt = new Date(Date.now() + getInvitationTtlHours() * 60 * 60 * 1000);
 	const normalizedEmail = email ? normalizeEmail(email) : null;
 
-	const invitation = await prisma.invitation.create({
+	const invitation = await client.invitation.create({
 		data: {
 			tokenHash: hashSessionToken(token),
 			email: normalizedEmail,
@@ -96,8 +97,11 @@ export async function listPendingInvitations(
 // Soft-revoke only: keeps the history (like Session.revokedAt), no physical deletion.
 // Never revokes an already-consumed invitation (usedAt not null): the usedAt: null
 // filter makes this operation a safe no-op on an already-used invitation.
-export async function revokeInvitation(id: string): Promise<boolean> {
-	const result = await prisma.invitation.updateMany({
+export async function revokeInvitation(
+	id: string,
+	client: Pick<TransactionClient, 'invitation'> = prisma
+): Promise<boolean> {
+	const result = await client.invitation.updateMany({
 		where: { id, revokedAt: null, usedAt: null },
 		data: { revokedAt: new Date() }
 	});

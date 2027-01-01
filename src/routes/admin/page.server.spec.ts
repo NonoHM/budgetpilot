@@ -9,6 +9,8 @@ vi.mock('$env/dynamic/private', async (importOriginal) => ({
 
 const tx = vi.hoisted(() => ({
 	session: {
+		// Live still: `auth/administrators.db-smoke.ts` ends it.
+		count: vi.fn(async () => 1),
 		deleteMany: vi.fn()
 	},
 	pendingMfaChallenge: {
@@ -509,7 +511,7 @@ describe('/admin action createInvitation', () => {
 
 		const result = await runCreateInvitation({}, ADMIN);
 
-		expect(invitations.createInvitation).toHaveBeenCalledWith('admin-a', null);
+		expect(invitations.createInvitation).toHaveBeenCalledWith('admin-a', null, tx);
 		expect(result.inviteUrl).toContain('/register?invite=the-raw-token');
 		expect(result.inviteEmail).toBeNull();
 		expect(result.inviteExpiresAt).toBe('2026-07-11T00:00:00.000Z');
@@ -527,7 +529,7 @@ describe('/admin action createInvitation', () => {
 
 		await runCreateInvitation({ email: 'Cible@Example.TEST' }, ADMIN);
 
-		expect(invitations.createInvitation).toHaveBeenCalledWith('admin-a', 'cible@example.test');
+		expect(invitations.createInvitation).toHaveBeenCalledWith('admin-a', 'cible@example.test', tx);
 	});
 
 	it('rejette un email invalide sans appeler createInvitation', async () => {

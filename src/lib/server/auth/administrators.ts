@@ -1,5 +1,10 @@
+import { error } from '@sveltejs/kit';
+import * as m from '$lib/paraglide/messages';
+import { judgeSession, type AuthUser } from '$lib/server/auth';
 import type { TransactionClient } from '$lib/server/database/types';
+import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
+import { logRoleRefused } from '$lib/server/logging/authz';
 
 /**
  * What stands for the hash of SQLite's placeholder account until the first sign-up claims it. Its
@@ -23,15 +28,46 @@ const hold = (tx: TransactionClient, where: object) =>
 	tx.user.updateMany({ where: { AND: [ADMINISTRATOR, where] }, data: { role: 'ADMIN' } });
 
 /**
- * Whether the account is an administrator still, and it stays one until the commit. Enough for a
- * change to ANOTHER account: whatever becomes of that one, this administrator is left.
+ * Refuses whoever is no administrator any more, and keeps the others one until the commit.
+ * `requireAdmin` judged the role when the request arrived, and its body can take minutes to follow:
+ * sent slowly, it would act long after the role was taken back (`v5.0.0-8.3.2`, #438). Every change an
+ * administrator makes starts with this, in its own transaction. Enough to keep one on the instance
+ * too, for a change to ANOTHER account: whatever becomes of that one, this administrator is left.
  */
-export async function isStillAdministrator(
+export async function judgeAdministrator(
 	tx: TransactionClient,
-	userId: string
-): Promise<boolean> {
-	return (await hold(tx, { id: userId })).count === 1;
+	{ id }: Pick<AuthUser, 'id'>
+): Promise<void> {
+	if ((await hold(tx, { id })).count === 1) return;
+	logRoleRefused(id);
+	throw error(403, m.admin_error_forbidden());
 }
+
+/**
+ * Role, then session: the first may wait for a password change that is ending the second. Where a
+ * password is asked, `commitWithRotatedToken` judges the session, so the role alone is left.
+ */
+export async function judgeAdministratorSession(
+	tx: TransactionClient,
+	admin: Pick<AuthUser, 'id' | 'sessionId'>
+): Promise<void> {
+	await judgeAdministrator(tx, admin);
+	await judgeSession(tx, admin);
+}
+
+/** One change by an administrator that asks for no password. */
+export const asAdministrator = <T>(
+	admin: Pick<AuthUser, 'id' | 'sessionId'>,
+	change: (tx: TransactionClient) => Promise<T>
+): Promise<T> =>
+	withConcurrentWriteRetry(
+		() =>
+			prisma.$transaction(async (tx) => {
+				await judgeAdministratorSession(tx, admin);
+				return change(tx);
+			}),
+		isTransientWriteConflict
+	);
 
 /**
  * The administrators now, read before the transaction starts for the two below, which hold them by

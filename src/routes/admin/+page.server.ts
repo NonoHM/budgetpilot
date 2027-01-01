@@ -1,7 +1,7 @@
-import { error, fail, redirect, type Actions, type Cookies } from '@sveltejs/kit';
+import { fail, redirect, type Actions, type Cookies } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { commitWithRotatedToken, hashPassword, requireAdmin } from '$lib/server/auth';
-import { isStillAdministrator } from '$lib/server/auth/administrators';
+import { judgeAdministrator } from '$lib/server/auth/administrators';
 import { listMembers, readMemberFilter } from '$lib/server/auth/members';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
@@ -13,7 +13,7 @@ import {
 	setTemporaryPassword
 } from '$lib/server/auth/temporaryPassword';
 import { logAccessTokensRevoked } from '$lib/server/logging/authn';
-import { logAdminAction, logRoleRefused } from '$lib/server/logging/authz';
+import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
 import { isMissingRecord } from '$lib/server/database/upsert';
@@ -56,9 +56,8 @@ async function changeAccount<T>(
 ): Promise<T | null> {
 	try {
 		return await commitWithRotatedToken(admin, cookies, async (tx) => {
-			if (await isStillAdministrator(tx, admin.id)) return change(tx);
-			logRoleRefused(admin.id);
-			throw error(403, m.admin_error_forbidden());
+			await judgeAdministrator(tx, admin);
+			return change(tx);
 		});
 	} catch (caught) {
 		if (isMissingRecord(caught)) return null;

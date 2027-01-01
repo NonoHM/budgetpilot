@@ -71,6 +71,7 @@ vi.mock('$lib/server/auth/invitations', () => invitations);
 // Whether an administrator is left while another sign-up or a departure runs is
 // `administrators.db-smoke.ts`'s, on an engine. Here one is there.
 const administrators = vi.hoisted(() => ({
+	judgeAdministratorSession: vi.fn(async () => {}),
 	administratorIds: vi.fn(async () => ['admin-a']),
 	isOneLeft: vi.fn(async () => true)
 }));

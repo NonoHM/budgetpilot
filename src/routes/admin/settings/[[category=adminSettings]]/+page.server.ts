@@ -9,6 +9,7 @@ import {
 	requireAdmin,
 	type AuthUser
 } from '$lib/server/auth';
+import { judgeAdministrator } from '$lib/server/auth/administrators';
 import { claimMailTest } from '$lib/server/auth/rateLimit';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
@@ -92,7 +93,10 @@ export const actions: Actions = {
 		const reauth = await reauthenticate('liftInferenceHalt', { user: admin, ip, form: formData });
 		if (!reauth.ok) return fail(400, { haltError: reauthRefusalMessage(reauth) });
 
-		const lifted = await commitWithRotatedToken(admin, cookies, (tx) => liftInferenceHalt(tx));
+		const lifted = await commitWithRotatedToken(admin, cookies, async (tx) => {
+			await judgeAdministrator(tx, admin);
+			return liftInferenceHalt(tx);
+		});
 		if (lifted) {
 			log({
 				event: EVENT.aiInferenceResumed,
@@ -201,7 +205,10 @@ async function saveSetting(
 		previous = await commitWithRotatedToken(
 			admin,
 			cookies,
-			(tx) => storeSetting(tx, name, value),
+			async (tx) => {
+				await judgeAdministrator(tx, admin);
+				return storeSetting(tx, name, value);
+			},
 			// Only the one-factor proof opens a window, or keeps the one still open.
 			{ accessConfirmedUntil }
 		);
