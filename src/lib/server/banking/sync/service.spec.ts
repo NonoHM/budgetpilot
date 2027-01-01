@@ -33,6 +33,7 @@ const prismaMock = vi.hoisted(() => ({
 		deleteMany: vi.fn()
 	},
 	account: {
+		findFirst: vi.fn(),
 		findMany: vi.fn(),
 		updateMany: vi.fn()
 	},
@@ -313,7 +314,8 @@ describe('startBankAuthorization', () => {
 		it('loads the stored aspsp from the target connection, ignoring client-supplied aspsp fields', async () => {
 			prismaMock.bankConnection.findFirst.mockResolvedValueOnce({
 				aspspName: 'Stored Bank',
-				aspspCountry: 'DE'
+				aspspCountry: 'DE',
+				accounts: []
 			});
 			const connector = fakeConnector({
 				listBanks: vi.fn().mockResolvedValue([{ name: 'Stored Bank', country: 'DE' }]),
@@ -337,7 +339,7 @@ describe('startBankAuthorization', () => {
 
 			expect(prismaMock.bankConnection.findFirst).toHaveBeenCalledWith({
 				where: { id: 'conn-1', userId: 'user-1', provider: 'mock' },
-				select: { aspspName: true, aspspCountry: true }
+				select: expect.objectContaining({ aspspName: true, aspspCountry: true })
 			});
 			// The bank list lookup and the persisted row both use the STORED bank, not the client input.
 			expect(connector.listBanks).toHaveBeenCalledWith('DE');

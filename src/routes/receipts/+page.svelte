@@ -14,7 +14,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ReceiptAdd from '$lib/components/receipts/ReceiptAdd.svelte';
-	import RefusedFiles from '$lib/components/receipts/RefusedFiles.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import ReceiptMatcher from '$lib/components/receipts/ReceiptMatcher.svelte';
 	import ReceiptRows from '$lib/components/receipts/ReceiptRows.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
@@ -142,7 +142,7 @@
 			<InfoTip text={m.receipts_info({ max: data.receiptMaxBytes / 1_000_000 })} />
 		</div>
 
-		<RefusedFiles bind:lines={late} />
+		<BannerLines bind:lines={late} />
 
 		<ReceiptAdd
 			action={onReceipts('keep')}

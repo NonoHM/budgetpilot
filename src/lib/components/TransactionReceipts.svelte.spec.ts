@@ -265,7 +265,7 @@ describe('TransactionReceipts.svelte', () => {
 		choose(names.map((name) => file(name)));
 		const more = page.getByRole('button', { name: m.common_see_all({ count: 50 }) });
 		await expect.element(more).toBeVisible();
-		const said = () => [...document.querySelectorAll('[id^=refused] > span')].map((el) => el.textContent); // prettier-ignore
+		const said = () => [...document.querySelectorAll('[id^=lines] > span')].map((el) => el.textContent); // prettier-ignore
 		expect(said()).toEqual(names.slice(0, 3).map((name) => line(name, 'Non.')));
 		await userEvent.click(more);
 		expect(said()).toEqual(names.map((name) => line(name, 'Non.')));

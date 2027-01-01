@@ -5,6 +5,8 @@
 	import { DropdownMenu as Menu } from 'bits-ui';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
+	import BankAccounts from '$lib/components/import/BankAccounts.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -379,9 +381,10 @@
 			<AlertBanner variant="warning">{form.warning}</AlertBanner>
 		{/if}
 		{#if form && 'notAdded' in form && form.notAdded}
-			<AlertBanner variant="warning">
-				{#each form.notAdded as line (line)}<p>{line}</p>{/each}
-			</AlertBanner>
+			<!-- Keyed on the answer: a warning closed once comes back with the next sync. -->
+			{#each form.notAdded as group (group)}
+				<BannerLines lines={group.lines} help={group.help} variant="warning" />
+			{/each}
 		{/if}
 		{#if form?.error && !pendingDelete}
 			<AlertBanner variant="error">{form.error}</AlertBanner>
@@ -484,30 +487,7 @@
 							{/if}
 
 							{#if connection.accounts.length > 0}
-								<div class="rounded-xl border border-zinc-200">
-									<p
-										class="border-b border-zinc-200 px-3 py-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase"
-									>
-										{m.bank_connections_accounts_section_title()}
-									</p>
-									<ul class="divide-y divide-zinc-100">
-										{#each connection.accounts as account (account.id)}
-											<li class="flex items-center justify-between gap-3 px-3 py-2.5">
-												<div class="flex min-w-0 items-center gap-2">
-													<p class="truncate text-sm text-zinc-700">{account.name}</p>
-													{#if account.netWorthAccountId}
-														<Badge tone="neutral">{m.net_worth_badge_connected()}</Badge>
-													{/if}
-												</div>
-												<TapLink onclick={() => openLinkModal(account)}>
-													{account.netWorthAccountId
-														? m.bank_connections_link_action_edit()
-														: m.bank_connections_link_action()}
-												</TapLink>
-											</li>
-										{/each}
-									</ul>
-								</div>
+								<BankAccounts accounts={connection.accounts} onLink={openLinkModal} />
 							{/if}
 
 							<div class="h-px bg-zinc-100" aria-hidden="true"></div>
