@@ -215,15 +215,18 @@ listens on 3000 internally, that never changes.
 
 ### `PUBLIC_INSTANCE` and the session cookie
 
-`PUBLIC_INSTANCE` is the single switch governing the `Secure` flag on the
-session cookie, and it is fail-secure: unset, empty, `true` or a typo all
-mean `Secure`. Only the literal value `false` turns it off. `NODE_ENV` plays
-no part in the decision.
+`PUBLIC_INSTANCE` is the switch for the `Secure` flag on the session cookie,
+and it is fail-secure: unset, empty, `true` or a typo all leave it on. Only
+the literal value `false` turns it off. `NODE_ENV` plays no part in the
+decision.
 
-That matters because browsers only accept a `Secure` cookie over HTTPS, plus
-the two plain-HTTP origins they consider trustworthy anyway: `localhost` and
-`127.0.0.1`. They refuse it over `http://192.168.1.42:3000` or
-`http://budget.lan`. On those, login appears to work and then bounces you
+One address never gets the flag, whatever the switch says: an `ORIGIN` that
+is `http://` on `localhost`, `127.0.0.1` or `[::1]`. The browser sends that
+cookie to its own machine only, and Safari before version 27 refuses a
+`Secure` cookie there.
+
+Anywhere else, browsers accept a `Secure` cookie only over HTTPS. They
+refuse it over `http://192.168.1.42:3000` or `http://budget.lan`. On those, login appears to work and then bounces you
 straight back to the login page, forever, because the cookie was never
 stored.
 
@@ -256,11 +259,12 @@ internet-reachable instance. The app logs a warning at startup while this is
 active, on purpose.
 
 **Localhost only**, the default: change nothing. `ORIGIN` stays
-`http://localhost:3000` and `PUBLIC_INSTANCE` stays `true`, since browsers
-accept the `Secure` cookie there regardless.
+`http://localhost:3000` and `PUBLIC_INSTANCE` stays `true`. The `sys_startup`
+line reads `"budgetpilot.config.public_instance":"local"`, with no warning.
 
-**Or a tunnel**, so the browser still talks to localhost. A Tailscale
-tailnet with its HTTPS certificates, or plain SSH port forwarding:
+**Or a tunnel.** With a Tailscale tailnet and its HTTPS certificates, set
+`ORIGIN` to the `https://` address you open. With plain SSH port forwarding,
+the browser still talks to localhost:
 
 ```bash
 ssh -L 3000:localhost:3000 you@your-server
@@ -285,7 +289,8 @@ An administrator can change these settings in **Administration** >
 | Currency of a new member                                                                                                        | `BP_DEFAULT_CURRENCY`                                                                                                                                                   |
 | Two-factor authentication                                                                                                       | `BP_REQUIRE_TWO_FACTOR`                                                                                                                                                 |
 | Session length, Sign out when inactive                                                                                          | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                                                     |
-| Access confirmed for, Security history kept                                                                                     | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                                                   |
+| Forgotten password by email                                                                                                     | `BP_PASSWORD_RESET_MAIL`                                                                                                                                                |
+| Access confirmed for, Temporary password, Security history kept                                                                 | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                    |
 | Exchange rates (ECB)                                                                                                            | `BP_EXCHANGE_RATES`                                                                                                                                                     |
 | Prices of investments                                                                                                           | `BP_SECURITY_PRICES`                                                                                                                                                    |
 | Prices of crypto (CoinGecko)                                                                                                    | `BP_CRYPTO_PRICES`                                                                                                                                                      |
@@ -323,7 +328,8 @@ The settings that decide who gets in, and for how long, ask for the password
 every time, and for the code when two-factor authentication is on:
 `REGISTRATION_MODE`, `BP_PASSWORD_MIN_LENGTH`, `BP_REQUIRE_TWO_FACTOR`,
 `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`,
-`BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`, `BP_API`,
+`BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`,
+`BP_PASSWORD_RESET_MAIL`, `BP_SECURITY_EVENTS_RETENTION_DAYS`, `BP_API`,
 `BP_API_ASSISTANT` and `BP_API_TOKEN_MAX_DAYS`. The other settings accept a
 [recent confirmation](#passwords-and-sessions). Each change is written to the
 [log](logging.md#budgetpilotconfigsetting_changed) with the previous value.
@@ -393,6 +399,8 @@ SESSION_TTL_DAYS=30                # how long a sign-in lasts: 1 to 400 days
 BP_SESSION_IDLE_TIMEOUT_HOURS=168  # how long a sign-in can go unused: 1 to 720 hours
 BP_ACCESS_CONFIRMATION_MINUTES=15  # how long a confirmed access lasts: 1 to 120 minutes
 INVITATION_TTL_HOURS=72            # how long an invitation link stays valid: 1 to 720 hours
+BP_TEMPORARY_PASSWORD_HOURS=24     # how long a temporary password can be used: 1 to 168 hours
+BP_PASSWORD_RESET_MAIL=on          # a forgotten password is chosen again by email: on or off
 ```
 
 A value outside its range stops the app at startup with a message naming the
@@ -491,6 +499,20 @@ requirements ». To apply NIST's two-factor figures to every account, set
 holding the link can create an account with it, so it stays short. The ceiling,
 720 hours (30 days), is the longest validity NIST SP 800-63B-4 gives a recovery
 code, for one sent by post abroad.
+
+**`BP_TEMPORARY_PASSWORD_HOURS`** bounds how long the temporary password of a
+[reset](./using/admin.md#resetting-a-password-or-deleting-an-account) can be used
+to sign in. It works once: two minutes after its first sign-in, it is refused.
+A new value applies to the next reset.
+
+**`BP_PASSWORD_RESET_MAIL`** lets a member who forgot their password receive a
+link by email to choose a new one. It needs [a mail server](#mail) and `ORIGIN`,
+the address the link is built on. Without them, or at `off`, the sign-in page
+says to ask an administrator. The link works once, for one hour, and changing the
+password in any way ends it. Whoever reads the mailbox can then open the account,
+unless it uses two-factor authentication, which a link never turns off. The app
+never checked that an account's address exists or belongs to its member: look at
+the list in **Admin** before you set a mail server up.
 
 Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
 you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,
@@ -1172,9 +1194,9 @@ start.
 ## Mail
 
 BudgetPilot can send mail through a mail server you already have. It is
-optional: every feature works without it. It sends
-[alerts by email](#alerts-by-email) to the members who ask for them, and a test
-when you want one.
+optional: without it, an administrator resets a forgotten password. It sends
+[alerts by email](#alerts-by-email) to the members who ask for them, a link to
+whoever [forgot their password](#passwords-and-sessions), and a test when you want one.
 
 1. Add the server to `.env`:
 

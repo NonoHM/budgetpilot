@@ -246,6 +246,7 @@ const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
 	await import('$lib/server/alerts/webPush');
 const { assertApiAssistantConfigured, assertApiConfigured, assertApiTokenLifeConfigured } =
 	await import('$lib/server/auth/accessTokenPolicy');
+const { assertPasswordResetMailConfigured } = await import('$lib/server/auth/passwordReset');
 const { assertRequireTwoFactorConfigured } = await import('$lib/server/auth/twoFactorPolicy');
 const { assertNewMemberCurrencyConfigured } = await import('$lib/server/money/newMemberCurrency');
 const { assertBackupBoundConfigured } = await import('$lib/server/backup/parseBounds');
@@ -268,6 +269,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertUpdateCopyConfigured, 'a switch, on or off'],
 	[assertAlertChannelsConfigured, 'three switches, on or off'],
 	[assertAlertMailConfigured, 'a switch, on or off'],
+	[assertPasswordResetMailConfigured, 'a switch, on or off'],
 	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
 	[assertApiConfigured, 'a switch, on or off'],
 	[assertApiAssistantConfigured, 'a switch, on or off'],
@@ -383,8 +385,9 @@ describe('operator bounds', () => {
 		// thirty-one with `BP_SMTP_PORT` (#1735).
 		// thirty-three with the rows of a statement and the size of a backup (#1738).
 		// thirty-five with the two of the API's deletions (#1804).
+		// thirty-six with `BP_TEMPORARY_PASSWORD_HOURS` (#1429).
 		expect({ boundsProbed: OPERATOR_BOUNDS.length, readings }).toStrictEqual({
-			boundsProbed: 35,
+			boundsProbed: 36,
 			readings: Object.fromEntries(OPERATOR_BOUNDS.map(([name]) => [name, expectedReadings(name)]))
 		});
 	});

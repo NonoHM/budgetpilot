@@ -26,6 +26,8 @@ export interface MemberRow {
 	twoFactor: boolean;
 	/** Signs in with a temporary password, to be replaced at once. */
 	mustChangePassword: boolean;
+	/** Until when that password opens a session; null when it no longer does, or there is none. */
+	temporaryPasswordExpiresAt: Date | null;
 	transactionCount: number;
 	categoryCount: number;
 	budgetCount: number;
@@ -86,7 +88,8 @@ export async function listMembers(
 			role: true,
 			createdAt: true,
 			totpEnabled: true,
-			forcePasswordChange: true
+			forcePasswordChange: true,
+			temporaryPasswordExpiresAt: true
 		},
 		orderBy: creationOrder(paging.more, 'asc'),
 		skip,

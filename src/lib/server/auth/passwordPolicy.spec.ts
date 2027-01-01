@@ -106,6 +106,7 @@ describe('every place that hashes a password', () => {
 			'routes/admin/+page.server.ts': { hashed: 1, checked: 0 },
 			'routes/force-password-change/+page.server.ts': { hashed: 1, checked: 1 },
 			'routes/register/+page.server.ts': { hashed: 1, checked: 1 },
+			'routes/reset-password/+page.server.ts': { hashed: 1, checked: 1 },
 			'routes/settings/+page.server.ts': { hashed: 1, checked: 1 }
 		});
 	});

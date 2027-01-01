@@ -103,6 +103,7 @@ const OTPAuth = await import('otpauth');
 const m = await import('$lib/paraglide/messages');
 const { actions } = await import('./+page.server');
 const { SignInSuperseded } = await import('$lib/server/auth');
+const { TemporaryPasswordEnded } = await import('$lib/server/auth/temporaryPassword');
 const pseudonym = await import('$lib/server/logging/pseudonym');
 
 /**
@@ -459,6 +460,19 @@ describe('/login/verify-totp action: security events (L3)', () => {
 			answer: { status: 303, location: '/login' },
 			events: [secondFactorFailure('superseded')]
 		});
+	});
+
+	// #1429: another sign-in used it up between the code and the session.
+	it('a temporary password ended after an accepted code is logged as such, and the page stays to say so', async () => {
+		const code = enrolledAccount();
+		userClaims({ totpStepMatches: true });
+		mfaChallenge.claimMfaChallenge.mockRejectedValueOnce(new TemporaryPasswordEnded());
+		const answer = await verify(code);
+		expect({ answer, events: captured.events }).toEqual({
+			answer: { status: 400 },
+			events: [secondFactorFailure('temporary_password_ended')]
+		});
+		expect(mfaChallenge.consumeMfaChallenge).not.toHaveBeenCalled();
 	});
 
 	it('a success by TOTP code logs one login success with the factor totp', async () => {

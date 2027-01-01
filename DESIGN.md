@@ -175,12 +175,14 @@ it means one thing: the part of a budget not used, or of a goal not reached. `Pr
 Never use it as a background, on the navigation or on a card.
 
 **The Sign-in Panel Rule** (#1681, owner 2026-12-27). The pages before sign-in (sign-in, sign-up,
-two-factor code, forced password change) share one frame, `AuthCard`: the form, and from `lg` a
+two-factor code, forced password change, forgotten password and its link) share one frame, `AuthCard`: the form, and from `lg` a
 `bg-hero` panel beside it, the second and last use of that ground. The panel is the one place the ribbon is drawn large (`MonthRibbon`), so lime
 appears there beside the primary action. The month falls on white faces, rises on lime ones, and the
 days still ahead are hatched, « not reached » as in the Remaining Rule. No amount and no scale: it is a drawing, not a chart. Below it stands
 the tagline, « Every month, unfolded. » (« Chaque mois, déplié. »). The ground is short ticks that fold
 around the mouse (`TickField`). None of it is needed to sign in, and a phone shows the form alone.
+« Forgot password? » stands below the sign-in button, since few sign-ins need it, and a password being
+changed is typed twice (owner 2027-01-01, #2029).
 Sign-up opens on the first and last name, then the email and the password; the date of birth waits
 behind one line (`ProfileFields`, owner 2026-12-30, #1905). The names are optional and in sight, so the
 required fields carry a star (`RequiredMark`), said once at the top of the form. Elsewhere a form marks

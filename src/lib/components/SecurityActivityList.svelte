@@ -42,6 +42,8 @@
 				return m.settings_activity_password_reset_by_admin();
 			case 'password_reset_on_server':
 				return m.settings_activity_password_reset_on_server();
+			case 'password_reset_by_mail':
+				return m.settings_activity_password_reset_by_mail();
 			case 'two_factor_reset_on_server':
 				return m.settings_activity_two_factor_reset_on_server();
 			case 'session_ended':

@@ -73,7 +73,10 @@ interface Row {
 const CLEANUP = {
 	where: {
 		OR: [
-			{ kind: { not: 'MAIL_CODE' }, createdAt: { lt: new Date('2026-07-02T11:00:00.000Z') } },
+			{
+				kind: { notIn: ['MAIL_CODE', 'RESET_MAIL'] },
+				createdAt: { lt: new Date('2026-07-02T11:00:00.000Z') }
+			},
 			{ createdAt: { lt: new Date('2026-07-01T12:00:00.000Z') } }
 		]
 	}
@@ -97,8 +100,8 @@ function installTable(): Row[] {
 				return (value as Record<string, unknown>[]).some((one) => matches(row, one, op));
 			}
 			if (key === 'kind' && typeof value === 'object') {
-				const { not, ...others } = value as { not: string };
-				return Object.keys(others).length ? refuse(op, 'kind') : row.kind !== not;
+				const { notIn, ...others } = value as { notIn: string[] };
+				return Object.keys(others).length ? refuse(op, 'kind') : !notIn.includes(row.kind);
 			}
 			if (key === 'kind' || key === 'emailHash' || key === 'ipHash' || key === 'id') {
 				return row[key] === value;
