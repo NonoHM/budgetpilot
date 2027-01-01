@@ -154,6 +154,14 @@
 	color-scheme: dark;
 }
 
+/* What takes the focus stops above the phone's floating navigation, which would hide it
+ * (WCAG 2.4.11). Its height, its margin and a little air. */
+@media (width < 64rem) {
+	:root {
+		scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 6.5rem);
+	}
+}
+
 body {
 	background-color: var(--color-zinc-50);
 	color: var(--color-zinc-950);

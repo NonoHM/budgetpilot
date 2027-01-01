@@ -1,6 +1,8 @@
 import { env } from '$env/dynamic/private';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { saveAlertSettings, type AlertSettingsInput } from '$lib/server/alerts/settings';
+import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { prisma } from '$lib/server/db';
 import { requestEvent } from '$lib/testing/requestEvent';
@@ -86,6 +88,43 @@ describe('loadTodos', () => {
 		const without = await linesOf(member);
 		await choose(member, '100');
 		expect([without, await linesOf(member)]).toEqual([['Bank'], ['Bank', 'Main']]);
+	});
+
+	// The pile the line opens (`?type=classify`) and its count are one set (#1990).
+	it('counts what waits in the pile of Transactions, for this member alone', async () => {
+		const row = async (userId: string, label: string) => {
+			const account = await prisma.account.upsert({
+				where: { userId_name_source: { userId, name: 'Main', source: 'csv' } },
+				create: { userId, name: 'Main', nameKey: computeNameKey('Main'), source: 'csv', ...EUR },
+				update: {},
+				select: { id: true }
+			});
+			const category = await resolveCategoryByName(userId, UNCLASSIFIED_CATEGORY);
+			return prisma.transaction.create({
+				data: {
+					userId,
+					accountId: account.id,
+					date: new Date(),
+					label,
+					categoryId: category.id,
+					amountCents: -1_000n,
+					type: 'expense',
+					source: 'csv',
+					...EUR
+				}
+			});
+		};
+		const classify = async (userId: string) =>
+			(await loadTodos(userId)).find(({ kind }) => kind === 'classify');
+		await row(member, 'KINO NOVA');
+		await row(member, 'PROBE SHOP');
+		await row(other, 'THEIRS');
+		expect(await classify(member)).toEqual({ kind: 'classify', count: 2 });
+		await prisma.transaction.updateMany({
+			where: { userId: member },
+			data: { manualCategory: 'Food', manualCategoryKey: computeNameKey('Food') }
+		});
+		expect(await classify(member)).toBeUndefined();
 	});
 
 	describe('unusual spending, by the thresholds of the member (#1739)', () => {

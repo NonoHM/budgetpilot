@@ -5,6 +5,8 @@ import {
 	type TransactionValidationCode
 } from '$lib/domain/transaction';
 import type { CsvRefusalFact, CsvRefusalScope } from '$lib/server/import/refusals';
+import { getLocale } from '$lib/paraglide/runtime';
+import { fileSizeText } from './fileSize';
 import { roleLabel } from '$lib/domain/columnMappingLabels';
 import { DESIGNATION_ROLES, type DesignationRole } from '$lib/domain/mappingRoles';
 
@@ -123,7 +125,7 @@ export interface RefusalRenderContext {
 export function refusalLabel(fact: CsvRefusalFact, context: RefusalRenderContext = {}): string {
 	switch (fact.code) {
 		case 'file-too-large':
-			return m.import_refusal_file_too_large({ bytes: fact.bytes });
+			return m.import_refusal_file_too_large({ size: fileSizeText(fact.bytes, getLocale()) });
 		case 'file-empty':
 			return m.import_refusal_file_empty();
 		case 'too-many-rows':

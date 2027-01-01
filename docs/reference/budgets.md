@@ -13,12 +13,13 @@ A budget is in the member's [base currency](./currencies.md). A budget saved in
 a former base currency is listed apart, under **In another currency**, and
 left out of the totals until it is saved again for the same category.
 
-## The three states
+## The four states
 
 | State      | Condition                   | On the card                         |
 | ---------- | --------------------------- | ----------------------------------- |
 | Over       | Above the limit, which wins | The amount **over**, and a red bar  |
 | Near limit | 80% of the limit or more    | The badge **Near limit**, amber bar |
+| Used up    | Exactly the limit           | The badge **Used up**, amber bar    |
 | Under      | Below 80% of the limit      | The amount **left**, and no badge   |
 
 The cards are listed in that order. Within a state, they are sorted by category.

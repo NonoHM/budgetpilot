@@ -771,23 +771,16 @@
 {:else}
 	<BottomSheet {open} ariaLabel={title} onClose={close} initialFocus="panel">
 		{#snippet header()}
-			<div class="flex items-start justify-between gap-2 px-4 pb-3.5">
-				<div class="min-w-0">
-					<h2
-						bind:this={headingEl}
-						tabindex="-1"
-						class="text-[17px] leading-[22px] font-bold text-zinc-900"
-					>
-						{title}
-					</h2>
-					<p class="text-[12.5px] leading-[18px] text-zinc-500">
-						{subline}
-					</p>
-				</div>
-				<IconButton label={m.import_columns_picker_close()} onclick={close}>
-					<Icon name="close" class="h-5 w-5" />
-				</IconButton>
-			</div>
+			<h2
+				bind:this={headingEl}
+				tabindex="-1"
+				class="text-[17px] leading-[22px] font-bold text-zinc-900"
+			>
+				{title}
+			</h2>
+			<p class="text-[12.5px] leading-[18px] text-zinc-500">
+				{subline}
+			</p>
 		{/snippet}
 
 		{#if effectiveStep === 'reading'}
