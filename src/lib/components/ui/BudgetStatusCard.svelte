@@ -44,13 +44,7 @@
 	<ProgressBar
 		class={className}
 		percent={barPercent}
-		tone={over
-			? 'danger'
-			: delta.status === 'near_limit'
-				? 'warning'
-				: variant === 'lead'
-					? 'neutral'
-					: 'ok'}
+		tone={over ? 'danger' : delta.status === 'near_limit' ? 'warning' : 'ok'}
 	/>
 {/snippet}
 

@@ -161,7 +161,7 @@
 
 	const ink = { danger: 'text-negative', warning: 'text-amber-700', plain: 'text-zinc-500' };
 	const tint = { danger: 'bg-rose-50', warning: 'bg-amber-50', plain: 'bg-zinc-100' };
-	const solid = { danger: 'bg-negative-solid', warning: 'bg-amber-700', plain: 'bg-zinc-600' };
+	const solid = { danger: 'bg-negative', warning: 'bg-amber-700', plain: 'bg-zinc-600' };
 
 	const rows = $derived(todos.map(describe));
 	const shown = $derived(folds && !all ? rows.slice(0, SUMMARY_ROWS) : rows);

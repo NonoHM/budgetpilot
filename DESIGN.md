@@ -110,7 +110,7 @@ for decoration, branding or a « nice » accent. Chart hues come from `CATEGORY_
 `NATURE_COLORS` in `src/lib/domain/colors.ts`, whose comments tie each hue to its text class.
 There is one green and one red, `positive` and `negative` (roles in `layout.css`): an amount, its bar,
 its curve, a success and an error all take them, as `text-positive`, `bg-negative` or
-`var(--role-positive)`. `negative-solid` is the red under a white label or beside a green bar.
+`var(--role-positive)`. `negative-solid` is the red beside a green bar.
 `oneGreenOneRed.spec.ts` refuses any other, hex included (owner 2027-01-01, #2024). They stand on
 rose-600 and emerald-600, darkened to hold 4.5:1 on white, zinc-50, zinc-100 and their own tint, where
 Tailwind's own steps gave 4.3 and 3.5 (`themeRamp.spec.ts`).

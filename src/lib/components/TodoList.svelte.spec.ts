@@ -119,7 +119,7 @@ describe('TodoList.svelte', () => {
 	});
 
 	it.each([
-		['bg-negative-solid', all],
+		['bg-negative', all],
 		['bg-amber-700', all.slice(3)],
 		['bg-zinc-600', all.slice(5)]
 	])('gives the count the tone of the worst line (%s)', async (tone, todos) => {
