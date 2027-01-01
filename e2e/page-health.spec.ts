@@ -10,7 +10,7 @@ const PAGES = [
 	'/settings?view=account',
 	'/settings?view=data'
 ];
-const SIGNED_OUT = ['/login', '/register'];
+const SIGNED_OUT = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 /**
  * Svelte threw the server's HTML away and drew the page again. A build names the warning alone; a tree
