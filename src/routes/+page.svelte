@@ -618,7 +618,7 @@
 							</div>
 							<div
 								class="shrink-0 text-sm font-semibold tabular-nums"
-								class:text-negative={!neutral && kind === 'expense'}
+								class:text-expense={!neutral && kind === 'expense'}
 								class:text-positive={!neutral && kind === 'income'}
 								class:text-zinc-500={neutral}
 							>

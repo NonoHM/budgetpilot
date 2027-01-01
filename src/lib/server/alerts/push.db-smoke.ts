@@ -4,7 +4,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildBackupExport } from '$lib/server/backup/export';
 import { restoreBackup } from '$lib/server/backup/import';
 import { backupExportSchema } from '$lib/server/backup/schema';
-import { hashPassword, hashSessionToken, SESSION_COOKIE } from '$lib/server/auth';
+import {
+	hashPassword,
+	hashSessionToken,
+	SESSION_COOKIE,
+	type TransactionClient
+} from '$lib/server/auth';
+import { reactivateMember, suspendMember } from '$lib/server/auth/suspension';
 import { prisma } from '$lib/server/db';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import * as m from '$lib/paraglide/messages';
@@ -629,5 +635,44 @@ describe('while the member changes something', () => {
 		await low(member, 'After');
 		await run(4);
 		expect(bodies()).toEqual(['1 new alert']);
+	});
+});
+
+describe('a suspended member (#2032)', () => {
+	const inTransaction = (change: (tx: TransactionClient) => Promise<unknown>) =>
+		prisma.$transaction(change);
+
+	it('is sent nothing, and on the return nothing that came up meanwhile', async () => {
+		await turnOn();
+		await run();
+		messages = [];
+		await inTransaction((tx) => suspendMember(tx, member));
+		await low(member, 'Everyday');
+		await run(2);
+		// A second run: the first would record without sending, suspended or not.
+		await low(member, 'Joint');
+		await run(3);
+		expect(messages).toEqual([]);
+
+		await inTransaction((tx) => reactivateMember(tx, member));
+		await run(4);
+		expect(messages).toEqual([]);
+		// Calibration: what comes up from then on is sent.
+		await low(member, 'Savings');
+		await run(5);
+		expect(messages).toHaveLength(1);
+	});
+
+	it('suspended while a run is under way, is not sent what it had found', async () => {
+		await turnOn();
+		await run();
+		messages = [];
+		await low(member, 'Everyday');
+		const row = await rowOf();
+		await inTransaction((tx) => suspendMember(tx, member));
+		// What the run compares before it sends anything.
+		expect(
+			await prisma.alertPush.count({ where: { userId: member, updatedAt: row!.updatedAt } })
+		).toBe(0);
 	});
 });

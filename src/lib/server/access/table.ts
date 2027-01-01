@@ -57,7 +57,10 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 		actions: {
 			setRole: ADMINISTRATOR,
 			deleteUser: ['members:delete'],
-			resetPassword: ADMINISTRATOR
+			resetPassword: ADMINISTRATOR,
+			suspendUser: ADMINISTRATOR,
+			reactivateUser: ADMINISTRATOR,
+			endSessions: ADMINISTRATOR
 		}
 	},
 	'/admin/invitations': {
@@ -84,6 +87,8 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 	'/settings': {
 		view: 'member',
 		actions: {
+			setExpenseColor: 'member',
+			setGainColor: 'member',
 			setPrimaryLook: 'member',
 			setTheme: 'member',
 			setBaseCurrency: ['base-currency:write'],

@@ -186,6 +186,10 @@ async function revoked(sessionId: string): Promise<boolean> {
 	return row?.revokedAt != null;
 }
 
+const suspendedAt = async (id: string) =>
+	(await prisma.user.findUniqueOrThrow({ where: { id }, select: { suspendedAt: true } }))
+		.suspendedAt;
+
 /** Whether the account has a second factor enabled. */
 async function totpEnabled(userId: string): Promise<boolean> {
 	const row = await prisma.user.findUnique({
@@ -388,6 +392,47 @@ const CASES: Record<ReauthAction, Case> = {
 							select: { role: true }
 						})
 					).role === 'ADMIN'
+			};
+		}
+	},
+	suspendUser: {
+		route: 'admin',
+		session: 'rotated',
+		arrange: async () => {
+			const admin = await seedAccount('admin-suspend', { role: 'ADMIN' });
+			const target = await seedAccount('admin-suspend-target');
+			return {
+				callerId: admin.id,
+				form: formOf({ ...secrets(), targetUserId: target.id }),
+				landed: async () => (await suspendedAt(target.id)) !== null
+			};
+		}
+	},
+	reactivateUser: {
+		route: 'admin',
+		session: 'rotated',
+		arrange: async () => {
+			const admin = await seedAccount('admin-reactivate', { role: 'ADMIN' });
+			const target = await seedAccount('admin-reactivate-target');
+			await prisma.user.update({ where: { id: target.id }, data: { suspendedAt: new Date() } });
+			return {
+				callerId: admin.id,
+				form: formOf({ ...secrets(), targetUserId: target.id }),
+				landed: async () => (await suspendedAt(target.id)) === null
+			};
+		}
+	},
+	endSessions: {
+		route: 'admin',
+		session: 'rotated',
+		arrange: async () => {
+			const admin = await seedAccount('admin-end', { role: 'ADMIN' });
+			const target = await seedAccount('admin-end-target');
+			await mintSession(target.id);
+			return {
+				callerId: admin.id,
+				form: formOf({ ...secrets(), targetUserId: target.id }),
+				landed: async () => (await prisma.session.count({ where: { userId: target.id } })) === 0
 			};
 		}
 	},

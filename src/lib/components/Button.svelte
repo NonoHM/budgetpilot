@@ -172,7 +172,7 @@
 		// surface. Never a white label on lime: 1.51:1.
 		primary:
 			'bg-primary text-on-primary hover:bg-primary-hover aria-disabled:hover:bg-primary focus-visible:ring-zinc-950',
-		positive: 'bg-positive text-white hover:bg-emerald-700 focus-visible:ring-emerald-500',
+		positive: 'bg-positive text-white hover:bg-positive-strong focus-visible:ring-positive',
 		danger: 'bg-negative text-white hover:bg-rose-700 focus-visible:ring-rose-500',
 		secondary:
 			'border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 focus-visible:ring-zinc-900',

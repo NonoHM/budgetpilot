@@ -17,6 +17,7 @@ import { endOtherAlerts } from './otherAlerts';
 import { claimResetMail } from './rateLimit';
 import type { RequestOrigin } from './requestOrigin';
 import { recordSecurityEvent } from './securityEvents';
+import { ACTIVE } from './suspension';
 
 /**
  * A FORGOTTEN PASSWORD (#2029): a link to the account's address, and the new password it allows.
@@ -67,7 +68,7 @@ export async function readResetLink(token: string) {
 	const end = parseInt(written, 36);
 	if (!id || end <= Date.now() || !resetMail()) return null;
 	const account = await prisma.user.findUnique({
-		where: { id },
+		where: { id, ...ACTIVE },
 		select: { id: true, email: true, passwordHash: true, forcePasswordChange: true }
 	});
 	if (!account || account.passwordHash === UNCLAIMED) return null;
@@ -93,7 +94,7 @@ export function sendResetLink(email: string, locale: Locale, ip: string): void {
 
 async function sendLink(email: string, locale: Locale, ip: string): Promise<void> {
 	const account = await prisma.user.findUnique({
-		where: { email },
+		where: { email, ...ACTIVE },
 		select: { id: true, email: true, passwordHash: true }
 	});
 	const mail = resetMail();
@@ -129,7 +130,7 @@ export async function resetPassword(
 	origin: RequestOrigin
 ): Promise<number | null> {
 	const { count } = await tx.user.updateMany({
-		where: { id, email, passwordHash },
+		where: { id, email, passwordHash, ...ACTIVE },
 		data: {
 			passwordHash: newPasswordHash,
 			forcePasswordChange: false,
@@ -137,7 +138,7 @@ export async function resetPassword(
 		}
 	});
 	if (count === 0) return null;
-	const tokens = await endAllAccess(tx, id);
+	const { tokens } = await endAllAccess(tx, id);
 	await endOtherAlerts(tx, id, origin);
 	await recordSecurityEvent(tx, id, 'password_reset_by_mail', origin);
 	return tokens;

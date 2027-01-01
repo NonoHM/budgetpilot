@@ -97,7 +97,7 @@ export async function setTemporaryPassword(
 		where: { id: userId },
 		data: { passwordHash, forcePasswordChange: true, temporaryPasswordExpiresAt: expiresAt }
 	});
-	const tokens = await endAllAccess(tx, userId);
+	const { tokens } = await endAllAccess(tx, userId);
 	const occurredAt = new Date();
 	if (await eraseOtherAlertAddresses(tx, userId))
 		await tx.securityEvent.create({ data: { userId, kind: 'alert_address_erased', occurredAt } });

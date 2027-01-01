@@ -113,7 +113,8 @@ const pseudonym = await import('$lib/server/logging/pseudonym');
  */
 function userClaims({ totpStepMatches }: { totpStepMatches: boolean }) {
 	db.prisma.user.updateMany.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
-		count: 'totpLastUsedStep' in args.data && totpStepMatches ? 1 : 0
+		count:
+			'suspendedAt' in args.data || ('totpLastUsedStep' in args.data && totpStepMatches) ? 1 : 0
 	}));
 }
 
@@ -226,7 +227,7 @@ describe('/login/verify-totp action', () => {
 		});
 		db.prisma.recoveryCode.findMany.mockResolvedValue([{ id: 'code-1', codeHash }]);
 		db.prisma.recoveryCode.updateMany.mockResolvedValue({ count: 1 });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		userClaims({ totpStepMatches: false });
 
 		await expect(runVerify({ get: vi.fn(), set: vi.fn() }, recoveryCode)).rejects.toMatchObject({
 			status: 303
@@ -253,7 +254,7 @@ describe('/login/verify-totp action', () => {
 		});
 		db.prisma.recoveryCode.findMany.mockResolvedValue([{ id: 'code-1', codeHash }]);
 		db.prisma.recoveryCode.updateMany.mockResolvedValue({ count: 1 });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		userClaims({ totpStepMatches: false });
 
 		await expect(
 			runVerify({ get: vi.fn(), set: vi.fn() }, recoveryCode.toLowerCase())
@@ -385,7 +386,7 @@ describe('/login/verify-totp action: security events (L3)', () => {
 			{ id: 'code-1', codeHash: await hashRecoveryCode(RECOVERY_CODE) }
 		]);
 		db.prisma.recoveryCode.updateMany.mockResolvedValue({ count: 1 });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		userClaims({ totpStepMatches: false });
 	}
 
 	/** What the action returned, or the redirect it threw as `{ status, location }`. */
@@ -874,7 +875,7 @@ describe('#904: a stored secret that does not decrypt', () => {
 			{ id: 'code-1', codeHash: await hashRecoveryCode(RECOVERY_CODE) }
 		]);
 		db.prisma.recoveryCode.updateMany.mockResolvedValue({ count: 1 });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		userClaims({ totpStepMatches: false });
 
 		await expect(runVerify({ get: vi.fn(), set: vi.fn() }, RECOVERY_CODE)).rejects.toMatchObject({
 			status: 303
@@ -967,7 +968,7 @@ describe('/login/verify-totp action: the sign-in refusal header (#876)', () => {
 			{ id: 'code-1', codeHash: await hashRecoveryCode(RECOVERY_CODE) }
 		]);
 		db.prisma.recoveryCode.updateMany.mockResolvedValue({ count: 1 });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		userClaims({ totpStepMatches: false });
 		expect(await headersAfter(RECOVERY_CODE)).toEqual({});
 	});
 

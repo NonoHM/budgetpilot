@@ -249,7 +249,7 @@
 					<p
 						class="text-[24px] font-bold tracking-tight tabular-nums {transaction.type === 'income'
 							? 'text-positive'
-							: 'text-negative'}"
+							: 'text-expense'}"
 					>
 						{formatCents(transaction.amountCents, transaction)}
 					</p>

@@ -7,6 +7,7 @@ import { isLocale, baseLocale, type Locale } from '$lib/paraglide/runtime';
 import type { TransactionClient } from '$lib/server/auth';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import { ACTIVE } from '$lib/server/auth/suspension';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
@@ -450,9 +451,12 @@ const ROW = {
 	failures: true,
 	updatedAt: true
 } as const;
-/** Null while nothing is sent anywhere. */
+/** Null while nothing is sent anywhere, as for a suspended member (#2032). */
 async function readRow(userId: string) {
-	const row = await prisma.alertPush.findUnique({ where: { userId }, select: ROW });
+	const row = await prisma.alertPush.findUnique({
+		where: { userId, user: ACTIVE },
+		select: ROW
+	});
 	return row && (await isSending(prisma, userId)) ? row : null;
 }
 type PushRow = NonNullable<Awaited<ReturnType<typeof readRow>>>;

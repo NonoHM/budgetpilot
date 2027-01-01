@@ -34,7 +34,7 @@ describe('Badge.svelte', () => {
 		await render(Badge, { tone: 'success', children: textSnippet('Success') });
 
 		const span = (await page.getByText('Success').element()).parentElement!;
-		expect(span.className).toContain('bg-emerald-50');
+		expect(span.className).toContain('bg-positive-soft');
 		expect(span.className).toContain('text-positive');
 	});
 
@@ -90,10 +90,10 @@ describe('Badge.svelte', () => {
 
 		const span = (await page.getByText('Bordered').element()).parentElement!;
 		expect(span.className).toContain('border');
-		expect(span.className).toContain('border-emerald-200');
+		expect(span.className).toContain('border-positive-line');
 		expect(span.className).toContain('bg-transparent');
 		expect(span.className).toContain('text-positive');
-		expect(span.className).not.toContain('bg-emerald-50');
+		expect(span.className).not.toContain('bg-positive-soft');
 	});
 
 	it('applies the solid emerald style and renders a checkmark icon when tone="success" and solid=true', async () => {

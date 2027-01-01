@@ -31,6 +31,7 @@ type Reason<Step extends SignInFailure['step']> = Extract<SignInFailure, { step:
  * - `superseded` at the password step answers with the invalid-credentials body, so it is marked
  *   like the wrong password it reads as: an absent header would tell the client its password was
  *   right and changed meanwhile (class 2, #854).
+ * - `suspended` (#2032) is marked for the same reason: the answer never says that the password was right.
  * - `superseded` at the second factor is reached only after a code was ACCEPTED.
  * - `unreadable_secret` (#904) is the server's key, not the client's guess, and a ban outreaches the
  *   limiter: the whole site, the recovery-code path included.
@@ -46,6 +47,7 @@ const MARKED: { [Step in SignInFailure['step']]: Record<Reason<Step>, boolean> }
 		unknown_account: true,
 		wrong_password: true,
 		superseded: true,
+		suspended: true,
 		temporary_password_ended: false
 	},
 	second_factor: {
@@ -97,7 +99,7 @@ export function refuseSignIn(
 
 /**
  * Which refusals the member sees in their security activity (#1192): a credential of THEIRS judged
- * wrong, or a temporary password somebody still tries once it has ended. Not `unknown_account` (no
+ * wrong, or answered as if it were (`suspended`), or a temporary password somebody still tries once it has ended. Not `unknown_account` (no
  * member), not `superseded` (a right credential that lost a race with the member's own change), not
  * `unreadable_secret` (the server's key, not a guess). Exhaustive by type, like `MARKED`.
  */
@@ -108,6 +110,7 @@ const MEMBER_ROW: {
 		unknown_account: null,
 		wrong_password: 'sign_in_failed',
 		superseded: null,
+		suspended: 'sign_in_failed',
 		temporary_password_ended: 'sign_in_failed'
 	},
 	second_factor: {

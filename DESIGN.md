@@ -106,15 +106,26 @@ Monochrome zinc plus three semantic hues. Measured on 458 tracked source files o
 (`git ls-files 'src/*.svelte' 'src/*.ts' | xargs grep -ohE '\btext-[a-z]+-[0-9]+\b' | sort | uniq -c`):
 zinc accounts for every one of the top five text colours.
 
-**The Money Rule.** Rose and emerald mean the direction of money and nothing else. Never use them
+**The Money Rule.** Red and green mean the direction of money and nothing else. Never use them
 for decoration, branding or a « nice » accent. Chart hues come from `CATEGORY_PALETTE` and
 `NATURE_COLORS` in `src/lib/domain/colors.ts`, whose comments tie each hue to its text class.
-There is one green and one red, `positive` and `negative` (roles in `layout.css`): an amount, its bar,
-its curve, a success and an error all take them, as `text-positive`, `bg-negative` or
-`var(--role-positive)`. `negative-solid` is the red beside a green bar.
-`oneGreenOneRed.spec.ts` refuses any other, hex included (owner 2027-01-01, #2024). They stand on
-rose-600 and emerald-600, darkened to hold 4.5:1 on white, zinc-50, zinc-100 and their own tint, where
-Tailwind's own steps gave 4.3 and 3.5 (`themeRamp.spec.ts`).
+Three roles in `layout.css` carry them: `positive` (money in, a success), `expense` (money out) and
+`negative` (an error, a deletion, a loss, a balance below zero, a budget gone over). An amount, its bar
+and its curve take the role, as `text-positive`, `bg-negative` or `var(--role-expense)`; `expense-solid`
+is the bar beside a green one. `oneGreenOneRed.spec.ts` refuses any other, hex included (owner
+2027-01-01, #2024). The defaults stand on emerald-600 and rose-600, darkened to hold 4.5:1 on white,
+zinc-50, zinc-100 and their own tint, where Tailwind's own steps gave 3.5 and 4.3
+(`themeRamp.spec.ts`).
+
+The two colours of money are the member's to change (#2052): Settings > Appearance offers green, blue
+and violet for incomes and successes, red, plum and neutral for expenses, per browser, on `<html
+data-gain data-expense>`, or a colour of their own. `negative` never changes. `positive` has `-strong`, `-soft` and `-line` for a
+hover, a tint and a border, `expense` has `-solid` and `-soft`. A new colour is a name in
+`src/lib/domain/appearance.ts` and a block in `layout.css`, measured by the same spec. It has to stay
+apart from every colour of the other row for a colour-blind eye, and from the amber of a warning: teal,
+orange and pink did not. A colour of the member's own keeps its hue; `layout.css` holds its lightness so
+that any of them reads, and it may look like the other row's: that choice is theirs. A free colour is
+always asked with `ColorPicker`, the PDF's included. `investment` is indigo, and blue beside violet incomes.
 
 **The Dark Theme Rule** (#1462). Settings > Appearance offers System (the default, following the
 operating system live), Light and Dark, per browser, server rendered on `<html data-theme>`. Every

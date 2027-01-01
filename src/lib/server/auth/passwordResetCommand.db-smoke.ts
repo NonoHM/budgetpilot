@@ -188,6 +188,15 @@ describe('reset-password', () => {
 		expect(await stateOf(other.id)).toEqual(UNTOUCHED);
 	});
 
+	it('says that a suspended account stays closed (#2032)', async () => {
+		const [member, other] = [await seedAccount(), await seedAccount()];
+		await prisma.user.update({ where: { id: member.id }, data: { suspendedAt: new Date() } });
+		const out = run(`${member.email}\n`);
+		expect(out.status).toBe(0);
+		expect(out.stderr).toContain('This account is suspended');
+		expect(run(`${other.email}\n`).stderr).not.toContain('suspended');
+	});
+
 	it('run twice, leaves the second password in force', async () => {
 		const target = await seedAccount();
 		const first = run(`${target.email}\n`).stdout.trim();
@@ -376,6 +385,15 @@ describe('reset-password at a terminal', () => {
 		expect(out.screen).toContain(`[${boss.email}]`);
 		expect([out.pressed, out.status]).toEqual([true, 2]);
 		expect(await stateOf(boss.id)).toEqual(UNTOUCHED);
+	});
+
+	it('proposes the one administrator who is not suspended (#2032)', async () => {
+		await prisma.user.deleteMany({ where: { id: { in: created } } });
+		const boss = await seedAccount({ role: 'ADMIN' });
+		const other = await seedAccount({ role: 'ADMIN' });
+		await prisma.user.update({ where: { id: other.id }, data: { suspendedAt: new Date() } });
+		expect(runAtTerminal('\n').screen).toContain(`[${boss.email}]`);
+		expect(await stateOf(other.id)).toEqual(UNTOUCHED);
 	});
 
 	it('proposes nobody when there are two', async () => {

@@ -24,6 +24,8 @@ export interface MemberRow {
 	sessionCount: number;
 	tokenCount: number;
 	twoFactor: boolean;
+	/** Since when an administrator keeps the member out (#2032), null for an active one. */
+	suspendedAt: Date | null;
 	/** Signs in with a temporary password, to be replaced at once. */
 	mustChangePassword: boolean;
 	/** Until when that password opens a session; null when it no longer does, or there is none. */
@@ -87,6 +89,7 @@ export async function listMembers(
 			birthDate: true,
 			role: true,
 			createdAt: true,
+			suspendedAt: true,
 			totpEnabled: true,
 			forcePasswordChange: true,
 			temporaryPasswordExpiresAt: true

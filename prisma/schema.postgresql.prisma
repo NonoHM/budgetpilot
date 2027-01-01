@@ -93,6 +93,9 @@ model User {
   /// account waiting for a new password since before this column holds. Written by
   /// `setTemporaryPassword`, brought closer by the first sign-in, cleared with the password chosen.
   temporaryPasswordExpiresAt      DateTime?
+  /// Since when an administrator has suspended the account (#2032). NULL: it is active. Written by
+  /// `auth/suspension.ts` alone, which also says what reads it.
+  suspendedAt                     DateTime?
   defaultsSeededAt                DateTime?
   defaultRulesSeededAt            DateTime?
   /// TOTP secret encrypted at rest (AES-256-GCM, iv:authTag:ciphertext format in base64url).

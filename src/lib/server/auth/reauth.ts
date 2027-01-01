@@ -121,7 +121,7 @@ export type ReauthFactors =
  * through the real action, so an action added here without being wired, or wired under another
  * name, fails there rather than shipping unchecked.
  *
- * `restoreData` (#228) and the two admin actions (#229) are not in R3's table. They are placed in
+ * `restoreData` (#228) and the admin actions (#229) are not in R3's table. They are placed in
  * the 7.5.1 row because each is at least as destructive as `deleteAccount`, which R3 puts there:
  * a restore replaces every record the account owns, and an admin reset or delete acts on another
  * account. The admin proves THEIR OWN secrets: the target's are never asked for.
@@ -143,6 +143,10 @@ export const REAUTH_FACTORS = {
 	resetPassword: 'password+totp-when-enabled',
 	// #438: a stolen cookie must neither name an administrator nor unseat one.
 	setRole: 'password+totp-when-enabled',
+	// #2032, #252: a stolen cookie must neither lock a member out nor let one back in.
+	suspendUser: 'password+totp-when-enabled',
+	reactivateUser: 'password+totp-when-enabled',
+	endSessions: 'password+totp-when-enabled',
 	// #986, owner ruling 2026-10-12: resuming AI turns a capability back on for every member, so a
 	// session alone is not enough. Halting asks for nothing: it only takes a capability away.
 	liftInferenceHalt: 'password+totp-when-enabled',

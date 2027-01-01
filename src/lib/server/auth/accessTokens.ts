@@ -6,6 +6,7 @@ import type { TransactionClient } from '$lib/server/auth';
 import { BACKFILL_USER_EMAIL } from '$lib/server/auth/emailAddress';
 import type { RequestOrigin } from '$lib/server/auth/requestOrigin';
 import { recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import { ACTIVE } from '$lib/server/auth/suspension';
 import { prisma } from '$lib/server/db';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import type { ApiClient, TokenRefusal } from '$lib/server/logging/events';
@@ -238,12 +239,14 @@ export async function verifyAccessToken(
 			expiresAt: true,
 			revokedAt: true,
 			lastUsedAt: true,
-			user: { select: { forcePasswordChange: true, role: true, totpEnabled: true } }
+			user: {
+				select: { forcePasswordChange: true, role: true, totpEnabled: true, suspendedAt: true }
+			}
 		}
 	});
 	if (!row) return { ok: false, reason: 'unknown' };
 	const known = { userId: row.userId, tokenId: row.id };
-	if (row.revokedAt) return { ok: false, reason: 'revoked', ...known };
+	if (row.revokedAt || row.user.suspendedAt) return { ok: false, reason: 'revoked', ...known };
 	if (endOf(row) <= now) return { ok: false, reason: 'expired', ...known };
 	if (row.user.forcePasswordChange) {
 		return { ok: false, reason: 'password_change_required', ...known };
@@ -270,7 +273,7 @@ export async function isAccessTokenLive(
 			id: tokenId,
 			userId,
 			...liveWhere(new Date()),
-			user: { forcePasswordChange: false, ...notHeldBackWhere() }
+			user: { forcePasswordChange: false, ...ACTIVE, ...notHeldBackWhere() }
 		},
 		select: { id: true }
 	});
