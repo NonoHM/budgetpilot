@@ -23,6 +23,7 @@
 	import ListCard from '$lib/components/ui/ListCard.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
+	import { formatDayAndMonth } from '$lib/domain/dateFormat';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import { importTimestamp } from '$lib/i18n/importTimestamp';
@@ -259,10 +260,7 @@
 	 * using the application, not to date a record.
 	 */
 	function memorisedSentence(mapping: { memorisedAt: string; useCount: number }): string {
-		const date = new Date(mapping.memorisedAt).toLocaleDateString(getLocale(), {
-			day: 'numeric',
-			month: 'long'
-		});
+		const date = formatDayAndMonth(mapping.memorisedAt, getLocale());
 		return mapping.useCount === 1
 			? m.import_columns_memorised_one({ date, count: mapping.useCount })
 			: m.import_columns_memorised_many({ date, count: mapping.useCount });

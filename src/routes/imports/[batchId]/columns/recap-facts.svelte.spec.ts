@@ -96,6 +96,12 @@ describe('the memorised-columns page, opened from an import', () => {
 		expect(pageText()).toContain(m.import_columns_recap_explanation());
 	});
 
+	// #2025: Settings names the UTC day of the same correspondance.
+	it.each(['00:00:00.000', '23:59:59.999'])('dates it as Settings does (%s)', async (time) => {
+		await render(Page, { data: { ...DATA, memorisedAt: `2026-08-15T${time}Z` } });
+		expect(pageText()).toContain(m.import_columns_memorised_many({ date: '15 août', count: 2 }));
+	});
+
 	it('gives the rows two labelled facts rather than one pairing', async () => {
 		// THE SEAM for `readOnly`. Separates "a row can state two facts" from "this page's rows do".
 		// Asserted by order, so a page that reinstated the middot between the memorised column and

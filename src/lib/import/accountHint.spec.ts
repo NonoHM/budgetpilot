@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
 import { accountAnswerFor, accountMemoryLabel, prefilledAccountId } from './accountHint';
 
@@ -13,6 +13,8 @@ const OPTIONS = [
 	{ id: 'a1', name: 'BP · Compte courant', discriminant: '4417', transactionCount: 128 },
 	{ id: 'a2', name: 'Revolut · Perso', discriminant: null, transactionCount: 12 }
 ];
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('what the account row is given to say', () => {
 	it('states the account when the FILE named it, and says where it read it', () => {
@@ -70,6 +72,20 @@ describe('what the account row is given to say', () => {
 		expect(label).toStrictEqual({ useCount: 2, rememberedLabel: '15 août' });
 		expect(accountMemoryLabel(null, 'fr')).toBeNull();
 	});
+
+	// #2025: Settings said another day for the same memory away from UTC.
+	it.each(['America/Los_Angeles', 'Pacific/Auckland'])(
+		'says the same day wherever it is written (%s)',
+		(zone) => {
+			vi.stubEnv('TZ', zone);
+			expect(new Date().getTimezoneOffset()).not.toBe(0);
+			for (const rememberedAt of ['2026-08-15T00:00:00.000Z', '2026-08-15T23:59:59.999Z']) {
+				expect(accountMemoryLabel({ useCount: 1, rememberedAt }, 'fr')?.rememberedLabel).toBe(
+					'15 août'
+				);
+			}
+		}
+	);
 
 	it('says the file names no account when it carries no identifier (#1290)', () => {
 		// SEPARATES: « this file names no account, so nothing can be remembered for it » FROM « first

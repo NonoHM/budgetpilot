@@ -63,6 +63,17 @@ describe('the imports history as a long table (#1879)', () => {
 			.toBeInTheDocument();
 	});
 
+	// #2025: Settings names the UTC day of the same correspondance.
+	it.each(['00:00:00.000', '23:59:59.999'])(
+		'dates the remembered columns as Settings does (%s)',
+		async (time) => {
+			await show('', 1, { columnMapping: { memorisedAt: `2026-08-15T${time}Z`, useCount: 2 } });
+			expect(document.body.textContent).toContain(
+				m.import_columns_memorised_many({ date: '15 août', count: 2 })
+			);
+		}
+	);
+
 	it('leads from the warning to the two imports it names, however far, and back', async () => {
 		const one = { ...batch(1), batchId: 'batch-1', debitCents: 1, creditCents: 0 };
 		const alike = {

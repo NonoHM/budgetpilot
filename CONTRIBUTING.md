@@ -80,6 +80,13 @@ npm run build
 npm run test:e2e        # self-contained, uses its own throwaway DB
 ```
 
+Component tests run in the Los Angeles time zone, so a day read from the wrong clock
+fails. To run everything in another zone:
+
+```bash
+TZ=Pacific/Auckland COMPONENT_TEST_TIME_ZONE=Pacific/Auckland npm run test:unit -- --run
+```
+
 The same commands run in CI (`.github/workflows/ci.yml`) on every push and
 PR, and a red CI run blocks merge.
 

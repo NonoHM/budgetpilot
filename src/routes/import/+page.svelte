@@ -356,7 +356,9 @@
 	);
 
 	function shortDate(iso: string): string {
-		return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long' }).format(new Date(iso));
+		return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' }).format(
+			new Date(iso)
+		);
 	}
 
 	const errorReport = $derived(
