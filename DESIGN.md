@@ -507,6 +507,11 @@ Republic, Revolut, and shadcn or Tremor for the components. A pattern recalled f
 evidence; open the product's page or a screenshot and say which one the choice follows. Then
 decide, and say why: a choice the owner questions is argued, not conceded.
 
+**No text that is not needed** (owner 2027-01-01). Every sentence on a screen passes one question:
+would the member act differently without it? If not, it goes. If only some need it, it goes behind the
+info icon (`InfoTip`). What stays in sight: the state, what is asked, the format of a field, what cannot
+be undone, and any refusal. « Livret A: not synced » is the line; why, and what to do, is the help.
+
 **Icon, text or both** (NN/g icon usability; WCAG 2.2 1.1.1, 2.5.8 and 4.1.2):
 
 - An icon alone only where it is universal: edit (pencil), delete (trash), download, back
