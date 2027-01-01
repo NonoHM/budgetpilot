@@ -529,5 +529,64 @@ describe('what the mail can never do', () => {
 	});
 });
 
+describe('the mails turned off in Admin', () => {
+	const settingsPage = () =>
+		import('../../../routes/admin/settings/[[category=adminSettings]]/+page.server');
+	const turn = async (
+		administrator: { id: string },
+		value: 'on' | 'off',
+		currentPassword = PASSWORD
+	) =>
+		post(
+			await settingsPage(),
+			'saveSecuritySetting',
+			{ name: 'BP_SECURITY_MAIL', value, currentPassword },
+			{ session: await signedIn(administrator.id) }
+		);
+	const told = () => smtp.messages.map(readMail);
+	afterEach(() => prisma.instanceSetting.deleteMany({ where: { name: 'BP_SECURITY_MAIL' } }));
+
+	it('are told to every administrator, each in their language, and to no member', async () => {
+		const [thief, other, member] = [
+			await seed({ role: 'ADMIN' }),
+			await seed({
+				role: 'ADMIN',
+				alertPush: {
+					create: { topicSeed: 'seed', locale: 'fr', details: false, primed: false, failures: 0 }
+				}
+			}),
+			await seed()
+		];
+		expect(await turn(thief, 'off')).toMatchObject({ settingSaved: 'BP_SECURITY_MAIL' });
+		await expect
+			.poll(() => told().map(({ to }) => to), { timeout: 5000 })
+			.toEqual(expect.arrayContaining([thief.email, other.email]));
+		await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
+		const mails = told();
+		expect(mails.filter(({ to }) => to === other.email)).toHaveLength(1);
+		expect(mails.some(({ to }) => to === member.email || to.startsWith('local-backfill'))).toBe(
+			false
+		);
+		const locale = 'fr';
+		const { subject, text } = mails.find(({ to }) => to === other.email)!;
+		expect(subject).toBe(m.security_notice_mails_off({}, { locale }));
+		expect(text).toContain(m.security_notice_nobody_told({}, { locale }));
+		expect(text).toMatch(WHEN);
+		expect(text.trimEnd().endsWith(m.security_notice_turn_back_on({}, { locale }))).toBe(true);
+
+		// Off already, then on again: nothing to say.
+		smtp.messages.length = 0;
+		await turn(thief, 'off');
+		await turn(thief, 'on');
+		await noMail();
+	});
+
+	it('send nothing when the change is refused', async () => {
+		const administrator = await seed({ role: 'ADMIN' });
+		expect(await turn(administrator, 'off', 'not it')).toMatchObject({ status: 400 });
+		await noMail();
+	});
+});
+
 const hashedFrom = async (password: string, hash: string) =>
 	(await import('$lib/server/auth')).verifyPassword(password, hash);

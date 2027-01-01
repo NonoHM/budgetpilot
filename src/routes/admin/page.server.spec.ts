@@ -312,7 +312,7 @@ describe('/admin action deleteUser', () => {
 		});
 	});
 
-	it("bloque l'auto-suppression avec un message explicite renvoyant vers Réglages, sans toucher la DB", async () => {
+	it("bloque l'auto-suppression avec un message explicite renvoyant vers Paramètres, sans toucher la DB", async () => {
 		expect.assertions(3);
 
 		const result = await runDeleteUser(
@@ -321,7 +321,7 @@ describe('/admin action deleteUser', () => {
 		);
 
 		expect(result.status).toBe(400);
-		expect(result.data.deleteError).toMatch(/Réglages/);
+		expect(result.data.deleteError).toMatch(/Paramètres/);
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 
@@ -411,7 +411,7 @@ describe('/admin action resetPassword', () => {
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 
-	it("bloque l'auto-réinitialisation avec un message explicite renvoyant vers Réglages, sans toucher la DB", async () => {
+	it("bloque l'auto-réinitialisation avec un message explicite renvoyant vers Paramètres, sans toucher la DB", async () => {
 		expect.assertions(3);
 
 		const result = await runResetPassword(
@@ -420,7 +420,7 @@ describe('/admin action resetPassword', () => {
 		);
 
 		expect(result.status).toBe(400);
-		expect(result.data.resetError).toMatch(/Réglages/);
+		expect(result.data.resetError).toMatch(/Paramètres/);
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 

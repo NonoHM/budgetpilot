@@ -12,6 +12,7 @@ import {
 } from '$lib/server/auth';
 import { judgeAdministrator } from '$lib/server/auth/administrators';
 import { claimMailTest } from '$lib/server/auth/rateLimit';
+import { sendSecurityMailsOff } from '$lib/server/auth/securityNotice';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
@@ -236,6 +237,7 @@ async function saveSetting(
 				[ATTRIBUTE.configSettingValue]: value
 			}
 		});
+		if (name === 'BP_SECURITY_MAIL' && value === 'off') sendSecurityMailsOff(getLocale());
 	}
 	// Stored already, so a failure here is not a refused change: the minute's reload applies it.
 	await refreshStoredSettings().catch(() => {});

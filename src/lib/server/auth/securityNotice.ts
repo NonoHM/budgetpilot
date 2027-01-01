@@ -7,6 +7,7 @@ import { errorFields, log, requestErrorId } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { sendMail } from '$lib/server/mail/send';
 import { readMailServer, type MailServer } from '$lib/server/mail/server';
+import { ADMINISTRATOR } from './administrators';
 import { resetMail } from './passwordReset';
 import { claimSecurityMail } from './rateLimit';
 import type { RequestOrigin } from './requestOrigin';
@@ -25,6 +26,8 @@ import type { SecurityEventKind } from './securityEvents';
 type MessageOptions = { locale: Locale };
 interface Notice {
 	what: (inputs: object, options: MessageOptions) => string;
+	/** What it means, where the title does not say it. */
+	meaning?: (options: MessageOptions) => string;
 	/** What to do about it, by what whoever did it can no longer be stopped with. */
 	ifUnexpected: (options: MessageOptions) => string;
 }
@@ -74,8 +77,13 @@ const NOTICES = {
 		what: m.settings_activity_two_factor_reset_on_server,
 		ifUnexpected: askOperator
 	},
-	sign_in: { what: m.security_notice_sign_in, ifUnexpected: changePassword }
-} satisfies Partial<Record<SecurityEventKind, Notice>>;
+	sign_in: { what: m.security_notice_sign_in, ifUnexpected: changePassword },
+	mails_off: {
+		what: m.security_notice_mails_off,
+		meaning: (options) => m.security_notice_nobody_told({}, options),
+		ifUnexpected: (options) => m.security_notice_turn_back_on({}, options)
+	}
+} satisfies Partial<Record<SecurityEventKind | 'mails_off', Notice>>;
 
 export type SecurityNoticeKind = keyof typeof NOTICES;
 
@@ -118,20 +126,36 @@ export function sendSecurityNoticeTo(
 			where: { id: userId },
 			select: { email: true, alertPush: { select: { locale: true } } }
 		});
-		if (!member) return;
-		const chosen = member.alertPush?.locale;
-		await deliver({
-			to: member.email,
-			kind,
-			locale: isLocale(chosen) ? chosen : locale,
-			origin: null,
-			at
-		});
+		if (member) await deliver({ ...addressed(member, locale), kind, origin: null, at });
 	})().catch(reportFailure);
 }
 
+/**
+ * The last of these mails, to every administrator once one of them turned them off (#2061): whoever
+ * holds an administrator's password would otherwise start with that, and the rest would be silent.
+ */
+export function sendSecurityMailsOff(locale: Locale): void {
+	const at = new Date();
+	void (async () => {
+		if (!readMailServer()) return;
+		const all = await prisma.user.findMany({
+			where: ADMINISTRATOR,
+			select: { email: true, alertPush: { select: { locale: true } } }
+		});
+		for (const administrator of all)
+			await deliver({ ...addressed(administrator, locale), kind: 'mails_off', origin: null, at });
+	})().catch(reportFailure);
+}
+
+/** Where a member's mail goes, and the language they read their alerts in. */
+const addressed = (
+	{ email, alertPush }: { email: string; alertPush: { locale: string } | null },
+	locale: Locale
+) => ({ to: email, locale: isLocale(alertPush?.locale) ? alertPush.locale : locale });
+
 async function deliver({ to, kind, locale, origin, at = new Date() }: SecurityNotice) {
-	const server = securityMailServer();
+	// The setting is off by then, and this one says so.
+	const server = kind === 'mails_off' ? readMailServer() : securityMailServer();
 	if (!server) return;
 	// What somebody else did is not the member's to repeat, so it is always told.
 	if (origin && !(await claimSecurityMail(to, kind === 'sign_in' ? 'sign_in' : 'change'))) {
@@ -150,6 +174,7 @@ async function deliver({ to, kind, locale, origin, at = new Date() }: SecurityNo
 			locale,
 			subject: notice.what({}, options),
 			picture: 'shield',
+			lines: notice.meaning && [notice.meaning(options)],
 			facts: [
 				{ label: m.security_notice_when({}, options), value: formatUtc(at, locale) },
 				...(origin
