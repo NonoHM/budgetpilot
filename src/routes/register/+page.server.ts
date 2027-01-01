@@ -6,8 +6,15 @@ import {
 	createSession,
 	hashPassword,
 	isNonAsciiEmail,
-	validateNewEmail
+	validateNewEmail,
+	type AuthUser
 } from '$lib/server/auth';
+import {
+	administratorIds,
+	isOneLeft,
+	judgeAdministratorSession,
+	UNCLAIMED
+} from '$lib/server/auth/administrators';
 import { isBootstrapTokenValid } from '$lib/server/auth/bootstrapToken';
 import {
 	parseProfile,
@@ -38,6 +45,7 @@ import {
 import type { RegistrationFailure } from '$lib/server/logging/events';
 import { ensureDefaultCategoriesSeeded } from '$lib/server/categories/defaults';
 import { ensureDefaultRulesSeeded } from '$lib/server/categorization/defaultRules';
+import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import { ANCHOR_CURRENCY } from '$lib/domain/exchangeRate';
 import { newMemberCurrency } from '$lib/server/money/newMemberCurrency';
@@ -220,14 +228,20 @@ export const actions: Actions = {
 		const passwordHash = await hashPassword(password);
 		let user: { id: string };
 		try {
-			user = await createUser({
-				canClaimBackfillUser,
-				email,
-				passwordHash,
-				profile,
-				userCount,
-				invitationId: invitation?.id
-			});
+			// Run again when the engine aborts it: it waits for the administrators' rows, which others write.
+			user = await withConcurrentWriteRetry(
+				() =>
+					createUser({
+						admin: byAdmin ? locals.user : null,
+						canClaimBackfillUser,
+						email,
+						passwordHash,
+						profile,
+						userCount,
+						invitationId: invitation?.id
+					}),
+				isTransientWriteConflict
+			);
 		} catch (caught) {
 			if (isUniqueConstraintError(caught)) {
 				return refuse('email_taken', fail(400, { error: m.register_error_failed(), ...kept }));
@@ -237,6 +251,11 @@ export const actions: Actions = {
 					'invitation_consumed',
 					fail(410, { error: m.register_error_invitation_invalid() })
 				);
+			}
+			// Somebody else signed up, or the only administrator left, since the count. Nothing was
+			// created: the same form sent again is judged on what is there now.
+			if (caught instanceof Error && caught.message === 'REGISTRATION_RACE') {
+				return refuse('unavailable', fail(409, { error: m.register_error_unavailable(), ...kept }));
 			}
 			throw caught;
 		}
@@ -284,29 +303,40 @@ interface NewMember {
 }
 
 async function createUser(
-	input: NewMember & { canClaimBackfillUser: boolean; userCount: number; invitationId?: string }
+	input: NewMember & {
+		admin: AuthUser | null;
+		canClaimBackfillUser: boolean;
+		userCount: number;
+		invitationId?: string;
+	}
 ) {
 	if (input.invitationId) {
 		return await createUserFromInvitation(input.invitationId, input);
 	}
-	return input.canClaimBackfillUser
-		? await claimBackfillUser(input)
-		: await prisma.$transaction(async (tx) => {
-				const currentCount = await tx.user.count();
-				if (currentCount !== input.userCount) throw new Error('REGISTRATION_RACE');
-				return tx.user.create({
-					data: {
-						email: input.email,
-						passwordHash: input.passwordHash,
-						...input.profile,
-						role: currentCount === 0 ? 'ADMIN' : 'USER',
-						baseCurrency: newMemberCurrency()
-					},
-					select: {
-						id: true
-					}
-				});
-			});
+	if (input.canClaimBackfillUser) return await claimBackfillUser(input);
+	const administrators = await administratorIds();
+	return await prisma.$transaction(async (tx) => {
+		// Judged when the request arrived, and its body may have taken minutes to follow (#438).
+		if (input.admin) await judgeAdministratorSession(tx, input.admin);
+		// Waits for an only administrator who is leaving (#438), so that the count sees it.
+		const administered = await isOneLeft(tx, administrators);
+		const currentCount = await tx.user.count();
+		// The first account makes an administrator; any other needs one to be there.
+		if (currentCount !== input.userCount || (currentCount > 0 && !administered))
+			throw new Error('REGISTRATION_RACE');
+		return tx.user.create({
+			data: {
+				email: input.email,
+				passwordHash: input.passwordHash,
+				...input.profile,
+				role: currentCount === 0 ? 'ADMIN' : 'USER',
+				baseCurrency: newMemberCurrency()
+			},
+			select: {
+				id: true
+			}
+		});
+	});
 }
 
 // Marking the invitation as used happens in the SAME transaction as account creation,
@@ -317,7 +347,10 @@ async function createUserFromInvitation(
 	invitationId: string,
 	{ email, passwordHash, profile }: NewMember
 ): Promise<{ id: string }> {
+	const administrators = await administratorIds();
 	return prisma.$transaction(async (tx) => {
+		// It opens a member's account, and the only administrator may be leaving right now (#438).
+		if (!(await isOneLeft(tx, administrators))) throw new Error('INVITATION_CONSUME_FAILED');
 		const user = await tx.user.create({
 			data: { email, passwordHash, ...profile, role: 'USER', baseCurrency: newMemberCurrency() },
 			select: { id: true }
@@ -351,7 +384,7 @@ async function claimBackfillUser({
 			where: {
 				id: BACKFILL_USER_ID,
 				email: BACKFILL_USER_EMAIL,
-				passwordHash: 'BACKFILL_LOGIN_DISABLED'
+				passwordHash: UNCLAIMED
 			},
 			data: {
 				email,

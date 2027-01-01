@@ -79,7 +79,7 @@ export function logApiRefused(
 	});
 }
 
-/** An admin action committed. The target is required for the three targeted actions, forbidden otherwise. */
+/** An admin action committed. The target is required for the targeted actions, forbidden otherwise. */
 export function logAdminAction(
 	adminId: string,
 	...call: [action: TargetedAdminAction, targetUserId: string] | [action: UntargetedAdminAction]

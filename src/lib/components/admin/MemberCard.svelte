@@ -1,13 +1,14 @@
 <script lang="ts">
+	import * as m from '$lib/paraglide/messages';
+	import type { MemberRow } from '$lib/server/auth/members';
 	import Modal from '$lib/components/Modal.svelte';
+	import ActionRows from '$lib/components/ui/ActionRows.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
-	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import type { RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { personName } from '$lib/domain/personName';
-	import * as m from '$lib/paraglide/messages';
 	import { shownIdentity } from '$lib/shownIdentity';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import type { MemberRow } from '$lib/server/auth/members';
 
 	/**
 	 * All an administrator may know of one account (#1878). The list already read it with its fifty
@@ -17,16 +18,14 @@
 	let {
 		member,
 		self,
-		onClose,
-		onReset,
-		onDelete
+		actions,
+		onClose
 	}: {
 		member: MemberRow;
-		/** The administrator's own account, which no action of this page touches. */
 		self: boolean;
+		/** None on the administrator's own account, which this page does not touch. */
+		actions: RowMenuItem[];
 		onClose: () => void;
-		onReset: () => void;
-		onDelete: () => void;
 	} = $props();
 
 	const locale = getLocale();
@@ -79,7 +78,7 @@
 	{onClose}
 >
 	{#if name}<p class="mb-3 text-sm wrap-anywhere text-zinc-600">{own(member.email)}</p>{/if}
-	<div class="flex flex-wrap items-center gap-1.5">
+	<div class="flex flex-wrap items-center gap-1.5 pb-1">
 		<Badge tone="neutral" solid={member.role === 'ADMIN'} bordered={member.role !== 'ADMIN'}>
 			{member.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user()}
 		</Badge>
@@ -88,11 +87,8 @@
 	<div class="divide-y divide-zinc-100">
 		{@render lines(account)}
 		{@render lines(held)}
-		{#if !self}
-			<div class="-mb-2 flex flex-wrap items-center justify-between gap-x-4 pt-2">
-				<TapLink onclick={onReset}>{m.admin_reset_password()}</TapLink>
-				<TapLink onclick={onDelete} tone="danger">{m.common_delete()}</TapLink>
-			</div>
+		{#if actions.length > 0}
+			<div class="-mb-2 pt-2"><ActionRows items={actions} /></div>
 		{/if}
 	</div>
 </Modal>

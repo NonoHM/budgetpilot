@@ -352,6 +352,25 @@ const CASES: Record<ReauthAction, Case> = {
 			};
 		}
 	},
+	setRole: {
+		route: 'admin',
+		session: 'rotated',
+		arrange: async () => {
+			const admin = await seedAccount('admin-role', { role: 'ADMIN' });
+			const target = await seedAccount('admin-role-target');
+			return {
+				callerId: admin.id,
+				form: formOf({ ...secrets(), targetUserId: target.id, role: 'ADMIN' }),
+				landed: async () =>
+					(
+						await prisma.user.findUniqueOrThrow({
+							where: { id: target.id },
+							select: { role: true }
+						})
+					).role === 'ADMIN'
+			};
+		}
+	},
 	resetPassword: {
 		route: 'admin',
 		session: 'rotated',
