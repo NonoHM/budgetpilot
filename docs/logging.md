@@ -956,7 +956,8 @@ Severity WARN. Summarised when repeated.
 | `budgetpilot.authn.reason`     | Operational  |
 
 `budgetpilot.authn.reason` is `invitation_invalid`, `unavailable`, `email_mismatch`,
-`bootstrap_token_invalid`, `email_taken` or `invitation_consumed`. A malformed email or password
+`bootstrap_token_invalid`, `email_taken`, `code_wrong` (the code sent to the address) or
+`invitation_consumed`. A malformed email or password
 writes nothing.
 
 ### `budgetpilot.authn.reauth_success`

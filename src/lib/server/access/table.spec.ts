@@ -95,6 +95,7 @@ describe('the table of permissions', () => {
 			'/forgot-password',
 			'/reset-password',
 			'/register',
+			'/register/confirm',
 			'/logout',
 			'/setup/origin-mismatch'
 		]);

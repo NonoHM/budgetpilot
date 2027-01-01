@@ -11,6 +11,7 @@ const LEFT_OUT = {
 	'/login': 'signed out',
 	'/login/verify-totp': 'signed out',
 	'/register': 'signed out',
+	'/register/confirm': 'signed out',
 	'/forgot-password': 'signed out',
 	'/reset-password': 'opened from a mail',
 	'/setup/origin-mismatch': 'signed out',

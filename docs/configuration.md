@@ -350,9 +350,16 @@ REGISTRATION_MODE=admin_only   # default
   account created becomes an admin. After that, an already-logged-in admin
   can create more accounts, or generate single-use invitation links from the
   admin panel.
-- `open`: anyone who can reach `/register` can create an account, protected
-  only by IP rate limiting. No CAPTCHA, no email verification. Fine for a
-  machine only you can reach, a bad idea on a public URL.
+- `open`: anyone who can reach `/register` can create an account. With a
+  [mail server](#mail), the account is created once the person enters
+  the code sent to their address. Without one, only IP rate limiting protects
+  the page. There is no CAPTCHA either way: fine for a machine only you can
+  reach, a bad idea on a public URL.
+
+The code is asked for in `open` mode only. The first account, an invitation and
+an account an administrator creates need none. If the mail server stops working,
+nobody can sign up in `open` mode until it works again: select
+**Send a test** on the admin page to check it, or send invitations.
 
 Any unrecognized value falls back to `admin_only`.
 

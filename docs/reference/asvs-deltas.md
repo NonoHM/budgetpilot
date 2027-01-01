@@ -25,6 +25,15 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, an open sign-up confirms its address
+
+Closes #2030. The letters are this change's own reading. `signUpConfirmation.db-smoke.ts` covers them on three engines.
+
+| Row                 | Letter | Ground                                                                                                                                                                                                                       |
+| ------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-6.3.8` (L3) | none   | With a mail server, an open sign-up at an address an account uses gets the same answer as a free one, and only that mailbox is told. Without one, and with an invitation, the refusal still shows it: 5 tries in 15 minutes. |
+| `v5.0.0-7.6.2`      | `C`    | A fourth place opens a session: the code typed by whoever signs up. A member already signed in keeps their own session.                                                                                                      |
+
 ## 2027-01-01, a member changes their own email address
 
 Refs #2030. The letters are this change's own reading. `emailChange.db-smoke.ts` covers them on three engines.

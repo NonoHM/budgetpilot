@@ -642,7 +642,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 1,
 		decisions: ['logged: authn_password_change']
 	},
-	'src/routes/register/+page.server.ts': {
+	'src/lib/server/auth/newAccount.ts': {
 		sites: 5,
 		decisions: ['logged: user_created', 'logged: authz_admin']
 	},

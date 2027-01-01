@@ -134,7 +134,7 @@ Each statement was read in the file named.
   (`createSessionToken`, `hashSessionToken` in `auth.ts`; `createMfaChallenge` in
   `src/lib/server/auth/mfaChallenge.ts`).
 - Two-factor secrets, bank credentials, push addresses (`AlertPush`), browser subscriptions
-  (`AlertDevice`), the code of a mail address to confirm (`AlertMail`) and, in a cookie of the member's browser only, a new account address with its code (#2030): AES-256-GCM, 12-byte random IV, key from
+  (`AlertDevice`), the code of a mail address to confirm (`AlertMail`) and, in a cookie of the member's browser only, a new account address with its code, or a sign-up waiting for its own, with the hash of its password (#2030): AES-256-GCM, 12-byte random IV, key from
   `TOTP_ENCRYPTION_KEY` (`src/lib/server/crypto.ts`). The bank authorisation `state` is stored
   hashed and encrypted (`BankAuthorizationRequest`, model comment in `prisma/schema.prisma`).
 - The Enable Banking connector sets `credentialsEncrypted` to null on purpose, because its

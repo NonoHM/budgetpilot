@@ -43,6 +43,7 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 	'/reset-password': { view: 'anyone', actions: { check: 'anyone', reset: 'anyone' } },
 	// The page judges by itself: an invitation, the first account or an administrator opens it.
 	'/register': { view: 'anyone', actions: { default: 'anyone' } },
+	'/register/confirm': { view: 'anyone', actions: { confirm: 'anyone', resend: 'anyone' } },
 	// Signed out by expiry, « Log out » still has the browser's notifications to stop (#1734).
 	'/logout': { POST: 'anyone' },
 	// For an operator who has no account yet: a redirect would send them to /login, the screen the

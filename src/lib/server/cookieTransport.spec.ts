@@ -103,7 +103,7 @@ describe('a cookie is removed with the flag it is written with', () => {
 		);
 
 		expect(calls.filter(({ call }) => !statesIt.test(call))).toEqual([]);
-		// Calibration: the scan reads the six writes and four removals of today.
-		expect(calls).toHaveLength(10);
+		// Calibration: the scan reads the seven writes and five removals of today.
+		expect(calls).toHaveLength(12);
 	});
 });

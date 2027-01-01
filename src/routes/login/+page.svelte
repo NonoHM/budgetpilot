@@ -38,6 +38,8 @@
 
 	{#if data.notice === 'password_reset'}
 		<AlertBanner variant="info" class="mb-4">{m.login_notice_password_reset()}</AlertBanner>
+	{:else if data.notice === 'account_exists'}
+		<AlertBanner variant="info" class="mb-4">{m.login_notice_account_exists()}</AlertBanner>
 	{/if}
 
 	<form class="grid gap-4" method="POST">

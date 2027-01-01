@@ -2612,7 +2612,7 @@
 	"admin_settings_group_signin": "Connexion",
 	"admin_settings_advanced_changed": "{title}, valeurs modifiées",
 	"admin_settings_registration": "Création de compte",
-	"admin_settings_registration_info": "Sur invitation : seul un administrateur ouvre l'accès. Ouverte à tous : toute personne qui a l'adresse du site peut créer un compte.",
+	"admin_settings_registration_info": "Sur invitation : seul un administrateur ouvre l'accès. Ouverte à tous : toute personne qui a l'adresse du site peut créer un compte. Avec un serveur de mail, un code confirme d'abord son adresse e-mail.",
 	"admin_settings_registration_open": "Ouverte à tous",
 	"admin_settings_registration_invited": "Sur invitation",
 	"admin_settings_two_factor": "Authentification à deux facteurs",
@@ -3212,5 +3212,15 @@
 	"admin_role_success": "Rôle modifié.",
 	"admin_error_self_role": "Seul un autre administrateur peut changer ce rôle.",
 	"settings_error_last_admin": "Seul administrateur de l'instance. En nommer un autre avant de supprimer ce compte.",
-	"settings_last_admin_action": "Ouvrir les membres"
+	"settings_last_admin_action": "Ouvrir les membres",
+	"login_notice_account_exists": "Un compte existe déjà à cette adresse. Se connecter.",
+	"sign_up_mail_subject": "BudgetPilot : confirmer l'adresse e-mail",
+	"sign_up_mail_action": "Confirmer l'adresse",
+	"sign_up_mail_aside": "Demande inconnue ? Ignorer ce message : aucun compte ne sera créé.",
+	"sign_up_mail_taken": "Une inscription à BudgetPilot a été demandée avec cette adresse. Un compte l'utilise déjà : rien n'a changé.",
+	"sign_up_mail_forgotten": "Mot de passe oublié ? Le lien est sur la page de connexion.",
+	"sign_up_confirm_page_title": "Confirmer l'adresse - BudgetPilot",
+	"sign_up_confirm_heading": "Confirmer l'adresse",
+	"sign_up_confirm_none": "Rien à confirmer ici : compte déjà créé, délai dépassé ou demande faite dans un autre navigateur.",
+	"sign_up_confirm_back": "Retour à l'inscription"
 }
