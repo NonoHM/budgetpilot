@@ -63,8 +63,12 @@ beforeAll(async () => {
 	env.TOTP_ENCRYPTION_KEY = 'f6'.repeat(32);
 	passwordHash = await hashPassword(PASSWORD);
 	// « Alone » is about every account there is, and other files leave made-up ones behind.
-	for (const domain of ['@budgetpilot.invalid', '@example.test'])
-		await prisma.user.deleteMany({ where: { email: { endsWith: domain } } });
+	for (const domain of ['@budgetpilot.invalid', '@example.test']) {
+		const user = { email: { endsWith: domain } };
+		// A split transaction goes before its categories, or PostgreSQL refuses.
+		await prisma.transaction.deleteMany({ where: { user } });
+		await prisma.user.deleteMany({ where: user });
+	}
 });
 
 afterEach(async () => {
