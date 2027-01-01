@@ -258,6 +258,22 @@ const CASES: Record<ReauthAction, Case> = {
 			};
 		}
 	},
+	// #2030: with no mail server, where the change is made in the answer itself.
+	changeEmail: {
+		route: 'settings',
+		session: 'rotated',
+		arrange: async () => {
+			vi.stubEnv('BP_SMTP_HOST', '');
+			const user = await seedAccount('change-email');
+			const newEmail = `new-${crypto.randomUUID()}@budgetpilot.invalid`;
+			return {
+				callerId: user.id,
+				form: formOf({ ...secrets(), newEmail }),
+				landed: async () =>
+					(await prisma.user.count({ where: { id: user.id, email: newEmail } })) === 1
+			};
+		}
+	},
 	deleteAccount: {
 		route: 'settings',
 		session: 'ended',
@@ -426,6 +442,7 @@ const CASES: Record<ReauthAction, Case> = {
 		route: 'settings/alerts',
 		session: 'rotated',
 		arrange: async () => {
+			vi.stubEnv('BP_SMTP_HOST', '127.0.0.1');
 			const user = await seedAccount('mail-code');
 			return {
 				callerId: user.id,
@@ -529,9 +546,8 @@ function refused(answer: unknown): boolean {
 let smtp: SmtpServer;
 
 beforeAll(async () => {
-	// The mail server `mailCode` sends its code through.
+	// The mail server `mailCode` sends its code through, once it has set the host.
 	smtp = await startSmtpServer(makeCertificate(), { offersStartTls: false });
-	vi.stubEnv('BP_SMTP_HOST', '127.0.0.1');
 	vi.stubEnv('BP_SMTP_PORT', String(smtp.port));
 	vi.stubEnv('BP_SMTP_SECURITY', 'off');
 	vi.stubEnv('BP_SMTP_FROM', 'budget@example.test');

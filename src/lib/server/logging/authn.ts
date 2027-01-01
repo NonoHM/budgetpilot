@@ -14,6 +14,7 @@ import type {
 	RegistrationFailure,
 	RegistrationMethod,
 	ReauthFactor,
+	EmailChange,
 	SecondFactorChange,
 	SignInFactor,
 	TokenRefusal,
@@ -242,6 +243,14 @@ export function logPasswordResetByMail(ip: string, userId: string): void {
 export function logSecondFactorChanged(userId: string, change: SecondFactorChange): void {
 	log({
 		event: E.authnSecondFactorChange,
+		attributes: { ...user(userId), [A.authnChange]: change }
+	});
+}
+
+/** No address, the old one or the new (#2030): the re-authentication before it has the client. */
+export function logEmailChanged(userId: string, change: EmailChange): void {
+	log({
+		event: E.authnEmailChange,
 		attributes: { ...user(userId), [A.authnChange]: change }
 	});
 }

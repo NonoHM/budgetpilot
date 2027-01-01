@@ -25,6 +25,16 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, a member changes their own email address
+
+Refs #2030. The letters are this change's own reading. `emailChange.db-smoke.ts` covers them on three engines.
+
+| Row                 | Letter | Ground                                                                                                                                                                                    |
+| ------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-7.5.1`      | `C`    | The password, and the second factor when it is on, are asked for before the address can change. The code sent to the new address works only in that session.                              |
+| `v5.0.0-6.3.7` (L3) | none   | The old address is told of the change, when a mail server is set and `BP_SECURITY_MAIL` is `on`, its default.                                                                             |
+| `v5.0.0-6.3.8` (L3) | none   | With a mail server, an address another account uses gets the same answer as a free one. Without one the change cannot be made, and the refusal shows it: 5 tries in 15 minutes, 10 a day. |
+
 ## 2027-01-01, a deletion withdraws the bank consent
 
 Closes #832. The letters do not move.

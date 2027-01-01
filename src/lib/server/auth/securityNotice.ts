@@ -59,6 +59,11 @@ const NOTICES = {
 		what: m.settings_activity_password_reset_on_server,
 		ifUnexpected: askOperator
 	},
+	// #2030: to the address the account had. A link for a forgotten password goes to the new one.
+	email_changed: {
+		what: m.settings_activity_email_changed,
+		ifUnexpected: (options) => m.security_notice_ask_reset({}, options)
+	},
 	two_factor_enabled: {
 		what: m.settings_activity_two_factor_enabled,
 		ifUnexpected: lockOut

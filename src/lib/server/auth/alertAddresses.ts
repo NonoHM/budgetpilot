@@ -62,3 +62,27 @@ async function ownAddress(db: Pick<TransactionClient, 'user'>, userId: string): 
 	});
 	return normalizeEmail(email);
 }
+
+/**
+ * The account has a new address (#2030): the alerts that went to the old one go `to` it, or stop when
+ * it is null, nobody having confirmed it. Any address waiting for its code is dropped. `AlertPush` is
+ * written first for the same reason as above.
+ */
+export async function moveAccountAlerts(
+	tx: TransactionClient,
+	userId: string,
+	from: string,
+	to: string | null
+): Promise<void> {
+	await tx.alertPush.updateMany({ where: { userId }, data: { updatedAt: new Date() } });
+	// First, as above: it waits for a code being confirmed at this moment.
+	await tx.alertMail.updateMany({
+		where: { userId },
+		data: { pendingEncrypted: null, codeExpiresAt: null, codeTries: 0 }
+	});
+	// Compared here, for the collation above.
+	const stored = await tx.alertMail.findUnique({ where: { userId }, select: { address: true } });
+	if (stored?.address !== from) return;
+	if (to) await tx.alertMail.update({ where: { userId }, data: { address: to, failures: 0 } });
+	else await tx.alertMail.deleteMany({ where: { userId } });
+}
