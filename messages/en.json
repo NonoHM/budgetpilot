@@ -3122,5 +3122,17 @@
 	"bills_hero_next_month": "Next bills",
 	"bills_see_month": "See {month}",
 	"settings_backup_started": "Download started.",
-	"net_worth_positions_after": "Positions can be added once the account is saved."
+	"net_worth_positions_after": "Positions can be added once the account is saved.",
+	"admin_role_grant": "Make administrator",
+	"admin_role_revoke": "Remove administrator role",
+	"admin_role_grant_title": "Make this member an administrator?",
+	"admin_role_grant_description": "Opens the admin panel: accounts, invitations and the settings of the instance.",
+	"admin_role_grant_label": "Give the role",
+	"admin_role_revoke_title": "Remove the administrator role?",
+	"admin_role_revoke_description": "Closes the admin panel at once. The account and its data stay.",
+	"admin_role_revoke_label": "Remove the role",
+	"admin_role_success": "Role changed.",
+	"admin_error_self_role": "Another administrator has to change this role.",
+	"settings_error_last_admin": "This is the only administrator. Name another one before deleting this account.",
+	"settings_last_admin_action": "Open the members"
 }

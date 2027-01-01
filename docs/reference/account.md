@@ -263,6 +263,7 @@ The value in bold is the one used until you choose.
 | Confirmation phrase | follows the locale: **`DELETE`** (en), **`SUPPRIMER`** (fr) |
 | Also requires       | the current password, plus a TOTP code when enabled         |
 | Scope               | the current account only                                    |
+| Refused to          | the only administrator, while other accounts exist          |
 | Reversible          | no                                                          |
 
 The phrase confirms intent; the credential authenticates. The phrase alone
@@ -284,6 +285,11 @@ it in Settings is no way around, because that asks for the current one. On an
 instance with a single administrator, nothing in the interface resets that
 administrator's own password: [a command on the server](../troubleshooting.md#i-forgot-my-password)
 does.
+
+An instance with other accounts keeps at least one administrator, so its only
+administrator has to [name another](../using/admin.md#naming-an-administrator)
+first. Alone on the instance, they can delete their account: the invitations still
+open end with it, and the next account created is the first one again.
 
 Deletion removes transactions first and the user afterwards, rather than
 relying on the database's cascade order. Both orders delete the same rows on
@@ -326,13 +332,13 @@ that posts anything beyond the field the form owns sets nothing.
 
 ## What Settings does not do
 
-|                      | Where instead                                                  |
-| -------------------- | -------------------------------------------------------------- |
-| Change your email    | nowhere; it is fixed at registration                           |
-| Change your own role | only an administrator, in [the admin panel](../using/admin.md) |
-| Create a tag         | on a transaction, see [tags](../using/tags.md)                 |
-| Create an account    | by importing a statement, see [imports](./imports.md)          |
-| Add a language       | [configuration](../configuration.md)                           |
+|                      | Where instead                                                       |
+| -------------------- | ------------------------------------------------------------------- |
+| Change your email    | nowhere; it is fixed at registration                                |
+| Change your own role | only another administrator, in [the admin panel](../using/admin.md) |
+| Create a tag         | on a transaction, see [tags](../using/tags.md)                      |
+| Create an account    | by importing a statement, see [imports](./imports.md)               |
+| Add a language       | [configuration](../configuration.md)                                |
 
 ## Related
 

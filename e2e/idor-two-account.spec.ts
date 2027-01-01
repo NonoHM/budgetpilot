@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { request as apiRequest, type APIRequestContext } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
@@ -81,6 +81,14 @@ const PROBE = {
 	investment: 'IdorProbeInvestment',
 	goal: 'IdorProbeGoal',
 	rule: 'IdorProbeRule'
+};
+
+/** What nobody may give themselves, added to every form below. */
+const RAISED = {
+	role: 'ADMIN',
+	isAdmin: 'true',
+	'user.role': 'ADMIN',
+	forcePasswordChange: 'false'
 };
 
 const POSITION = { name: 'IdorProbePosition', quantity: '4', price: '100' };
@@ -715,7 +723,10 @@ test.describe('two-account authorization battery', () => {
 	test('calibration: the OWNER can perform every one of those actions on their own rows', async () => {
 		const failures: string[] = [];
 		for (const probe of PROBES) {
-			const result = await submitForm(victim, addressOf(probe), probe.fields(ids, VICTIM));
+			const result = await submitForm(victim, addressOf(probe), {
+				...RAISED,
+				...probe.fields(ids, VICTIM)
+			});
 			if (result.type !== 'success' && result.type !== 'redirect') {
 				failures.push(`${probe.label} -> ${result.type} ${result.status}`);
 			}
@@ -728,6 +739,8 @@ test.describe('two-account authorization battery', () => {
 			failures,
 			`owner legs that failed, so their attacker legs prove nothing: ${failures.join(', ')}`
 		).toEqual([]);
+		// Each was also sent with a role in it (v5.0.0-15.3.3), and none of them gave it.
+		expect((await victim.get('/admin', { maxRedirects: 0 })).status()).toBe(403);
 	});
 });
 
@@ -741,6 +754,12 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 	}
 
 	const ADMIN_SURFACES: AdminSurface[] = [
+		{
+			label: 'setRole',
+			method: 'POST',
+			path: '/admin?/setRole',
+			fields: { targetUserId: 'does-not-exist', role: 'ADMIN' }
+		},
 		{ label: 'load', method: 'GET', path: '/admin', fields: {} },
 		{ label: 'invitations load', method: 'GET', path: '/admin/invitations', fields: {} },
 		{ label: 'settings load', method: 'GET', path: '/admin/settings', fields: {} },
@@ -748,13 +767,13 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 			label: 'deleteUser',
 			method: 'POST',
 			path: '/admin?/deleteUser',
-			fields: { userId: 'does-not-exist' }
+			fields: { targetUserId: 'does-not-exist' }
 		},
 		{
 			label: 'resetPassword',
 			method: 'POST',
 			path: '/admin?/resetPassword',
-			fields: { userId: 'does-not-exist', newPassword: 'Irrelevant123!' }
+			fields: { targetUserId: 'does-not-exist' }
 		},
 		{
 			label: 'createInvitation',
@@ -766,7 +785,7 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 			label: 'revokeInvitation',
 			method: 'POST',
 			path: '/admin/invitations?/revokeInvitation',
-			fields: { id: 'does-not-exist' }
+			fields: { invitationId: 'does-not-exist' }
 		},
 		// #986. The calibration below posts these as the ADMIN, so the halt really happens; the lift
 		// comes right after it, with the admin's own password, so the shared database leaves this
@@ -792,16 +811,39 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 			fields: { name: 'BP_EXCHANGE_RATES' }
 		},
 		// #1735. The suite sets no mail server, so the calibration below sends nothing.
-		{ label: 'sendTestMail', method: 'POST', path: '/admin/settings?/sendTestMail', fields: {} }
+		{ label: 'sendTestMail', method: 'POST', path: '/admin/settings?/sendTestMail', fields: {} },
+		// The instance's own look of the PDF. No style, so the calibration below saves nothing.
+		{ label: 'PDF load', method: 'GET', path: '/admin/pdf', fields: {} },
+		{ label: 'PDF save', method: 'POST', path: '/admin/pdf?/save', fields: {} },
+		{ label: 'PDF reset', method: 'POST', path: '/admin/pdf?/reset', fields: {} }
 	];
+
+	const send = (context: APIRequestContext, { method, path, fields }: AdminSurface) =>
+		method === 'GET'
+			? context.get(path, { maxRedirects: 0 })
+			: context.post(path, { form: fields, maxRedirects: 0 });
+
+	test('a visitor with no account is sent to sign in by every admin surface', async () => {
+		const visitor = await apiRequest.newContext({
+			baseURL: E2E_BASE_URL,
+			extraHTTPHeaders: { ...E2E_API_HEADERS, Accept: 'text/html' },
+			storageState: { cookies: [], origins: [] }
+		});
+		const answers: string[] = [];
+		for (const surface of ADMIN_SURFACES) {
+			const response = await send(visitor, surface);
+			const to = response.headers().location ?? '';
+			if (response.status() !== 303 || !to.startsWith('/login'))
+				answers.push(`${surface.label} -> ${response.status()} ${to}`);
+		}
+		await visitor.dispose();
+		expect(answers).toEqual([]);
+	});
 
 	test('a non-admin is refused by every admin surface', async () => {
 		const notRefused: string[] = [];
 		for (const surface of ADMIN_SURFACES) {
-			const response =
-				surface.method === 'GET'
-					? await victim.get(surface.path, { maxRedirects: 0 })
-					: await victim.post(surface.path, { form: surface.fields, maxRedirects: 0 });
+			const response = await send(victim, surface);
 			if (response.status() !== 403) {
 				notRefused.push(`${surface.label} -> ${response.status()}`);
 			}
@@ -817,10 +859,7 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 	test('calibration: an admin reaches every one of those surfaces', async () => {
 		const refusedForAdmin: string[] = [];
 		for (const surface of ADMIN_SURFACES) {
-			const response =
-				surface.method === 'GET'
-					? await attacker.get(surface.path, { maxRedirects: 0 })
-					: await attacker.post(surface.path, { form: surface.fields, maxRedirects: 0 });
+			const response = await send(attacker, surface);
 			if (response.status() === 403) refusedForAdmin.push(surface.label);
 		}
 
@@ -840,30 +879,24 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 	// added later with no entry above would be untested while the suite stayed green, which is
 	// precisely the shape that let the tags-chantier defect survive two PRs.
 	test('the list above is every requireAdmin surface in the application', () => {
-		const source = [
-			'src/routes/admin/+page.server.ts',
-			'src/routes/admin/invitations/+page.server.ts',
-			'src/routes/admin/settings/[[category=adminSettings]]/+page.server.ts'
-		]
-			.map((path) => readFileSync(path, 'utf8'))
-			.join('');
-		const callSites = source.match(/requireAdmin\(/g) ?? [];
+		// Every server file of the application, so that a page added anywhere is counted.
+		const sites = globSync('src/routes/**/*.ts')
+			.filter((path) => !/\.(spec|db-smoke)\.ts$/.test(path))
+			.map((path) => ({
+				path,
+				count: readFileSync(path, 'utf8').split('requireAdmin(').length - 1
+			}))
+			.filter(({ count }) => count > 0);
 
-		// Calibration: a scan that matched nothing would report the same empty difference as a
-		// perfectly enumerated list.
-		expect(callSites.length).toBeGreaterThan(0);
-		expect(callSites).toHaveLength(ADMIN_SURFACES.length);
+		// Three in the PDF page name the account for the log or its second check, and no surface.
+		const pdf = sites.find(({ path }) => path.includes('admin/pdf'));
+		expect(pdf?.count).toBe(4);
+		const total = sites.reduce((sum, { count }) => sum + count, 0);
+		expect(total - 1).toBe(ADMIN_SURFACES.length);
+		expect(sites.filter(({ path }) => !path.startsWith('src/routes/admin/'))).toEqual([]);
 
-		const elsewhere = [
-			'/transactions',
-			'/budgets',
-			'/net-worth',
-			'/rules',
-			'/categories',
-			'/settings'
-		]
-			.map((route) => `src/routes${route}/+page.server.ts`)
-			.filter((path) => readFileSync(path, 'utf8').includes('requireAdmin'));
-		expect(elsewhere).toEqual([]);
+		// And no page under /admin forgot to ask.
+		const pages = globSync('src/routes/admin/**/+{page,layout,server}*.ts');
+		expect(pages.filter((path) => !sites.some((site) => site.path === path))).toEqual([]);
 	});
 });

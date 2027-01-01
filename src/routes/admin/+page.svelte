@@ -14,7 +14,7 @@
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
-	import RowMenu from '$lib/components/ui/RowMenu.svelte';
+	import RowMenu, { type RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { personName } from '$lib/domain/personName';
 	import { WORTH_SEARCHING } from '$lib/domain/paging';
@@ -107,7 +107,15 @@
 	let opened: Member | null = $state(null);
 	let deleteTarget: Member | null = $state(null);
 	let resetTarget: Member | null = $state(null);
+	let roleTarget: Member | null = $state(null);
+	// Kept apart from the target, so that the question does not turn round while it closes.
+	let revoking = $state(false);
 	// One dialog at a time: the card gives way to the question it asks.
+	const askRole = (member: Member) => {
+		opened = null;
+		roleTarget = member;
+		revoking = member.role === 'ADMIN';
+	};
 	const askReset = (member: Member) => {
 		opened = null;
 		resetTarget = member;
@@ -116,6 +124,10 @@
 		opened = null;
 		deleteTarget = member;
 	};
+	const roleDialog = new ReauthDialog(
+		() => 'roleError',
+		() => (roleTarget = null)
+	);
 	const deleteDialog = new ReauthDialog(
 		() => 'deleteError',
 		() => (deleteTarget = null)
@@ -124,10 +136,20 @@
 		() => 'resetError',
 		() => (resetTarget = null)
 	);
-	const menuOf = (member: Member) => [
-		{ label: m.admin_member_open(), onSelect: () => (opened = member) },
-		{ label: m.admin_reset_password(), onSelect: () => askReset(member) },
-		{ label: m.common_delete(), danger: true, onSelect: () => askDelete(member) }
+	const actionsOn = (member: Member): RowMenuItem[] => [
+		member.role === 'ADMIN'
+			? {
+					label: m.admin_role_revoke(),
+					icon: 'administrator-off',
+					onSelect: () => askRole(member)
+				}
+			: { label: m.admin_role_grant(), icon: 'administrator', onSelect: () => askRole(member) },
+		{ label: m.admin_reset_password(), icon: 'key', onSelect: () => askReset(member) },
+		{ label: m.common_delete(), icon: 'delete', danger: true, onSelect: () => askDelete(member) }
+	];
+	const menuOf = (member: Member): RowMenuItem[] => [
+		{ label: m.admin_member_open(), icon: 'user', onSelect: () => (opened = member) },
+		...actionsOn(member)
 	];
 	/** The mouse opens the card from anywhere on the row; the keyboard has the button on the name. */
 	const openFromRow = (member: Member) => (event: MouseEvent) => {
@@ -201,8 +223,8 @@
 			{/snippet}
 		</AdminHeader>
 		<div class="space-y-4">
-			{#if form?.deleteSuccess}
-				<AlertBanner variant="success">{form.deleteSuccess}</AlertBanner>
+			{#if form?.deleteSuccess || form?.roleSuccess}
+				<AlertBanner variant="success">{form.deleteSuccess ?? form.roleSuccess}</AlertBanner>
 			{/if}
 
 			<LongList
@@ -260,11 +282,38 @@
 	<MemberCard
 		{member}
 		self={isSelf(member)}
+		actions={isSelf(member) ? [] : actionsOn(member)}
 		onClose={() => (opened = null)}
-		onReset={() => askReset(member)}
-		onDelete={() => askDelete(member)}
 	/>
 {/if}
+
+<form
+	bind:this={roleDialog.formEl}
+	method="POST"
+	action={actionHere(page.url, 'setRole')}
+	oninput={roleDialog.resume}
+	use:enhance={roleDialog.submit}
+>
+	<input type="hidden" name="targetUserId" value={roleTarget?.id ?? ''} />
+	<input type="hidden" name="role" value={revoking ? 'USER' : 'ADMIN'} />
+	<ConfirmDialog
+		open={roleTarget !== null}
+		title={revoking ? m.admin_role_revoke_title() : m.admin_role_grant_title()}
+		description={revoking ? m.admin_role_revoke_description() : m.admin_role_grant_description()}
+		confirmLabel={revoking ? m.admin_role_revoke_label() : m.admin_role_grant_label()}
+		icon={revoking ? undefined : 'administrator'}
+		phase={roleDialog.phase}
+		error={roleDialog.error}
+		onClose={roleDialog.close}
+	>
+		{#if roleTarget}
+			<p class="text-sm font-medium wrap-anywhere text-zinc-900">{who(roleTarget)}</p>
+			<div class="mt-4">
+				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-role" />
+			</div>
+		{/if}
+	</ConfirmDialog>
+</form>
 
 <form
 	bind:this={deleteDialog.formEl}

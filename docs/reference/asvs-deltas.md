@@ -25,6 +25,21 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, the administrator role is given and taken back
+
+Closes #438 and #1045. The letters do not move. Two rows are Level 3, above the level we are held to, and
+are named because they say best what was wrong: the role was judged when a request's headers arrived, and
+its body can follow minutes later.
+
+| Row                  | Letter | Ground                                                                                                                                                                                                                                                                                |
+| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-8.2.1`       | `A`    | `idor-two-account.spec.ts` plays every admin page and action as a member and as a visitor, and fails when a route that asks for an administrator is missing from its list. `privilege-escalation.spec.ts` tries other spellings of the address, other methods and headers.            |
+| `v5.0.0-8.3.1`       | `A`    | A role sent with a sign-up or with a change to one's own account is not read. Nobody changes their own role.                                                                                                                                                                          |
+| `v5.0.0-15.3.3`      | `A`    | The same role fields are added to every form the member's own battery sends, and the member is still refused the panel afterwards.                                                                                                                                                    |
+| `v5.0.0-8.3.2` (L3)  | none   | A demotion counts from the next request. A request already under way has its role and its session judged again in the transaction that writes: inviting, creating or changing an account, a setting, lifting the AI halt. The instance's PDF style judges them just before its write. |
+| `v5.0.0-15.4.2` (L3) | none   | The same transaction holds the administrator's row until it commits, so two administrators cannot demote or delete each other into an instance with none (`administrators.db-smoke.ts`, three engines).                                                                               |
+| `v5.0.0-16.3.2`      | `A`    | The late refusal writes the same `authz_fail` line as the one on arrival.                                                                                                                                                                                                             |
+
 ## 2027-01-01, a renewed consent keeps the same accounts
 
 Closes #1996. The letters do not move.
