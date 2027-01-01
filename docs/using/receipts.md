@@ -58,11 +58,12 @@ When the transaction is there, link the receipt to it:
 
 1. In **Receipts**, select **Link** beside the receipt. The window lists the
    transactions of the week before and the week after you added it.
-2. If yours isn't there, enter the amount on the receipt. The window then lists
-   the transactions of exactly that amount, whatever their date.
+2. If yours isn't there, type what the receipt says: the amount, the name, or the
+   day (`14/09/2026`, or `14/9`). The window then lists the transactions of
+   exactly that amount, with that name, or of that day, whatever their date.
 3. Select the transaction.
 
-![The window that links a receipt: its photo, the amount you typed, and the transactions of that amount](../screenshots/receipts/match-desktop.png)
+![The window that links a receipt: its photo, what you typed, and the transactions found](../screenshots/receipts/match-desktop.png)
 
 The receipt is linked at once. **Undo** puts it back. The app reads nothing on
 the photo and never links a receipt by itself: when two transactions have the
@@ -71,7 +72,7 @@ same amount, it shows both. The transaction doesn't change.
 The window shows 10 transactions at most, the closest in date. If yours is
 further away, start from the transaction, as below.
 
-If no transaction has that amount, it may arrive with your next statement. The
+If no transaction is found, it may arrive with your next statement. The
 receipt stays under **Not linked yet** until then.
 
 To link several receipts to one transaction, start from the transaction:

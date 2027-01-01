@@ -5,7 +5,6 @@
 	import { isPreviewable } from '$lib/domain/receipts/file';
 	import { MAX_PROPOSED } from '$lib/domain/receipts/limits';
 	import { receiptDay, transactionDay } from '$lib/i18n/receiptLabel';
-	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -16,7 +15,7 @@
 	import AlertBanner from '../AlertBanner.svelte';
 	import Modal from '../Modal.svelte';
 	import Icon from '../ui/Icon.svelte';
-	import MoneyInput from '../ui/MoneyInput.svelte';
+	import SearchBar from '../ui/SearchBar.svelte';
 	import Spinner from '../ui/Spinner.svelte';
 	import TapLink from '../ui/TapLink.svelte';
 	import ReceiptPhoto from './ReceiptPhoto.svelte';
@@ -24,7 +23,8 @@
 
 	/**
 	 * Which transaction a waiting receipt belongs to (#1759): those close to the day it was added, then
-	 * those of the amount read on it. A press links, and the page that hears it offers to undo.
+	 * those of the amount, the name or the day read on it (#1990). A press links, and the page that
+	 * hears it offers to undo.
 	 */
 	let {
 		receipt,
@@ -42,7 +42,7 @@
 		onClose: () => void;
 	} = $props();
 
-	/** Long enough to type the next figure of an amount. */
+	/** Long enough to type the next letter. */
 	const TYPING_MS = 300;
 
 	const uid = $props.id();
@@ -50,11 +50,10 @@
 	const day = $derived(receiptDay(receipt.addedAt));
 	const file = $derived(resolve('/receipts/[id]', { id: receipt.id }));
 
-	let amount = $state('');
-	/** The last answer, with the amount it answers: another one may be on its way. */
-	let found = $state<{ amount: string; transactions: ProposedTransaction[] } | null>(null);
+	let text = $state('');
+	/** The last answer, with the text it answers: another one may be on its way. */
+	let found = $state<{ text: string; transactions: ProposedTransaction[] } | null>(null);
 	let refused = $state('');
-	const invalid = $derived(refused === m.dashboard_error_invalid_amount());
 	let pressed = $state('');
 	/** Takes the place of the last answer once the next one takes long enough to be mistaken for it. */
 	const slow = createDelayedFlag();
@@ -63,10 +62,10 @@
 
 	async function propose() {
 		const turn = ++asked;
-		const typed = amount.trim();
+		const typed = text.trim();
 		const body = new FormData();
 		body.set('receiptId', receipt.id);
-		body.set('amount', typed);
+		body.set('text', typed);
 		slow.set(true);
 		const { refusal, data } = await postReceipt<{ proposed: ProposedTransaction[] }>(
 			proposeAction,
@@ -77,12 +76,13 @@
 		if (turn !== asked) return;
 		slow.set(false);
 		refused = refusal ?? '';
-		found = data ? { amount: typed, transactions: data.proposed } : null;
+		found = data ? { text: typed, transactions: data.proposed } : null;
 	}
 
-	function type() {
+	function type(next: string) {
+		text = next;
 		clearTimeout(typing);
-		// What is on its way answers another amount.
+		// What is on its way answers another text.
 		asked++;
 		typing = setTimeout(propose, TYPING_MS);
 	}
@@ -125,16 +125,14 @@
 		{/if}
 		<!-- A height of its own, or the field would move each time the list gets longer or shorter. -->
 		<div class="min-w-0 lg:-mx-2 lg:h-[60vh] lg:overflow-y-auto lg:px-2 lg:pt-1">
-			<MoneyInput
-				name="amount"
-				label={m.receipts_match_amount()}
-				required={false}
-				currency={baseDenomination().currency}
-				bind:value={amount}
-				oninput={type}
-				error={invalid ? refused : undefined}
+			<SearchBar
+				bind:value={() => text, type}
+				placeholder={m.receipts_match_search()}
+				ariaLabel={m.receipts_match_search()}
+				clearLabel={m.common_search_clear_aria()}
+				wrapperClass="w-full"
 			/>
-			{#if refused && !invalid}
+			{#if refused}
 				<AlertBanner variant="error" size="sm" class="mt-3">
 					{refused}
 					{#snippet action()}
@@ -148,11 +146,9 @@
 				{#if slow.shown}
 					<!-- Nothing: the list it names is gone. -->
 				{:else if found && found.transactions.length === 0}
-					{found.amount
-						? m.receipts_match_none_amount()
-						: m.receipts_match_none_around({ date: day })}
+					{found.text ? m.receipts_match_none_found() : m.receipts_match_none_around({ date: day })}
 				{:else if found}
-					{found.amount ? m.receipts_match_same_amount() : m.receipts_match_around({ date: day })}
+					{found.text ? m.receipts_match_found() : m.receipts_match_around({ date: day })}
 				{/if}
 			</p>
 			{#if slow.shown}

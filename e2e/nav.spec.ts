@@ -13,3 +13,12 @@ test('clicking a nav link navigates to the target page', async ({ page }) => {
 	await expect(page).toHaveURL(/\/transactions$/);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText(m.nav_transactions());
 });
+
+// The import page has a title for each width, and CSS hides one (#1990).
+for (const width of [390, 1280]) {
+	test(`/import reads out one title at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 844 });
+		await page.goto('/import');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+	});
+}
