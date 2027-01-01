@@ -119,6 +119,11 @@ test('no spelling of the address, and no header, opens the panel to a member', a
 			if (response.ok() || holds.some((part) => body.includes(part)))
 				opened.push(`${address} ${JSON.stringify(extra)} -> ${response.status()}`);
 		}
+	// SvelteKit loads the data of a page whatever the method.
+	for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+		const response = await member.fetch('/admin/__data.json', { method, form: { a: '1' } });
+		if (response.status() !== 403) opened.push(`${method} -> ${response.status()}`);
+	}
 	expect(opened).toEqual([]);
 	// Calibration: what this looks for is in what an administrator is sent.
 	const sent = await (await admin.get('/admin/__data.json')).text();

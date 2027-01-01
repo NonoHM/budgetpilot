@@ -170,6 +170,16 @@ describe('handleAccess', () => {
 		});
 	});
 
+	// SvelteKit runs the load of a data request whatever its method.
+	it.each(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])(
+		'judges the data of a page asked with %s',
+		async (method) => {
+			const { response, page } = await ask(MEMBER, '/admin', { data: true, method });
+			expect(page).not.toHaveBeenCalled();
+			expect(response.status).toBe(403);
+		}
+	);
+
 	it('names the methods a route has when it refuses another', async () => {
 		for (const [route, method, allowed] of [
 			['/reports', 'POST', 'GET'],

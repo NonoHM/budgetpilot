@@ -2,8 +2,11 @@ import type { Permission } from '$lib/domain/permissions';
 
 /**
  * WHO MAY DO WHAT, in one table (#2010): each page, form action and endpoint, and what it needs.
- * `handleAccess` reads it before any of their code runs, and what has no line is refused.
+ * `handleAccess` reads it first, and what has no line is refused to everybody.
  * `table.spec.ts` compares it with the code, so a route or an action added without one fails there.
+ *
+ * A line names what an action is for, as the scopes of the API do: a rule that names a new tag creates
+ * it with `rules:write` alone.
  *
  * The API is not here: `api/contract.ts` is its own table, read by `api/gate.ts`.
  */
@@ -22,6 +25,8 @@ const READ = ['space:read'] as const;
 const ADMINISTRATOR = ['administrator'] as const;
 const WRITE_TAGS = ['transactions:write', 'tags:write'] as const;
 const APPLY_RULES = ['rules:write', 'transactions:write'] as const;
+// The form can link the account its transactions are filed under.
+const LINK_NET_WORTH = ['accounts:write', 'net-worth:write'] as const;
 const IMPORT = ['imports:write', 'transactions:write'] as const;
 const PAIR_TRANSFERS = {
 	linkTransferPairs: ['transaction-details:write'],
@@ -72,7 +77,7 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 		actions: { save: ['settings:write'], reset: ['settings:write'] }
 	},
 
-	// One's own account
+	// One's own account. The page also counts what is in the space, for its links.
 	'/settings': {
 		view: 'member',
 		actions: {
@@ -146,7 +151,8 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 			undoAcceptedProposals: ['transactions:write', 'transaction-details:write'],
 			deleteTransaction: ['transactions:delete'],
 			createRuleFromCorrection: ['rules:write'],
-			createRule: APPLY_RULES,
+			// It also sets the nature of the transaction it starts from.
+			createRule: [...APPLY_RULES, 'transaction-details:write'],
 			applyRuleToPast: APPLY_RULES,
 			attachReceipt: ['receipts:write'],
 			linkReceipts: ['receipts:write'],
@@ -226,8 +232,8 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 	'/net-worth': {
 		view: READ,
 		actions: {
-			create: ['net-worth:write'],
-			update: ['net-worth:write'],
+			create: LINK_NET_WORTH,
+			update: LINK_NET_WORTH,
 			delete: ['net-worth:delete'],
 			createSavingsGoal: ['goals:write'],
 			updateSavingsGoal: ['goals:write'],
@@ -238,7 +244,7 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 	'/net-worth/[accountId]': {
 		view: READ,
 		actions: {
-			update: ['net-worth:write'],
+			update: LINK_NET_WORTH,
 			savePosition: ['net-worth:write'],
 			updatePrices: ['net-worth:write'],
 			removePosition: ['net-worth:delete']
@@ -253,7 +259,7 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 		actions: {
 			renameAccount: ['accounts:write'],
 			archiveAccount: ['accounts:write'],
-			linkAccountNetWorth: ['accounts:write', 'net-worth:write']
+			linkAccountNetWorth: LINK_NET_WORTH
 		}
 	},
 	'/settings/accounts/[accountId]': {
@@ -278,6 +284,8 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 		actions: { removeRate: ['exchange-rates:delete'], restoreRate: ['exchange-rates:write'] }
 	},
 	'/import': { view: READ, actions: { default: IMPORT } },
+	// Correcting an import replaces its rows, so this one deletes too. To split before a role can
+	// write without deleting: the form says which of the two it is, and the table cannot.
 	'/import/columns': { view: READ, actions: { default: IMPORT } },
 	'/import/accounts': { POST: ['imports:write', 'accounts:write'] },
 	'/imports': { view: READ, actions: { cancel: ['imports:write', 'transactions:delete'] } },
@@ -297,7 +305,7 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 			renew: ['bank-connections:write'],
 			sync: ['bank-connections:write', 'transactions:write'],
 			delete: ['bank-connections:write'],
-			linkAccount: ['bank-connections:write', 'net-worth:write']
+			linkAccount: ['bank-connections:write', 'accounts:write', 'net-worth:write']
 		}
 	},
 	// Where the bank sends the browser back: it stores the connection.

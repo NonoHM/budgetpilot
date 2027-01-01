@@ -28,7 +28,8 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 ## 2027-01-01, one table says who may do what
 
 Refs #2010. Each page, form action and endpoint has a line in `src/lib/server/access/table.ts` with the
-permissions it needs, and one check reads it before any of their code runs. The API keeps its own
+permissions it needs, and one check in the hook reads it first. A page refused to a member is
+still loaded, so that its own refusal is drawn in the application: nothing of it is sent but a 403. The API keeps its own
 contract. The letters do not move.
 
 | Row             | Letter | Ground                                                                                                                                                                                                                                                                                                                                                                                                         |

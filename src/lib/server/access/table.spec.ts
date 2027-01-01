@@ -10,9 +10,14 @@ import { ACCESS, isOpenRoute, type Access } from './table';
 const HANDLERS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD', 'QUERY', 'fallback'];
 
 type Module = Record<string, unknown> & { actions?: Record<string, unknown> };
-const pages = Object.keys(import.meta.glob('/src/routes/**/+page{,@*}.svelte'));
-const pageServers = import.meta.glob<Module>('/src/routes/**/+page.server.ts');
-const endpoints = import.meta.glob<Module>('/src/routes/**/+server.ts');
+// `exhaustive` reads the folders that start with a dot too, such as `.well-known`.
+const pages = Object.keys(
+	import.meta.glob('/src/routes/**/+page{,@*}.{svelte,ts,js}', { exhaustive: true })
+);
+const pageServers = import.meta.glob<Module>('/src/routes/**/+page.server.{ts,js}', {
+	exhaustive: true
+});
+const endpoints = import.meta.glob<Module>('/src/routes/**/+server.{ts,js}', { exhaustive: true });
 
 /** The route SvelteKit makes of a file: groups such as `(app)` are no part of its name here. */
 const routeOf = (path: string) => path.replace(/^\/src\/routes/, '').replace(/\/[^/]+$/, '') || '/';

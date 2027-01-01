@@ -9,8 +9,10 @@ import { logRoleRefused } from '$lib/server/logging/authz';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { ACCESS, type Access } from './table';
 
-/** What the code about to run needs, or the status of an answer when the table has no line for it. */
-type Needed = Access[] | 404 | 405;
+/** The answer to what has no line: no such thing, or a route without this method. */
+type Unlisted = 404 | 405;
+/** What the code about to run needs. */
+type Needed = Access[] | Unlisted;
 
 /**
  * The action SvelteKit will run, read as it reads it (`runtime/server/page/actions.js`): the first
@@ -26,8 +28,10 @@ function neededBy(event: RequestEvent, routeId: string): Needed {
 	const line = ACCESS[routeId];
 	const method = event.request.method === 'HEAD' ? 'GET' : event.request.method;
 	if ('view' in line) {
-		// SvelteKit answers any other method by itself, and the data of a page runs no action.
-		if (method !== 'POST' || event.isDataRequest) return method === 'GET' ? [line.view] : [];
+		// SvelteKit loads the data of a page for ANY method, and runs no action for it.
+		if (event.isDataRequest || method === 'GET') return [line.view];
+		// It answers any other by itself, with no code of the page.
+		if (method !== 'POST') return [];
 		if (!line.actions) return 405;
 		const name = actionName(event);
 		return Object.hasOwn(line.actions, name) ? [line.view, line.actions[name]] : 404;
@@ -42,8 +46,11 @@ const allows = (user: AuthUser | null, access: Access): boolean =>
 	(user !== null && (access === 'member' || access.every((permission) => holds(user, permission))));
 
 /**
- * THE ONE CHECK OF WHO MAY DO WHAT (#2010), before the code of the page, the action or the endpoint
+ * THE ONE CHECK OF WHO MAY DO WHAT (#2010), before any action, endpoint or data of a page
  * (`ASVS v5.0.0-8.2.1`, `v5.0.0-8.3.1`). The role was read with the session of this request.
+ *
+ * THE ONE EXCEPTION: a page refused to somebody signed in is still loaded, for its own refusal to be
+ * drawn inside the application. Nothing of it is sent but a 403.
  *
  * NOT ENOUGH ALONE for a write: the headers arrive first, and the body can follow minutes later. Each
  * change made for a permission judges the role again in its own transaction (`auth/administrators.ts`).
@@ -92,7 +99,7 @@ function asView(event: RequestEvent): RequestEvent {
 }
 
 /** As SvelteKit logs and answers what does not exist. */
-function notListed(event: RequestEvent, status: 404 | 405): Response {
+function notListed(event: RequestEvent, status: Unlisted): Response {
 	const attributes = {
 		[A.httpStatus]: status,
 		[A.errorId]: requestErrorId() ?? crypto.randomUUID()
