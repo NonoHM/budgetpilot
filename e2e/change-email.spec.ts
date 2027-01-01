@@ -1,4 +1,8 @@
-import { startSmtpServer, type SmtpServer } from '../src/lib/server/mail/smtpServer.testing';
+import {
+	readMail,
+	startSmtpServer,
+	type SmtpServer
+} from '../src/lib/server/mail/smtpServer.testing';
 import { expect, test } from './fixtures';
 import {
 	bootOwnInstance,
@@ -36,8 +40,7 @@ test.afterAll(async () => {
 	await smtp?.close();
 });
 
-const sentTo = (address: string) =>
-	smtp.messages.filter((message) => message.includes(`To: ${address}`));
+const sentTo = (address: string) => smtp.messages.map(readMail).filter(({ to }) => to === address);
 
 test('a new address is used once its code came back', async ({ browser }) => {
 	const context = await browser.newContext({ baseURL: instance!.baseUrl, locale: 'en-US' });
@@ -65,7 +68,7 @@ test('a new address is used once its code came back', async ({ browser }) => {
 	const code = dialog.getByRole('textbox', { name: 'Code received' });
 	await expect(code).toBeFocused();
 	expect(sentTo(NEW)).toHaveLength(1);
-	const sent = /\b\d{6}\b/.exec(sentTo(NEW)[0].split('\r\n\r\n')[1])![0];
+	const sent = /^\d{6}$/m.exec(sentTo(NEW)[0].text)![0];
 
 	// The phone that reloads the page while the mail is read.
 	await openDialog();
@@ -73,9 +76,8 @@ test('a new address is used once its code came back', async ({ browser }) => {
 
 	// The link of the mail: nothing in a browser that did not ask, the change in this one.
 	const link = `/settings?view=account#email-code-${sent}`;
-	expect(sentTo(NEW)[0].replace(/=\r\n/g, '').replaceAll('=3D', '=')).toContain(
-		instance!.baseUrl + link
-	);
+	expect(sentTo(NEW)[0].text).toContain(instance!.baseUrl + link);
+	expect(sentTo(NEW)[0].html).toContain(`href="${instance!.baseUrl}${link}"`);
 	const other = await browser.newContext({
 		baseURL: instance!.baseUrl,
 		storageState: {
@@ -103,7 +105,7 @@ test('a new address is used once its code came back', async ({ browser }) => {
 	await expect(dialog).toBeHidden();
 	await expect(page.locator('main').getByText(NEW, { exact: true })).toBeVisible();
 	await expect.poll(() => sentTo(OLD).length).toBe(1);
-	expect(sentTo(OLD)[0]).not.toContain('http');
+	expect(sentTo(OLD)[0].text + sentTo(OLD)[0].html).not.toContain('http');
 
 	await context.clearCookies({ name: /session/ });
 	await signIn(OLD);

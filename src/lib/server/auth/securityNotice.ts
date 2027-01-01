@@ -26,6 +26,8 @@ import type { SecurityEventKind } from './securityEvents';
 type MessageOptions = { locale: Locale };
 interface Notice {
 	what: (inputs: object, options: MessageOptions) => string;
+	/** What it means, where the title does not say it. */
+	meaning?: (options: MessageOptions) => string;
 	/** What to do about it, by what whoever did it can no longer be stopped with. */
 	ifUnexpected: (options: MessageOptions) => string;
 }
@@ -83,6 +85,7 @@ const NOTICES = {
 	sign_in: { what: m.security_notice_sign_in, ifUnexpected: changePassword },
 	mails_off: {
 		what: m.security_notice_mails_off,
+		meaning: (options) => m.security_notice_nobody_told({}, options),
 		ifUnexpected: (options) => m.security_notice_turn_back_on({}, options)
 	}
 } satisfies Partial<Record<SecurityEventKind | 'mails_off', Notice>>;
@@ -169,20 +172,27 @@ async function deliver({ to, kind, locale, origin, at = new Date() }: SecurityNo
 	}
 	const options = { locale };
 	const notice: Notice = NOTICES[kind];
-	const what = notice.what({}, options);
-	const when = formatUtc(at, locale);
-	const text = [
-		`${what}.`,
-		origin
-			? m.security_notice_when_from({ when, device: sessionDeviceLabel(origin, options) }, options)
-			: m.security_notice_when({ when }, options),
-		'',
-		notice.ifUnexpected(options),
-		''
-	].join('\n');
 	await sendMail(
 		server,
-		{ to, subject: m.security_notice_subject({ what }, options), text },
+		{
+			to,
+			locale,
+			subject: notice.what({}, options),
+			picture: 'shield',
+			lines: notice.meaning && [notice.meaning(options)],
+			facts: [
+				{ label: m.security_notice_when({}, options), value: formatUtc(at, locale) },
+				...(origin
+					? [
+							{
+								label: m.security_notice_device({}, options),
+								value: sessionDeviceLabel(origin, options)
+							}
+						]
+					: [])
+			],
+			aside: notice.ifUnexpected(options)
+		},
 		'security_notice'
 	);
 }

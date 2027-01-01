@@ -12,7 +12,7 @@ import {
 import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { encryptSecret } from '$lib/server/crypto';
 import { prisma } from '$lib/server/db';
-import { startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
+import { readMail, startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { EMAIL_CHANGE_COOKIE, writeNewEmail } from './emailChange';
 import { readResetLink, signResetLink } from './passwordReset';
@@ -144,15 +144,9 @@ const ask = (browser: Browser, newEmail: string, fields: Record<string, string> 
 const confirm = (browser: Browser, emailCode: string) =>
 	post('confirmEmail', browser, { emailCode });
 
-const textOf = (message: string) =>
-	Buffer.from(
-		message
-			.replace(/=\r?\n/g, '')
-			.replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))),
-		'latin1'
-	).toString('utf8');
-const recipientOf = (message: string) => /^To: (\S+)/m.exec(message)?.[1];
-const codeIn = (message: string) => /\b\d{6}\b/.exec(textOf(message).split('\r\n\r\n')[1])?.[0];
+const textOf = (message: string) => readMail(message).text;
+const recipientOf = (message: string) => readMail(message).to;
+const codeIn = (message: string) => /^\d{6}$/m.exec(textOf(message))?.[0];
 
 async function codeFor(browser: Browser, newEmail: string): Promise<string> {
 	const before = smtp.messages.length;
@@ -431,6 +425,7 @@ describe('an address another account uses', () => {
 		const [mail] = smtp.messages;
 		expect(recipientOf(mail)).toBe(victim.email);
 		expect(codeIn(mail)).toBeUndefined();
+		expect(textOf(mail)).toContain(m.email_change_mail_taken());
 		expect(textOf(mail)).not.toContain(user.email);
 		expect(await confirm(browser, '123456')).toMatchObject({
 			emailError: m.alert_mail_error_code()

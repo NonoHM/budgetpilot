@@ -1,5 +1,9 @@
 import type { APIRequestContext } from '@playwright/test';
-import { startSmtpServer, type SmtpServer } from '../src/lib/server/mail/smtpServer.testing';
+import {
+	readMail,
+	startSmtpServer,
+	type SmtpServer
+} from '../src/lib/server/mail/smtpServer.testing';
 import { expect, test } from './fixtures';
 import {
 	bootOwnInstance,
@@ -24,12 +28,7 @@ let smtp: SmtpServer;
 let instance: OwnInstance | undefined;
 let client: APIRequestContext | undefined;
 
-/** The lines a mail holds, read back from the encodings a mail travels in. */
-const lines = (message: string) =>
-	message
-		.replace(/=\r?\n/g, '')
-		.replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-const codeOf = (message = '') => /Code: (\d{6})/.exec(lines(message))?.[1] ?? '';
+const codeOf = (message = '') => /^\d{6}$/m.exec(readMail(message).text)?.[0] ?? '';
 const recipients = () =>
 	smtp.commands.flatMap(({ line }) => /^RCPT TO:<(.+)>/.exec(line)?.[1] ?? []);
 
@@ -117,7 +116,7 @@ test('a code turns sending on, and a restart sends what is new', async ({ browse
 	await instance!.restart();
 	await expect.poll(() => smtp.messages.length).toBe(3);
 	expect(recipients()).toEqual([OWNER, OTHER, OWNER]);
-	expect(lines(smtp.messages[2])).toContain('Low balance: Everyday Probe');
+	expect(readMail(smtp.messages[2]).text).toContain('Low balance: Everyday Probe');
 
 	await page.goto('/settings/alerts');
 	await page.waitForLoadState('networkidle');

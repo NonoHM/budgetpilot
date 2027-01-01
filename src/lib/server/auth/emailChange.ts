@@ -13,6 +13,7 @@ import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { prisma } from '$lib/server/db';
 import type { MailOutcome } from '$lib/server/logging/events';
+import type { MailContent } from '$lib/server/mail/compose';
 import { sendMail } from '$lib/server/mail/send';
 import { isMailAddress, type MailServer } from '$lib/server/mail/server';
 import { configuredOrigin } from '$lib/server/origin';
@@ -88,16 +89,27 @@ export function clearPendingEmail(cookies: Cookies): void {
  * With the address of the app known, a link too: it opens Settings with the code filled in, which
  * still works only in the session that asked, and waits for its button. After `#`, so it is never in a request's address.
  */
-function codeMail(code: string, locale: Locale): string {
+function codeMail(code: string, locale: Locale): MailContent {
 	const origin = configuredOrigin(process.env);
-	const link = `${origin}/settings?view=account${EMAIL_LINK_HASH}${code}`;
-	return [
-		...(origin ? [`${m.email_change_mail_action({}, { locale })}\n${link}`] : []),
-		m.email_change_mail_code({ code }, { locale }),
-		m.email_change_mail_life({}, { locale }),
-		`${m.email_change_mail_aside({}, { locale })}\n`
-	].join('\n\n');
+	const url = `${origin}/settings?view=account${EMAIL_LINK_HASH}${code}`;
+	return {
+		locale,
+		picture: 'mail',
+		subject: m.email_change_mail_subject({}, { locale }),
+		lines: [m.email_change_mail_life({}, { locale })],
+		...(origin && { action: { label: m.email_change_mail_action({}, { locale }), url } }),
+		code,
+		aside: m.email_change_mail_aside({}, { locale })
+	};
 }
+
+const takenMail = (locale: Locale): MailContent => ({
+	locale,
+	picture: 'mail',
+	subject: m.email_change_mail_subject({}, { locale }),
+	lines: [m.email_change_mail_taken({}, { locale })],
+	aside: m.email_change_mail_taken_aside({}, { locale })
+});
 
 /**
  * Sends a code to `to`. An address that another account uses gets a mail that says so, without a
@@ -114,11 +126,7 @@ export async function sendEmailCode(
 	const taken = await isTaken(user.id, to);
 	const { outcome, mayHaveArrived } = await sendMail(
 		server,
-		{
-			to,
-			subject: m.email_change_mail_subject({}, { locale }),
-			text: taken ? m.email_change_mail_taken({}, { locale }) : codeMail(code, locale)
-		},
+		{ to, ...(taken ? takenMail(locale) : codeMail(code, locale)) },
 		'code'
 	);
 	if (outcome !== 'sent' && !mayHaveArrived) return { refused: outcome };
