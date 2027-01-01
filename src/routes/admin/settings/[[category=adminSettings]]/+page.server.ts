@@ -2,6 +2,7 @@ import { fail, type Actions, type RequestEvent } from '@sveltejs/kit';
 import { isOffered, SECURITY_SETTINGS } from '$lib/domain/instanceSettings';
 import type { AccessMethod } from '$lib/domain/reauthFields';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 import { haltInference, liftInferenceHalt, readInferenceHalt } from '$lib/server/ai/inferenceHalt';
 import {
 	commitWithRotatedToken,
@@ -11,6 +12,7 @@ import {
 } from '$lib/server/auth';
 import { judgeAdministrator } from '$lib/server/auth/administrators';
 import { claimMailTest } from '$lib/server/auth/rateLimit';
+import { sendSecurityMailsOff } from '$lib/server/auth/securityNotice';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { isUniqueConstraintViolation } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
@@ -228,6 +230,7 @@ async function saveSetting(
 				[ATTRIBUTE.configSettingValue]: value
 			}
 		});
+		if (name === 'BP_SECURITY_MAIL' && value === 'off') sendSecurityMailsOff(getLocale());
 	}
 	// Stored already, so a failure here is not a refused change: the minute's reload applies it.
 	await refreshStoredSettings().catch(() => {});
