@@ -117,6 +117,18 @@ const AMOUNT_BY_HAND = {
 	message: AMOUNT_MESSAGE
 };
 
+/**
+ * THE APP RUNS OVER PLAIN HTTP ON A HOME NETWORK (#2014), where browsers leave `crypto.randomUUID`
+ * out: a component that calls it turns its page into an error, and localhost never shows it.
+ * `plainHttpDoor.spec.ts` lints planted calls against this config.
+ */
+const HTTPS_ONLY_UUID = {
+	selector:
+		":matches(MemberExpression[property.name='randomUUID'], MemberExpression[property.value='randomUUID'], ObjectPattern > Property[key.name='randomUUID'])",
+	message:
+		'Browsers have no randomUUID over plain HTTP: use $props.id() for an id of the page, crypto.getRandomValues for a key (#2014).'
+};
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	// Copied verbatim and pinned in skills-lock.json: its own repository checks it.
@@ -246,7 +258,7 @@ export default defineConfig(
 				'error',
 				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR] }
 			],
-			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH]
+			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH, HTTPS_ONLY_UUID]
 		}
 	},
 	{
@@ -259,7 +271,13 @@ export default defineConfig(
 				'error',
 				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR, AMOUNT_DOOR] }
 			],
-			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH, AMOUNT_BY_HAND]
+			'no-restricted-syntax': [
+				'error',
+				...MODEL_DOOR_DYNAMIC,
+				TYPED_GLYPH,
+				AMOUNT_BY_HAND,
+				HTTPS_ONLY_UUID
+			]
 		}
 	},
 	{
