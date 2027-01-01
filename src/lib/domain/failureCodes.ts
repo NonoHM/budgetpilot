@@ -61,6 +61,15 @@
  *   or the halt could not be read, which refuses the same way. Refused before any socket when the
  *   halt was already set; a call already running is aborted. Lifted on /admin, never on its own.
  *
+ * Two more since #1995, where a second protocol and tools made each of them reachable. Both used to
+ * fall to `unreachable`, whose advice (« check that it is running ») is false for a server that
+ * answered:
+ *
+ * - `key_refused`: HTTP 401 or 403. The server wants a key and got none, or refused the one in
+ *   `BP_LLM_API_KEY`.
+ * - `request_refused`: any other 4xx. The server read the request and will not do it: the model has
+ *   no tool support, tools are not enabled on the server, or the question does not fit its context.
+ *
  * THE LAST TWO OF THE FIRST SIX LOOK LIKE ONE STATE AND NEED OPPOSITE ADVICE, which is why they are two codes.
  * Truncation is OUR fault: the ceiling was too small, and the answer is to raise a budget. An
  * unparseable answer is the model's: the answer is to try a different model. One sentence for both
@@ -81,7 +90,9 @@ export type LocalLlmFailureCode =
 	| 'model_mismatch'
 	| 'model_unidentified'
 	| 'model_remote'
-	| 'halted';
+	| 'halted'
+	| 'key_refused'
+	| 'request_refused';
 
 /**
  * Used when nothing recognised the error, and when a payload carries no code at all.
