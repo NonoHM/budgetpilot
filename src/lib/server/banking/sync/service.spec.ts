@@ -33,6 +33,7 @@ const prismaMock = vi.hoisted(() => ({
 		deleteMany: vi.fn()
 	},
 	account: {
+		findFirst: vi.fn(),
 		findMany: vi.fn(),
 		updateMany: vi.fn()
 	},

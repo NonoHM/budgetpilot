@@ -61,6 +61,8 @@ class RenewingBank extends MockBankConnector {
 	keepsIds = false;
 	/** What the bank calls each account for good; two accounts can share one. */
 	stableIds: Record<string, string> = { [CHECKING]: 'Hash|A%b=', [SAVINGS]: 'Hash|C%d=' };
+	/** What the bank says an account is, when it says it. */
+	described: Record<string, Partial<BankConnectorAccount>> = {};
 	/** Every account whose rows were asked for, by what the account really is. */
 	readonly read: string[] = [];
 	private readonly sessions = new Map<string, Map<string, string>>();
@@ -68,6 +70,7 @@ class RenewingBank extends MockBankConnector {
 	private listed(sessionId: string, accounts: BankConnectorAccount[]): BankConnectorAccount[] {
 		return [...this.sessions.get(sessionId)!].map(([id, real]) => ({
 			...accounts.find((account) => account.id === real)!,
+			...this.described[real],
 			id,
 			...(this.hidesStableIds ? {} : { stableId: this.stableIds[real] })
 		}));
@@ -608,4 +611,29 @@ describe('#1996: a renewed consent keeps the same accounts', () => {
 		expect(bank.read).toEqual([]);
 		expect(await ledger(userId)).toEqual(before);
 	});
+
+	it.each([
+		['type', { cashAccountType: 'CACC' }, { cashAccountType: 'SVGS' }],
+		['currency', { currency: 'EUR' }, { currency: 'USD' }]
+	])(
+		'never files one account under another of the same stable id and another %s',
+		async (_, checking, savings) => {
+			const userId = await makeUser();
+			const bank = new RenewingBank();
+			bank.stableIds = { [CHECKING]: 'shared', [SAVINGS]: 'shared' };
+			bank.described = { [CHECKING]: checking, [SAVINGS]: savings };
+			bank.consents = [CHECKING];
+			const connectionId = await consent(userId, bank);
+			await sync(userId, connectionId, bank);
+			const before = await ledger(userId);
+
+			// Never both in one session, so nothing but what the bank says of them tells them apart.
+			bank.consents = [SAVINGS];
+			await consent(userId, bank, connectionId);
+			bank.read.length = 0;
+			expect(await sync(userId, connectionId, bank)).toEqual({ outcome: 'error' });
+			expect(bank.read).toEqual([]);
+			expect(await ledger(userId)).toEqual(before);
+		}
+	);
 });

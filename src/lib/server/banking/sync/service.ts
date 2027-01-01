@@ -28,7 +28,13 @@ import type {
 	ConnectionContext,
 	FetchedAccountBalance
 } from '$lib/server/banking/connectors/types';
-import { adoptStableIds, findInSession, needsStableIds, storedIdFor } from './accountIdentity';
+import {
+	adoptStableIds,
+	findInSession,
+	namesAnotherAccount,
+	needsStableIds,
+	storedIdFor
+} from './accountIdentity';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveUpdate } from '$lib/server/logging/data';
 
@@ -405,14 +411,21 @@ export async function completeBankAuthorization(
 		// listed at each sync (`sortSyncedRowsByCurrency`), never stored.
 		const declared = account.currency ? denominationOf(account.currency) : null;
 		const denomination = declared ?? (fallback ??= await totalsCurrency(input.userId));
+		const cashAccountType = account.cashAccountType ?? null;
+		const stableId = storedIdFor(account, accounts);
+		// Under its session's id instead, the next sync finds two accounts for one and stops.
+		const anothers = await namesAnotherAccount(input.userId, source, stableId, {
+			currency: declared?.currency ?? null,
+			cashAccountType
+		});
 		await resolveImportBucketAccount({
 			userId: input.userId,
 			name: account.name,
 			source,
 			denomination,
 			bankConnectionId: connectionId,
-			providerAccountId: storedIdFor(account, accounts),
-			providerCashAccountType: account.cashAccountType ?? null
+			providerAccountId: anothers ? account.id : stableId,
+			providerCashAccountType: cashAccountType
 		});
 	}
 

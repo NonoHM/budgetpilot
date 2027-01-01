@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { BankConnectorAccount } from '$lib/server/banking/connectors/types';
+import { prisma } from '$lib/server/db';
 import { withMemberLock } from '$lib/server/database/memberTransaction';
 import { moveProviderKeys } from '$lib/server/import/providerKeys';
 
@@ -29,6 +30,31 @@ export function storedIdFor(
 	if (!stableId) return account.id;
 	const alone = session.filter((other) => other.stableId === stableId).length === 1;
 	return alone ? stableForm(stableId) : account.id;
+}
+
+/**
+ * Whether `storedId` already names an account the bank describes otherwise. Two accounts can share a
+ * stable id and be consented to one at a time, so never meet in one session: currency and type are
+ * then all that tells them apart. A value the bank left out decides nothing.
+ */
+export async function namesAnotherAccount(
+	userId: string,
+	source: string,
+	storedId: string,
+	described: { currency: string | null; cashAccountType: string | null }
+): Promise<boolean> {
+	const known = await prisma.account.findFirst({
+		where: { userId, source, providerAccountId: storedId },
+		select: { currency: true, providerCashAccountType: true }
+	});
+	if (!known) return false;
+	const { currency, cashAccountType } = described;
+	return (
+		(currency !== null && currency !== known.currency) ||
+		(cashAccountType !== null &&
+			known.providerCashAccountType !== null &&
+			cashAccountType !== known.providerCashAccountType)
+	);
 }
 
 export type SessionAccount =

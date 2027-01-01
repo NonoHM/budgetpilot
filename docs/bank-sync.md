@@ -546,6 +546,13 @@ already imported stay. Your bank may come back as a second account that holds th
 last 90 days again: delete the copies. In the first two cases, later renewals keep
 the accounts you have then.
 
+Some banks may give two accounts the same identifier, currency and type. If you
+then renew with only the other one selected, its transactions are added to the
+first. Select both: the sync stops instead of mixing them.
+
+If you connect the bank again while the first connection still works, the new
+connection shows 0 accounts. The accounts stay with the first one: renew that one.
+
 ### When the bank refuses the window
 
 Many banks serve at most 90 days of history and refuse a longer request. When
