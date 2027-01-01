@@ -51,7 +51,8 @@ export const pageTitle = 'min-w-0 font-heading text-2xl font-bold wrap-break-wor
 
 // The title of a card or a section of a screen, one step under `pageTitle`. The slight tracking
 // opens the heading face, drawn for larger sizes.
-export const sectionTitle = 'font-heading text-[1.0625rem] font-bold tracking-[0.012em]';
+export const sectionTitle =
+	'min-w-0 font-heading text-[1.0625rem] font-bold wrap-break-word tracking-[0.012em]';
 
 // The one table header (#332): a zinc-300 rule (rows use 100/200), no band, sentence case, 12 px
 // semibold zinc-600, so the head stands apart from the body (owner 2026-12-05). Each <th> keeps its
