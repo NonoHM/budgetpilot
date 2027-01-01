@@ -237,6 +237,31 @@ describe('/ dashboard — upcoming-bills widget vs the onboarding gate (Task 3, 
 		expect(m.dashboard_upcoming_stale_title()).not.toBe(m.dashboard_forecast_stale_title());
 	});
 
+	it('opens a recent transaction from its row', async () => {
+		const screen = await render(Page, {
+			data: buildData({
+				transactions: [
+					{
+						id: 't1',
+						date: '2026-07-15',
+						label: 'KINO NOVA',
+						amountCents: -1_250,
+						category: 'Loisirs',
+						source: 'manual'
+					}
+				],
+				upcomingBillsHasStreams: true
+			}),
+			form: null as ActionData
+		});
+		const link = screen.getByRole('link', { name: 'KINO NOVA' });
+		await expect.element(link).toHaveAttribute('href', '/transactions?selected=t1');
+		// The whole row answers, the amount included.
+		const amount = screen.getByText(/12,50/).first().element().getBoundingClientRect();
+		const hit = document.elementFromPoint(amount.x + 2, amount.y + amount.height / 2);
+		expect(hit?.closest('a')).toBe(link.element());
+	});
+
 	it('still renders the widget in the ordinary populated case', async () => {
 		const screen = await render(Page, {
 			data: buildData({
@@ -848,6 +873,23 @@ describe('/ manual-add modal: the type decides the sign', () => {
 		await expect.poll(form).toBeNull();
 		await open();
 		expect(posted()).toBe('expense');
+	});
+
+	// #1750: the key is what the server tells a form sent again from another one by.
+	it('keeps one key while it is open, and takes another the next time', async () => {
+		await render(Page, { data: buildData({ upcomingBillsHasStreams: true }), form: null });
+		const key = () => new FormData(form()).get('formKey');
+		await open();
+		const first = key();
+		expect(first).toMatch(/^[0-9a-f]{32}$/);
+		await chooseIncome();
+		form().reset();
+		expect(key()).toBe(first);
+		await userEvent.click(page.getByRole('button', { name: m.common_cancel() }));
+		await expect.poll(form).toBeNull();
+		await open();
+		expect(key()).toMatch(/^[0-9a-f]{32}$/);
+		expect(key()).not.toBe(first);
 	});
 
 	it('opens the note on demand, ready to type, and empty the next time', async () => {

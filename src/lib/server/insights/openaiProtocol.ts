@@ -95,6 +95,10 @@ export function openAiChatBody(turn: ModelTurn): Record<string, unknown> {
 }
 
 const answerSchema = z.object({
+	usage: z
+		.object({ prompt_tokens: z.unknown(), completion_tokens: z.unknown() })
+		.nullish()
+		.catch(null),
 	choices: z.array(
 		z.object({
 			finish_reason: z.string().nullish(),
@@ -123,6 +127,7 @@ export function readOpenAiAnswer(text: string): RawModelAnswer | null {
 	}
 	const choice = parsed.success ? parsed.data.choices[0] : undefined;
 	if (!choice) return null;
+	const usage = parsed.data?.usage;
 	return {
 		content: choice.message.content ?? '',
 		toolCalls: (choice.message.tool_calls ?? []).map((call) => ({
@@ -132,6 +137,7 @@ export function readOpenAiAnswer(text: string): RawModelAnswer | null {
 		})),
 		truncated: choice.finish_reason === 'length',
 		// An allow-list: `content_filter`, vLLM's `abort` or no reason at all may have cut the text.
-		finished: choice.finish_reason === 'stop' || choice.finish_reason === 'tool_calls'
+		finished: choice.finish_reason === 'stop' || choice.finish_reason === 'tool_calls',
+		usage: { promptTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens }
 	};
 }

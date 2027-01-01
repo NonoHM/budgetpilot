@@ -51,10 +51,14 @@
 
 <!-- The default page is two flex columns, never CSS grid auto-placement (the root cause of the
      historical Objectifs mispositioning bug). Under two columns, both pages are one, in the order
-     chosen there: the columns' wrappers then leave the layout (`contents`). -->
+     chosen there: the columns' wrappers then leave the layout (`contents`), and `reading-flow` has the
+     keyboard and a screen reader take the order that is seen (WCAG 1.3.2, 2.4.3). A browser without
+     it keeps the order of the page's code. -->
 <div data-blocks class="@container/blocks {extraClass}">
 	{#if !layout.grid}
-		<div class="flex flex-col gap-6 lg:gap-8 beside:flex-row beside:items-start">
+		<div
+			class="flex flex-col gap-6 [reading-flow:flex-visual] lg:gap-8 beside:flex-row beside:items-start beside:[reading-flow:normal]"
+		>
 			{#each page.defaultColumns(layout.hidden) as column, side (side)}
 				{#if column.length > 0}
 					<div
@@ -77,7 +81,7 @@
 		</div>
 	{:else}
 		<div
-			class="flex flex-col gap-6 lg:gap-8 beside:grid beside:grid-cols-12 beside:gap-(--gap)"
+			class="flex flex-col gap-6 [reading-flow:flex-visual] lg:gap-8 beside:grid beside:grid-cols-12 beside:gap-(--gap) beside:[reading-flow:normal]"
 			style:--gap="{GAP_PX}px"
 			style:grid-auto-rows="minmax({ROW_PX}px, auto)"
 		>

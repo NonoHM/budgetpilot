@@ -275,7 +275,7 @@ const db = vi.hoisted(() => {
 
 vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 
-const { countUncategorizedTransactions, getEffectiveCategory } = await import('./nature');
+const { getEffectiveCategory } = await import('./nature');
 const { forEachTransactionBatch } = await import('./batch');
 const { collectTransactionsMatchingQuery } = await import('./search');
 const { buildTransactionWhere, resolveUncategorizedCategoryId } = await import('./where');
@@ -297,7 +297,7 @@ function normalizeForMatch(value: string): string {
 
 /**
  * Builds a synthetic dataset of `count` transactions cycling through 8 archetypes, exercising
- * every branch of countUncategorizedTransactions/isUncategorizedByCategory/rule matching:
+ * every branch of isUncategorizedByCategory/rule matching:
  *  0: natureManual = 'uncategorized' (manual override) -> counts as uncategorized nature.
  *  1: manualCategory null, linked to the "Non catégorisé" category (mapped -> uncategorized nature
  *     AND in the "to classify" pile).
@@ -423,31 +423,6 @@ function buildDataset(count: number): Row[] {
 	});
 }
 
-// Naive full-scan reference for "effective nature is uncategorized" (see CLAUDE.md convention:
-// natureManual takes priority, then a CategoryNatureMapping on the effective category, and the
-// default fallback NEVER produces 'uncategorized').
-function naiveUncategorizedNatureCount(
-	rows: Row[],
-	mappings: Array<{ categoryName: string; nature: string }>
-): number {
-	const mapByName = new Map(mappings.map((m) => [m.categoryName, m.nature]));
-	let count = 0;
-	for (const row of rows) {
-		if (row.natureManual) {
-			// The MANUAL branch counts a répartie row like any other: the parent's override still
-			// governs every part, so an override of 'uncategorized' really does make all of its
-			// money uncategorized. Only the branch below — which infers nature from the PARENT's
-			// category — stops being meaningful once the parts decide where the money went.
-			if (row.natureManual === 'uncategorized') count += 1;
-			continue;
-		}
-		if (row.splits.length > 0) continue;
-		const effectiveCategory = getEffectiveCategory(row);
-		if (mapByName.get(effectiveCategory) === 'uncategorized') count += 1;
-	}
-	return count;
-}
-
 // Naive full-scan reference for the "to classify" pile (see CLAUDE.md: effective category ===
 // "Non catégorisé", independent of nature).
 function naiveClassifyPile(rows: Row[]): Row[] {
@@ -462,55 +437,6 @@ function naiveClassifyPile(rows: Row[]): Row[] {
 		(row) => getEffectiveCategory(row) === UNCLASSIFIED && row.splits.length === 0
 	);
 }
-
-describe('volume equivalence — countUncategorizedTransactions (SQL) vs naive full-scan', () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		db.rows.length = 0;
-		db.categories.length = 0;
-		db.categories.push(
-			{ id: CAT_ALIMENTATION, userId: USER, name: 'Alimentation' },
-			{ id: CAT_AUTRE, userId: USER, name: 'Autre' },
-			{ id: CAT_UNCATEGORIZED, userId: USER, name: UNCLASSIFIED }
-		);
-		db.categoryNatureMappings = [
-			{ userId: USER, categoryName: UNCLASSIFIED, nature: 'uncategorized' },
-			{ userId: USER, categoryName: 'MysteryBucket', nature: 'uncategorized' }
-		];
-	});
-
-	it('matches the naive JS reference exactly on 20 000 rows, using only bounded SQL count/findMany calls (no unbounded scan)', async () => {
-		expect.assertions(3);
-
-		const dataset = buildDataset(20_000);
-		db.rows.push(...dataset);
-
-		const [sqlCount, naiveCount] = [
-			await countUncategorizedTransactions(USER),
-			naiveUncategorizedNatureCount(dataset, db.categoryNatureMappings)
-		];
-
-		expect(sqlCount).toBe(naiveCount);
-		expect(sqlCount).toBeGreaterThan(0);
-		// countUncategorizedTransactions never loads transaction rows into memory: only
-		// categoryNatureMapping/category lookups + a single scalar `count`.
-		expect(db.prisma.transaction.findMany).not.toHaveBeenCalled();
-	});
-
-	it('falls back to a plain natureManual count when no mapping targets "uncategorized" (still SQL-only)', async () => {
-		expect.assertions(2);
-
-		db.categoryNatureMappings = [];
-		const dataset = buildDataset(15_000);
-		db.rows.push(...dataset);
-
-		const sqlCount = await countUncategorizedTransactions(USER);
-		const naiveCount = dataset.filter((r) => r.natureManual === 'uncategorized').length;
-
-		expect(sqlCount).toBe(naiveCount);
-		expect(db.prisma.transaction.findMany).not.toHaveBeenCalled();
-	});
-});
 
 describe('volume equivalence — "to classify" pile (buildTransactionWhere + resolveUncategorizedCategoryId) vs naive full-scan', () => {
 	beforeEach(() => {

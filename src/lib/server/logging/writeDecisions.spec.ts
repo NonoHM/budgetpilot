@@ -136,12 +136,8 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
 	},
 	'src/lib/server/api/writers.ts': {
-		sites: 10,
-		decisions: [
-			'logged: sensitive_create',
-			'logged: sensitive_update',
-			'exempt: the key of what a request added, written with it, deleted with the member or, a month old, once that is gone'
-		]
+		sites: 8,
+		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
 	},
 	'src/lib/server/auth.ts': {
 		sites: 12,
@@ -342,6 +338,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: [
 			'logged: sensitive_create',
 			'exempt: a text the member asked /rules to stop suggesting; it hides a suggestion and changes no figure'
+		]
+	},
+	'src/lib/server/database/idempotency.ts': {
+		sites: 2,
+		decisions: [
+			'exempt: the key of what a request or a form added, written with it, deleted with the member or, a month old, once that is gone'
 		]
 	},
 	'src/lib/server/database/advisoryLock.ts': {
@@ -739,6 +741,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([93, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([94, []]);
 	});
 });

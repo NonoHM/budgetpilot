@@ -258,8 +258,12 @@ special about the app: terminate TLS, forward to the container on port 3000,
 and set `ORIGIN` to the public HTTPS URL. Don't use the overlay in that
 case, just publish `APP_PORT` as usual and point your proxy at it.
 
-Three things to carry over yourself:
+Four things to carry over yourself:
 
+- Pass the browser's `Origin` header through unchanged. If forms answer with a
+  403, correct `ORIGIN` rather than rewriting that header: with `ORIGIN` left
+  at `http://localhost:3000`, the session cookie isn't marked `Secure` and
+  `Strict-Transport-Security` isn't sent.
 - Set `TRUSTED_PROXIES` to your proxy's address or CIDR so the per-IP rate
   limits see real client addresses. Find it with `docker network inspect` on
   the network the two share, or use your proxy host's LAN address. Leave

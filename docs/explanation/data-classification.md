@@ -106,6 +106,8 @@ Each is an operator choice or a protocol fact, recorded here so that none passes
 - `PUBLIC_INSTANCE=false` serves the whole application over plain http and drops the Secure flag
   from the session cookie. It is meant for a LAN instance, and the application prints a warning at
   boot (`src/hooks.server.ts`).
+- An `ORIGIN` over http on `localhost`, `127.0.0.1` or `[::1]` also drops the Secure flag, with no
+  warning: the browser sends the cookie to its own machine only (`src/lib/server/cookieTransport.ts`).
 - The prompt travels over plain http to `localhost`, `127.0.0.1`, `[::1]` and `host.docker.internal`,
   and to any host added to `LLM_HTTP_PERMITTED_HOSTS`. Every other allowlisted host must use https
   (`getLocalBaseUrl`, `src/lib/server/insights/modelHostConfig.ts`).
@@ -157,8 +159,8 @@ Each statement was read in the file named.
   document says that the other columns are stored in clear or that protecting the volume is the
   operator's job. That absence is a gap, filed as #850 in the table below.
 - Transport: the session cookie is `httpOnly` and `sameSite: lax` (`auth.ts`), Secure unless
-  `PUBLIC_INSTANCE=false`, and `Strict-Transport-Security` is sent with that same condition
-  (`src/hooks.server.ts`). A remote database connects in clear unless the URL carries a TLS
+  `PUBLIC_INSTANCE=false` or `ORIGIN` is http on this machine (`cookieTransport.ts`), and
+  `Strict-Transport-Security` is sent with that same condition (`src/hooks.server.ts`). A remote database connects in clear unless the URL carries a TLS
   parameter, and `docs/database-providers.md` tells the operator to add one (#251).
 - Amounts are integer minor units with a stored currency and exponent per row
   (`prisma/schema.prisma`, model comments on `Transaction`).
@@ -356,7 +358,7 @@ Nine readings the table needs.
 - **`Transaction.dedupeKey` is Financial, and so is its hash.** The key is a `|`-joined
   fingerprint of date, label, amount, type, reference and account id
   (`src/lib/server/import/dedupeKey.ts`), and the hash is an unkeyed SHA-256 of it. So is
-  `ApiCreation.requestHash`, the same kind of hash over what an API request sent.
+  `ApiCreation.requestHash`, the same kind of hash over what an API request or a form sent.
 - **`AlertRead.alertKey` and `AlertSent.alertKey` are Financial.** A key names the alert and what
   raised it, such as a budget, its month and its status, so it says that a limit was passed.
 - **`AlertPush.topicSeed` is Operational.** The proposed topic is an HMAC of it under a key kept

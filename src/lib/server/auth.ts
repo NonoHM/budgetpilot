@@ -21,6 +21,7 @@ import {
 	setDeviceCookie
 } from '$lib/server/alerts/devices';
 import type { DeadSessionReason } from '$lib/server/logging/events';
+import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
 import { BACKFILL_USER_EMAIL, normalizeEmail, validateEmail } from '$lib/server/auth/emailAddress';
@@ -259,26 +260,6 @@ export async function applySessionSettings(now: Date): Promise<number> {
 	return shortened;
 }
 
-// PUBLIC_INSTANCE is the ONE switch governing the Secure cookie flag, and it is
-// fail-secure: anything other than an explicit "false" (unset, empty, "true", a typo)
-// yields Secure cookies. Only a deliberate PUBLIC_INSTANCE=false drops the flag, which
-// is what a LAN-only instance served over plain http:// needs — browsers reject a Secure
-// cookie on http://192.168.x.x, so forcing it there makes login structurally impossible.
-//
-// NODE_ENV is deliberately NOT consulted: every Docker install runs with
-// NODE_ENV=production, so keying off it forced Secure cookies on LAN deployments that
-// cannot use them, with no way to opt out. The security posture describes PUBLIC_INSTANCE
-// as the mechanism — this is that, and nothing else.
-//
-// process.env is read directly on purpose (rather than $env/dynamic/private, which would
-// force every caller and every test off process.env). `vite dev` doesn't populate
-// process.env from .env by itself, so vite.config.ts copies the loaded values across in
-// development — see the comment there. Without that, a .env-only PUBLIC_INSTANCE=false
-// was invisible in local dev while working under Docker.
-export function areSecureCookiesEnabled(): boolean {
-	return process.env.PUBLIC_INSTANCE !== 'false';
-}
-
 export function getSessionCookieOptions(expires: Date) {
 	return {
 		httpOnly: true,
@@ -353,7 +334,7 @@ export async function createSession(
 	// still presents it, so the sign-in page can say why (`sessionEndedByInactivity`). It grants
 	// nothing once the session has stopped working.
 	cookies.set(SESSION_COOKIE, token, getSessionCookieOptions(lifetimeEndsAt(now)));
-	if (device && followed) setDeviceCookie(cookies, device, areSecureCookiesEnabled());
+	if (device && followed) setDeviceCookie(cookies, device);
 	// After the cookie, and never fatal (security review, #1192): a prune lost to a lock is retried
 	// by the next sign-in, and the read filters by the same cutoff meanwhile.
 	await pruneSecurityEvents(now).catch((caught: unknown) =>
@@ -923,7 +904,7 @@ export function liveSessionsPage(
 }
 
 export function clearSessionCookie(cookies: Cookies): void {
-	cookies.delete(SESSION_COOKIE, { path: '/' });
+	cookies.delete(SESSION_COOKIE, { path: '/', secure: areSecureCookiesEnabled() });
 }
 
 /**

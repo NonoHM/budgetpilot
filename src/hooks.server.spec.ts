@@ -29,9 +29,11 @@ const auth = vi.hoisted(() => ({
 	// Faithful to its contract by default: no token, or a live session, has no reason.
 	deadSessionReason: vi.fn(async (_token: string | undefined) => null as DeadSession | null),
 	clearSessionCookie: vi.fn(),
-	areSecureCookiesEnabled: vi.fn(() => false),
 	SESSION_COOKIE: 'budgetpilot_session'
 }));
+
+const transport = vi.hoisted(() => ({ cookieTransport: vi.fn(() => 'lan') }));
+vi.mock('$lib/server/cookieTransport', () => transport);
 
 // `signInUrl` is the real one: the redirect target is what these tests assert, and a stand-in
 // would assert the stand-in.
@@ -385,21 +387,22 @@ describe('hooks auth: session.invalid (L3)', () => {
 //     are pinned in the 'CSP directives' block below and its EMISSION in the same e2e spec.
 //   - Cookie attributes (v5.0.0-3.3.1 through 3.3.4) are set by the functions that create the
 //     cookies, and are pinned beside them: src/lib/server/auth.spec.ts for the session cookie,
-//     src/lib/server/auth/mfaChallenge.spec.ts for the MFA challenge cookie.
+//     src/lib/server/auth/mfaChallenge.spec.ts for the MFA challenge cookie. When the
+//     Secure flag goes: src/lib/server/cookieTransport.spec.ts.
 //   - `Content-Disposition: attachment` (v5.0.0-3.2.1) is pinned in each export endpoint's own
 //     spec: routes/transactions/export/server.spec.ts, routes/settings/export/server.spec.ts.
 //
-// handleSecurityHeaders captures `secureCookies` in a module-level const, evaluated once
-// at import time from areSecureCookiesEnabled() — so each case needs a fresh module
+// handleSecurityHeaders captures `transport` in a module-level const, evaluated once
+// at import time from cookieTransport() — so each case needs a fresh module
 // instance (vi.resetModules) with the mock's return value set beforehand, same pattern as
 // bootstrapToken.spec.ts's boot guard. The pre-imported `handle`/`handleAuth` above stay
 // bound to the module instance captured before any of these resets, so they're unaffected.
 describe('hooks handleSecurityHeaders', () => {
 	afterEach(() => {
-		auth.areSecureCookiesEnabled.mockReturnValue(false);
+		transport.cookieTransport.mockReturnValue('lan');
 	});
 
-	/** Imports a fresh module instance bound to the current areSecureCookiesEnabled() value. */
+	/** Imports a fresh module instance bound to the current cookieTransport() value. */
 	async function runHook(resolve = vi.fn(async () => new Response('ok'))) {
 		vi.resetModules();
 		const { handleSecurityHeaders } = await import('./hooks.server');
@@ -409,7 +412,7 @@ describe('hooks handleSecurityHeaders', () => {
 	it('sets X-Frame-Options, X-Content-Type-Options and Referrer-Policy regardless of secure-cookie state', async () => {
 		expect.assertions(3);
 
-		auth.areSecureCookiesEnabled.mockReturnValue(false);
+		transport.cookieTransport.mockReturnValue('lan');
 		const response = await runHook();
 
 		// v5.0.0-3.4.6 (framing denied; the CSP frame-ancestors half is in the block below)
@@ -423,7 +426,7 @@ describe('hooks handleSecurityHeaders', () => {
 	it('adds Strict-Transport-Security when secure cookies are enabled at boot (PUBLIC_INSTANCE fail-secure default)', async () => {
 		expect.assertions(1);
 
-		auth.areSecureCookiesEnabled.mockReturnValue(true);
+		transport.cookieTransport.mockReturnValue('secure');
 		const response = await runHook();
 
 		expect(response.headers.get('Strict-Transport-Security')).toBe(
@@ -431,14 +434,17 @@ describe('hooks handleSecurityHeaders', () => {
 		);
 	});
 
-	it('omits Strict-Transport-Security when secure cookies are disabled (PUBLIC_INSTANCE=false, plain-HTTP LAN)', async () => {
-		expect.assertions(1);
+	it.each(['lan', 'local'] as const)(
+		'omits Strict-Transport-Security over plain http (%s)',
+		async (mode) => {
+			expect.assertions(1);
 
-		auth.areSecureCookiesEnabled.mockReturnValue(false);
-		const response = await runHook();
+			transport.cookieTransport.mockReturnValue(mode);
+			const response = await runHook();
 
-		expect(response.headers.get('Strict-Transport-Security')).toBeNull();
-	});
+			expect(response.headers.get('Strict-Transport-Security')).toBeNull();
+		}
+	);
 
 	// EXCEPTION, pinned at its current wrong value on purpose (#247, v5.0.0-3.4.1). The
 	// requirement asks for a max-age of at least one year; this application sends 180 days.
@@ -450,7 +456,7 @@ describe('hooks handleSecurityHeaders', () => {
 		expect.assertions(3);
 
 		const ONE_YEAR_SECONDS = 31_536_000;
-		auth.areSecureCookiesEnabled.mockReturnValue(true);
+		transport.cookieTransport.mockReturnValue('secure');
 		const response = await runHook();
 
 		const header = response.headers.get('Strict-Transport-Security') ?? '';
@@ -471,7 +477,7 @@ describe('hooks handleSecurityHeaders', () => {
 	it('v5.0.0-3.4.2: adds no Access-Control-Allow-Origin, and would show one if it were there', async () => {
 		expect.assertions(2);
 
-		auth.areSecureCookiesEnabled.mockReturnValue(false);
+		transport.cookieTransport.mockReturnValue('lan');
 
 		const withHeader = await runHook(
 			vi.fn(async () => new Response('ok', { headers: { 'Access-Control-Allow-Origin': '*' } }))
@@ -487,7 +493,7 @@ describe('hooks handleSecurityHeaders', () => {
 	it('v5.0.0-14.3.2: every answer is no-store, and one that says more keeps its own', async () => {
 		expect.assertions(2);
 
-		auth.areSecureCookiesEnabled.mockReturnValue(false);
+		transport.cookieTransport.mockReturnValue('lan');
 
 		const plain = await runHook();
 		expect(plain.headers.get('Cache-Control')).toBe('no-store');
@@ -727,15 +733,15 @@ function buildEvent(pathname: string, token: string | undefined) {
 describe('startupEvents', () => {
 	function startup(over: {
 		originSet: boolean;
-		secureCookies: boolean;
+		cookieTransport: 'secure' | 'lan' | 'local';
 		trustedProxyRanges: number;
 	}) {
 		return {
 			event: E.sysStartup,
 			attributes: {
 				[A.serviceVersion]: APP_VERSION,
-				[A.configPublicInstance]: over.secureCookies ? 'secure' : 'lan',
-				[A.configCookiesSecure]: over.secureCookies,
+				[A.configPublicInstance]: over.cookieTransport,
+				[A.configCookiesSecure]: over.cookieTransport === 'secure',
 				[A.configDatabaseProvider]: 'sqlite',
 				[A.configTrustedProxyRanges]: over.trustedProxyRanges,
 				[A.configOriginSet]: over.originSet,
@@ -753,12 +759,13 @@ describe('startupEvents', () => {
 		const { startupEvents } = await import('./hooks.server');
 		const [line] = startupEvents(
 			{ BP_LOG_LEVEL: 'loud', BP_SECURITY_LOG: 'maybe', BP_LOG_SEAL: 'yes' },
-			{ secureCookies: true, trustedProxyRanges: 1, exposedEnvFileMode: null }
+			{ cookieTransport: 'secure', trustedProxyRanges: 1, exposedEnvFileMode: null }
 		);
 		expect(line).toEqual({
-			...startup({ originSet: false, secureCookies: true, trustedProxyRanges: 1 }),
+			...startup({ originSet: false, cookieTransport: 'secure', trustedProxyRanges: 1 }),
 			attributes: {
-				...startup({ originSet: false, secureCookies: true, trustedProxyRanges: 1 }).attributes,
+				...startup({ originSet: false, cookieTransport: 'secure', trustedProxyRanges: 1 })
+					.attributes,
 				[A.configLogLevel]: 'refused',
 				[A.configSecurityLog]: 'refused',
 				[A.configLogSeal]: 'refused'
@@ -771,10 +778,10 @@ describe('startupEvents', () => {
 		const { startupEvents } = await import('./hooks.server');
 		const [line] = startupEvents(
 			{ BP_LOG_SEAL: 'on' },
-			{ secureCookies: true, trustedProxyRanges: 1, exposedEnvFileMode: null }
+			{ cookieTransport: 'secure', trustedProxyRanges: 1, exposedEnvFileMode: null }
 		);
 		expect(line.attributes).toEqual({
-			...startup({ originSet: false, secureCookies: true, trustedProxyRanges: 1 }).attributes,
+			...startup({ originSet: false, cookieTransport: 'secure', trustedProxyRanges: 1 }).attributes,
 			[A.configLogSeal]: 'on'
 		});
 	});
@@ -783,9 +790,9 @@ describe('startupEvents', () => {
 		const { startupEvents } = await import('./hooks.server');
 		// No proxy range and insecure cookies, so the order of all four events is asserted too.
 		expect(
-			startupEvents({}, { secureCookies: false, trustedProxyRanges: 0, exposedEnvFileMode: null })
+			startupEvents({}, { cookieTransport: 'lan', trustedProxyRanges: 0, exposedEnvFileMode: null })
 		).toEqual([
-			startup({ originSet: false, secureCookies: false, trustedProxyRanges: 0 }),
+			startup({ originSet: false, cookieTransport: 'lan', trustedProxyRanges: 0 }),
 			{ event: E.configOriginUnset, attributes: {} },
 			{ event: E.configTrustedProxiesUnset, attributes: {} },
 			{ event: E.configInsecureCookies, attributes: {} }
@@ -796,15 +803,30 @@ describe('startupEvents', () => {
 		expect(REGISTRY[E.configOriginUnset].body).toMatch(/Set ORIGIN to the exact URL you type/);
 	});
 
+	// #2020: the default install on http://localhost. Nothing to act on, so no warning: the cookie
+	// stays on this machine. The state is still named, apart from a LAN that chose plain http.
+	it('reports an app opened on this machine over http as local, without the LAN warning', async () => {
+		const { startupEvents } = await import('./hooks.server');
+		expect(
+			startupEvents(
+				{ ORIGIN: 'http://localhost:3000' },
+				{ cookieTransport: 'local', trustedProxyRanges: 1, exposedEnvFileMode: null }
+			)
+		).toEqual([
+			startup({ originSet: true, cookieTransport: 'local', trustedProxyRanges: 1 }),
+			{ event: E.configOriginSet, attributes: { [A.configOrigin]: 'http://localhost:3000' } }
+		]);
+	});
+
 	it('treats a blank ORIGIN as unset', async () => {
 		const { startupEvents } = await import('./hooks.server');
 		expect(
 			startupEvents(
 				{ ORIGIN: '   ' },
-				{ secureCookies: true, trustedProxyRanges: 2, exposedEnvFileMode: null }
+				{ cookieTransport: 'secure', trustedProxyRanges: 2, exposedEnvFileMode: null }
 			)
 		).toEqual([
-			startup({ originSet: false, secureCookies: true, trustedProxyRanges: 2 }),
+			startup({ originSet: false, cookieTransport: 'secure', trustedProxyRanges: 2 }),
 			{ event: E.configOriginUnset, attributes: {} }
 		]);
 	});
@@ -814,10 +836,10 @@ describe('startupEvents', () => {
 		expect(
 			startupEvents(
 				{ ORIGIN: 'http://localhost:3999' },
-				{ secureCookies: true, trustedProxyRanges: 2, exposedEnvFileMode: null }
+				{ cookieTransport: 'secure', trustedProxyRanges: 2, exposedEnvFileMode: null }
 			)
 		).toEqual([
-			startup({ originSet: true, secureCookies: true, trustedProxyRanges: 2 }),
+			startup({ originSet: true, cookieTransport: 'secure', trustedProxyRanges: 2 }),
 			{ event: E.configOriginSet, attributes: { [A.configOrigin]: 'http://localhost:3999' } }
 		]);
 		// Set-but-wrong is the likelier failure than unset: docker-compose.yml defaults ORIGIN to
@@ -832,10 +854,10 @@ describe('startupEvents', () => {
 		expect(
 			startupEvents(
 				{ ORIGIN: 'http://localhost:3999' },
-				{ secureCookies: true, trustedProxyRanges: 2, exposedEnvFileMode: '644' }
+				{ cookieTransport: 'secure', trustedProxyRanges: 2, exposedEnvFileMode: '644' }
 			)
 		).toEqual([
-			startup({ originSet: true, secureCookies: true, trustedProxyRanges: 2 }),
+			startup({ originSet: true, cookieTransport: 'secure', trustedProxyRanges: 2 }),
 			{ event: E.configOriginSet, attributes: { [A.configOrigin]: 'http://localhost:3999' } },
 			{ event: E.configEnvFileExposed, attributes: { [A.configFileMode]: '644' } }
 		]);
@@ -847,7 +869,11 @@ describe('startupEvents', () => {
 	// and the two silent cases that must stay silent: the AI overlay's own `ollama` service, which it
 	// declares internal in LLM_HTTP_PERMITTED_HOSTS, and a connection that is switched off.
 	describe('a model host that is not on this machine', () => {
-		const facts = { secureCookies: true, trustedProxyRanges: 2, exposedEnvFileMode: null };
+		const facts = {
+			cookieTransport: 'secure' as const,
+			trustedProxyRanges: 2,
+			exposedEnvFileMode: null
+		};
 		const base = { ORIGIN: 'http://localhost:3999' };
 		const remote = {
 			...base,

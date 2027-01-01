@@ -37,7 +37,10 @@ export function expectHeaderActionsAt390(root: ParentNode = document): HTMLEleme
 		const icon = name === '' && Math.round(r.width) === 44 && !!c.getAttribute('aria-label');
 		const full = Math.abs(r.width - row.width) <= 1;
 		const shared = Math.abs(r.width - half) <= 1;
-		const besideIcon = icons > 0 && Math.abs(r.width - (row.width - 52)) <= 1;
+		// Beside an icon, the same two: the rest of the row, alone or in two equal halves.
+		const rest = row.width - 52;
+		const besideIcon =
+			icons > 0 && [rest, (rest - 8) / 2].some((width) => Math.abs(r.width - width) <= 1);
 		expect(icon || full || shared || besideIcon, `${name} width ${r.width} of ${row.width}`).toBe(
 			true
 		);

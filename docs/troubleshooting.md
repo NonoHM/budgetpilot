@@ -81,9 +81,8 @@ default do it. Restart after editing.
 You're reaching the app over plain HTTP at something that isn't localhost:
 a LAN address like `http://192.168.1.42:3000`, or a bare hostname.
 
-The session cookie carries the `Secure` flag by default, and browsers refuse
-to store a `Secure` cookie on a plain-HTTP origin unless it's `localhost` or
-`127.0.0.1`. So the login itself works, the cookie is thrown away, and the
+Anywhere but on `http://localhost` or `http://127.0.0.1`, the session cookie carries the `Secure` flag by
+default, and browsers refuse to store a `Secure` cookie over plain HTTP. So the login itself works, the cookie is thrown away, and the
 next page load looks logged-out.
 
 Fix it by telling the app this is a LAN instance:
@@ -105,6 +104,10 @@ tunnel, so the browser still talks to localhost:
 ```bash
 ssh -L 3000:localhost:3000 you@your-server
 ```
+
+On `http://localhost`, BudgetPilot up to 1.7 does the same in Safari before
+version 27. Update BudgetPilot, or set `PUBLIC_INSTANCE=false` until you do if
+you only open the app on the computer that runs it.
 
 Full explanation in
 [configuration](./configuration.md#public_instance-and-the-session-cookie).

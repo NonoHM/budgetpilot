@@ -78,7 +78,7 @@ export function normalizeSplitNote(raw: string | null | undefined): string {
  *
  * | Path | sum | count | amount (this fn) | tx ownership | category ownership | position |
  * | --- | --- | --- | --- | --- | --- | --- |
- * | `replaceSplits` (form action + CSV import via `import/persist.ts`) | + | + | + | + | + | + |
+ * | `replaceSplitsWithin` (form action through `replaceSplits`, CSV import via `import/persist.ts`) | + | + | + | + | + | + |
  * | `clearSplits` (deletes only) | — | — | — | + | — | — |
  * | restore, `backup/import.ts` (`assertReferentialIntegrity` then `createMany`) | + | + | + | + | + | + |
  * | category-rename backfill, `naming/backfill.ts` (`updateMany`, `categoryId` only) | — | — | — | + | + | — |
