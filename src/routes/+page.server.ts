@@ -1,13 +1,9 @@
 import { BILLS_DAYS_COOKIE, parseBillsDays } from '$lib/domain/lookAhead';
-import { isFlowDirection, signedByDirection } from '$lib/domain/forecast';
-import { userFacingErrorMessage } from '$lib/server/errors';
 import { fail, type Actions } from '@sveltejs/kit';
-import * as m from '$lib/paraglide/messages';
 import { countedInIncomeAndExpense, splitIndicatorsByTransactionId } from '$lib/domain/allocation';
 import { requireUser } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import {
-	createManualTransaction,
 	findManualAccount,
 	getCurrentMonth,
 	readAccountTransactionSpan,
@@ -16,7 +12,7 @@ import {
 } from '$lib/server/budget/dashboard';
 import { dashboardBlocks } from '$lib/domain/dashboardLayout';
 import { transactionKindWhere } from '$lib/server/transactions/where';
-import { logSensitiveCreate } from '$lib/server/logging/data';
+import { createTransaction } from '$lib/server/transactions/manualEntry';
 import { parseDateRange, type DateRange } from '$lib/server/date-range';
 import { readDashboardPeriodData } from '$lib/server/dashboard/periodData';
 import { readMemberDashboardLayout, saveMemberDashboardLayout } from '$lib/server/dashboard/layout';
@@ -234,42 +230,10 @@ export const actions: Actions = {
 		return { saveLayoutSuccess: true };
 	},
 
-	createTransaction: async ({ locals, request }) => {
-		const user = requireUser(locals.user);
-		const formData = await request.formData();
-
-		// No type, no write: an amount alone would be stored as income.
-		const direction = getFormValue(formData, 'direction');
-		if (!isFlowDirection(direction)) {
-			return fail(400, { createTransactionError: m.scheduled_error_choice() });
-		}
-		const amount = signedByDirection(direction, getFormValue(formData, 'amount'));
-		if (amount === null) {
-			return fail(400, { createTransactionError: m.dashboard_error_amount_signed() });
-		}
-
-		try {
-			await createManualTransaction(user.id, {
-				date: getFormValue(formData, 'date'),
-				label: getFormValue(formData, 'label'),
-				amount,
-				category: getFormValue(formData, 'category'),
-				note: getFormValue(formData, 'note')
-			});
-			logSensitiveCreate(user.id, 'create_transaction');
-		} catch (caught) {
-			return fail(400, { createTransactionError: getErrorMessage(caught) });
-		}
-
-		return { createTransactionSuccess: true };
-	}
+	createTransaction
 };
 
 function getFormValue(formData: FormData, key: string): string {
 	const value = formData.get(key);
 	return typeof value === 'string' ? value : '';
-}
-
-function getErrorMessage(caught: unknown): string {
-	return userFacingErrorMessage(caught, m.dashboard_error_generic());
 }

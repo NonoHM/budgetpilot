@@ -1,6 +1,7 @@
 import * as m from '$lib/paraglide/messages';
 import { getLocale, type Locale } from '$lib/paraglide/runtime';
 import type { Alert } from './alerts';
+import { isUsedUp } from './budget';
 import { categoryDisplayName } from './categoryLabels';
 import { formatShortDate, formatShortRange } from './dateFormat';
 
@@ -28,8 +29,9 @@ export function alertTitle(alert: Alert, locale: Locale): string {
 			return m.alerts_balance({ account: alert.account }, options);
 		case 'budget': {
 			const category = categoryDisplayName(alert.category, locale);
-			return alert.status === 'over_budget'
-				? m.alerts_budget_over({ category }, options)
+			if (alert.status === 'over_budget') return m.alerts_budget_over({ category }, options);
+			return isUsedUp(alert.spentCents, alert.limitCents)
+				? m.alerts_budget_used_up({ category }, options)
 				: m.alerts_budget_near({ category }, options);
 		}
 		case 'charge':

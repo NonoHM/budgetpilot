@@ -20,6 +20,20 @@ describe('importFileErrorLabel', () => {
 		);
 	});
 
+	// « 302634 octets » told a tester nothing (#1789).
+	it('gives the two sizes in a unit that is read, and what to do', () => {
+		const said = (size: number, max: number) =>
+			importFileErrorLabel(new ImportFileError('x', 'too_large', { size, max })).replace(
+				/\s/g,
+				' '
+			);
+		expect(said(302_634, 256_000)).toBe(
+			'Relevé trop volumineux : 303 ko, maximum 256 ko. Le diviser en plusieurs fichiers, ou exporter une période plus courte.'
+		);
+		// Rounded apart, never « 256 ko, maximum 256 ko ».
+		expect(said(256_001, 256_000)).toContain('257 ko, maximum 256 ko');
+	});
+
 	it('keeps the sentences /import already showed for the other codes', () => {
 		expect(importFileErrorLabel(new ImportFileError('x', 'bad_extension'))).toBe(
 			'Le fichier doit être un relevé .csv, .xlsx, .ofx, .qfx, .qif ou .xml.'
