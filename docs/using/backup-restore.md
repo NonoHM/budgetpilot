@@ -22,32 +22,38 @@ The file is named for the day you took it, such as
 `budgetpilot-backup-2026-08-10.json`. It is a `.zip` once you have
 [receipts](#receipts).
 
-It holds your accounts, categories, transactions, imports, budgets, rules,
-category types, net worth accounts and their history, savings goals, bank
-connections, declared recurring payments, tags, splits, receipts and the
-exchange rates you typed. In other words, nearly everything you can see in the app.
+It holds:
+
+- your accounts, categories, category types, transactions with their notes, tags, splits and
+  receipts, your imports, and how you said their columns are read;
+- your budgets, rules, savings goals and declared recurring payments;
+- your net worth accounts, their history and their investment positions, and your bank connections;
+- your base currency and the exchange rates you typed;
+- your name and date of birth, the layout of your dashboard, your PDF style, and which alerts you
+  want.
 
 It does **not** hold your password, your two-factor secret, your recovery
-codes, or your sessions. Verified on a real export: none of those appear in
+codes, your sessions, your access tokens, or the addresses your alerts are sent to. Your theme and
+your language stay in the browser, and the accounts remembered from your files stay on the instance. Verified on a real export: none of those appear in
 the file. So the export cannot be used to sign in as you, and restoring it
 somewhere else does not carry your password with it.
 
 Each amount in the file records its currency and its number of decimals, so
 an account in another currency comes back in that currency.
 
-Two currency settings are not in the file:
+A restore also sets the base currency of the account you restore into. A file from
+an older version that names none normally leaves it as it is: check it under **Settings** >
+**Preferences** > **Language and currency**.
 
-- **Your base currency.** A restore keeps the base currency of the account
-  you restore into. Check it under **Settings**, **Preferences**, **Language
-  and currency** after a restore.
-- **Rates from the European Central Bank.** The instance fetches them again.
-  The rates you typed yourself are in the file and come back.
-
-See [currencies](./currencies.md).
+The rates of the European Central Bank are not in the file: the instance fetches them again. See
+[currencies](./currencies.md).
 
 **An older backup still restores.** A file exported before amounts carried a
 currency restores every amount as euros, which is what it was. Nothing to do
 on your side.
+
+**A newer backup does not restore on an older version.** A file made with version 1.7 is refused by
+version 1.6.
 
 Nothing is sent anywhere. The file is produced by your own instance and
 downloaded straight to your machine.
@@ -134,7 +140,7 @@ from a stranger.
 | Larger than 20 MB, receipts aside, unless your administrator changed it | _...file is too large..._                |
 | Holding over 2 million entries                                          | _...too many separate entries..._        |
 | A `.zip` that holds no backup                                           | _This file is not a BudgetPilot backup._ |
-| Nothing chosen                                                          | _No file selected._                      |
+| Nothing chosen                                                          | _Select a backup file to restore._       |
 
 The first two look similar and mean opposite things. _Not valid JSON_ means the
 file is damaged, so export a fresh one. _Unsupported backup format_ means the

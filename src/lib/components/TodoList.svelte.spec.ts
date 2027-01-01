@@ -1,10 +1,16 @@
 import { page } from 'vitest/browser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll, afterAll, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
 import type { Todo } from '$lib/domain/todo';
 import * as m from '$lib/paraglide/messages';
 import TodoList from './TodoList.svelte';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-02-14T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 const EUR = { currency: 'EUR', exponent: 2 };
 const todayIso = '2026-02-14';

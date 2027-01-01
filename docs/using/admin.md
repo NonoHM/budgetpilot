@@ -102,7 +102,7 @@ and show only the valid ones or only the expired ones. An invitation expires by 
 **Create a user** takes you to the ordinary sign-up form. Because you are
 already signed in as an administrator, it does not ask for the bootstrap
 token, so you can create an account by typing its email and password
-yourself instead of sending a link.
+yourself instead of sending a link. A name and a date of birth are optional.
 
 Use an invitation when the person should choose their own password. Use this
 when they should not, or cannot.
@@ -112,7 +112,22 @@ when they should not, or cannot.
 The **Settings** tab holds who can create an account, how long a session
 lasts, whether exchange rates are downloaded, which services members may use
 for their alerts, whether they and their AI assistants can reach their account through the API, and how
-much room their receipts take. The settings are in categories. Each one has a page of its own.
+much room their receipts take. The settings are in categories. Each one has a page of its own:
+
+| Category                 | What you decide there                                                                                                             |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Sign-up**              | who can create an account, how long an invitation is valid, the currency of a new member, the shortest password                   |
+| **Sign-in**              | two-factor authentication, how long a session lasts, how long a confirmed password counts, how long the security activity is kept |
+| **Alerts and email**     | which services members may send their alerts to, and the test of the mail server                                                  |
+| **API access**           | access by token, AI assistants, how long a token lives, how many a member may have, and the limits                                |
+| **Imports and backups**  | how large a statement or a backup can be, and how many days can separate the two sides of a transfer                              |
+| **Receipts and exports** | the size of a receipt, the room of each member, the exports per 15 minutes, and the PDF style                                     |
+| **Rates and prices**     | exchange rates from the European Central Bank, and [prices of investments](#turning-on-the-prices-of-investments)                 |
+| **AI**                   | whether the AI features can run                                                                                                   |
+
+[The configuration page](../configuration.md#settings-on-the-admin-page) gives the variable behind each.
+
+To change one:
 
 1. Open the **Settings** tab, and select a category. The API request limits are
    under **Limits**, at the end of **API access**.
@@ -145,6 +160,26 @@ that decide who gets in, and for how long, ask every time.
 Those accounts are taken to the setup page the next time they open the app. What
 each value does, and the way out if something goes wrong, is in
 [configuration](../configuration.md#require-two-factor-authentication).
+
+### Turning on the prices of investments
+
+BudgetPilot can read the prices of the positions members hold: shares and funds once a day,
+cryptocurrencies twice a day. Each has its own setting, and both are **off** until you turn them on.
+
+1. In the **Settings** tab, select **Rates and prices**.
+2. For shares and funds, choose **Yahoo Finance** or **EODHD** beside **Prices of investments**.
+   EODHD needs its key in `.env` first.
+3. For cryptocurrencies, turn on **Prices of crypto (CoinGecko)**. It needs no key.
+4. Read [the terms of the source](../configuration.md#prices-of-investments). You accept them, not
+   the app.
+5. Confirm.
+
+![The confirmation before turning on the prices of crypto: what is sent to CoinGecko, codes and the address of the server](../screenshots/admin/crypto-prices-desktop.png)
+
+Only the codes, and what a member types to find one, leave the instance, never an amount or a
+quantity. EODHD, and CoinGecko if you set one, also receive their key. The source sees the address
+of your server too. [Configuration](../configuration.md#prices-of-investments) has the variables and
+the terms of each source.
 
 ### Sending a test email
 

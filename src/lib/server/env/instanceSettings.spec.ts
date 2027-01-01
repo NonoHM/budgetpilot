@@ -12,7 +12,7 @@ import { resolveCsvMaxColumns } from '$lib/server/import/columnBounds';
 import { resolveImportMaxRows } from '$lib/server/import/resourceBounds';
 import { resolveColumnMappingsPerUser } from '$lib/server/import/mapping/store';
 import { newMemberCurrency } from '$lib/server/money/newMemberCurrency';
-import { activeSource } from '$lib/server/prices/sources';
+import { activeSources } from '$lib/server/prices/sources';
 import { memberQuotaBytes, receiptMaxBytes } from '$lib/server/receipts/quota';
 import { holdStoredSettings, isFixedInEnv } from './instanceSettings';
 import { readChoiceSetting, readIntegerSetting } from './readSetting';
@@ -35,7 +35,8 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	BP_ACCESS_CONFIRMATION_MINUTES: () => readIntegerSetting('BP_ACCESS_CONFIRMATION_MINUTES'),
 	BP_SECURITY_EVENTS_RETENTION_DAYS: () => readIntegerSetting('BP_SECURITY_EVENTS_RETENTION_DAYS'),
 	BP_EXCHANGE_RATES: () => readChoiceSetting('BP_EXCHANGE_RATES'),
-	BP_SECURITY_PRICES: () => activeSource() ?? 'off',
+	BP_SECURITY_PRICES: () => activeSources()[0] ?? 'off',
+	BP_CRYPTO_PRICES: () => activeSources()[0] ?? 'off',
 	BP_ALERT_BROWSER: () => (browserAlertsOn() ? 'on' : 'off'),
 	BP_ALERT_MAIL: () => (alertMailServer() ? 'on' : 'off'),
 	BP_ALERT_NTFY: () => (alertChannels().includes('ntfy') ? 'on' : 'off'),

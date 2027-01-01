@@ -125,7 +125,7 @@ carries a badge.
 ## Why a payment is not listed
 
 A detected flow needs **at least three occurrences** to be confirmed, the same
-threshold the reports page states above its Detected flows table. Below
+threshold as the **Detected flows** table of the reports page. Below
 that it is either absent or uncertain, and an uncertain flow is shown but
 not counted.
 

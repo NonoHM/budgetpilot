@@ -34,7 +34,7 @@ Think Monarch or YNAB, but on your own server. One Docker container, SQLite by d
 - **[Net worth](docs/using/net-worth.md)** and **[savings goals](docs/using/savings-goals.md)** across all your accounts.
 - **[Split transactions](docs/using/split-transactions.md)**, **[tags](docs/using/tags.md)** that cut across categories, and **[receipts](docs/using/receipts.md)** kept with the transaction they belong to.
 - **[Statement check](docs/using/account.md#check-a-statement-against-your-transactions)**: compare an account with its bank statement and find the missing import or the duplicate.
-- **[Alerts](docs/using/alerts.md)** in the app, as browser notifications, or through ntfy, Gotify or Apprise: low balance, budget nearly used up, large expense, weekly summary.
+- **[Alerts](docs/using/alerts.md)** in the app, as browser notifications, by email, or through ntfy, Gotify or Apprise: low balance, budget nearly used up, large expense, weekly summary.
 - **[Installable](docs/using/install-app.md)** on a phone or computer, with its own icon.
 - **[API](docs/using/api-access.md)** with access tokens you limit and revoke, for a spreadsheet, Home Assistant, your own script or an [AI assistant](docs/using/ai-assistant.md).
 - **[Light or dark theme](docs/using/account.md#change-how-the-app-looks)**, **[backup and restore](docs/using/backup-restore.md)** of all your data, **[two-factor sign-in](docs/using/two-factor.md)**, a [list of your sessions and recent sign-ins](docs/using/account.md#see-where-you-are-signed-in), and an **[admin panel](docs/using/admin.md)** for shared instances.
@@ -113,7 +113,6 @@ The [getting started guide](docs/getting-started.md) explains each line, and cov
 
 None of these costs you data:
 
-- Reports compare part of this month against all of last month ([#435](https://github.com/NonoHM/budgetpilot/issues/435)).
 - A balance saved in net worth cannot be listed or deleted. Saving the right one with the same date corrects it ([#436](https://github.com/NonoHM/budgetpilot/issues/436)).
 - Rules cannot be reordered, and the oldest one that matches wins. The ready-made set ships switched on and is the oldest, so one of its rules can win over yours: **Preview** names the rule that applies
   ([#437](https://github.com/NonoHM/budgetpilot/issues/437)).

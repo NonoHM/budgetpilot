@@ -12,7 +12,7 @@ an account, a tag. It also finds your transactions by their name.
 3. Select a line. On a computer, the arrow keys move between lines and **Enter**
    opens the selected one.
 
-![The search window with tra typed in it: the Transactions page, the categories Transport and Travel, the interface language, then three train tickets and See all](../screenshots/search/results-desktop.png)
+![The search window with tra typed in it: the pages Transactions and Transfers between accounts, the categories Transport and Travel, the interface language, then three train tickets and See all](../screenshots/search/results-desktop.png)
 
 **Escape** closes the window.
 
@@ -66,7 +66,7 @@ you gave. It uses no AI and sends nothing to another service.
 
 ## Before you type
 
-![The search window before typing, with the pages opened last under Recent and the main pages below](../screenshots/search/start-desktop.png)
+![The search window before typing, with what was opened last under Recent and the main pages below](../screenshots/search/start-desktop.png)
 
 **Recent** holds the last three lines you opened from the search, transactions
 aside. This browser remembers them, not your account.

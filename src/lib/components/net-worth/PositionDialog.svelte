@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
@@ -41,7 +42,7 @@
 		seen,
 		denomination,
 		exchanges,
-		priceSource,
+		priceSources,
 		findExchange,
 		findPrice,
 		onClose
@@ -66,8 +67,8 @@
 		exchanges: Record<string, Exchange>;
 		/** Those of another currency, or the one that has none. Null when they could not be asked. */
 		findExchange: (currency: string) => Promise<FoundExchange | null>;
-		/** Where a price can be read from, when an administrator turned it on. */
-		priceSource: PriceSource | null;
+		/** Where a price can be read from, those an administrator turned on. */
+		priceSources: PriceSource[];
 		findPrice: FindPrice;
 		onClose: () => void;
 	} = $props();
@@ -82,13 +83,14 @@
 	let quantity = $state(opened.position ? toTypedDecimal(opened.position.quantity, locale) : '');
 	const account = untrack(() => denomination);
 	const shown = opened.position && shownPrice(opened.position, account);
-	const source = untrack(() => priceSource);
-	/** The code its price is read by. A code of another source is left as it is. */
-	const openedCode =
-		source && opened.position?.priceSource === source ? opened.position.priceCode : null;
+	const sources = untrack(() => priceSources);
+	const openedSource = sources.find((on) => on === opened.position?.priceSource);
+	/** The code its price is read by. A code of a source that is off is left as it is. */
+	const openedCode = openedSource ? opened.position?.priceCode : null;
 	let auto = $state(
-		openedCode && opened.position
+		openedSource && openedCode && opened.position
 			? {
+					source: openedSource,
 					code: openedCode,
 					day: opened.position.pricedOn,
 					issue: opened.position.priceIssue,
@@ -128,20 +130,33 @@
 		delete found[asked];
 		found[asked] = await findExchange(asked);
 	}
-	function take(code: string, quote: Quote) {
+	/** The name the app wrote, not the member. */
+	let named = '';
+	async function take(source: PriceSource, code: string, quote: Quote, called?: string) {
 		const unit = denominationOf(quote.currency) ?? account;
 		price = toTypedDecimal(quote.price, locale, unit.exponent);
-		auto = { code, day: quote.day, issue: null, read: true };
+		auto = { source, code, day: quote.day, issue: null, read: true };
 		// Its day goes with the rate of today, the price unchanged or not.
 		reprice = true;
 		finding = false;
 		void look(quote.currency);
+		// The name of a security picked by mistake goes with it.
+		if (called && (!name.trim() || name === named)) name = named = called;
+		await tick();
+		// What is left to type, else the line that says where the price comes from.
+		const next = quantity ? null : prices?.querySelector<HTMLInputElement>('[name="quantity"]');
+		(next ?? document.getElementById(`${autoId}-stop`))?.focus();
 	}
 	let prices = $state<HTMLElement>();
+	/** From the search, to the window as it was. */
+	async function back() {
+		finding = false;
+		await tick();
+		document.getElementById(`${autoId}-find`)?.focus();
+	}
 	async function typeIt() {
 		auto = null;
 		reprice = false;
-		finding = false;
 		abroad = currency !== account.currency;
 		await tick();
 		prices?.querySelector<HTMLInputElement>('input[name="price"]')?.focus();
@@ -185,9 +200,27 @@
 	);
 	const cash = $derived(typedCash ?? asTyped(followingCash));
 	const worthCents = $derived.by(() => {
-		const left = parseNetWorthBalanceCents(cash, denomination);
-		return valueCents === null || left === null ? null : opened.otherCents + valueCents + left;
+		return valueCents === null || leftCents === null
+			? null
+			: opened.otherCents + valueCents + leftCents;
 	});
+	const leftCents = $derived(parseNetWorthBalanceCents(cash, denomination));
+	const paidCents = $derived(
+		paid.trim() ? parseNetWorthBalanceCents(paid, denomination) : undefined
+	);
+	const unread = $derived(leftCents === null || paidCents === null || (paidCents ?? 0) < 0);
+	let detailed = $state(false);
+	// Folded over a figure to correct, nobody would see it. It stays open while it is typed.
+	$effect(() => {
+		if (paidIsOld || unread) detailed = true;
+	});
+	const cashLabel = opened.position ? m.positions_cash() : m.positions_cash_left();
+	const foldedLine = (what: string, cents: number) =>
+		m.positions_folded({ label: what, amount: formatCents(cents, locale, denomination) });
+	const foldedLines = $derived([
+		foldedLine(cashLabel, leftCents ?? 0),
+		...(paidCents == null ? [] : [foldedLine(m.positions_paid(), paidCents)])
+	]);
 	const label = 'text-xs font-medium text-zinc-600';
 </script>
 
@@ -219,129 +252,143 @@
 {/snippet}
 
 {#snippet autoLink()}
-	<TapLink onclick={() => (finding = true)}>{m.price_auto()}</TapLink>
+	<TapLink id="{autoId}-find" onclick={() => (finding = true)}>{m.price_auto()}</TapLink>
+{/snippet}
+
+{#snippet autoPrice(from: PriceSource[])}
+	<AutoPrice
+		id={autoId}
+		sources={from}
+		code={auto?.code ?? null}
+		day={auto?.day ?? null}
+		issue={auto?.issue ?? null}
+		ask={findPrice}
+		onquote={take}
+		onstop={finding ? back : typeIt}
+	/>
 {/snippet}
 
 <PositionWindow
 	action="?/savePosition"
-	title={position ? m.positions_edit_title() : m.positions_new_title()}
+	title={finding ? m.price_auto() : position ? m.positions_edit_title() : m.positions_new_title()}
 	seen={opened.seen}
 	{worthCents}
+	{valueCents}
+	step={finding}
 	waiting={currency !== account.currency && !rate && answer === undefined}
 	{denomination}
-	{onClose}
+	onClose={finding ? back : onClose}
 >
 	{#if opened.position}
 		<input type="hidden" name="id" value={opened.position.id} />
 		{#if reprice}<input type="hidden" name="reprice" value="1" />{/if}
 	{/if}
-	<label class="block {label}">
-		{m.positions_name()}
-		<input
-			type="text"
-			name="name"
-			class="mt-1.5 w-full {inputBase}"
-			maxlength={MAX_POSITION_NAME_LENGTH}
-			autocomplete="off"
-			bind:value={name}
-			required
-		/>
-	</label>
-	<div bind:this={prices} class="grid grid-cols-2 gap-3">
-		<label class="block min-w-0 {label}">
-			{m.positions_quantity()}
+	{#if finding}
+		{@render autoPrice(sources)}
+	{:else}
+		<label class="block {label}">
+			{m.positions_name()}
 			<input
 				type="text"
-				name="quantity"
-				inputmode="decimal"
+				name="name"
+				class="mt-1.5 w-full {inputBase}"
+				maxlength={MAX_POSITION_NAME_LENGTH}
 				autocomplete="off"
-				class="mt-1.5 w-full text-right tabular-nums {inputBase} {amountsHidden()
-					? hiddenField
-					: ''}"
-				bind:value={quantity}
+				bind:value={name}
 				required
 			/>
 		</label>
-		<MoneyInput
-			name="price"
-			label={m.positions_price()}
-			labelClass={label}
-			wrapperClass="min-w-0"
-			bind:value={price}
-			{currency}
-			softDisabled={auto !== null}
-			aria-describedby={auto ? autoId : undefined}
-		/>
-	</div>
-	{#if auto?.read}
-		<input type="hidden" name="code" value={auto.code} />
-		<input type="hidden" name="source" value={source} />
-		<input type="hidden" name="day" value={auto.day} />
-	{:else if openedCode && !auto}
-		<input type="hidden" name="code" value="" />
-	{/if}
-	{#if auto}<input type="hidden" name="currency" value={currency} />{/if}
-	{#if source && (auto || finding)}
-		<AutoPrice
-			id={autoId}
-			{source}
-			code={auto?.code ?? null}
-			day={auto?.day ?? null}
-			issue={auto?.issue ?? null}
-			ask={findPrice}
-			onquote={take}
-			onstop={typeIt}
-		/>
-	{/if}
-	{#if auto}
-		{#if currency !== account.currency}<div class={label}>{@render rateLine()}</div>{/if}
-	{:else if abroad}
-		<div class={label}>
-			<p class="mb-1.5">{m.positions_currency()}</p>
-			<CurrencyPicker
-				name="currency"
-				bind:value={currency}
-				ariaLabel={m.positions_currency()}
-				onValueChange={look}
+		<div bind:this={prices} class="grid grid-cols-2 gap-3">
+			<label class="block min-w-0 {label}">
+				{m.positions_quantity()}
+				<input
+					type="text"
+					name="quantity"
+					inputmode="decimal"
+					autocomplete="off"
+					class="mt-1.5 w-full text-right tabular-nums {inputBase} {amountsHidden()
+						? hiddenField
+						: ''}"
+					aria-describedby={auto ? autoId : undefined}
+					bind:value={quantity}
+					required
+				/>
+			</label>
+			<MoneyInput
+				name="price"
+				label={m.positions_price()}
+				labelClass={label}
+				wrapperClass="min-w-0"
+				bind:value={price}
+				{currency}
+				softDisabled={auto !== null}
+				aria-describedby={auto ? autoId : undefined}
 			/>
-			{#if currency !== account.currency}{@render rateLine()}{/if}
-			{#if source && !finding}{@render autoLink()}{/if}
 		</div>
-	{:else}
-		<div class="-mt-2 flex flex-wrap justify-end gap-x-4">
-			{#if source && !finding}{@render autoLink()}{/if}
-			{#if !finding}
+		{#if auto?.read}
+			<input type="hidden" name="code" value={auto.code} />
+			<input type="hidden" name="source" value={auto.source} />
+			<input type="hidden" name="day" value={auto.day} />
+		{:else if openedCode && !auto}
+			<input type="hidden" name="code" value="" />
+		{/if}
+		{#if auto}<input type="hidden" name="currency" value={currency} />{/if}
+		{#if auto}
+			{@render autoPrice([auto.source])}
+			{#if currency !== account.currency}<div class={label}>{@render rateLine()}</div>{/if}
+		{:else if abroad}
+			<div class={label}>
+				<p class="mb-1.5">{m.positions_currency()}</p>
+				<CurrencyPicker
+					name="currency"
+					bind:value={currency}
+					ariaLabel={m.positions_currency()}
+					onValueChange={look}
+				/>
+				{#if currency !== account.currency}{@render rateLine()}{/if}
+				{#if sources.length > 0}{@render autoLink()}{/if}
+			</div>
+		{:else}
+			<div class="-mt-2 flex flex-wrap justify-end gap-x-4">
+				{#if sources.length > 0}{@render autoLink()}{/if}
 				<TapLink onclick={() => (abroad = true)}>{m.positions_other_currency()}</TapLink>
-			{/if}
+			</div>
+		{/if}
+		<div>
+			<Collapsible
+				class="border border-zinc-200"
+				label={m.positions_details()}
+				value={foldedLines}
+				open={detailed || unread}
+				ontoggle={() => (detailed = !detailed || unread)}
+			>
+				<div class="grid grid-cols-2 items-end gap-3 pt-3">
+					<MoneyInput
+						name="paid"
+						label={m.positions_paid_total()}
+						labelClass={label}
+						wrapperClass="min-w-0"
+						bind:value={paid}
+						currency={denomination.currency}
+						required={false}
+						hint={paidIsOld ? m.positions_paid_hint() : undefined}
+					/>
+					<MoneyInput
+						name="cash"
+						label={cashLabel}
+						labelClass={label}
+						wrapperClass="min-w-0"
+						value={cash}
+						oninput={(raw) => (typedCash = raw)}
+						currency={denomination.currency}
+						allowNegative
+					/>
+				</div>
+				{#snippet folded()}
+					<input type="hidden" name="paid" value={paid} />
+					<input type="hidden" name="cash" value={cash} />
+				{/snippet}
+			</Collapsible>
 		</div>
 	{/if}
-	<MoneyInput
-		name="paid"
-		label={m.positions_paid_total()}
-		labelClass={label}
-		bind:value={paid}
-		currency={denomination.currency}
-		required={false}
-		hint={paidIsOld ? m.positions_paid_hint() : undefined}
-	/>
-	<div class="grid grid-cols-2 gap-3 border-t border-zinc-100 pt-4">
-		<div class="min-w-0 {label}">
-			{m.positions_value()}
-			<output
-				class="mt-1.5 flex h-11 items-center truncate text-sm font-semibold text-zinc-900 tabular-nums"
-			>
-				{valueCents === null ? '–' : formatCents(valueCents, locale, denomination)}
-			</output>
-		</div>
-		<MoneyInput
-			name="cash"
-			label={position ? m.positions_cash() : m.positions_cash_left()}
-			labelClass={label}
-			wrapperClass="min-w-0"
-			value={cash}
-			oninput={(raw) => (typedCash = raw)}
-			currency={denomination.currency}
-			allowNegative
-		/>
-	</div>
 </PositionWindow>

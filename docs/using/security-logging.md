@@ -86,12 +86,19 @@ The log also records when the server refuses an import, a bank connection, a ban
 because you tried it too often. That line holds only the scrambled form of your account, never your IP
 address or your network.
 
+## Changes to how you sign in
+
+The log records a changed password, two-factor authentication turned on, set up again or turned off,
+and how many other sessions were ended at once. These lines hold the scrambled form of your account.
+They never hold a password, a code or your IP address in any form.
+
 ## Access tokens
 
 The log records when you create or revoke an [access token](./api-access.md), when a script uses
 one (at most once an hour for each token), and when the server refuses one. These lines hold the
 scrambled form of your account when the token was yours, and a scrambled form of the IP address the
-script called from. They never hold the token, its name, or what the script read.
+script called from. They never hold the token, its name, or what the script read. Depending on the event, they can also hold an internal number for the token, and whether the program that used it said it was BudgetPilot's program for AI assistants. A line is
+also written when the settings of the instance turn a request away, and for each thing a token adds, changes or deletes: those lines hold no form of the IP address.
 
 ## Refused requests and admin actions
 
@@ -102,7 +109,7 @@ left open in another tab, writes the same line, so one line on its own means not
 
 The log also records when a member opens a page only an admin may use, and every action an admin
 carries out on accounts and invitations: deleting an account, resetting its password, creating an
-account, creating or cancelling an invitation. When the action concerns an account, the line holds
+account, creating or cancelling an invitation, changing a setting of the instance. When the action concerns an account, the line holds
 the scrambled form of that account beside the admin's.
 
 These lines hold the scrambled form of your account, and never your IP address in any form.

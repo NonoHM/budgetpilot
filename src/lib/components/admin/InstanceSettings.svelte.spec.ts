@@ -28,6 +28,7 @@ const DEFAULTS: Record<string, string> = {
 	BP_SECURITY_EVENTS_RETENTION_DAYS: '180',
 	BP_EXCHANGE_RATES: 'ecb',
 	BP_SECURITY_PRICES: 'off',
+	BP_CRYPTO_PRICES: 'off',
 	BP_ALERT_BROWSER: 'on',
 	BP_ALERT_NTFY: 'on',
 	BP_ALERT_GOTIFY: 'on',
@@ -184,6 +185,15 @@ describe('a change', () => {
 		await choose(m.admin_settings_prices(), 'Yahoo Finance');
 		await expect.poll(() => text(dialog())).toContain(m.admin_settings_prices_yahoo());
 		expect(text(dialog())).toContain(m.admin_settings_prices_sent_what());
+		expect(posted).toEqual([]);
+	});
+
+	it('that turns the prices of cryptocurrencies on says what CoinGecko gets', async () => {
+		await show({ category: 'exchange-rates', confirmed: true });
+		await page.getByRole('switch', { name: m.admin_settings_crypto() }).click();
+		await expect
+			.poll(() => text(dialog()))
+			.toContain(m.admin_settings_prices_sent({ source: 'CoinGecko' }));
 		expect(posted).toEqual([]);
 	});
 

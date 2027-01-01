@@ -18,7 +18,7 @@
 		type Gain,
 		type Holding
 	} from '$lib/domain/positions';
-	import type { PriceSource } from '$lib/domain/priceSources';
+	import { CRYPTO_SOURCE, type PriceSource } from '$lib/domain/priceSources';
 	import { enhance } from '$lib/forms/enhance';
 	import { formatCents, formatChangePercent, formatHolding } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
@@ -29,6 +29,7 @@
 	import PositionDialog from './PositionDialog.svelte';
 	import { submitting } from './positionForm.svelte';
 	import { priceIssueText } from './priceText';
+	import PoweredByCoinGecko from './PoweredByCoinGecko.svelte';
 	import PricesDialog from './PricesDialog.svelte';
 
 	type Position = Holding & {
@@ -46,7 +47,7 @@
 	let {
 		denomination,
 		holdings,
-		priceSource = null,
+		priceSources = [],
 		findExchange,
 		findPrice = async () => null
 	}: {
@@ -62,7 +63,7 @@
 		/** Today's rates for a price in another currency, or the currency that has none. */
 		findExchange: (currency: string) => Promise<FoundExchange | null>;
 		/** Where prices are read from, when an administrator turned it on. */
-		priceSource?: PriceSource | null;
+		priceSources?: PriceSource[];
 		findPrice?: FindPrice;
 	} = $props();
 
@@ -75,9 +76,9 @@
 	};
 
 	const { positions, balanceCents, gapCents, seen, exchanges } = $derived(holdings);
-	/** Read from the source in force: nobody types it. */
+	/** Read from a source in force: nobody types it. */
 	const isRead = (position: Position) =>
-		priceSource !== null && position.priceSource === priceSource;
+		priceSources.some((source) => source === position.priceSource);
 	const typed = $derived(positions.filter((position) => !isRead(position)));
 	/** Before the first position, the whole balance. */
 	const cashCents = $derived(holdings.cashCents ?? balanceCents);
@@ -245,6 +246,9 @@
 		</div>
 	{/if}
 </div>
+{#if positions.some((position) => position.priceSource === CRYPTO_SOURCE)}
+	<PoweredByCoinGecko class="mx-5 lg:mx-4" />
+{/if}
 
 {#if dialog?.kind === 'position'}
 	<PositionDialog
@@ -255,7 +259,7 @@
 		{seen}
 		{denomination}
 		{exchanges}
-		{priceSource}
+		{priceSources}
 		{findExchange}
 		{findPrice}
 		onClose={close}

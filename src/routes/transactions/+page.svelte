@@ -53,6 +53,8 @@
 	import TransactionFocusOverlay from '$lib/components/TransactionFocusOverlay.svelte';
 	import TagChips from '$lib/components/ui/TagChips.svelte';
 	import FilterDropdown from '$lib/components/ui/FilterDropdown.svelte';
+	import Collapsible from '$lib/components/ui/Collapsible.svelte';
+	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
 	import ExportDialog from '$lib/components/export/ExportDialog.svelte';
 	import { listFilterTexts } from '$lib/export/listFilters';
@@ -71,6 +73,7 @@
 		tableHead,
 		pageShell,
 		pageTitle,
+		reveal,
 		transitionHover
 	} from '$lib/styles';
 	import Badge from '$lib/components/ui/Badge.svelte';
@@ -896,15 +899,57 @@
 	);
 
 	/**
-	 * Mobile-only: category and tag collapse behind one "Filtres" sheet instead of the desktop's
-	 * two side-by-side dropdowns plus the date range — four controls that fit a 1280px bar but not
-	 * a 390px card without pushing the submit button several swipes down. Search and the date
-	 * range stay directly visible, unchanged: neither carries the "Dimension : Valeur" / "Toutes"
-	 * grammar this sheet exists to collapse, and hiding a live search term behind a sheet would
-	 * move it out of sight of where it was typed.
+	 * Phone only: every dimension lives in one « Filtres » sheet, and only the ones that narrow the
+	 * list show under the search, each with its own way to clear it (#1979). The search stays in view.
 	 */
 	let mobileFiltersOpen = $state(false);
+	let mobilePeriod = $state<ReturnType<typeof PeriodFilter>>();
+	const mobilePeriodLabel = $derived(mobilePeriod?.valueText() ?? '');
+	/** The rare choices of the search show once the field is entered (#1979). */
+	let mobileSearchOpen = $state(false);
+
+	/** What waits for the member, one line on a phone (#1979). */
+	let lateTransfers = $state(0);
+	/** What came with the page counts at once, on the server too; a later answer counts when it is in. */
+	const proposedTransfers = $derived(
+		data.transferProposals
+			? data.transferProposals.pairs.length && data.transferProposals.total
+			: lateTransfers
+	);
+	let waitingOpen = $state(false);
+	/** Nothing else waits on screen while the pile is being classified. */
+	const waitingLine = $derived(
+		classificationMode
+			? ''
+			: [
+					data.uncategorizedCount > 0
+						? m.transactions_waiting_classify({ count: data.uncategorizedCount })
+						: '',
+					proposedTransfers === 1
+						? m.transactions_waiting_transfers_one()
+						: proposedTransfers > 1
+							? m.transactions_waiting_transfers_many({ count: proposedTransfers })
+							: ''
+				]
+					.filter(Boolean)
+					.join(' · ')
+	);
 	let mobileFilterSubDimension = $state<'category' | 'tag' | 'account' | 'split' | null>(null);
+
+	/** Leaving an untouched search folds its choices back. A tap on nothing says nothing (`null`). */
+	function closeIdleMobileSearch(event: FocusEvent & { currentTarget: HTMLFormElement }) {
+		const form = event.currentTarget;
+		const next = event.relatedTarget as Node | null;
+		if (!next || form.contains(next)) return;
+		const fold = () => {
+			if (form.contains(document.activeElement)) return;
+			if (new FormData(form).get('q') === data.filters.q) mobileSearchOpen = false;
+		};
+		// Folding under a press would move what is being pressed: the click comes first.
+		if (document.querySelector(':active')) {
+			window.addEventListener('click', () => setTimeout(fold), { once: true });
+		} else fold();
+	}
 
 	function closeMobileFiltersSheet() {
 		mobileFiltersOpen = false;
@@ -914,9 +959,42 @@
 		mobileFilterSubDimension = null;
 	}
 
-	/** The dimensions behind the sheet that are not already counted by a trigger of their own. */
+	type Tab = { t: string; label: string; badge?: number };
+	const TABS: Tab[] = [
+		{ t: 'all', label: m.transactions_filter_all() },
+		{ t: 'expense', label: m.reports_kpi_expense() },
+		{ t: 'income', label: m.reports_kpi_income() }
+	];
+	const visibleTabs = $derived<Tab[]>(
+		data.uncategorizedCount > 0 || data.filters.type === 'classify'
+			? [
+					...TABS,
+					{
+						t: 'classify',
+						label: m.transactions_classify_tab_label(),
+						badge: data.uncategorizedCount
+					}
+				]
+			: TABS
+	);
+
+	/** The type in force, by name. The pile to classify has a card of its own while it holds a row. */
+	const activeType = $derived(
+		data.filters.type === 'all' || (classificationMode && data.uncategorizedCount > 0)
+			? ''
+			: visibleTabs.find(({ t }) => t === data.filters.type)?.label
+	);
+
+	/** Every dimension of the sheet that narrows the list; each also has its chip under the search. */
 	const activeMobileFilterDimensionCount = $derived(
-		(data.filters.category ? 1 : 0) + (activeFilterTag ? 1 : 0) + (activeAccountName ? 1 : 0)
+		[
+			activeType,
+			data.filters.category,
+			activeFilterTag,
+			activeAccountName,
+			data.filters.from || data.filters.to,
+			data.splitFilterAvailable && data.filters.split !== 'all'
+		].filter(Boolean).length
 	);
 
 	const mobileFiltersTriggerAriaLabel = $derived(
@@ -1175,6 +1253,10 @@
 	/** Days head the phone's rows only while the rows follow them. */
 	const byDay = $derived(!classificationMode && sort.key === 'date');
 	const manyRows = $derived(data.pagination.totalTransactions > 1);
+	/** A phone reads ten rows at a glance; an order already chosen keeps its menu. */
+	const worthSorting = $derived(
+		data.pagination.totalTransactions > 10 || sort.key !== 'date' || sort.dir !== 'desc'
+	);
 
 	/**
 	 * How a row says it is the selected one.
@@ -2002,25 +2084,6 @@
 	 *  A literal, not a translated message — it is a symbol standing in for a figure, identical in
 	 *  every locale, and nothing about it is prose. */
 	const TOTALS_UNKNOWN = '—';
-
-	type Tab = { t: string; label: string; badge?: number };
-	const TABS: Tab[] = [
-		{ t: 'all', label: m.transactions_filter_all() },
-		{ t: 'expense', label: m.reports_kpi_expense() },
-		{ t: 'income', label: m.reports_kpi_income() }
-	];
-	const visibleTabs = $derived<Tab[]>(
-		data.uncategorizedCount > 0 || data.filters.type === 'classify'
-			? [
-					...TABS,
-					{
-						t: 'classify',
-						label: m.transactions_classify_tab_label(),
-						badge: data.uncategorizedCount
-					}
-				]
-			: TABS
-	);
 </script>
 
 <!-- 1r's first moment. The handler itself explains why it is guarded. -->
@@ -2451,6 +2514,89 @@
 	{/if}
 {/snippet}
 
+{#snippet classifyCard()}
+	<div class="space-y-4 lg:hidden {cardBase} !bg-zinc-50 p-5">
+		<div class="flex items-start gap-3.5">
+			<span
+				aria-label={data.uncategorizedCount > 1
+					? m.transactions_classify_banner_count_aria_many({ count: data.uncategorizedCount })
+					: m.transactions_classify_banner_count_aria_one({ count: data.uncategorizedCount })}
+				class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-inverse text-[15px] font-bold text-on-inverse tabular-nums"
+			>
+				{data.uncategorizedCount}
+			</span>
+			<div class="min-w-0">
+				<p class="text-[15px] font-bold tracking-tight text-zinc-900">
+					{m.transactions_classify_banner_title()}
+				</p>
+				<p class="mt-0.5 text-[13px] leading-snug text-zinc-500">
+					{m.transactions_classify_banner_subtitle()}
+				</p>
+			</div>
+			{#if classificationMode && shownProposals.length === 0}
+				<div class="-mr-3 ml-auto">{@render finishClassifying()}</div>
+			{/if}
+		</div>
+		{#if !classificationMode || shownProposals.length > 0}
+			<div class="flex items-center gap-2">
+				{#if classificationMode}
+					<form
+						method="POST"
+						action="?/acceptAllProposals"
+						class="flex-1"
+						use:enhance={() => {
+							acceptAllSubmitting = true;
+							return async ({ update }) => {
+								await update({ reset: false });
+								acceptAllSubmitting = false;
+							};
+						}}
+					>
+						<input type="hidden" name="proposals" value={JSON.stringify(shownProposals)} />
+						<Button
+							type="submit"
+							variant="secondary"
+							size="sm"
+							loading={acceptAllSubmitting}
+							class="!flex h-11 w-full items-center justify-center gap-1.5"
+						>
+							<Icon name="accept-all" class="h-3.5 w-3.5" />
+							{m.transactions_accept_all({ count: shownProposals.length })}
+						</Button>
+					</form>
+					{@render finishClassifying()}
+				{:else}
+					<Button
+						variant="secondary"
+						size="sm"
+						class="!flex h-11 shrink-0 items-center justify-center px-3"
+						onclick={openFocusMode}
+					>
+						{m.transactions_focus_mode()}
+					</Button>
+					<Button
+						variant="secondary"
+						href={buildFilterHref('classify')}
+						size="field"
+						class="flex-1"
+					>
+						{m.transactions_classify_cta()}
+					</Button>
+				{/if}
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet finishClassifying()}
+	<a
+		href={resolve(buildFilterHref('all'))}
+		class="flex min-h-[44px] shrink-0 items-center justify-center rounded-md px-3 text-[13.5px] font-semibold text-zinc-600 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none"
+	>
+		{m.transactions_classify_finish()}
+	</a>
+{/snippet}
+
 {#snippet summaryCount()}
 	<!-- "142 transactions" with no filter — the whole set, not a result — and "6 résultats" with
 	     one. ONE WORD PER CONCEPT: the bar previously said "6 transactions filtrées" here while the
@@ -2485,19 +2631,10 @@
 	     Both sit OUTSIDE the role="status" region — inside it, every filter change would re-announce
 	     "Réinitialiser les filtres, bouton" along with the figures. -->
 	{#if anyFilterActive}
-		<!-- Stacked on mobile, side by side on desktop. Flat, this row overflowed the 390 viewport by
-		     67px: the trigger label is a whole sentence ("Étiqueter les 5 résultats", 358px), the
-		     reset link sits beside it, and the caller made the trigger `w-full` — 100% of a container
-		     that still had to hold the link too. Nothing clipped it, so the DOCUMENT scrolled
-		     sideways; it was the only element on the page that overflowed at 390.
-		     Design 9A asks for the grouped trigger full-width on its own row in the summary card
-		     anyway, so the stack is the design's arrangement and not merely a way out of the overflow.
-		     `surface` rather than a Tailwind arbitrary variant reaching in from the call site: the
-		     snippet already knows which surface it is rendering, and a `[&>div]:` selector describing
-		     this layout from the outside is what produced the half-applied version. -->
+		<!-- One line for both on a phone (#1979); a longer label wraps under, never past the edge. -->
 		<div
 			class="flex items-center gap-2 {surface === 'mobile'
-				? 'w-full flex-col items-stretch'
+				? 'w-full flex-wrap gap-x-4'
 				: 'shrink-0'}"
 		>
 			<!-- The testid sits on a wrapper because TapLink takes a fixed prop list with no rest
@@ -2512,7 +2649,7 @@
 				data-testid="bulk-tag-trigger"
 				class="inline-flex h-11 items-center justify-center rounded-xl border px-4 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none {surface ===
 				'mobile'
-					? 'w-full'
+					? 'min-w-0 flex-1 basis-48'
 					: 'shrink-0'} {bulkTagEnabled
 					? 'border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50'
 					: 'cursor-not-allowed border-zinc-200 bg-white text-zinc-500'}"
@@ -2546,7 +2683,7 @@
 {/snippet}
 
 <main class={pageShell}>
-	<section class="mx-auto max-w-7xl space-y-5">
+	<section class="mx-auto max-w-7xl space-y-4 lg:space-y-5">
 		<!-- En-tête -->
 		<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
 			<div>
@@ -2667,94 +2804,43 @@
 			</div>
 		{/if}
 
-		<!-- ============ BANDEAU "À CLASSER" — MOBILE ============ -->
-		{#if data.uncategorizedCount > 0}
-			<div class="space-y-4 lg:hidden {cardBase} !bg-zinc-50 p-5">
-				<div class="flex items-start gap-3.5">
-					<span
-						aria-label={data.uncategorizedCount > 1
-							? m.transactions_classify_banner_count_aria_many({ count: data.uncategorizedCount })
-							: m.transactions_classify_banner_count_aria_one({ count: data.uncategorizedCount })}
-						class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-inverse text-[15px] font-bold text-on-inverse tabular-nums"
-					>
-						{data.uncategorizedCount}
-					</span>
-					<div class="min-w-0">
-						<p class="text-[15px] font-bold tracking-tight text-zinc-900">
-							{m.transactions_classify_banner_title()}
-						</p>
-						<p class="mt-0.5 text-[13px] leading-snug text-zinc-500">
-							{m.transactions_classify_banner_subtitle()}
-						</p>
-					</div>
-				</div>
-				<div class="flex items-center gap-2">
-					{#if classificationMode}
-						{#if shownProposals.length > 0}
-							<form
-								method="POST"
-								action="?/acceptAllProposals"
-								class="flex-1"
-								use:enhance={() => {
-									acceptAllSubmitting = true;
-									return async ({ update }) => {
-										await update({ reset: false });
-										acceptAllSubmitting = false;
-									};
-								}}
-							>
-								<input type="hidden" name="proposals" value={JSON.stringify(shownProposals)} />
-								<Button
-									type="submit"
-									variant="secondary"
-									size="sm"
-									loading={acceptAllSubmitting}
-									class="!flex h-11 w-full items-center justify-center gap-1.5"
-								>
-									<Icon name="accept-all" class="h-3.5 w-3.5" />
-									{m.transactions_accept_all({ count: shownProposals.length })}
-								</Button>
-							</form>
-						{/if}
-						<a
-							href={resolve(buildFilterHref('all'))}
-							class="flex min-h-[44px] shrink-0 items-center justify-center rounded-md px-3 text-[13.5px] font-semibold text-zinc-600 underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none"
-						>
-							{m.transactions_classify_finish()}
-						</a>
-					{:else}
-						<Button
-							variant="secondary"
-							size="sm"
-							class="!flex h-11 shrink-0 items-center justify-center px-3"
-							onclick={openFocusMode}
-						>
-							{m.transactions_focus_mode()}
-						</Button>
-						<Button
-							variant="secondary"
-							href={buildFilterHref('classify')}
-							size="field"
-							class="flex-1"
-						>
-							{m.transactions_classify_cta()}
-						</Button>
-					{/if}
-				</div>
-			</div>
-		{/if}
-
 		{@render acceptedProposalsBanner()}
 		<!-- #1189: proposed transfer pairs, one composition at both widths. -->
 		<TransferPairBanner {form} />
 		{@render receiptRefusalsBanner()}
-		<TransferProposals
-			proposals={data.transferProposals}
-			visit={data}
-			formatAmount={(cents: number, denomination: Denomination) =>
-				formatCents(cents, getLocale(), denomination)}
-			{formatDate}
-		/>
+		<!-- #1979: on a phone what waits is one line, so that the list starts on the first screen. The
+		     pile being classified is the task itself, so its card stays out of the fold. -->
+		{#if classificationMode && data.uncategorizedCount > 0}
+			{@render classifyCard()}
+		{/if}
+		<!-- Hidden where it would hold nothing, so that it leaves no gap. -->
+		<div
+			class="space-y-3 {waitingLine === '' ? 'max-lg:hidden' : ''} {proposedTransfers === 0
+				? 'lg:hidden'
+				: ''}"
+		>
+			<Collapsible
+				phoneOnly
+				label={waitingLine}
+				open={waitingOpen}
+				ontoggle={() => (waitingOpen = !waitingOpen)}
+				class="rounded-2xl border border-zinc-200 bg-white px-4"
+			>
+				<div class="space-y-3">
+					{#if !classificationMode && data.uncategorizedCount > 0}
+						{@render classifyCard()}
+					{/if}
+					<TransferProposals
+						proposals={data.transferProposals}
+						visit={data}
+						bind:count={lateTransfers}
+						formatAmount={(cents: number, denomination: Denomination) =>
+							formatCents(cents, getLocale(), denomination)}
+						{formatDate}
+					/>
+				</div>
+			</Collapsible>
+		</div>
 
 		<!-- ============ BARRE DE FILTRES — DESKTOP ============ -->
 		<div
@@ -3004,44 +3090,20 @@
 			</form>
 		</div>
 
-		<!-- ============ ONGLETS + FILTRES — MOBILE ============ -->
-		<div class="space-y-4 lg:hidden" hidden={data.hasNoTransactions}>
-			<div class="flex gap-2 overflow-x-auto pb-0.5" role="tablist">
-				{#each visibleTabs as tab (tab.t)}
-					<a
-						href={resolve(buildFilterHref(tab.t))}
-						role="tab"
-						aria-selected={data.filters.type === tab.t}
-						class="flex h-9 shrink-0 items-center {tab.badge !== undefined
-							? 'gap-1.5'
-							: ''} rounded-full px-4 text-[13px] whitespace-nowrap {tab.badge !== undefined
-							? 'font-semibold'
-							: 'font-medium'} transition-colors {data.filters.type === tab.t
-							? 'bg-inverse text-on-inverse'
-							: 'border border-zinc-200 bg-white text-zinc-700'}"
-					>
-						{tab.label}
-						{#if tab.badge !== undefined}
-							<span
-								class="flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums {data
-									.filters.type === 'classify'
-									? 'bg-white/20 text-white'
-									: 'bg-zinc-100 text-zinc-600'}"
-							>
-								{tab.badge}
-							</span>
-						{/if}
-					</a>
-				{/each}
-			</div>
-
-			<form method="GET" class="space-y-3 {cardBase} p-4.5">
+		<!-- ============ RECHERCHE + FILTRES — MOBILE ============ -->
+		<div class="space-y-3 lg:hidden" hidden={data.hasNoTransactions}>
+			<form
+				method="GET"
+				class="flex flex-col gap-3"
+				onsubmit={() => (mobileSearchOpen = false)}
+				onfocusout={closeIdleMobileSearch}
+			>
 				{#each filterHiddenInputs(data.filters) as field (field.name)}
 					<input type="hidden" name={field.name} value={field.value} />
 				{/each}
 				<input type="hidden" name="qMode" value={searchIsRegex ? 'regex' : 'contains'} />
 
-				<div class="flex items-center gap-1">
+				<div class="flex items-center gap-2">
 					<SearchBar
 						name="q"
 						value={data.filters.q}
@@ -3049,38 +3111,12 @@
 						ariaLabel={m.transactions_search_label()}
 						error={Boolean(data.queryError)}
 						clearLabel={m.common_search_clear_aria()}
-						wrapperClass="flex-1"
-						inputClass="!bg-zinc-50"
+						wrapperClass="min-w-0 flex-1"
+						onfocus={() => (mobileSearchOpen = true)}
 					/>
-					<IconButton
-						shape="pill"
-						pressed={searchIsRegex}
-						label={m.transactions_regex_toggle_aria()}
-						onclick={() => (searchIsRegex = !searchIsRegex)}
-					>
-						.*
-					</IconButton>
-				</div>
-				{#if data.queryError}
-					<p class="flex items-center gap-1.5 px-0.5 text-xs text-rose-600">
-						<Icon name="warning-circle" class="h-3.5 w-3.5 shrink-0" />
-						{m.transactions_error_invalid_regex_query()}
-					</p>
-					<!-- Same sentence as the desktop bar; see its comment there. -->
-					<p class="px-0.5 text-xs text-zinc-500">{m.transactions_regex_error_unchanged()}</p>
-				{/if}
-
-				<!-- Category and tag collapse behind one "Filtres" sheet — see the comment on
-				     activeMobileFilterDimensionCount above. What stays identical to the desktop bar is
-				     what matters: "Dimension : Valeur", the × in the same place, the counts, and the
-				     "Gérer dans Paramètres" footer. One logic, two layouts. -->
-				{#snippet mobileFilterCheckMark()}
-					<Icon name="check" class="h-4 w-4 shrink-0 text-zinc-500" />
-				{/snippet}
-				<div class="flex flex-wrap items-center gap-2">
 					<button
 						type="button"
-						class="inline-flex h-11 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+						class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 						aria-label={mobileFiltersTriggerAriaLabel}
 						onclick={() => (mobileFiltersOpen = true)}
 					>
@@ -3095,165 +3131,42 @@
 							</span>
 						{/if}
 					</button>
-
-					<!-- The dimension's own trigger, always present — same "Dimension : Valeur" grammar
-					     and the same two-adjoined-buttons shape as the desktop FilterDropdown trigger
-					     (a resting name, an active "Dimension : Valeur" plus its own clear control), so
-					     the two surfaces never disagree about what "active" reads like. Opens the
-					     dimension's sub-sheet directly rather than routing through the "Filtres"
-					     summary first — the summary sheet stays reachable too, for the count and the
-					     "Voir les N résultats" confirmation, but is never the only way in. -->
-					<span
-						class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border bg-white {data
-							.filters.category
-							? 'border-zinc-900'
-							: 'border-zinc-200'}"
-					>
-						<button
-							type="button"
-							class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
-							onclick={() => (mobileFilterSubDimension = 'category')}
-						>
-							<!-- Same trigger grammar as desktop, same cap: the dimension name never truncates,
-							     the VALUE is bounded at 190px. The rule is universal, not desktop-only, and
-							     the pill had no bound at all — a long tag or category name rendered as one
-							     unbreakable pill wider than the design allows. -->
-							<span class="max-w-[190px] truncate">
-								{data.filters.category
-									? activeCategoryLabel
-									: m.transactions_filter_dimension_category()}
-							</span>
-						</button>
-						{#if data.filters.category}
-							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
-							<button
-								type="button"
-								class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
-								aria-label={m.transactions_filter_clear_aria({
-									dimension: m.transactions_filter_dimension_category()
-								})}
-								onclick={() => applyFilterDimension({ category: '' })}
-							>
-								<Icon name="close" class="h-3.5 w-3.5" />
-							</button>
-						{/if}
-					</span>
-					{#if data.allTags.length > 0}
-						<span
-							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border bg-white {activeFilterTag
-								? `border-zinc-300 ${isTagColorToken(activeFilterTag.colorToken) ? tagTintBgClass(activeFilterTag.colorToken) : ''}`
-								: 'border-zinc-200'}"
-						>
-							<!-- The value takes the TOKEN's hue on the token's tint, the same measured pairing
-							     the desktop trigger carries (4.71:1 lagoon, 4.81:1 azure). Shipping the tint
-							     alone leaves a surface with no measured foreground on it. -->
-							<button
-								type="button"
-								class="inline-flex min-h-11 items-center px-2.5 text-sm {activeFilterTag &&
-								isTagColorToken(activeFilterTag.colorToken)
-									? tagColorTextClass(activeFilterTag.colorToken)
-									: 'text-zinc-900'}"
-								onclick={() => (mobileFilterSubDimension = 'tag')}
-							>
-								<span class="max-w-[190px] truncate">
-									{activeFilterTag ? activeTagLabel : m.tags_filter_dimension()}
-								</span>
-							</button>
-							{#if activeFilterTag}
-								<span class="w-px self-stretch bg-zinc-300" aria-hidden="true"></span>
-								<button
-									type="button"
-									class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-600"
-									aria-label={m.transactions_filter_clear_aria({
-										dimension: m.tags_filter_dimension()
-									})}
-									onclick={clearTagFilter}
-								>
-									<Icon name="close" class="h-3.5 w-3.5" />
-								</button>
-							{/if}
-						</span>
-					{/if}
-					<!-- Only while it narrows the list: at rest it lives in the sheet, so the row does not
-					     grow a line for a dimension nobody set. -->
-					{#if activeAccountName}
-						<span
-							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border border-zinc-900 bg-white"
-						>
-							<button
-								type="button"
-								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
-								onclick={() => (mobileFilterSubDimension = 'account')}
-							>
-								<span class="max-w-[190px] truncate">{activeAccountLabel}</span>
-							</button>
-							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
-							<button
-								type="button"
-								class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
-								aria-label={m.transactions_filter_clear_aria({
-									dimension: m.transactions_account_label()
-								})}
-								onclick={() => applyFilterDimension({ account: '' })}
-							>
-								<Icon name="close" class="h-3.5 w-3.5" />
-							</button>
-						</span>
-					{/if}
-					<!-- Same component as desktop, `surface="mobile"` and `allowCustomRung={false}`: the
-					     "période personnalisée" rung relies on a Tooltip, and touch has no hover to open
-					     one, so the mobile ladder stops at the numeric rung instead. -->
-					<PeriodFilter
-						dimensionLabel={m.transactions_filter_dimension_period()}
-						from={data.filters.from}
-						to={data.filters.to}
-						invalid={data.dateRangeError}
-						locale={getLocale()}
-						todayIso={data.todayIso}
-						allowCustomRung={false}
-						surface="mobile"
-						clearAriaLabel={m.transactions_filter_clear_aria({
-							dimension: m.transactions_filter_dimension_period()
-						})}
-						onApply={(range) => applyFilterDimension(range)}
-						onClear={() => applyFilterDimension({ from: '', to: '' })}
-					/>
-					{#if data.splitFilterAvailable}
-						<!-- Third surface, same grammar and the same conditional rendering as the other
-						     two. Last in the row for the reason 1s gives: it is the only dimension that
-						     can be absent, and an absence at the end moves nobody. -->
-						<span
-							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border bg-white {data
-								.filters.split !== 'all'
-								? 'border-zinc-900'
-								: 'border-zinc-200'}"
-						>
-							<button
-								type="button"
-								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
-								onclick={() => (mobileFilterSubDimension = 'split')}
-							>
-								<span class="max-w-[190px] truncate">
-									{data.filters.split !== 'all' ? activeSplitLabel : m.splits_filter_dimension()}
-								</span>
-							</button>
-							{#if data.filters.split !== 'all'}
-								<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
-								<button
-									type="button"
-									class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
-									aria-label={m.transactions_filter_clear_aria({
-										dimension: m.splits_filter_dimension()
-									})}
-									onclick={() => applyFilterDimension({ split: 'all' })}
-								>
-									<Icon name="close" class="h-3.5 w-3.5" />
-								</button>
-							{/if}
-						</span>
-					{/if}
 				</div>
+				<!-- Always in the form, so that the keyboard's own search key submits it. -->
+				<div
+					data-search-options
+					class="{mobileSearchOpen || searchIsRegex || data.queryError
+						? 'flex'
+						: 'hidden'} items-center gap-2 {reveal}"
+				>
+					<IconButton
+						shape="pill"
+						pressed={searchIsRegex}
+						label={m.transactions_regex_toggle_aria()}
+						onclick={() => (searchIsRegex = !searchIsRegex)}
+					>
+						.*
+					</IconButton>
+					<Button
+						variant="secondary"
+						type="submit"
+						class="!flex h-11 flex-1 !items-center !justify-center"
+					>
+						{m.transactions_submit_filter()}
+					</Button>
+				</div>
+				{#if data.queryError}
+					<p class="flex items-center gap-1.5 px-0.5 text-xs text-rose-600">
+						<Icon name="warning-circle" class="h-3.5 w-3.5 shrink-0" />
+						{m.transactions_error_invalid_regex_query()}
+					</p>
+					<!-- Same sentence as the desktop bar; see its comment there. -->
+					<p class="px-0.5 text-xs text-zinc-500">{m.transactions_regex_error_unchanged()}</p>
+				{/if}
 
+				{#snippet mobileFilterCheckMark()}
+					<Icon name="check" class="h-4 w-4 shrink-0 text-zinc-500" />
+				{/snippet}
 				<!-- The "Filtres" sheet: category and tag rows, each showing the vertical form of
 				     "Dimension : Valeur" — the dimension name in 12px above the value slot, "Toutes" in
 				     zinc-400 when the dimension rests. Selecting a value happens one level down, in a
@@ -3269,6 +3182,12 @@
 						</h2>
 					{/snippet}
 					<div class="space-y-1 pb-1">
+						<SegmentedControl
+							ariaLabel={m.transactions_type_aria()}
+							options={TABS.map(({ t, label }) => ({ value: t, label }))}
+							value={data.filters.type}
+							onValueChange={(type) => goto(resolve(buildFilterHref(type)), { reset: false })}
+						/>
 						<button
 							type="button"
 							class="flex min-h-[52px] w-full items-center justify-between gap-2 border-b border-zinc-100 py-2 text-left"
@@ -3286,6 +3205,23 @@
 									{data.filters.category
 										? categoryDisplayName(data.filters.category)
 										: m.transactions_category_filter_all()}
+								</span>
+							</span>
+							<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
+						</button>
+						<button
+							type="button"
+							class="flex min-h-[52px] w-full items-center justify-between gap-2 border-b border-zinc-100 py-2 text-left"
+							onclick={() => mobilePeriod?.show()}
+						>
+							<span class="flex min-w-0 flex-col">
+								<span class="text-[11px] font-medium text-zinc-500">
+									{m.transactions_filter_dimension_period()}
+								</span>
+								<span
+									class="truncate text-sm {mobilePeriodLabel ? 'text-zinc-900' : 'text-zinc-500'}"
+								>
+									{mobilePeriodLabel || m.transactions_filter_all()}
 								</span>
 							</span>
 							<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
@@ -3366,11 +3302,184 @@
 								<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400" />
 							</button>
 						{/if}
-						<Button type="button" class="mt-3 h-11 w-full" onclick={closeMobileFiltersSheet}>
+					</div>
+					{#snippet footer()}
+						<Button type="button" class="h-11 w-full" onclick={closeMobileFiltersSheet}>
 							{mobileFiltersApplyLabel}
 						</Button>
-					</div>
+					{/snippet}
 				</BottomSheet>
+
+				<!-- Only what narrows the list: at rest there is no row. After the « Filtres » sheet, so that
+				     the period's own sheet opens over it. -->
+				<div
+					class={activeMobileFilterDimensionCount > 0
+						? 'flex flex-wrap items-center gap-2'
+						: 'contents'}
+				>
+					{#if activeType}
+						<span
+							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border border-zinc-900 bg-white"
+						>
+							<button
+								type="button"
+								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
+								onclick={() => (mobileFiltersOpen = true)}
+							>
+								{activeType}
+							</button>
+							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
+							<button
+								type="button"
+								class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
+								aria-label={m.transactions_filter_clear_aria({
+									dimension: m.transactions_type_aria()
+								})}
+								onclick={() => goto(resolve(buildFilterHref('all')), { reset: false })}
+							>
+								<Icon name="close" class="h-3.5 w-3.5" />
+							</button>
+						</span>
+					{/if}
+					{#if data.filters.category}
+						<span
+							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border border-zinc-900 bg-white"
+						>
+							<button
+								type="button"
+								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
+								onclick={() => (mobileFilterSubDimension = 'category')}
+							>
+								<!-- Same trigger grammar as desktop, same cap: the dimension name never truncates,
+							     the VALUE is bounded at 190px. The rule is universal, not desktop-only, and
+							     the pill had no bound at all — a long tag or category name rendered as one
+							     unbreakable pill wider than the design allows. -->
+								<span class="max-w-[190px] truncate">
+									{activeCategoryLabel}
+								</span>
+							</button>
+							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
+							<button
+								type="button"
+								class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
+								aria-label={m.transactions_filter_clear_aria({
+									dimension: m.transactions_filter_dimension_category()
+								})}
+								onclick={() => applyFilterDimension({ category: '' })}
+							>
+								<Icon name="close" class="h-3.5 w-3.5" />
+							</button>
+						</span>
+					{/if}
+					{#if activeFilterTag}
+						<span
+							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border bg-white {activeFilterTag
+								? `border-zinc-300 ${isTagColorToken(activeFilterTag.colorToken) ? tagTintBgClass(activeFilterTag.colorToken) : ''}`
+								: 'border-zinc-200'}"
+						>
+							<!-- The value takes the TOKEN's hue on the token's tint, the same measured pairing
+							     the desktop trigger carries (4.71:1 lagoon, 4.81:1 azure). Shipping the tint
+							     alone leaves a surface with no measured foreground on it. -->
+							<button
+								type="button"
+								class="inline-flex min-h-11 items-center px-2.5 text-sm {activeFilterTag &&
+								isTagColorToken(activeFilterTag.colorToken)
+									? tagColorTextClass(activeFilterTag.colorToken)
+									: 'text-zinc-900'}"
+								onclick={() => (mobileFilterSubDimension = 'tag')}
+							>
+								<span class="max-w-[190px] truncate">
+									{activeFilterTag ? activeTagLabel : m.tags_filter_dimension()}
+								</span>
+							</button>
+							{#if activeFilterTag}
+								<span class="w-px self-stretch bg-zinc-300" aria-hidden="true"></span>
+								<button
+									type="button"
+									class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-600"
+									aria-label={m.transactions_filter_clear_aria({
+										dimension: m.tags_filter_dimension()
+									})}
+									onclick={clearTagFilter}
+								>
+									<Icon name="close" class="h-3.5 w-3.5" />
+								</button>
+							{/if}
+						</span>
+					{/if}
+					<!-- Only while it narrows the list: at rest it lives in the sheet, so the row does not
+					     grow a line for a dimension nobody set. -->
+					{#if activeAccountName}
+						<span
+							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border border-zinc-900 bg-white"
+						>
+							<button
+								type="button"
+								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
+								onclick={() => (mobileFilterSubDimension = 'account')}
+							>
+								<span class="max-w-[190px] truncate">{activeAccountLabel}</span>
+							</button>
+							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
+							<button
+								type="button"
+								class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
+								aria-label={m.transactions_filter_clear_aria({
+									dimension: m.transactions_account_label()
+								})}
+								onclick={() => applyFilterDimension({ account: '' })}
+							>
+								<Icon name="close" class="h-3.5 w-3.5" />
+							</button>
+						</span>
+					{/if}
+					<!-- Same component as desktop, `surface="mobile"` and `allowCustomRung={false}`: the
+					     "période personnalisée" rung relies on a Tooltip, and touch has no hover to open
+					     one, so the mobile ladder stops at the numeric rung instead. -->
+					<PeriodFilter
+						bind:this={mobilePeriod}
+						resting={false}
+						dimensionLabel={m.transactions_filter_dimension_period()}
+						from={data.filters.from}
+						to={data.filters.to}
+						invalid={data.dateRangeError}
+						locale={getLocale()}
+						todayIso={data.todayIso}
+						allowCustomRung={false}
+						surface="mobile"
+						clearAriaLabel={m.transactions_filter_clear_aria({
+							dimension: m.transactions_filter_dimension_period()
+						})}
+						onApply={(range) => applyFilterDimension(range)}
+						onClear={() => applyFilterDimension({ from: '', to: '' })}
+					/>
+					{#if data.splitFilterAvailable && data.filters.split !== 'all'}
+						<span
+							class="inline-flex min-h-11 items-stretch overflow-hidden rounded-xl border border-zinc-900 bg-white"
+						>
+							<button
+								type="button"
+								class="inline-flex min-h-11 items-center px-2.5 text-sm text-zinc-900"
+								onclick={() => (mobileFilterSubDimension = 'split')}
+							>
+								<span class="max-w-[190px] truncate">
+									{activeSplitLabel}
+								</span>
+							</button>
+							<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
+							<button
+								type="button"
+								class="inline-flex min-h-11 min-w-11 items-center justify-center text-zinc-500"
+								aria-label={m.transactions_filter_clear_aria({
+									dimension: m.splits_filter_dimension()
+								})}
+								onclick={() => applyFilterDimension({ split: 'all' })}
+							>
+								<Icon name="close" class="h-3.5 w-3.5" />
+							</button>
+						</span>
+					{/if}
+				</div>
 
 				<!-- Category and account sub-sheets: the same option set FilterDropdown renders on desktop,
 				     as full-width 52px rows instead of a small anchored panel. -->
@@ -3575,16 +3684,6 @@
 					</BottomSheet>
 				{/if}
 				{@render idsFilterNotice()}
-
-				<div class="flex gap-2 pt-1">
-					<Button
-						variant="secondary"
-						type="submit"
-						class="!flex h-11 flex-1 !items-center !justify-center"
-					>
-						{m.transactions_submit_filter()}
-					</Button>
-				</div>
 			</form>
 		</div>
 
@@ -4598,7 +4697,7 @@
 			     under 25 cards meant scrolling to the bottom to turn the page. Ghost, so two bordered
 			     buttons do not outweigh the totals above them. -->
 			{@const pages = data.pagination.hasPrevious || data.pagination.hasNext}
-			{#if classificationMode ? pages : manyRows || selection.on}
+			{#if classificationMode ? pages : worthSorting || selection.on}
 				<div class="flex min-h-11 items-center justify-between gap-2">
 					{#if selection.on}
 						{@render selectEvery()}
@@ -4641,7 +4740,7 @@
 					{@render filingResult()}
 				</div>
 			{/if}
-			<div class="space-y-3">
+			<div class={anyFilterActive && !selection.on ? 'space-y-3' : 'space-y-1'}>
 				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
 				{#if !selection.on}
 					<div class="flex min-h-11 items-center justify-between gap-3">

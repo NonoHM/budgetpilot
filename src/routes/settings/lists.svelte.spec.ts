@@ -1,5 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import * as m from '$lib/paraglide/messages';
@@ -11,6 +11,12 @@ import Tags from './tags/+page.svelte';
 import Accounts from './accounts/+page.svelte';
 import Columns from './remembered-columns/+page.svelte';
 import Remembered from './remembered-accounts/+page.svelte';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-20T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/settings'), form: null }));
 const navigation = vi.hoisted(() => ({ goto: vi.fn(async () => {}) }));

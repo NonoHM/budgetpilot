@@ -16,6 +16,7 @@
 	let {
 		proposals,
 		visit,
+		count = $bindable(0),
 		formatAmount,
 		formatDate
 	}: {
@@ -23,6 +24,8 @@
 		proposals: Proposals | null;
 		/** What the page loaded: another one means the proposals may have changed. */
 		visit: unknown;
+		/** How many are proposed, for a line that says so elsewhere. */
+		count?: number;
 	} & Pick<Band, 'formatAmount' | 'formatDate'> = $props();
 
 	// The last answer stays until the next one is in, so the band does not blink; nothing can be
@@ -59,6 +62,9 @@
 	});
 
 	const shown = $derived(proposals ?? late);
+	$effect(() => {
+		count = shown?.pairs.length ? shown.total : 0;
+	});
 </script>
 
 {#if shown}

@@ -235,7 +235,7 @@ currency, or select **Create an account in GBP**, which creates the account in
 the statement's currency.
 
 If your statement has no header row and the designation screen says **headers
-detected**, open any column and turn on **The first row contains data**.
+detected**, open any column and switch **First line** from **headers** to **data**.
 Without it, BudgetPilot reads your first transaction as a title and you lose
 it. This happens when BudgetPilot can't read the file's dates, for example a
 year written with two digits.

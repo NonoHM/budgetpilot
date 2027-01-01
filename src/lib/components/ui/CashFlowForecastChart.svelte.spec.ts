@@ -11,10 +11,10 @@ const days = Array.from({ length: 61 }, (_, i) => ({
 	events: i === 40 ? [{ amountCents: -5_000, label: 'Rent', cadence: 'monthly' as const }] : []
 }));
 
-async function show(viewport: number, room: number) {
+async function show(viewport: number, room: number, shown = days) {
 	await page.viewport(viewport, 844);
 	const { container } = await render(CashFlowForecastChart, {
-		days,
+		days: shown,
 		todayIndex: 30,
 		hasBalanceAnchor: true
 	});
@@ -63,6 +63,25 @@ describe('CashFlowForecastChart.svelte', () => {
 		await expect
 			.poll(() => card()!.getBoundingClientRect().right)
 			.toBeLessThanOrEqual(box.right + 1);
+	});
+
+	it('reads a day with two payments of the same name and amount', async () => {
+		const gym = { amountCents: -3_000, label: 'Gym', cadence: 'monthly' as const };
+		const { container, svg, box } = await show(
+			390,
+			358,
+			days.map((day, i) => (i === 40 ? { ...day, events: [gym, { ...gym }] } : day))
+		);
+		svg.dispatchEvent(
+			new PointerEvent('pointerdown', {
+				pointerType: 'touch',
+				bubbles: true,
+				clientX: box.left + (box.width * 40) / 60,
+				clientY: box.top + 50
+			})
+		);
+		const card = () => container.querySelector('[data-chart-card]')?.textContent ?? '';
+		await expect.poll(() => card().match(/Gym/g)?.length).toBe(2);
 	});
 
 	it('is one tab stop, whatever its length', async () => {

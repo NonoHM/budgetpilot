@@ -50,8 +50,9 @@ date; a line under the figures says which. See
 [read a converted total](./currencies.md#read-a-converted-total).
 
 Money you move between your own accounts is not income or spending once you
-link it. A linked transfer is left out of every figure except
-the number of transactions, and of the spending charts and tables below. The projected
+link it, or once you set the nature of the transaction to **Transfer**. It is then
+left out of every figure except the number of transactions, and of the spending
+charts and tables below. The projected
 balance and the detected flows still count it, because the money does leave
 the account. A line under the figures says when the period holds one. To link
 a transfer, see
@@ -64,7 +65,7 @@ is in surplus, which category took the largest share, and, when the period
 is this month or last month, whether spending is rising or not, over the same
 days as the figures above.
 
-![Key takeaways, three sentences: the period is in surplus, Groceries is the top spending category, expenses are decreasing or stable](../screenshots/reports/takeaways-desktop.png)
+![Key takeaways, three sentences: the period is in surplus, Groceries is the top spending category, expenses are increasing](../screenshots/reports/takeaways-desktop.png)
 
 They restate what the charts show. If you only read one part of this page,
 read this one.
@@ -91,8 +92,8 @@ shows as a transfer if its category is mapped to Transfer.
 
 ## The two tables
 
-**Top categories** repeats the donut as figures, adding how many
-transactions each category holds.
+**Top categories** repeats the donut as figures, for the five categories with
+the most spending, adding how many transactions each one holds.
 
 **Largest expenses** lists the five biggest single expenses of the period.
 
@@ -102,11 +103,12 @@ In this table the **Label** column appends the transaction's category to the
 merchant, so a row reads `Lidl - Groceries` with `Groceries` again in the
 **Category** column beside it.
 
-Select **Share** or **Amount** at the top of a table to turn its order over,
-the smallest first.
+On a computer, select **Share** or **Amount** at the top of a table to turn its
+order over, the smallest first.
 
 Under the tables, **Appendix** lists **Detected recurring payments**: the
-expenses that repeat within the period. It sorts by **Average** or **Total**.
+expenses that repeat within the period. On a computer, it sorts by
+**Average** or **Total**.
 
 ## Read the forecast
 
@@ -116,12 +118,12 @@ over **three months** instead of to the end of the month. Choose **1 month** or
 dotted part is the future; the marker is today.
 
 Under it, **Detected flows** lists what the projection is built from, the
-largest first. It shows three; **See all** opens the others. Select **Average
-amount** to put the smallest first.
+largest first. It shows three; **See all** opens the others. On a
+computer, select **Average amount** to put the smallest first.
 
 ![Detected flows: three monthly flows, each with a category, a cadence, a confidence badge and an average amount](../screenshots/reports/detected-flows-desktop.png)
 
-The line above the table states the rule: only confirmed flows, meaning at
+The **i** beside the title states the rule: only confirmed flows, meaning at
 least three occurrences, with high or medium confidence, feed the
 projection. Confidence is how regular the rhythm and the amount are. A
 recurring payment you declared on the **Upcoming bills** page feeds it
@@ -139,12 +141,14 @@ expenses. The line above the chart totals the twelve whole months and counts
 the months where expenses were above income. The current month is marked
 **in progress** and is not in that total.
 
+![The Month by month tab: the total of the last twelve whole months, a pair of bars per month, and the list of months](../screenshots/reports/months-desktop.png)
+
 Each month in the list of months opens the transactions of that
 month. **Show all months** lists every month instead of the latest six.
 
 ## On a phone
 
-The same sections, stacked.
+The same sections, stacked. The tables become cards, always the largest first.
 
 ![The period report on a phone: the three tabs, the period selector, the dark card with the balance, income and expenses, then the key takeaways](../screenshots/reports/overview-mobile.png)
 

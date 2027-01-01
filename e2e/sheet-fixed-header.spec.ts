@@ -47,9 +47,10 @@ test('every mobile sheet on /transactions renders its title in the fixed header'
 	// byte-identical before and after making `header` required (809 / 28 / 57 / 607 / 117, measured).
 	// Asserted here so it stays the control rather than becoming an untested assumption.
 	await page.goto('/transactions');
+	await page.getByRole('button', { name: 'Filtres', exact: true }).click();
 	await page
-		.getByRole('button', { name: /Période/ })
-		.first()
+		.getByRole('dialog', { name: 'Filtres' })
+		.getByRole('button', { name: /^Période/ })
 		.click();
 	await expect(page.getByRole('dialog', { name: /Période/ })).toBeVisible();
 	await expectFixedHeader(page, /Période/);

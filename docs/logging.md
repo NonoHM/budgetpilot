@@ -1227,7 +1227,9 @@ Severity WARN. Summarised when repeated.
 
 `budgetpilot.authz.reason` is `not_found_or_not_owned` when an identifier a signed-in person sent,
 such as a transaction, a rule or an account, resolved to nothing under their account, and
-`budgetpilot.authz.reference` names its kind. It is `role_required`, with no reference, when a
+`budgetpilot.authz.reference` names its kind. A bank sync also writes it, with `account`, when a
+connection holds an account that the consent given at the bank does not cover: it then reads nothing.
+It is `role_required`, with no reference, when a
 member reached a page only an admin may use, and `scope_missing`, with no reference, when an access token, which `budgetpilot.token.id` names, called an API route it was not made for. A missing row, another account's row and a row of
 their own in a state the action refuses are one value on purpose: the person gets the same answer
 for all three, and a log that told them apart would say more than the page does. An identifier
@@ -1346,8 +1348,8 @@ Severity INFO.
 | `budgetpilot.prices.taken`   | Operational |
 | `budgetpilot.prices.refused` | Operational |
 
-Written once per run that asked for a price, at most one an hour, and never when
-`BP_SECURITY_PRICES=off`. `limit` means the source takes no more requests for now, and `refused` that
+Written once per run of a source that asked for a price, at most one an hour for each, and never when
+`BP_SECURITY_PRICES` and `BP_CRYPTO_PRICES` are `off`. `limit` means the source takes no more requests for now, and `refused` that
 it turned the request down, for EODHD most often because of its key. The other codes wait for the next
 check, and the last prices stay. The line never carries a code, a price or an address.
 

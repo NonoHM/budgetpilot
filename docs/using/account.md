@@ -12,11 +12,11 @@ computer and at the top right on a phone, then choose **Settings**.
 
 Settings has three tabs.
 
-| Tab                      | Sections                                                                                                                                                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                                                                                       |
-| **Account and security** | **Account** (your name, email, role and date of birth), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, [**API access**](./api-access.md), **Danger zone** |
-| **Data**                 | [**Export**](./transactions.md#export), [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), **Accounts**, **Remembered columns**, **Remembered accounts**                                              |
+| Tab                      | Sections                                                                                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Preferences**          | **Language and currency** (with [Exchange rates](./currencies.md)), **Appearance**                                                                                                                                                    |
+| **Account and security** | **Account** (your name, email, role and date of birth), **Security status**, **Security** (password), [**Two-factor authentication**](./two-factor.md), **Sessions**, [**API access**](./api-access.md), **Danger zone**              |
+| **Data**                 | [**Export**](./transactions.md#export), [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), [**PDF style**](./transactions.md#changing-how-it-looks), **Accounts**, **Remembered columns**, **Remembered accounts** |
 
 Your email cannot be changed from here, and your role is shown rather than
 chosen: only an administrator changes who is one.
@@ -84,7 +84,7 @@ Before sharing your screen, or opening the app on a train:
 
 1. Click **Discreet mode**: the eye at the bottom of the left column on a
    computer, or beside the bell on a phone.
-2. Every amount turns into four dots, on every page, except in the places listed
+2. The amounts turn into four dots, except in the places listed
    below. So do your name, your email and your date of birth in the left column,
    the account menu and the settings.
    Other dates, percentages and the shape of the charts stay.
@@ -100,11 +100,14 @@ mail keep the real amounts, and anyone using your open session can show them.
 These stay readable:
 
 - the field you are typing in;
-- the names and emails on the administration pages, and the address that alerts are sent to;
-- an amount or a name written in a label, such as a transaction's;
-- the cells of your file, on the screen that asks which column is which, on the
-  one that shows how a past import was read, and in the question about a file
-  without a minus sign.
+- on the administration pages, the names and emails of the other members, and the addresses test emails leave from and go to;
+- the address your alerts are sent to;
+- an amount or a name written in a text: the label, note or bank details of a transaction, or the
+  name of an account, a goal, a rule, a tag, a receipt or an access token;
+- the photo of a receipt;
+- the cells of your file while you import it, wherever the app shows them to ask what a column
+  means, and on the screen that shows how a past import was read;
+- exchange rates.
 
 ## Make room on a computer
 
@@ -170,7 +173,7 @@ stopped.
 ![The Sessions card: up to three active sessions, each with its device and when it signed in. The others also have a day they were active and a "Log out" button. "Log out other sessions" is beside the title](../screenshots/account/sessions-desktop.png)
 
 Each sign-in creates a session that lasts **30 days**, and ends sooner if
-you do not use it for **7 days**. When that happens, the sign-in page tells you
+you do not use it for **7 days**, unless the person who runs the instance changed that. When that happens, the sign-in page tells you
 why. The card shows the session you are using and the last two you used, each
 with its browser and system, such as **Firefox on Linux**. **See all** opens the
 whole list, where you can search for a device.
@@ -183,12 +186,14 @@ whole list, where you can search for a device.
 
 Both ask for your password first. If you use two-factor authentication, you can
 select **Use an authentication code** instead. You are not asked again for the
-next 15 minutes.
+next 15 minutes, or for as long as the instance allows.
 
 A phone you no longer own, or a browser on a shared machine, is a session
 here until it expires or goes unused for 7 days. **Log out** ends it now.
 
 ## Check your recent security activity
+
+![The Recent security activity page: a list of sign-ins, with the first line opened on its device and the start of its IP address](../screenshots/account/security-activity-desktop.png)
 
 Below the sessions, **Recent security activity** shows the last three things that
 happened to how you sign in, and **See all** opens the rest, as far back as lines
@@ -291,6 +296,8 @@ statement is compared, with one of two results:
   to open it, correct it, then compare again. Nothing is recorded until the
   difference is zero.
 
+![A statement that differs: both balances, the difference, and the button that adds an adjustment](../screenshots/account/statement-difference-desktop.png)
+
 ### Close a difference you cannot explain
 
 Look for a missing or duplicate transaction first. If you find none, select
@@ -339,12 +346,29 @@ To unlock the whole account, select **Clear the starting balance**.
 An account that also holds transactions in another currency cannot be
 compared.
 
+## Forget how a file was read
+
+The first time a file has columns BudgetPilot doesn't know, it asks what each one is, then remembers
+your answer. It does the same when a file names an account it can't match to one of yours. To be
+asked again:
+
+1. In **Settings**, open the **Data** tab.
+2. Open **Remembered columns** or **Remembered accounts**.
+3. Select **Forget** on the line, then confirm.
+
+Your transactions and your imports don't change.
+
 ## Delete your account
 
-Under **Danger zone**, at the bottom of the **Account and security** tab, and
-irreversible. It removes your account and everything in
+This is irreversible. It removes your account and everything in
 it: transactions, categories, budgets, rules, net worth history, goals,
 tags.
+
+1. In **Settings**, open the **Account and security** tab.
+2. Under **Danger zone**, at the bottom, select **Show options**.
+3. Type the confirmation phrase, then your password, and a code if you use two-factor
+   authentication.
+4. Select **Delete my account**.
 
 Deleting takes two things, and they answer two different questions.
 
@@ -352,8 +376,7 @@ Deleting takes two things, and they answer two different questions.
   shown, in capitals. It follows the interface language: `DELETE` in English,
   `SUPPRIMER` in French.
 - **Your current password** confirms that it is you. When you have an
-  authenticator app enabled, a valid six-digit code is required as well, the
-  same pair that turning that app off asks for.
+  authenticator app enabled, a valid six-digit code is required as well. A recovery code is not accepted here.
 
 So a session someone left open cannot delete the account on its own: it also
 needs the password, and the code if you have one. If you have lost your

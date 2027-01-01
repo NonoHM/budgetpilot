@@ -35,6 +35,8 @@ How to do things, in [using BudgetPilot](./using/README.md):
 
 - [The dashboard](./using/dashboard.md): the first screen, and what each
   figure on it counts.
+- [Find anything](./using/search.md): one search for the pages, the settings and
+  your transactions.
 - [Budgets](./using/budgets.md): a monthly limit per category, the three
   states a budget can be in, and carrying what you did not spend.
 - [Reports](./using/reports.md): where the money went over a period, with

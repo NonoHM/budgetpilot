@@ -329,6 +329,8 @@ export async function restoreBackup(
 					bankConnectionId: account.bankConnectionId
 						? (bankConnectionIdMap.get(account.bankConnectionId) ?? null)
 						: null,
+					// Kept although the file is the member's to edit: a renewal finds the bucket by it. It
+					// grants nothing, a sync checks it against the consent (#1438).
 					providerAccountId: account.providerAccountId ?? null,
 					providerCashAccountType: account.providerCashAccountType ?? null,
 					// Derived, never read from the file: see `backupAccountSchema` for why (#1176). Left

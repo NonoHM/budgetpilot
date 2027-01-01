@@ -81,7 +81,7 @@ again there.
 
 **What is shown.** Only how many alerts are new, such as « 2 new alerts ». Turn
 on **Alert details** to add the kind of each alert and the name of the account,
-category or bank. BudgetPilot adds no amount either way, but a name you gave with
+category, bank or access token. BudgetPilot adds no amount either way, but a name you gave with
 a figure in it is sent as you wrote it. The message passes through the service of
 your browser's maker (Google, Mozilla, Apple or Microsoft), which cannot read it.
 

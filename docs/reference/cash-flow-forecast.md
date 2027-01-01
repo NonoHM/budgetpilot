@@ -15,10 +15,9 @@ it when it passes all three gates:
 | Confidence  | **high or medium**                  |
 | Recency     | The flow must not have gone dormant |
 
-The first two are stated by the app itself, above the **Detected flows**
-table on the **Forecast** tab of **Reports** and in the empty card. A flow
-that fails any of them can still be listed among the detected flows, and is
-still excluded from the projection.
+The app states the first two itself, behind the **i** beside **Detected flows**
+on the **Forecast** tab of **Reports**, and in the empty card. A flow that fails
+any of them is not listed there and is excluded from the projection.
 
 A **declared** recurring payment, entered on the **Upcoming bills** page,
 counts as confirmed with high confidence and never goes dormant. It feeds

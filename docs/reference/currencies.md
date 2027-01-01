@@ -60,15 +60,15 @@ The notices appear on the dashboard, **Transactions**, **Budgets**,
 
 ## Typed rates
 
-| Item          | Rule                                                                         |
-| ------------- | ---------------------------------------------------------------------------- |
-| Quoted as     | `1 EUR =` the amount of the other currency                                   |
-| Format        | A number above 0, with a dot, at most 6 decimals, such as `0.8534`           |
-| Date          | A valid date, today or earlier                                               |
-| Currency      | A currency other than EUR that you already use: the picker offers only those |
-| Same date     | Saving a rate for a currency and date that already has one replaces it       |
-| Limit         | 10,000 rates per member                                                      |
-| Restore limit | A backup holding more than 20,000 rates for one member is refused            |
+| Item          | Rule                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------- |
+| Quoted as     | `1 EUR =` the amount of the other currency                                               |
+| Format        | A number above 0, with a dot, or a comma in French, at most 6 decimals, such as `0.8534` |
+| Date          | A valid date, today or earlier                                                           |
+| Currency      | A currency other than EUR that you already use: the picker offers only those             |
+| Same date     | Saving a rate for a currency and date that already has one replaces it                   |
+| Limit         | 10,000 rates per member                                                                  |
+| Restore limit | A backup holding more than 20,000 rates for one member is refused                        |
 
 ## The exchange rates screen
 
@@ -85,12 +85,12 @@ When only EUR is in use, the screen says so and lists nothing.
 
 ## What is not converted
 
-| Item               | Behaviour                                                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Imported statement | Never converted. Its lines go into an account in their own currency, or are refused                                      |
-| Synced bank line   | Never converted. A line in a currency the account does not hold is not imported                                          |
-| Budget             | Stored in the base currency. After a base change, it is hidden and counted until it is saved again for the same category |
-| Stored amounts     | Never rewritten. A converted amount exists only in the figure being shown                                                |
+| Item               | Behaviour                                                                                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Imported statement | Never converted. Its lines go into an account in their own currency, or are refused                                                                                                           |
+| Synced bank line   | Never converted. A line in a currency the account does not hold is not imported                                                                                                               |
+| Budget             | Stored in the base currency. After a base change, **Budgets** lists it under **In another currency** until it is saved again for the same category; the dashboard leaves it out and counts it |
+| Stored amounts     | Never rewritten. A converted amount exists only in the figure being shown                                                                                                                     |
 
 ## Related
 

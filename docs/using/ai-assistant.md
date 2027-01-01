@@ -29,6 +29,8 @@ Follow [Create a token](./api-access.md#create-a-token), and:
 3. Leave **Change** and **Delete** out to begin with. You can create another token later.
 4. Choose a short life, such as 30 days.
 
+![The Create a token window for an assistant: the name Claude, and Reports set to Read among the budgets and tracking permissions](../screenshots/api/assistant-token-desktop.png)
+
 The assistant sees only what this token allows, and BudgetPilot checks it again at each request.
 
 ## Add it to the Claude desktop app

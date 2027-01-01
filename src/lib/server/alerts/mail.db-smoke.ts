@@ -414,6 +414,8 @@ describe('confirming an address', () => {
 
 describe('what leaves', () => {
 	it('is one mail with how many alerts are new, once each, and no older one', async () => {
+		// Turning mail on skips the alerts of the clock's month, which must be the month of the runs.
+		vi.useFakeTimers({ toFake: ['Date'], now: NOW });
 		await low(member.id, 'Everyday');
 		await turnOn();
 		await run();

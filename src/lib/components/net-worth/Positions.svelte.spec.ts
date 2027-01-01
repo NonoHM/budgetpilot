@@ -1,11 +1,18 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
 import * as m from '$lib/paraglide/messages';
 import type { FoundExchange } from '$lib/domain/positions';
+import type { PriceSource } from '$lib/domain/priceSources';
 import type { FindPrice } from './AutoPrice.svelte';
 import Positions from './Positions.svelte';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 /** The positions of an account and its windows (#1460). In French, as every component spec. */
 
@@ -29,9 +36,9 @@ const europe = {
 };
 const findExchange = vi.fn<(currency: string) => Promise<FoundExchange | null>>();
 const findPrice = vi.fn<FindPrice>();
-const show = (over: Record<string, unknown> = {}, priceSource: 'yahoo' | null = null) =>
+const show = (over: Record<string, unknown> = {}, ...priceSources: PriceSource[]) =>
 	render(Positions, {
-		priceSource,
+		priceSources,
 		findPrice,
 		findExchange,
 		denomination: { currency: 'EUR', exponent: 2 },
@@ -58,6 +65,8 @@ async function act(action: string, name: string) {
 	await page.getByRole('button', { name: m.common_actions_for({ name }) }).click();
 	await page.getByRole('menuitem', { name: action }).click();
 }
+/** The price paid and the cash, folded until they are needed. */
+const details = () => page.getByRole('button', { name: m.positions_details() }).click();
 const posted = () =>
 	Object.fromEntries(
 		[...document.querySelectorAll<HTMLInputElement>('form input[name]')].map((input) => [
@@ -172,9 +181,14 @@ describe('a new position', () => {
 		await expect.element(field(m.positions_name())).toHaveFocus();
 		await field(m.positions_quantity()).fill('5');
 		await field(m.positions_price()).fill('24,10');
-		await expect.element(field(m.positions_cash_left())).toHaveValue('63,40');
-		expect(windowText()).toMatch(/120,50 €.*Valeur du compte 9 232,00 €/);
+		// Folded, what is left in cash is said and sent.
+		expect(windowText()).toMatch(
+			/Espèces restantes : 63,40 €.*120,50 €.*Valeur du compte 9 232,00 €/
+		);
 		expect(posted()).toMatchObject({ seen: 'state-1', cash: '63,40', paid: '' });
+		await details();
+		await expect.element(field(m.positions_cash_left())).toHaveValue('63,40');
+		expect(posted()).toMatchObject({ cash: '63,40', paid: '' });
 		expect(posted()).not.toHaveProperty('id');
 	});
 
@@ -183,6 +197,7 @@ describe('a new position', () => {
 		await open(m.positions_add());
 		await field(m.positions_quantity()).fill('10');
 		await field(m.positions_price()).fill('50');
+		await details();
 		await expect.element(field(m.positions_cash_left())).toHaveValue('0,00');
 		expect(windowText()).toContain('Valeur du compte 9 548,10 €');
 	});
@@ -190,11 +205,32 @@ describe('a new position', () => {
 	it('leaves the cash alone once it is typed', async () => {
 		await show();
 		await open(m.positions_add());
+		await details();
 		await field(m.positions_cash_left()).fill('100');
 		await field(m.positions_quantity()).fill('5');
 		await field(m.positions_price()).fill('24,10');
 		await expect.element(field(m.positions_cash_left())).toHaveValue('100');
 		expect(windowText()).toContain('Valeur du compte 9 268,60 €');
+		await details();
+		expect(posted()).toMatchObject({ cash: '100' });
+	});
+
+	it.each([
+		['the cash', m.positions_cash_left(), 'ten'],
+		['the price paid', m.positions_paid_total(), 'ten'],
+		['the price paid', m.positions_paid_total(), '-5']
+	])('does not fold over %s that cannot be taken', async (_, label, typed) => {
+		await show();
+		await open(m.positions_add());
+		await details();
+		await field(label).fill(typed);
+		await details();
+		await expect.element(field(label)).toHaveValue(typed);
+		// Nor while it is being corrected.
+		await field(label).fill('1');
+		await expect.element(field(label)).toHaveValue('1');
+		await details();
+		expect(field(label).elements()).toHaveLength(0);
 	});
 
 	it('says no total while a figure cannot be read', async () => {
@@ -245,6 +281,7 @@ describe('the other windows', () => {
 	it('shows the price paid, which can be left out', async () => {
 		await show({ positions: [{ ...world, paidCents: 571_200 }] });
 		await act(m.common_edit(), 'ETF Monde');
+		await details();
 		const paid = field(m.positions_paid_total());
 		await expect.element(paid).toHaveValue('5712,00');
 		await expect.element(paid).not.toBeRequired();
@@ -472,7 +509,7 @@ describe('the automatic price', () => {
 			[{ source: 'yahoo', q: 'LU1681043599' }],
 			[{ source: 'yahoo', code: 'CW8.PA' }]
 		]);
-		expect(windowText()).toMatch(/CW8\.PA · Yahoo Finance · 31 déc\./);
+		expect(windowText()).toMatch(/CW8\.PA · 31 déc\. · Yahoo Finance/);
 		expect(posted()).toMatchObject({
 			code: 'CW8.PA',
 			source: 'yahoo',
@@ -501,8 +538,55 @@ describe('the automatic price', () => {
 		await search('NOPE');
 		await expect.poll(windowText).toContain('Rien ici.');
 		await expect.element(field(m.price_code())).toHaveValue('NOPE');
+		await open(m.price_back());
 		expect(posted()).not.toHaveProperty('code');
 		await expect.element(priceField()).toHaveValue('31,84');
+	});
+
+	it('takes back the name of a security picked by mistake', async () => {
+		findPrice.mockResolvedValueOnce({ listings: [{ ...listing('WBTC'), name: 'Wrapped' }] });
+		findPrice.mockResolvedValueOnce(quote());
+		findPrice.mockResolvedValueOnce({ listings: [listing('CW8.PA')] });
+		findPrice.mockResolvedValueOnce(quote());
+		await show({}, 'yahoo');
+		await open(m.positions_add());
+		await search('WBTC');
+		await expect.element(field(m.positions_name())).toHaveValue('Wrapped');
+		await open(m.price_stop());
+		await search('CW8.PA');
+		await expect.element(field(m.positions_name())).toHaveValue('Amundi MSCI World');
+	});
+
+	it('is looked for alone in the window, which keeps what was typed', async () => {
+		await show({}, 'yahoo');
+		await open(m.positions_add());
+		await field(m.positions_name()).fill('Mon ETF');
+		await field(m.positions_quantity()).fill('8');
+		await open(m.price_auto());
+		await expect.element(field(m.price_code())).toHaveFocus();
+		expect(page.getByRole('textbox').elements()).toHaveLength(1);
+		expect(page.getByRole('button', { name: m.common_save() }).elements()).toHaveLength(0);
+		expect(windowText()).not.toContain(m.positions_account_value());
+		// Escape goes back too: the window is not what it was asked to leave.
+		await userEvent.keyboard('{Escape}');
+		await expect.element(page.getByRole('button', { name: m.price_auto() })).toHaveFocus();
+		await expect.element(field(m.positions_name())).toHaveValue('Mon ETF');
+		await expect.element(field(m.positions_quantity())).toHaveValue('8');
+	});
+
+	it.each([
+		['', 'Amundi MSCI World'],
+		['Mon ETF', 'Mon ETF']
+	])('names a position with no name after the security: « %s »', async (typed, kept) => {
+		findPrice.mockResolvedValueOnce({ listings: [listing('CW8.PA')] });
+		findPrice.mockResolvedValueOnce(quote());
+		await show({}, 'yahoo');
+		await open(m.positions_add());
+		await field(m.positions_name()).fill(typed);
+		await search('CW8.PA');
+		await expect.element(field(m.positions_name())).toHaveValue(kept);
+		// The one thing left to type.
+		await expect.element(field(m.positions_quantity())).toHaveFocus();
 	});
 
 	it('goes back to a price typed by hand, and posts that it has no code any more', async () => {
@@ -583,5 +667,77 @@ describe('the automatic price', () => {
 	it('leaves no price to type once each one is read', async () => {
 		await show({ positions: [read] }, 'yahoo');
 		expect(page.getByRole('button', { name: m.positions_update() }).elements()).toHaveLength(0);
+	});
+
+	describe('of a cryptocurrency', () => {
+		const coin = { ...world, priceSource: 'coingecko', priceCode: 'BITCOIN', priceIssue: null };
+		const credit = () => page.getByRole('link', { name: /Powered by CoinGecko/ }).elements();
+		const kind = (name: string) => page.getByRole('tab', { name });
+		const listings = [
+			{ code: 'BITCOIN', name: 'Bitcoin', exchange: 'BTC' },
+			listing('BITCOIN-CASH')
+		];
+
+		it('is looked for in its own source, picked beside the one of securities', async () => {
+			findPrice.mockResolvedValueOnce({ listings });
+			findPrice.mockResolvedValueOnce(quote({ price: '48010' }));
+			await show({}, 'yahoo', 'coingecko');
+			expect(credit()).toHaveLength(0);
+			await act(m.common_edit(), 'ETF Monde');
+			await open(m.price_auto());
+			await kind(m.price_kind_crypto()).click();
+			await field(m.price_code_crypto()).fill('BTC');
+			await userEvent.keyboard('{Enter}');
+			await page.getByRole('button', { name: 'Bitcoin BITCOIN BTC' }).click();
+			await expect.element(priceField()).toHaveValue('48010,00');
+			expect(findPrice.mock.calls).toEqual([
+				[{ source: 'coingecko', q: 'BTC' }],
+				[{ source: 'coingecko', code: 'BITCOIN' }]
+			]);
+			expect(posted()).toMatchObject({ code: 'BITCOIN', source: 'coingecko' });
+			expect(credit()).toHaveLength(1);
+		});
+
+		it('is never picked for the member, even alone', async () => {
+			findPrice.mockResolvedValueOnce({ listings: [listings[0]] });
+			await show({}, 'coingecko');
+			await act(m.common_edit(), 'ETF Monde');
+			await open(m.price_auto());
+			await field(m.price_code_crypto()).fill('BTC');
+			await userEvent.keyboard('{Enter}');
+			await expect.element(page.getByRole('button', { name: 'Bitcoin BITCOIN BTC' })).toHaveFocus();
+			expect(findPrice).toHaveBeenCalledTimes(1);
+			expect(credit()).toHaveLength(1);
+		});
+
+		it('offers no choice of kind with one source on', async () => {
+			await show({}, 'coingecko');
+			await act(m.common_edit(), 'ETF Monde');
+			await open(m.price_auto());
+			await expect.element(field(m.price_code_crypto())).toBeVisible();
+			expect(page.getByRole('tab').elements()).toHaveLength(0);
+		});
+
+		it('drops the answer of one source once the other is picked', async () => {
+			let answer!: (found: { listings: typeof listings }) => void;
+			findPrice.mockReturnValue(new Promise((done) => (answer = done)));
+			await show({}, 'yahoo', 'coingecko');
+			await act(m.common_edit(), 'ETF Monde');
+			await search('BTC');
+			await kind(m.price_kind_crypto()).click();
+			answer({ listings });
+			await new Promise((done) => setTimeout(done, 50));
+			expect(windowText()).not.toContain('BITCOIN');
+		});
+
+		it.each([390, 1280])(
+			'credits CoinGecko on the page, source on or off, at %i px',
+			async (width) => {
+				await page.viewport(width, 900);
+				await show({ positions: [coin] });
+				expect(credit()).toHaveLength(1);
+				expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+			}
+		);
 	});
 });

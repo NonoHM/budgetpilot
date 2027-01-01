@@ -166,6 +166,11 @@ export interface BankConnector {
 	 */
 	completeAuthorization(input: AuthorizationCallbackInput): Promise<EstablishedConnection>;
 
+	/**
+	 * The accounts this connection's own session covers, by the ids `fetchTransactions` takes. The
+	 * sync service reads no account outside this list (#1438), so an implementation asks the
+	 * provider about the session, and throws rather than answering empty when it cannot tell.
+	 */
 	listAccounts(connection: ConnectionContext): Promise<BankConnectorAccount[]>;
 
 	/**

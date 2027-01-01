@@ -360,7 +360,8 @@ commands: see [reverse proxy](./reverse-proxy.md). Leave
 ## First steps in the app
 
 A fresh account is empty apart from 14 default categories, and it counts in
-euros.
+euros, unless the instance gives new members
+[another currency](./configuration.md#settings-on-the-admin-page).
 
 **If your money is not in euros, set your base currency first.** Go to
 **Settings** > **Preferences** and choose it in **Base currency**. Every total

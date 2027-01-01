@@ -67,7 +67,7 @@ To type a rate:
 2. In **From**, enter the first day the rate applies. The screen suggests the
    oldest item still waiting for a rate.
 3. In **1 EUR =**, enter how much of that currency one euro buys, with a dot,
-   such as `1.0832`.
+   or a comma if the app is in French, such as `1.0832`.
 4. Press **Save**.
 
 Your rate applies from its date until a newer European Central Bank rate
@@ -76,7 +76,8 @@ exists. **Other rates you typed** lists the last three. When there are more,
 currency at a time.
 
 The trash icon beside a rate you typed deletes it. The amounts it converted then
-use the next most recent rate, or are left out if there is none.
+use the next most recent rate, or are left out if there is none. To bring it back right away, select **Undo** in the
+message that appears.
 
 When a currency has no usable bank rate, its line tells you why and asks you to
 type one. That happens when the European Central Bank does not publish that

@@ -59,7 +59,6 @@ was wrong by one.
 | Fetched exchange rates   | fetched again from the ECB after a restore                   |
 | Alerts already seen      | an alert can show as new again after a restore               |
 | Where alerts are sent    | addresses and browsers are secrets; the target keeps its own |
-| Base currency            | the target account keeps its own                             |
 | Theme and language       | kept per browser, in a cookie, not in the account            |
 
 Verified on a real export: `passwordHash`, `totp` and `session` appear
@@ -221,7 +220,7 @@ with it and not necessarily by the worst.
 
 | Cause                                      | Message                             |
 | ------------------------------------------ | ----------------------------------- |
-| No file chosen                             | _No file selected._                 |
+| No file chosen                             | _Select a backup file to restore._  |
 | Over the upload ceiling                    | _...file is too large..._           |
 | Unreadable upload                          | _...could not be read..._           |
 | More separate entries than the node limit  | _...too many separate entries..._   |

@@ -468,9 +468,8 @@ against the accounts of **that format only**: an account of another bank holding
 the same four characters never wins it, because fragments are unique across your
 accounts without being unique within one format.
 
-Otherwise the import stops before anything is written and the summary draws an
-**Account** row listing the accounts it could be. Choosing one and pressing the
-primary again completes the same run.
+Otherwise the import stops before anything is written and a page opens with the
+accounts it could be. Choosing one completes the same run.
 
 A remembered account does **not** decide here. The memory is written by the
 designation screen, where it fills in a control you can see and change; on this

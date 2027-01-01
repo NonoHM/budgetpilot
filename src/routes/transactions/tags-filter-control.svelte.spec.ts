@@ -98,6 +98,10 @@ function tagTrigger(container: HTMLElement): HTMLElement {
 	return trigger;
 }
 
+/** On a phone every dimension at rest is in this sheet (#1979). */
+const openFilters = () =>
+	userEvent.click(page.getByRole('button', { name: m.transactions_filters_sheet_label() }));
+
 describe('tag filter control', () => {
 	it('desktop: is absent for a user with no tags', async () => {
 		await page.viewport(1280, 800);
@@ -119,6 +123,7 @@ describe('tag filter control', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: baseData(), form: null });
 
+		await openFilters();
 		expect(page.getByRole('button', { name: m.tags_filter_dimension() }).elements().length).toBe(0);
 	});
 
@@ -126,6 +131,7 @@ describe('tag filter control', () => {
 		await page.viewport(390, 844);
 		await render(Page, { data: baseData({ allTags: SPENDING_TAG_OPTIONS }), form: null });
 
+		await openFilters();
 		await expect
 			.element(page.getByRole('button', { name: m.tags_filter_dimension() }).first())
 			.toBeInTheDocument();
@@ -170,6 +176,7 @@ describe('tag filter control', () => {
 			form: null
 		});
 
+		await openFilters();
 		await userEvent.click(page.getByRole('button', { name: m.tags_filter_dimension() }).first());
 		const row = page.getByText('Portugal').element().closest('button') as HTMLElement;
 

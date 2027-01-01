@@ -311,13 +311,13 @@ starts the new version again, which migrates the restored database.
    **Published image:** change the version in `.env`:
 
    ```dotenv
-   BUDGETPILOT_VERSION=1.5.0
+   BUDGETPILOT_VERSION=1.6.0
    ```
 
    **Built from source:** check out its tag and build it:
 
    ```bash
-   git checkout budgetpilot-v1.5.0
+   git checkout budgetpilot-v1.6.0
    docker compose build
    ```
 
@@ -348,7 +348,7 @@ or run `git checkout main` in a source checkout, then follow
    `.nvmrc` names:
 
    ```bash
-   git checkout budgetpilot-v1.5.0
+   git checkout budgetpilot-v1.6.0
    cat .nvmrc
    ```
 
@@ -505,6 +505,77 @@ not work. If they are updates to existing rows, it will.
 If you cannot tell what state the database is in,
 [roll back](#rolling-back-a-bad-release) the same way and ask on the issue
 tracker before trying again. A restore you understand beats a migration you don't.
+
+### Before you upgrade to 1.7.0
+
+**With Docker, nothing to change in `.env`, nor in the Compose files unless you use
+the local AI overlay.** 1.7.0 adds fifteen migrations, sixteen on SQLite and on MySQL. No transaction, budget or
+balance is rewritten. Take the database backup as usual: it is what
+[going back to 1.6](#going-back-to-16) needs.
+
+**Check these before you upgrade:**
+
+| If you                                             | Do this                                                                                                                                                                                |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Use Docker with SQLite                             | Keep twice the size of the database free on its volume. The app now [copies the database](#the-copy-made-before-an-update) before the update, and without room it does not start       |
+| Use PostgreSQL or MySQL                            | Make a dump yourself. The app makes no copy of these databases                                                                                                                         |
+| Use the local AI overlay (`docker-compose.ai.yml`) | Download the new file. It moves Ollama from 0.32.5 to 0.40.26, which fixes a critical flaw ([CVE-2026-103663](https://nvd.nist.gov/vuln/detail/CVE-2026-103663)). Your models are kept |
+| Run several app containers on one database         | Stop every older one before you start 1.7.0. The search misses what an older one adds later, until the next start                                                                      |
+| Run a script that exports often                    | Stay under 30 exports per member in 15 minutes, every format and the backup together, or raise [`BP_EXPORTS_PER_15_MINUTES`](./configuration.md#how-many-exports-one-member-can-make)  |
+| Read the API with a strict client                  | Accept new fields: transactions gain `transferPairId`, categories gain `nature`. None is removed                                                                                       |
+| Match the log against a fixed list of events       | Add the new ones, listed in [the log reference](./logging.md). No event is renamed                                                                                                     |
+| Manage every setting in `.env`                     | Add `BP_ADMIN_SETTINGS=off`. The admin page can now change more settings                                                                                                               |
+| Want no AI assistant connected                     | Add `BP_API_ASSISTANT=off`. None can connect until a member creates a token                                                                                                            |
+
+**On a long history, the first start takes longer, once.** The app prepares the
+search of every transaction before it answers. With 1,000,000 transactions it took
+from 15 seconds to 2 minutes longer in our tests. The database then takes 15 to 20%
+more room. If this step is cut, the next start goes on from there.
+
+**If the app does not start and the log has `budgetpilot.boot.update_copy_failed`**,
+nothing was changed in the database. Free some space and start again. If you
+can't, make a backup yourself, add `BP_UPDATE_COPY=off` to `.env`, then run
+`docker compose up -d`.
+
+**Some figures and habits change:**
+
+- **Forecast**: an imported expense now counts as money spent. The forecast on
+  the dashboard and in Reports can change, and the earlier figure was wrong.
+- **Reports**: a month under way is compared with the same days of the month
+  before, not with the whole month.
+- **Upcoming bills**: marking a bill as paid settles that payment only. Another
+  payment of the same bill can show as unpaid again, which changes what is left
+  to pay.
+- **Savings goals**: a goal linked to an account that became a debt no longer
+  counts that debt as savings. Its amount is corrected the next time it is read.
+- **Alert addresses**: changing a password or two-factor authentication now stops
+  the alerts sent to ntfy, Gotify, Apprise or another mailbox. Set them up again
+  afterwards.
+- **Receipts**: most JPEG or PNG photos over 500 kB are made lighter when they are
+  attached, and the original is not kept. To keep them as taken, a member turns
+  off **Make receipt photos lighter** in **Settings** > **Preferences**, in each
+  browser.
+- **Imports**: a statement that names no currency now opens its new account in
+  the member's currency, not always in euros.
+- **Notes**: a member can now write a note on any transaction. The text sent by
+  the bank has moved to **Bank details**, in the same panel.
+
+**A JSON export made by 1.7.0 does not restore on an earlier version**, whatever
+it holds. An earlier version answers _Invalid or corrupted backup file._ An export
+made by 1.6 restores on 1.7.0.
+
+#### Going back to 1.6
+
+Follow [Rolling back a bad release](#rolling-back-a-bad-release), and restore the
+database as it was before the update. With Docker and SQLite, that can be
+[the copy made before the update](#the-copy-made-before-an-update), kept for 7
+days. Everything entered since the update is lost.
+
+- **Remove `BP_API=read_only` from `.env` first**, if you added it. 1.6 does not
+  know this value and refuses to start. Use `BP_API=off` to keep the API closed.
+- **Do not run 1.6 on the updated database.** It can start, but attaching a
+  receipt fails, a two-factor requirement is no longer applied, and if
+  `read_only` was chosen on the admin page, the API accepts changes again.
 
 ### Before you upgrade to 1.6.0
 
@@ -725,7 +796,7 @@ may fail:
 ```bash
 docker compose stop ollama
 docker volume ls    # the volume whose name ends in _ollama_data
-docker run --rm -v <that volume>:/v --entrypoint chown ollama/ollama:0.32.5 -R 65532:65532 /v
+docker run --rm -v <that volume>:/v --entrypoint chown ollama/ollama:0.40.26 -R 65532:65532 /v
 docker compose up -d
 ```
 
@@ -1421,17 +1492,18 @@ better served by the volume or by `docker compose logs`.
 | Ollama models (if AI on) | `ollama_data` volume                                         | wherever Ollama installed them |
 
 Nothing else leaves the machine: no telemetry, no phone-home, no account on
-anyone's server. The server makes four kinds of outbound request: it downloads
+anyone's server. The server makes five kinds of outbound request: it downloads
 the European Central Bank reference rates once a currency other than EUR is in
 use, unless `BP_EXCHANGE_RATES=off`
 ([exchange rates](./configuration.md#exchange-rates)); it asks for the prices of
 investments once an administrator picked a source
 ([prices of investments](./configuration.md#prices-of-investments)); it calls the bank
-provider when bank sync is on; and it sends alerts to the browsers or the
+provider when bank sync is on; it sends mail through your mail server, if you set one
+([sending mail](./configuration.md#mail)); and it sends alerts to the browsers or the
 push service of each member who asked for it
 ([alerts in the browser](./configuration.md#alerts-in-the-browser),
 [through another app](./configuration.md#alerts-sent-through-another-app)). The
-rates request sends no member data, a price request only the code of a security, and an alert says only how many are new unless
+rates request sends no member data, a price request only codes of securities or of coins, with your key if you set one, and an alert says only how many are new unless
 the member adds their details.
 
 ### Two database files

@@ -10,8 +10,8 @@ every month until you change or delete it. The page always shows the current
 month, named under the title.
 
 A budget is in the member's [base currency](./currencies.md). A budget saved in
-a former base currency is not shown and is counted in the notice under the
-title until it is saved again for the same category.
+a former base currency is listed apart, under **In another currency**, and
+left out of the totals until it is saved again for the same category.
 
 ## The three states
 
@@ -94,5 +94,5 @@ the confirmation names the category.
 ## Related
 
 - [The dashboard](./dashboard.md), whose Budget tracking card shows up to
-  six budgets and whose Insights raise an alert from these same thresholds.
+  six budgets and whose **To do** list uses these same thresholds.
 - [Splitting a transaction](../using/split-transactions.md).
