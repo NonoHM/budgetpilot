@@ -47,6 +47,9 @@ The owner pasted this order into 23 sessions; a line left out of the report is a
    red; fix; break each clause the test claims; measurement returns. Feature: red before green,
    superpowers:test-driven-development. Break mechanics: AGENTS.md « After writing »; as steps, the
    personal `calibrate` skill where installed.
+   **A defect that reached a release** also gets a test for its whole family (what made it possible:
+   an address, a browser, a locale, a date), and a row in `docs/explanation/release-testing.md` « When
+   a bug reaches a release » that says why the checks missed it.
 5. **Code to [references/code.md](references/code.md)**: centralised, secure, minimal data, strings,
    gates, the UI path (canvas first when no plate draws the screen).
 6. **Tier 3: [references/tier3.md](references/tier3.md)**: three engines, ownership db-smoke,

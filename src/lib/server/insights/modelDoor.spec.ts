@@ -47,7 +47,8 @@ describe('the model door (#535, #1010)', () => {
 		['a route', 'src/routes/probe/+page.server.ts'],
 		['a server module', 'src/lib/server/probe/door.ts'],
 		["the caller's own neighbor", 'src/lib/server/assistant/tools.ts'],
-		['a module under src/lib outside server', 'src/lib/domain/doorProbe.ts'],
+		// A file that exists: code for the browser is linted with its types (#2019).
+		['a module under src/lib outside server', 'src/lib/domain/money.ts'],
 		[
 			'the log writer, whose own import restriction is lifted',
 			'src/lib/server/logging/doorProbe.ts'

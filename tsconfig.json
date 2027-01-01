@@ -2,7 +2,7 @@
 	"extends": "$app/tsconfig",
 	// SvelteKit 3 leaves include and exclude to this file. e2e/ is listed so an e2e file importing a
 	// symbol a refactor moved or removed is caught: nothing else this repo runs reads it.
-	"include": ["src", "test", "tests", "e2e", "vite.config.ts", "kit.config.js"],
+	"include": ["src", "test", "tests", "e2e", "e2e-installs", "vite.config.ts", "kit.config.js"],
 	"exclude": ["src/service-worker"],
 	"compilerOptions": {
 		"rewriteRelativeImportExtensions": true,

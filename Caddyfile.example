@@ -24,6 +24,14 @@
 # Testing on a LAN, with no public domain? Put this host's name or address on
 # that line and uncomment `tls internal` below.
 # ---------------------------------------------------------------------------
+
+# Serving an address such as 192.168.1.42 rather than a name? A browser never
+# says which address it asked for, so Caddy finds no certificate and the page
+# does not load. Uncomment these three lines and write the same address here.
+# {
+# 	default_sni 192.168.1.42
+# }
+
 budget.example.com {
 	# `budgetpilot` is the service name in docker-compose.yml, resolved over the
 	# internal Compose network. Port 3000 is the container's own port, which
