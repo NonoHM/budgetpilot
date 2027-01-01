@@ -17,10 +17,14 @@ import { money, toDecimalString, type Denomination } from '$lib/domain/money';
 export interface Amount extends Denomination {
 	cents: number;
 }
-export interface Outside {
+/** Where a tap on the row leads, for the window alone: `CardWriter` never writes it. */
+interface Linked {
+	href?: string;
+}
+export interface Outside extends Linked {
 	outside: string;
 }
-export interface Named {
+export interface Named extends Linked {
 	name: string;
 }
 export interface Percent {
@@ -44,8 +48,11 @@ export const amount = (cents: number, { currency, exponent }: Denomination): Amo
 	currency,
 	exponent
 });
-export const outside = (text: string): Outside => ({ outside: text });
-export const named = (name: string): Named => ({ name });
+export const outside = (text: string, href?: string): Outside => ({
+	outside: text,
+	...(href && { href })
+});
+export const named = (name: string, href?: string): Named => ({ name, ...(href && { href }) });
 
 /** What nobody sees: joiners, direction overrides, tag letters, controls. `src/mcp/text.ts` shows
  *  them to a person; here a model reads, so they go. */
@@ -182,5 +189,5 @@ const isList = (value: CardValue): value is readonly CardValue[] => Array.isArra
 const isAmount = (value: object): value is Amount => has(value, 'cents') && has(value, 'exponent');
 const isOutside = (value: object): value is Outside => has(value, 'outside');
 const isNamed = (value: object): value is Named =>
-	has(value, 'name') && Object.keys(value).length === 1;
+	has(value, 'name') && Object.keys(value).every((key) => key === 'name' || key === 'href');
 const isPercent = (value: object): value is Percent => has(value, 'percent');
