@@ -15,6 +15,7 @@
 	import { fade } from 'svelte/transition';
 	import { MOTION, easeOut, motionDuration } from '$lib/motion';
 	import ChartCard from './ChartCard.svelte';
+	import { ChartReading } from './chartReading.svelte';
 
 	/**
 	 * Reads a drawing one mark at a time, in a card under it, which hides neither the
@@ -42,74 +43,34 @@
 
 	let root = $state<HTMLElement>();
 	let width = $state(0);
-	let pointed = $state<string | null>(null);
-	let focused = $state<string | null>(null);
-	let lastFocused = $state<string | null>(null);
-
-	const find = (key: string | null) => marks.find((mark) => mark.key === key);
-	const read = $derived(find(pointed) ?? find(focused) ?? null);
-	const tabStop = $derived(find(lastFocused) ?? marks[0]);
-
-	// A mark the chart no longer has is let go, or it would open again by itself on coming back.
-	$effect(() => {
-		if (pointed !== null && !find(pointed)) pointed = null;
-		if (focused !== null && !find(focused)) focused = null;
-	});
+	const reading = new ChartReading(
+		() => marks,
+		() => root
+	);
+	const read = $derived(reading.read);
 
 	function readNearest(event: PointerEvent & { currentTarget: HTMLElement }): void {
 		const box = event.currentTarget.getBoundingClientRect();
 		const at = (event.clientX - box.left) / box.width;
 		const distance = (mark: Mark) => Math.abs(mark.at - at);
-		pointed =
+		reading.point(
 			marks.reduce<Mark | null>(
 				(nearest, mark) => (nearest && distance(nearest) <= distance(mark) ? nearest : mark),
 				null
-			)?.key ?? null;
-	}
-
-	function readFocused(key: string): void {
-		pointed = null;
-		focused = lastFocused = key;
-	}
-
-	function close(): void {
-		pointed = focused = null;
-	}
-
-	function move(event: KeyboardEvent, index: number): void {
-		// Alt or Cmd with an arrow is the browser's Back.
-		if (event.altKey || event.metaKey || event.ctrlKey) return;
-		const target = {
-			ArrowLeft: index - 1,
-			ArrowRight: index + 1,
-			Home: 0,
-			End: marks.length - 1
-		}[event.key];
-		if (target === undefined) return;
-		event.preventDefault();
-		root?.querySelectorAll<HTMLElement>('[data-mark]')[target]?.focus();
+			)?.key ?? null
+		);
 	}
 </script>
 
-<svelte:window
-	onkeydown={read ? (event) => event.key === 'Escape' && close() : undefined}
-	onpointerdown={read
-		? (event) => {
-				if (!root?.contains(event.target as Node)) pointed = null;
-			}
-		: undefined}
-/>
+<svelte:window onkeydowncapture={reading.escape} onpointerdown={reading.pressElsewhere} />
 
-<!-- A finger or a pen lifted also « leaves »: what it touched stays, until a tap elsewhere. -->
 <div
 	bind:this={root}
 	bind:clientWidth={width}
 	role="group"
 	aria-label={label}
 	class="relative"
-	onpointerleave={(event) => {
-		if (event.pointerType === 'mouse') pointed = null;
-	}}
+	onpointerleave={reading.leave}
 >
 	<!-- `touch-pan-y`: a vertical move still scrolls the page, and cancels the reading. -->
 	<div
@@ -117,22 +78,15 @@
 		class="touch-pan-y"
 		onpointermove={readNearest}
 		onpointerdown={readNearest}
-		onpointercancel={() => (pointed = null)}
+		onpointercancel={() => reading.point(null)}
 	>
 		<div class="relative">
 			<div aria-hidden="true">{@render drawing(read)}</div>
 			{#each marks as mark, index (mark.key)}
 				<button
-					type="button"
-					data-mark
-					aria-label={mark.label}
-					tabindex={mark.key === tabStop?.key ? 0 : -1}
+					{...reading.button(mark, index)}
 					style:left="{mark.at * 100}%"
 					class="pointer-events-none absolute -inset-y-1 w-5 -translate-x-1/2 rounded-md focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:outline-none"
-					onfocus={() => readFocused(mark.key)}
-					onblur={() => (focused = null)}
-					onclick={() => readFocused(mark.key)}
-					onkeydown={(event) => move(event, index)}
 				></button>
 			{/each}
 		</div>

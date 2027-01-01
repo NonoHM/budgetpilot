@@ -333,14 +333,16 @@
 	/** The top categories, then the rest as one named row (#1408): an unlabelled grey arc left the
 	 *  legend summing below 100 % with nothing saying where the remainder went. */
 	function buildCategoryDonutSegments(
-		categories: Array<{ category: string; percentageOfExpenses: number }>,
+		categories: Array<{ category: string; amountCents: number; percentageOfExpenses: number }>,
 		categoryCount: number
 	): DonutSegment[] {
 		const segments = categories.map((category) => ({
 			label: categoryDisplayName(category.category),
 			color: categoryColor(data.categoryColors, category.category),
-			pct: category.percentageOfExpenses * 100
+			pct: category.percentageOfExpenses * 100,
+			amount: formatCents(category.amountCents, getLocale(), baseUnit)
 		}));
+		const shownCents = categories.reduce((sum, category) => sum + category.amountCents, 0);
 		const otherCount = categoryCount - categories.length;
 		if (otherCount <= 0) return segments;
 		return [
@@ -351,7 +353,8 @@
 						? m.reports_cash_flow_other({ count: String(otherCount) })
 						: m.reports_donut_other_one({ count: otherCount }),
 				color: CATEGORY_PALETTE_OTHERS,
-				pct: Math.max(0, 100 - segments.reduce((sum, segment) => sum + segment.pct, 0))
+				pct: Math.max(0, 100 - segments.reduce((sum, segment) => sum + segment.pct, 0)),
+				amount: formatCents(report.expenseCents - shownCents, getLocale(), baseUnit)
 			}
 		];
 	}

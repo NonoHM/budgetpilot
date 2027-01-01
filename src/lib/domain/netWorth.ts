@@ -247,6 +247,17 @@ export interface NetWorthTimelinePoint {
 }
 
 /**
+ * One point per day, the day's last snapshot: a balance curve's unit is the day (#204), and two
+ * snapshots on one day drew a vertical tail at the curve's end (#1295). Oldest first, in and out.
+ */
+export function lastOfEachDay<Point extends { capturedAt: string }>(
+	points: readonly Point[]
+): Point[] {
+	const day = (point?: Point) => point?.capturedAt.slice(0, 10);
+	return points.filter((point, i) => day(points[i + 1]) !== day(point));
+}
+
+/**
  * The curve, and the accounts it left out of at least one step for want of a rate (#1470), by id
  * with their currency: a closed account, or an open one with no rate on a past day. The page
  * counts those its headline did not already leave out, so its notice covers the whole card.

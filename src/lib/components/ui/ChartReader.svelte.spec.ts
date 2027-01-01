@@ -155,6 +155,15 @@ describe('ChartReader with the keyboard', () => {
 		}
 	);
 
+	it.each(['ArrowDown', 'ArrowUp'])('leaves %s to the page, which scrolls', async (key) => {
+		const { focused, marks } = await chart();
+		await userEvent.tab();
+		const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key });
+		marks()[0].dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(false);
+		expect(focused()).toBe('First, 10');
+	});
+
 	it('reads the focused mark even with the mouse resting on another', async () => {
 		const { point, read } = await chart();
 		await userEvent.tab();
