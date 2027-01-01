@@ -50,27 +50,30 @@ function answer(body: string): unknown {
 }
 
 test.beforeAll(async () => {
-	const answers: Partial<Record<string, (body: string) => unknown>> = {
-		'/api/version': () => ({ version: '0.32.5' }),
-		'/api/tags': () => ({
-			models: [
-				{
-					name: MODEL,
-					model: MODEL,
-					modified_at: '2026-08-30T10:00:00Z',
-					size: 1,
-					digest: 'a'.repeat(64),
-					details: { parent_model: '', format: 'gguf', family: 'gemma' },
-					capabilities: ['completion', 'tools']
-				}
-			]
-		}),
-		'/api/chat': answer
-	};
+	const answers = new Map<string | undefined, (body: string) => unknown>([
+		['/api/version', () => ({ version: '0.32.5' })],
+		[
+			'/api/tags',
+			() => ({
+				models: [
+					{
+						name: MODEL,
+						model: MODEL,
+						modified_at: '2026-08-30T10:00:00Z',
+						size: 1,
+						digest: 'a'.repeat(64),
+						details: { parent_model: '', format: 'gguf', family: 'gemma' },
+						capabilities: ['completion', 'tools']
+					}
+				]
+			})
+		],
+		['/api/chat', answer]
+	]);
 	model = createServer(async (request, response) => {
 		let body = '';
 		for await (const part of request) body += part;
-		const found = answers[request.url!];
+		const found = answers.get(request.url);
 		if (request.url === '/api/chat') sent += body;
 		response.writeHead(found ? 200 : 404, { 'content-type': 'application/json' });
 		response.end(found && JSON.stringify(found(body)));
