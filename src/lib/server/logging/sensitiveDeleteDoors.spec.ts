@@ -73,7 +73,7 @@ const WRITER_SITES: Record<string, number> = {
 	// The pending challenges a sign-in ends with the account's sessions, and the sessions a reset ends.
 	'src/lib/server/auth/endAccess.ts': 2,
 	'src/lib/server/auth/mfaChallenge.ts': 3,
-	'src/lib/server/auth/rateLimit.ts': 3,
+	'src/lib/server/auth/rateLimit.ts': 4,
 	// The recovery codes a new set replaces, and the ones two-factor turned off drops.
 	'src/lib/server/auth/totpEnrolment.ts': 1,
 	'src/lib/server/auth/twoFactorReset.ts': 1,
@@ -407,7 +407,7 @@ describe('every deletion a member or admin triggers logs sensitive_delete', () =
 			files.length > 100,
 			Object.values(writerSites).reduce((total, sites) => total + sites, 0),
 			writerSites
-		]).toEqual([true, 71, WRITER_SITES]);
+		]).toEqual([true, 72, WRITER_SITES]);
 	});
 
 	// Every writer file is a door, a helper's module or a named non-door, and nothing else.

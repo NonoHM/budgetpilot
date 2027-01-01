@@ -684,6 +684,18 @@ export const SETTINGS = {
 		summary: 'How long a temporary password can be used to sign in, after a reset.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_PASSWORD_RESET_MAIL: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether a member can receive a link by email to choose a new password, once a mail server is set. off leaves the reset to an administrator.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
 	BP_RATE_LIMIT_IPV6_PREFIX: {
 		kind: 'integer',
 		tier: 'advanced',
