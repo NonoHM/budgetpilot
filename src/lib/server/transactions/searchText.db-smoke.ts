@@ -191,6 +191,20 @@ describe('a search the engine runs (#1904)', () => {
 		expect(await runSearchTextBackfill({ prisma })).toBe(0);
 	});
 
+	it('fills a long history in parts, since a silent database is given up after a while (#2023)', async () => {
+		await forget();
+		const progress: number[] = [];
+		await runSearchTextBackfill({
+			prisma,
+			plainBatch: 2,
+			onProgress: (written) => progress.push(written)
+		});
+
+		expect(progress[0]).toBeLessThanOrEqual(2);
+		expect(progress.at(-1)).toBeGreaterThan(2);
+		expect(await hasPendingSearchTexts(prisma)).toBe(false);
+	});
+
 	it('follows a label written by an update, and leaves the text alone otherwise', async () => {
 		const { id } = await prisma.transaction.create({ data: row('BEFORE', 40) });
 		const text = async () =>

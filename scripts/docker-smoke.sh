@@ -594,6 +594,17 @@ for leg in "${LEGS[@]}"; do
 
 	echo "  ok: migrations applied, served /login, sys_startup reported budgetpilot.config.database_provider=$expected_provider"
 
+	# A stop ends by itself, inside Docker's 10 s: 137 is the SIGKILL that open database connections
+	# used to end on (#1096).
+	docker stop "$app" >/dev/null
+	stop_status=$(docker inspect -f '{{.State.ExitCode}}' "$app")
+	if [ "$stop_status" != 0 ]; then
+		docker logs --tail 20 "$app" 2>&1 | redact
+		echo "FAIL: docker stop ended the $label leg with exit code $stop_status, expected 0" >&2
+		exit 1
+	fi
+	echo "  ok: stopped by itself"
+
 	# Freed before the next leg so the published port is available again.
 	docker rm -f "$app" >/dev/null
 done

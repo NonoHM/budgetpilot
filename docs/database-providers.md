@@ -326,6 +326,12 @@ from anything else on the network.
 - **The app starts but every screen is empty**: you're on the wrong
   database. `docker compose logs budgetpilot | grep -o '"budgetpilot.config.database_provider":"[a-z]*"'`
   prints which engine it actually resolved at boot, from the `sys_startup` line.
+- **Pages end on an error after 15 seconds to about two minutes**: the server
+  accepts connections but doesn't answer. The app stops waiting, shows an error
+  page and logs `budgetpilot.request.failed`. Check the database container or
+  host. The app works again by itself once the server answers, with no restart.
+  A change that was being saved at that moment is saved once or not at all:
+  look for it before you enter it again.
 - **`P1013` or a scheme complaint at startup**: `DATABASE_PROVIDER` and the
   scheme of `DATABASE_URL` disagree. Use `postgresql://` with `postgresql`,
   `mysql://` with `mysql`. The app refuses to start on a mismatch rather

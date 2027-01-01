@@ -116,6 +116,15 @@ describe('loggableError', () => {
 		});
 	});
 
+	// #2023: the two sentences `pg` has for a connection that did not come in time carry no code, and
+	// « Error » alone tells an operator nothing.
+	it.each([
+		'timeout exceeded when trying to connect',
+		'Connection terminated due to connection timeout'
+	])("gives a code to the PostgreSQL driver's « %s »", (message) => {
+		expect(loggableError(new Error(message))).toEqual({ name: 'Error', code: 'ETIMEDOUT' });
+	});
+
 	it('drops a code that is not a short upper-case token, because a code can be assigned anything', () => {
 		const caught = Object.assign(new Error('x'), { code: `Grocery ${MARKER}` });
 
