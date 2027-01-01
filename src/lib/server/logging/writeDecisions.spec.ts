@@ -413,7 +413,9 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	},
 	'src/lib/server/import/providerKeys.ts': {
 		sites: 1,
-		decisions: ['exempt: the duplicate check keys that follow that id, never what a row says (#1996)']
+		decisions: [
+			'exempt: the duplicate check keys that follow that id, never what a row says (#1996)'
+		]
 	},
 	'src/lib/server/instance/settings.ts': {
 		sites: 3,
@@ -725,6 +727,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([90, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([92, []]);
 	});
 });
