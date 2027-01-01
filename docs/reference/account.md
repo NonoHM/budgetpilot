@@ -175,7 +175,7 @@ administrator did shows no details because they would be the administrator's own
 | --------- | ----------------------------- |
 | Stored in | a cookie, `PARAGLIDE_LOCALE`  |
 | Lifetime  | **400 days**                  |
-| Scope     | that browser, not the account |
+| Scope     | that browser, not the account | that browser, not the account |
 | Applies   | immediately                   |
 
 Because it is a cookie rather than an account field, the same account on two
@@ -199,15 +199,22 @@ Adding a language is an install-level change, not a setting:
 
 ## Appearance
 
-|           | Theme                           | Main button                   |
-| --------- | ------------------------------- | ----------------------------- |
-| Choices   | **System**, **Light**, **Dark** | **Lime**, **Neutral**         |
-| Default   | **System**                      | **Lime**                      |
-| Stored in | a cookie, `bp-theme`            | a cookie, `bp-primary`        |
-| Lifetime  | 1 year                          | 1 year                        |
-| Scope     | that browser, not the account   | that browser, not the account |
+|           | Theme                           | Main button                   | Income and success                          | Expenses                                   |
+| --------- | ------------------------------- | ----------------------------- | ------------------------------------------- | ------------------------------------------ |
+| Choices   | **System**, **Light**, **Dark** | **Lime**, **Neutral**         | **Green**, **Blue**, **Violet**, **Custom** | **Red**, **Plum**, **Neutral**, **Custom** |
+| Default   | **System**                      | **Lime**                      | **Green**                                   | **Red**                                    |
+| Stored in | a cookie, `bp-theme`            | a cookie, `bp-primary`        | a cookie, `bp-gain`                         | a cookie, `bp-expense`                     |
+| Lifetime  | 1 year                          | 1 year                        | 1 year                                      | 1 year                                     |
+| Scope     | that browser, not the account   | that browser, not the account | that browser, not the account               |
 
 **System** follows the device's light or dark preference, and changes with it.
+
+**Income and success** colors the amounts, bars, and curves of money in, and the messages that say an
+action worked. **Expenses** colors the amounts, bars, and curves of money out. Errors, deletions,
+losses, and budgets gone over stay red. An exported PDF keeps green and red.
+
+**Custom** takes any color, from a picker or a code such as `#1a7f5a`. The app darkens or lightens it
+where needed, so text stays readable in both themes.
 
 ## Navigation column
 

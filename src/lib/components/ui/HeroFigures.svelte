@@ -91,7 +91,7 @@
 						? 'text-zinc-950'
 						: figure.tone === 'in'
 							? 'text-positive'
-							: 'text-negative'}"
+							: 'text-expense'}"
 				>
 					{#if 'text' in figure && figure.link}
 						<!-- The link covers its label too, so the whole figure answers a thumb. The address is

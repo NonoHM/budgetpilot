@@ -27,12 +27,11 @@ export const POSITIVE_HEX = '#007e57';
 
 // Semantic colors by transaction nature. Money takes the theme's own green and red (#2024), so a
 // bar is the colour of its amount; the solid red is the one that a colour-blind eye tells from the green.
-// investment matches text-indigo-600 used for savings rate
 // transfer/fee/uncategorized use zinc neutral shades
 export const NATURE_COLORS: Record<string, string> = {
 	income: 'var(--role-positive)',
-	spending: 'var(--role-negative-solid)',
-	investment: '#4f46e5', // indigo-600 — matches text-indigo-600 (savings rate)
+	spending: 'var(--role-expense-solid)',
+	investment: 'var(--role-investment)',
 	transfer: '#a1a1aa', // zinc-400
 	refund: 'var(--role-positive)',
 	fee: '#71717a', // zinc-500
@@ -224,9 +223,9 @@ const HEX_TO_BG_CLASS: Record<string, string> = {
 	'#f472b6': 'bg-[#f472b6]',
 	'#6d28d9': 'bg-[#6d28d9]',
 	'#d4d4d8': 'bg-[#d4d4d8]',
-	'var(--role-negative-solid)': 'bg-negative-solid',
+	'var(--role-expense-solid)': 'bg-expense-solid',
 	'var(--role-positive)': 'bg-positive',
-	'#4f46e5': 'bg-[#4f46e5]',
+	'var(--role-investment)': 'bg-investment',
 	'#a1a1aa': 'bg-[#a1a1aa]',
 	'#71717a': 'bg-[#71717a]',
 	'#3b82f6': 'bg-[#3b82f6]',

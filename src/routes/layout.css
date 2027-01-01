@@ -119,8 +119,14 @@
 	--color-on-inverse: var(--role-on-inverse);
 	--color-hero: var(--role-hero);
 	--color-positive: var(--role-positive);
+	--color-positive-strong: var(--role-positive-strong);
+	--color-positive-soft: var(--role-positive-soft);
+	--color-positive-line: var(--role-positive-line);
 	--color-negative: var(--role-negative);
-	--color-negative-solid: var(--role-negative-solid);
+	--color-investment: var(--role-investment);
+	--color-expense: var(--role-expense);
+	--color-expense-solid: var(--role-expense-solid);
+	--color-expense-soft: var(--role-expense-soft);
 }
 
 :root {
@@ -130,15 +136,10 @@
 	--role-muted: var(--color-zinc-500);
 	--role-surface-hover: var(--color-zinc-100);
 	/*
-	 * The one green and the one red of the app: money in and out, a success and an error, in text, in
-	 * an icon, in a bar and in a curve (#2024). `negative-solid` keeps the light theme's red in the dark
-	 * one, beside a green bar, where the paler red and the pale green read
-	 * alike to a colour-blind eye (deutan 5.3, against 19.2). Both hold 4.5:1 on every ground a text
-	 * stands on: white, zinc-50, zinc-100 and their own tint.
+	 * The one red of an error, a deletion, a loss and a budget gone over (#2024). Never the member's to
+	 * change, unlike the two colours of money below.
 	 */
-	--role-positive: var(--color-emerald-600);
 	--role-negative: var(--color-rose-600);
-	--role-negative-solid: oklch(55.5% 0.24 17.5);
 	/*
 	 * The selected or solid neutral: an active nav item or chip, a tooltip, a count badge. Its own
 	 * role because a ramp step cannot say it (#1462): zinc-900 is body text AND this fill, and the
@@ -153,6 +154,58 @@
 	 * text cannot turn light, so the card stays a surface.
 	 */
 	--role-hero: var(--color-white);
+}
+
+/*
+ * The two colours of money, chosen in Settings > Appearance (#2052). The server writes `data-gain` and
+ * `data-expense` on <html> from closed lists (src/lib/domain/appearance.ts). One more colour is a name
+ * in its list, a block here and its steps below; `themeRamp.spec.ts` measures each of them.
+ *
+ * `gain` is money in and a success: the text and the fill, the hover of a filled button, the tint and
+ * its border. Investments turn blue beside violet, which reads like their indigo.
+ */
+:root,
+[data-gain='green'] {
+	--role-positive: var(--color-emerald-600);
+	--role-positive-strong: var(--color-emerald-700);
+	--role-positive-soft: var(--color-emerald-50);
+	--role-positive-line: var(--color-emerald-200);
+	--role-investment: var(--color-indigo-600);
+}
+[data-gain='blue'] {
+	--role-positive: var(--color-sky-600);
+	--role-positive-strong: var(--color-sky-700);
+	--role-positive-soft: var(--color-sky-50);
+	--role-positive-line: var(--color-sky-200);
+	--role-investment: var(--color-indigo-600);
+}
+[data-gain='violet'] {
+	--role-positive: var(--color-violet-600);
+	--role-positive-strong: var(--color-violet-700);
+	--role-positive-soft: var(--color-violet-50);
+	--role-positive-line: var(--color-violet-200);
+	--role-investment: var(--color-sky-600);
+}
+/*
+ * `expense` is money out, never an error. `solid` is a bar: in the dark theme the paler red and the
+ * pale green read alike to a colour-blind eye (deutan 5.3, against 19.2), so a bar keeps a deeper one.
+ * No orange: it reads like the amber of a warning.
+ */
+:root,
+[data-expense='red'] {
+	--role-expense: var(--color-rose-600);
+	--role-expense-solid: oklch(55.5% 0.24 17.5);
+	--role-expense-soft: var(--color-rose-50);
+}
+[data-expense='plum'] {
+	--role-expense: var(--color-pink-800);
+	--role-expense-solid: var(--color-pink-700);
+	--role-expense-soft: var(--color-pink-50);
+}
+[data-expense='neutral'] {
+	--role-expense: var(--color-zinc-950);
+	--role-expense-solid: var(--color-zinc-800);
+	--role-expense-soft: var(--color-zinc-100);
 }
 
 /*
@@ -246,6 +299,19 @@ body {
 		--color-emerald-900: light-dark(oklch(37.8% 0.077 168.94), oklch(95% 0.052 163.051));
 		--color-emerald-950: light-dark(oklch(26.2% 0.051 172.552), oklch(97.9% 0.021 166.113));
 
+		/* Sky, violet and pink: only the steps of `data-gain` and `data-expense`. */
+		--color-sky-50: light-dark(oklch(97.7% 0.013 236.62), oklch(25% 0.035 242));
+		--color-sky-200: light-dark(oklch(90.1% 0.058 230.902), oklch(35% 0.07 242));
+		--color-sky-600: light-dark(oklch(53% 0.14 240), oklch(74.6% 0.16 232.661));
+		--color-sky-700: light-dark(oklch(50% 0.134 242.749), oklch(82.8% 0.111 230.318));
+		--color-violet-50: light-dark(oklch(96.9% 0.016 293.756), oklch(25% 0.05 292));
+		--color-violet-200: light-dark(oklch(89.4% 0.057 293.283), oklch(35% 0.11 292));
+		--color-violet-600: light-dark(oklch(49.1% 0.27 292.581), oklch(70.2% 0.183 293.541));
+		--color-violet-700: light-dark(oklch(43.2% 0.232 292.759), oklch(81.1% 0.111 293.571));
+		--color-pink-50: light-dark(oklch(97.1% 0.014 343.198), oklch(25% 0.045 348));
+		--color-pink-700: light-dark(oklch(42% 0.17 350), oklch(55% 0.2 350));
+		--color-pink-800: light-dark(oklch(42% 0.17 350), oklch(86% 0.09 345));
+
 		--color-amber-50: light-dark(oklch(98.7% 0.022 95.277), oklch(25% 0.046 45.635));
 		--color-amber-100: light-dark(oklch(96.2% 0.059 95.617), oklch(29% 0.078 45.904));
 		--color-amber-200: light-dark(oklch(92.4% 0.12 95.746), oklch(35% 0.11 46.201));
@@ -269,6 +335,46 @@ body {
 		--color-indigo-800: light-dark(oklch(39.8% 0.195 277.366), oklch(87% 0.065 274.039));
 		--color-indigo-900: light-dark(oklch(35.9% 0.144 278.697), oklch(93% 0.034 272.788));
 		--color-indigo-950: light-dark(oklch(25.7% 0.09 281.288), oklch(96.2% 0.018 272.314));
+	}
+}
+
+/*
+ * The member's own colour, `--gain` or `--expense` on <html>. Its hue and strength are kept, its
+ * lightness is held: at most 48% on light grounds and at least 74% on dark ones, the limits that keep
+ * every colour at 4.5:1 (`themeRamp.spec.ts` tries the whole cube). Behind @supports as
+ * the ramp above is, and because the build rewrites a bare light-dark(), and the ink card then loses
+ * its dark side. A browser without it paints the default colours.
+ */
+@supports (color: light-dark(#000, #fff)) and (color: oklch(from red l c h)) {
+	[data-gain='custom'] {
+		--role-positive: light-dark(
+			oklch(from var(--gain) min(l, 0.48) c h),
+			oklch(from var(--gain) max(l, 0.74) c h)
+		);
+		--role-positive-strong: light-dark(
+			oklch(from var(--gain) min(l, 0.41) c h),
+			oklch(from var(--gain) max(l, 0.82) c h)
+		);
+		--role-positive-soft: light-dark(
+			oklch(from var(--gain) 0.97 min(c, 0.02) h),
+			oklch(from var(--gain) 0.25 min(c, 0.045) h)
+		);
+		--role-positive-line: light-dark(
+			oklch(from var(--gain) 0.9 min(c, 0.06) h),
+			oklch(from var(--gain) 0.35 min(c, 0.07) h)
+		);
+		--role-investment: var(--color-indigo-600);
+	}
+	[data-expense='custom'] {
+		--role-expense: light-dark(
+			oklch(from var(--expense) min(l, 0.48) c h),
+			oklch(from var(--expense) max(l, 0.74) c h)
+		);
+		--role-expense-solid: var(--role-expense);
+		--role-expense-soft: light-dark(
+			oklch(from var(--expense) 0.97 min(c, 0.02) h),
+			oklch(from var(--expense) 0.25 min(c, 0.045) h)
+		);
 	}
 }
 
