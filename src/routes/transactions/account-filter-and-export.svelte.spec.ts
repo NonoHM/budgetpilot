@@ -74,6 +74,7 @@ function baseData(overrides: Record<string, unknown> = {}): PageData {
 		receiptMaxBytes: 10_000_000,
 		tagScopeTotal: 0,
 		bulkFallback: null,
+		manualEntryCurrency: 'EUR',
 		todayIso: '2026-06-17',
 		...overrides
 	};

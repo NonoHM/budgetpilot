@@ -28,11 +28,13 @@ describe('BudgetStatusCard.svelte', () => {
 	it.each([
 		[7_999, 'under 80 %', 0],
 		[8_000, 'at 80 %', 1],
-		[10_000, 'at the limit', 1],
+		[9_999, 'a cent left', 1],
+		[10_000, 'at the limit: « Épuisé »', 0],
 		[10_001, 'over: the figure says it', 0]
 	])('at %i of 10000 (%s), « Proche limite » shows %i time', async (spentCents, _, times) => {
 		await read(spentCents, 10_000);
 		expect(page.getByText('Proche limite').elements()).toHaveLength(times);
+		expect(page.getByText('Épuisé').elements()).toHaveLength(spentCents === 10_000 ? 1 : 0);
 	});
 
 	it('keeps the short row free of any badge', async () => {

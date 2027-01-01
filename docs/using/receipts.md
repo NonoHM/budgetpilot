@@ -37,7 +37,7 @@ transaction in the list.
 | All your receipts | 1 GB, unless whoever runs the server set another, and 5,000 files |
 
 The app reads the content of the file to know its format, so renaming a file
-does not make it accepted.
+does not make it accepted. A transaction takes the same file only once.
 
 ## Keep a receipt before its transaction arrives
 

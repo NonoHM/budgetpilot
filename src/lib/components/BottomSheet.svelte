@@ -11,6 +11,9 @@
 	import { fade, fly } from 'svelte/transition';
 	import { motionDuration } from '$lib/motion';
 	import { createFocusRestore, focusFirst, trapTabKey } from '$lib/focus';
+	import * as m from '$lib/paraglide/messages';
+	import Icon from './ui/Icon.svelte';
+	import IconButton from './ui/IconButton.svelte';
 
 	// Mobile-only (<lg) counterpart to Modal.svelte: anchored to the bottom of the
 	// screen instead of centered, with a drag handle for swipe-to-dismiss. Desktop
@@ -28,6 +31,7 @@
 		children,
 		header,
 		footer,
+		closeButton = true,
 		initialFocus = 'first-focusable'
 	}: {
 		open?: boolean;
@@ -38,7 +42,7 @@
 		 * What receives focus when the sheet opens.
 		 *
 		 * `'first-focusable'` is the default and is what every sheet did before this prop existed:
-		 * whatever `focusFirst` finds first in DOM order. That is a COINCIDENCE, not a decision, and
+		 * whatever `focusFirst` finds first in DOM order, the cross aside. That is a COINCIDENCE, not a decision, and
 		 * it has now gone wrong twice in this app. The transaction detail sheet's first focusable is
 		 * its « Supprimer » button, so opening a transaction landed the user directly on the
 		 * destructive action — measured 2026-08-07 at 390x844, and true since long before the header
@@ -82,9 +86,12 @@
 		 * dismiss on selection and have no primary action to pin. A sheet that HAS one must use this.
 		 */
 		footer?: Snippet;
+		/** False where the header has its own way back. */
+		closeButton?: boolean;
 	} = $props();
 
 	let sheetEl = $state<HTMLElement | null>(null);
+	let crossEl = $state<HTMLElement | null>(null);
 	const focusRestore = createFocusRestore();
 
 	let dragging = $state(false);
@@ -157,7 +164,7 @@
 				focusRestore.save();
 				dragY = 0;
 				if (initialFocus === 'panel') sheetEl?.focus();
-				else focusFirst(sheetEl);
+				else focusFirst(sheetEl, crossEl);
 			} else {
 				focusRestore.restore();
 			}
@@ -310,8 +317,16 @@
 				<span class="h-1 w-9 rounded-full bg-zinc-300"></span>
 			</div>
 
-			<div class="shrink-0 border-b border-zinc-100 bg-white px-5 pb-3">
-				{@render header()}
+			<!-- The cross is centred on the first line of the title, 24 px, and adds no height to it. -->
+			<div class="flex shrink-0 items-start gap-2 border-b border-zinc-100 bg-white px-5 pb-3">
+				<div class="min-w-0 flex-1">{@render header()}</div>
+				{#if closeButton}
+					<div bind:this={crossEl} class="-my-2.5 -mr-3 flex shrink-0">
+						<IconButton label={m.common_close()} onclick={onClose}>
+							<Icon name="close" class="h-5 w-5" />
+						</IconButton>
+					</div>
+				{/if}
 			</div>
 
 			<div

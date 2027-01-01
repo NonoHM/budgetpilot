@@ -73,6 +73,19 @@ describe('the « Data » tab', () => {
 		lists
 	});
 
+	it('says that the backup is on its way', async () => {
+		await show(
+			Settings,
+			'/settings?view=data',
+			data({ tags: 0, accounts: 0, columnMappings: 0, rememberedAccounts: 0 })
+		);
+		const form = document.querySelector<HTMLFormElement>('form[action="/settings/export"]')!;
+		form.addEventListener('submit', (event) => event.preventDefault());
+		expect(page.getByText(m.settings_backup_started()).elements()).toHaveLength(0);
+		await userEvent.click(form.querySelector('button')!);
+		await expect.element(page.getByText(m.settings_backup_started())).toBeVisible();
+	});
+
 	it('has one line per list, its count, and the page it opens', async () => {
 		await show(
 			Settings,

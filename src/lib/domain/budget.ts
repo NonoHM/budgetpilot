@@ -205,9 +205,16 @@ export function formatBudgetDelta(
 	const text =
 		remainingCents < 0
 			? m.budget_delta_over({ amount: format(-remainingCents, undefined, denomination) })
-			: m.budget_delta_remaining({ amount: format(remainingCents, undefined, denomination) });
+			: isUsedUp(spentCents, limitCents)
+				? m.budget_delta_used_up()
+				: m.budget_delta_remaining({ amount: format(remainingCents, undefined, denomination) });
 
 	return { status, tone, text };
+}
+
+/** Spent to the last cent: nothing left, and not over (#1789). */
+export function isUsedUp(spentCents: number, limitCents: number): boolean {
+	return limitCents > 0 && spentCents === limitCents;
 }
 
 export function formatSpentOfLimit(

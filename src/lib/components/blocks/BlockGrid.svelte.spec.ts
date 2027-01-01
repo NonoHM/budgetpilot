@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { createRawSnippet } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -52,12 +52,27 @@ describe('the order of a phone', () => {
 		expect(measureBlocks().stacked).toBe(true);
 	});
 
+	// The keyboard and a screen reader follow what is seen (#1990), where the browser can.
+	const moved = [
+		{ name: 'goals' as const, x: 0, w: 12, h: 4 },
+		{ name: 'recent' as const, x: 0, w: 6, h: 6 },
+		{ name: 'types' as const, x: 6, w: 6, h: 6 }
+	];
+	it.each([
+		['the page as it came', null],
+		['a page arranged by its member', moved]
+	])('is the order Tab takes too, on %s', async (_, grid) => {
+		await draw({ ...ORDERED, grid }, 390);
+		for (const card of document.querySelectorAll<HTMLElement>('[data-block]')) card.tabIndex = 0;
+		const walked: (string | undefined)[] = [];
+		for (const _ of model.names) {
+			await userEvent.tab();
+			walked.push((document.activeElement as HTMLElement).dataset.block);
+		}
+		expect(walked).toEqual(ORDERED.order);
+	});
+
 	it('follows the grid until it is chosen', async () => {
-		const grid = [
-			{ name: 'goals' as const, x: 0, w: 12, h: 4 },
-			{ name: 'recent' as const, x: 0, w: 6, h: 6 },
-			{ name: 'types' as const, x: 6, w: 6, h: 6 }
-		];
-		expect(down(await draw({ ...START, grid }, 900))).toEqual(['goals', 'recent', 'types']);
+		expect(down(await draw({ ...START, grid: moved }, 900))).toEqual(['goals', 'recent', 'types']);
 	});
 });

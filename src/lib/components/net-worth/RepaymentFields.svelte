@@ -140,7 +140,11 @@
 	const summary = $derived.by(() => {
 		const typed = kind === 'loan' ? terms : readPlan && 'plan' in readPlan ? readPlan.plan : null;
 		const shown = opened ? typed : (seed ?? planSeed);
-		return shown ? m.loan_per_month({ amount: amount(shown.paymentCents) }) : m.loan_none();
+		return shown
+			? m.loan_per_month({ amount: amount(shown.paymentCents) })
+			: open
+				? ''
+				: m.loan_none();
 	});
 
 	/** The rate just worked out goes on in the other tab, to be corrected rather than typed again. */
