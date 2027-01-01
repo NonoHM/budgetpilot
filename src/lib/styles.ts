@@ -81,6 +81,10 @@ export const transitionHover =
 export const reveal =
 	'transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.2,0,0,1)] starting:-translate-y-1 starting:opacity-0 motion-reduce:transition-none';
 
+/** One choice of a `Select` or a `Combobox`: the height of a finger on a phone (#1819). */
+export const listOption =
+	'relative flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded px-3 py-1.5 text-sm text-zinc-700 outline-none select-none data-[highlighted]:bg-zinc-100 data-[highlighted]:text-zinc-900 data-[selected]:font-medium data-[selected]:text-zinc-900 lg:min-h-0';
+
 /** A Bits UI list or menu opening and closing (`MOTION.popoverInMs`, `popoverOutMs`). */
 export const popoverMotion =
 	'data-[state=closed]:scale-95 data-[state=closed]:opacity-0 data-[state=closed]:transition-[opacity,transform] data-[state=closed]:duration-[120ms] data-[state=closed]:ease-in data-[state=open]:animate-[bp-popover-in_160ms_ease-out] motion-reduce:animate-none! motion-reduce:data-[state=closed]:transition-none!';

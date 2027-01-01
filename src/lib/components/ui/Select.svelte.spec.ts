@@ -39,4 +39,25 @@ describe('Select.svelte', () => {
 			window.removeEventListener('keydown', around);
 		}
 	});
+
+	it('gives a finger 44 px for each choice, and scrolls a list longer than the screen', async () => {
+		await page.viewport(390, 844);
+		try {
+			const many = Array.from({ length: 30 }, (_, n) => ({ value: `${n}`, label: `Choix ${n}` }));
+			await render(Select, { options: many, value: '0', ariaLabel: 'Liste' });
+			await userEvent.click(page.getByRole('combobox', { name: 'Liste' }));
+			const last = page.getByRole('option', { name: 'Choix 29' });
+			await expect.element(last).toBeInTheDocument();
+			expect((last.element() as HTMLElement).offsetHeight).toBeGreaterThanOrEqual(44);
+			const list = () => page.getByRole('listbox').element().getBoundingClientRect();
+			await userEvent.keyboard('{End}');
+			await vi.waitFor(() =>
+				expect(last.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(list().bottom)
+			);
+			expect(list().top).toBeGreaterThanOrEqual(0);
+			expect(list().bottom).toBeLessThanOrEqual(844);
+		} finally {
+			await page.viewport(1280, 800);
+		}
+	});
 });
