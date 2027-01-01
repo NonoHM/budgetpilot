@@ -25,6 +25,20 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, one table says who may do what
+
+Refs #2010. Each page, form action and endpoint has a line in `src/lib/server/access/table.ts` with the
+permissions it needs, and one check in the hook reads it first. A page refused to a member is
+still loaded, so that its own refusal is drawn in the application: nothing of it is sent but a 403. The API keeps its own
+contract. The letters do not move.
+
+| Row             | Letter | Ground                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-8.1.1`  | `C`    | « Verify that authorization documentation defines rules for restricting function-level and data-specific access based on consumer permissions and resource attributes. » The function-level half is now the table itself, which the application obeys and `table.spec.ts` compares with the code.                                                                                                              |
+| `v5.0.0-8.2.1`  | `A`    | « Verify that the application ensures that function-level access is restricted to consumers with explicit permissions. » What has no line is refused to everybody, an administrator too, so a forgotten route is closed and not open. `idor-two-account.spec.ts` plays every line of the instance as a member, one test per permission, and fails when one is missing from its list.                           |
+| `v5.0.0-8.3.1`  | `A`    | « Verify that the application enforces authorization rules at a trusted service layer and doesn't rely on controls that an untrusted consumer could manipulate, such as client-side JavaScript. » The check runs in the server's hook, on the role read with the session of the request. Pages still refuse by themselves, and a change made by an administrator is still judged again in its own transaction. |
+| `v5.0.0-16.3.2` | `A`    | « Verify that failed authorization attempts are logged. » A refusal by the check writes the same `authz_fail` line, `role_required`, as a refusal by a page.                                                                                                                                                                                                                                                   |
+
 ## 2027-01-01, a forgotten password is chosen again by email
 
 Closes #2029. The letters are this change's own reading. The Level 3 rows are above the level we are held to,
