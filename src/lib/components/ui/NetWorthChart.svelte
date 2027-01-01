@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { betweenCurves, floorUnder, heightAt, pathOf, redrawn } from '$lib/redraw.svelte';
 	import ChartPeriods from './ChartPeriods.svelte';
 	import { formatChange, formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
@@ -218,15 +219,13 @@
 				: 'text-zinc-500'
 	);
 
-	const linePath = $derived(
-		points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`).join(' ')
+	const curve = redrawn(
+		() => periodMonths,
+		() => points,
+		betweenCurves
 	);
-	// A single point has nothing to fill under (no line to close into an area).
-	const areaPath = $derived(
-		points.length < 2
-			? ''
-			: `${linePath} L${points[points.length - 1].x},${HEIGHT} L${points[0].x},${HEIGHT} Z`
-	);
+	const linePath = $derived(pathOf(curve.current));
+	const areaPath = $derived(pathOf(curve.current, floorUnder(curve.current, HEIGHT)));
 </script>
 
 <svelte:window onclick={handleWindowClick} />
@@ -274,6 +273,7 @@
 					<stop offset="100%" stop-color={toneColor} stop-opacity="0" />
 				</linearGradient>
 			</defs>
+			<!-- Only these two paths move with the period: the columns below read a point at any moment. -->
 			<path d={areaPath} fill="url(#{gradientId})" stroke="none" />
 			{#if activePoint}
 				<line
@@ -331,7 +331,7 @@
 			<div
 				class="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-current"
 				style:left="{(markedPoint.x / WIDTH) * 100}%"
-				style:top="{(markedPoint.y / HEIGHT) * 100}%"
+				style:top="{(heightAt(curve.current, markedPoint.x) / HEIGHT) * 100}%"
 			></div>
 		{/if}
 	</div>

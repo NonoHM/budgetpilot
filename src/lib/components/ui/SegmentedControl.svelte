@@ -70,7 +70,7 @@
 				? 'h-7 w-7 rounded-md'
 				: 'min-h-11 min-w-0 flex-1 rounded-[0.625rem] px-3 text-sm font-medium'} transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {value ===
 			option.value
-				? 'text-on-inverse duration-200 ease-[cubic-bezier(0.77,0,0.175,1)]'
+				? 'text-on-inverse duration-[250ms] ease-[cubic-bezier(0.77,0,0.175,1)]'
 				: 'text-zinc-500 hover:bg-zinc-100'}"
 		>
 			{#if value === option.value}
