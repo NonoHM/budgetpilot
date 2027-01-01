@@ -7,7 +7,7 @@ import {
 	type ServerInit
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '$lib/paraglide/server';
-import { themeColorMedia } from '$lib/domain/appearance';
+import { colorName, customColors, themeColorMedia } from '$lib/domain/appearance';
 import {
 	readExpenseColor,
 	readGainColor,
@@ -230,6 +230,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// behaviour (#1336). With this app's strategies Paraglide hands back a clone at the same URL.
 		(event as { request: Request }).request = request;
 		const theme = readTheme(event.cookies);
+		const gain = readGainColor(event.cookies);
+		const expense = readExpenseColor(event.cookies);
 		const barMedia = themeColorMedia(theme);
 		const response = await resolve(event, {
 			// Fonts too, not only SvelteKit's default js and css: the first paint already has both faces.
@@ -243,9 +245,10 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					// #1237: the look of the primary action, from the closed list only, so the first paint
 					// already has it and no inline style is needed (the CSP refuses one).
 					.replace('%budgetpilot.primary%', readPrimaryLook(event.cookies))
-					// #2052: the colours of money in and out, same rule.
-					.replace('%budgetpilot.gain%', readGainColor(event.cookies))
-					.replace('%budgetpilot.expense%', readExpenseColor(event.cookies))
+					// #2052: the colours of money, a name of a closed list or a checked `#rrggbb`.
+					.replace('%budgetpilot.gain%', colorName(gain))
+					.replace('%budgetpilot.expense%', colorName(expense))
+					.replace('%budgetpilot.customColors%', customColors(gain, expense))
 					// #1462: the theme, same closed-list rule, so the first paint is already dark.
 					.replace('%budgetpilot.theme%', theme)
 					// #1191: the installed app's status bar follows the same theme.

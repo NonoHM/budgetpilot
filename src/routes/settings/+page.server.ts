@@ -230,6 +230,12 @@ const RESTORE_REFUSAL_LOG = {
 	invalid: 'schema_invalid'
 } as const satisfies Record<RestoreRefusal['reason'], RestoreFileRefusal>;
 
+/** `custom` names no colour: the picker beside it does. */
+function postedColor(formData: FormData, kind: 'gain' | 'expense') {
+	const choice = formData.get(kind);
+	return choice === 'custom' ? formData.get('color') : choice;
+}
+
 export const actions: Actions = {
 	// #1237. A display preference, per browser: the closed list is the control (ASVS v5.0.0-2.2.1).
 	setPrimaryLook: async ({ cookies, locals, request }) => {
@@ -247,18 +253,18 @@ export const actions: Actions = {
 		if (theme === null) return fail(400, { themeError: true });
 		return { theme };
 	},
-	// #2052. Same rule for the colours of money in and out.
+	// #2052. The colours of money in and out: a name of the closed list, or a `#rrggbb`.
 	setGainColor: async ({ cookies, locals, request }) => {
 		requireUser(locals.user);
 		const formData = await request.formData();
-		const gainColor = writeGainColor(cookies, formData.get('gain'));
+		const gainColor = writeGainColor(cookies, postedColor(formData, 'gain'));
 		if (gainColor === null) return fail(400, { gainColorError: true });
 		return { gainColor };
 	},
 	setExpenseColor: async ({ cookies, locals, request }) => {
 		requireUser(locals.user);
 		const formData = await request.formData();
-		const expenseColor = writeExpenseColor(cookies, formData.get('expense'));
+		const expenseColor = writeExpenseColor(cookies, postedColor(formData, 'expense'));
 		if (expenseColor === null) return fail(400, { expenseColorError: true });
 		return { expenseColor };
 	},

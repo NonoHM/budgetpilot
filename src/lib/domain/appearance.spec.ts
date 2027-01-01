@@ -8,6 +8,10 @@ import {
 	GAIN_COLORS,
 	PRIMARY_LOOKS,
 	THEMES,
+	colorName,
+	customColors,
+	parseGainColor,
+	parseHexColor,
 	parsePrimaryLook,
 	parseTheme
 } from './appearance';
@@ -57,4 +61,34 @@ describe('parseTheme', () => {
 it('lists the colours of money, the default first', () => {
 	expect(GAIN_COLORS[0]).toBe(DEFAULT_GAIN_COLOR);
 	expect(EXPENSE_COLORS[0]).toBe(DEFAULT_EXPENSE_COLOR);
+});
+
+// #2052. A colour of the member's own is written into the page, so nothing but `#rrggbb` passes.
+describe('a custom colour', () => {
+	it.each([
+		'#1a7f5',
+		'#1a7f5a;',
+		'#1A7F5A',
+		'red',
+		'1a7f5a',
+		'#1a7f5a"><b>',
+		'#1a7f5a\n',
+		'custom'
+	])('refuses %j from the cookie', (raw) => expect(parseGainColor(raw)).toBe('green'));
+
+	it('reads a code as it is typed or pasted', () => {
+		for (const typed of ['#1a7f5a', '1A7F5A', ' #1a7f5a '])
+			expect(parseHexColor(typed)).toBe('#1a7f5a');
+		expect(parseHexColor('#fa0')).toBe('#ffaa00');
+		for (const typed of ['', '#', '#12', '#12345', 'green', '#1234567'])
+			expect(parseHexColor(typed)).toBeNull();
+	});
+
+	it('is the only colour that reaches the style of the page', () => {
+		expect(colorName('#1a7f5a')).toBe('custom');
+		expect(colorName('blue')).toBe('blue');
+		expect(customColors('blue', 'red')).toBe('');
+		expect(customColors('#1a7f5a', 'red')).toBe('--gain:#1a7f5a');
+		expect(customColors('#1a7f5a', '#c2410c')).toBe('--gain:#1a7f5a;--expense:#c2410c');
+	});
 });

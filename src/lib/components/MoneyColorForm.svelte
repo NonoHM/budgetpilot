@@ -1,8 +1,12 @@
 <script lang="ts" generics="T extends string">
 	import Button from '$lib/components/Button.svelte';
+	import ColorPicker from '$lib/components/ui/ColorPicker.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
+	import { FIRST_CUSTOM, colorName, isHexColor, type HexColor } from '$lib/domain/appearance';
 	import { enhance } from '$lib/forms/enhance';
 	import { m } from '$lib/paraglide/messages';
 	import { choiceTile } from '$lib/styles';
+	import { tick } from 'svelte';
 
 	/** One colour of money in Settings > Appearance (#2052): posts on change, then repaints the page. */
 	let {
@@ -17,7 +21,7 @@
 		kind: 'gain' | 'expense';
 		legend: string;
 		options: readonly { id: T; label: string }[];
-		value: T;
+		value: T | HexColor;
 		/** An amount as the app writes one. */
 		sample: string;
 		describedby: string;
@@ -25,7 +29,19 @@
 
 	const gain = $derived(kind === 'gain');
 	let form = $state<HTMLFormElement | null>(null);
-	let chosen = $derived(value);
+	let chosen = $derived(colorName(value));
+	let custom = $derived<string>(isHexColor(value) ? value : FIRST_CUSTOM[kind]);
+	const tiles = $derived([
+		...options,
+		{ id: 'custom' as const, label: m.settings_money_color_custom() }
+	]);
+
+	async function keep(color: string) {
+		custom = color;
+		// The picker posts its own value, which follows on the next draw.
+		await tick();
+		form?.requestSubmit();
+	}
 </script>
 
 <form
@@ -35,21 +51,29 @@
 	bind:this={form}
 	use:enhance={() => {
 		const sent = chosen;
+		const color = custom;
 		return async ({ result, update }) => {
-			if (result.type === 'success') document.documentElement.dataset[kind] = sent;
-			else chosen = value;
+			if (result.type === 'success') {
+				document.documentElement.style.setProperty(`--${kind}`, color);
+				document.documentElement.dataset[kind] = sent;
+			} else {
+				chosen = colorName(value);
+				if (isHexColor(value)) custom = value;
+			}
 			await update({ reset: false });
 		};
 	}}
 >
-	<fieldset aria-describedby={describedby}>
+	<fieldset class="group/colors" aria-describedby={describedby}>
 		<legend class="mb-1.5 text-sm font-medium text-zinc-600">{legend}</legend>
-		<div class="grid grid-cols-3 gap-2 lg:max-w-md">
-			{#each options as option (option.id)}
+		<div class="grid gap-2 min-[22rem]:grid-cols-2 lg:max-w-md">
+			{#each tiles as option (option.id)}
 				<label
 					data-gain={gain ? option.id : undefined}
 					data-expense={gain ? undefined : option.id}
-					class="{choiceTile} min-w-0 max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:py-2"
+					style:--gain={option.id === 'custom' ? custom : undefined}
+					style:--expense={option.id === 'custom' ? custom : undefined}
+					class="{choiceTile} min-w-0"
 				>
 					<input
 						type="radio"
@@ -70,6 +94,19 @@
 					<span class="truncate">{option.label}</span>
 				</label>
 			{/each}
+		</div>
+		<!-- Shown by the ticked radio alone, so it is there without scripts too. -->
+		<div class="mt-2 hidden group-has-[[value=custom]:checked]/colors:block">
+			<ColorPicker
+				code
+				name="color"
+				label={m.settings_money_color_pick({ what: legend })}
+				value={custom}
+				oninput={(color) => (custom = color)}
+				onchange={keep}
+			>
+				{#snippet after()}<InfoTip text={m.settings_money_color_help()} />{/snippet}
+			</ColorPicker>
 		</div>
 	</fieldset>
 	<noscript>

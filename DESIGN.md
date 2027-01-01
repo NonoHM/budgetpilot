@@ -119,11 +119,13 @@ zinc-50, zinc-100 and their own tint, where Tailwind's own steps gave 3.5 and 4.
 
 The two colours of money are the member's to change (#2052): Settings > Appearance offers green, blue
 and violet for incomes and successes, red, plum and neutral for expenses, per browser, on `<html
-data-gain data-expense>`. `negative` never changes. `positive` has `-strong`, `-soft` and `-line` for a
+data-gain data-expense>`, or a colour of their own. `negative` never changes. `positive` has `-strong`, `-soft` and `-line` for a
 hover, a tint and a border, `expense` has `-solid` and `-soft`. A new colour is a name in
 `src/lib/domain/appearance.ts` and a block in `layout.css`, measured by the same spec. It has to stay
 apart from every colour of the other row for a colour-blind eye, and from the amber of a warning: teal,
-orange and pink did not. `investment` is indigo, and blue beside violet incomes.
+orange and pink did not. A colour of the member's own keeps its hue; `layout.css` holds its lightness so
+that any of them reads, and it may look like the other row's: that choice is theirs. A free colour is
+always asked with `ColorPicker`, the PDF's included. `investment` is indigo, and blue beside violet incomes.
 
 **The Dark Theme Rule** (#1462). Settings > Appearance offers System (the default, following the
 operating system live), Light and Dark, per browser, server rendered on `<html data-theme>`. Every

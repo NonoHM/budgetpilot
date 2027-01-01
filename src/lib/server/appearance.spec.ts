@@ -131,6 +131,7 @@ describe.each([
 
 	it('reads a listed colour, and the default for anything else', () => {
 		expect(read(cookies(other))).toBe(other);
+		expect(read(cookies('#1a7f5a'))).toBe('#1a7f5a');
 		expect(read(cookies())).toBe(standard);
 		expect(read(cookies('"><b>'))).toBe(standard);
 	});

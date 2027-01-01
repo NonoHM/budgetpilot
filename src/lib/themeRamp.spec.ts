@@ -85,6 +85,25 @@ function luminance(color: string): number {
 	);
 }
 
+/** The way back: an sRGB colour, 0 to 255, as OKLCH. */
+function toOklch(rgb: number[]): [number, number, number] {
+	const [r, g, b] = rgb.map((v) => {
+		const c = v / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+	const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+	const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+	const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+	const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+	const hue = (Math.atan2(B, A) * 180) / Math.PI;
+	return [
+		0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+		Number(Math.hypot(A, B).toFixed(6)),
+		Number(((hue + 360) % 360).toFixed(4))
+	];
+}
+
 const contrast = (one: number, other: number) =>
 	(Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
 
@@ -141,7 +160,7 @@ describe('the dark ramp covers every painted hue step', () => {
 	it('paints every income colour of the settings, each step of it', () => {
 		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8');
 		const blocks = [...css.matchAll(/\[data-gain='(\w+)'\] \{([^}]+)\}/g)];
-		expect(blocks.map(([, name]) => name)).toEqual([...GAIN_COLORS]);
+		expect(blocks.map(([, name]) => name)).toEqual([...GAIN_COLORS, 'custom']);
 		for (const [, name, body] of blocks) {
 			expect(body.match(/--role-positive[\w-]*/g), name).toEqual(
 				['', '-strong', '-soft', '-line'].map((step) => `--role-positive${step}`)
@@ -158,11 +177,12 @@ describe('the dark ramp covers every painted hue step', () => {
 		const pair = (name: string) =>
 			css.match(new RegExp(`--color-${name}: light-dark\\((.+?\\)|#fff), (oklch\\(.+?\\))\\)`))!;
 		const blocks = [...css.matchAll(/\[data-expense='(\w+)'\] \{([^}]+)\}/g)];
-		expect(blocks.map(([, name]) => name)).toEqual([...EXPENSE_COLORS]);
+		expect(blocks.map(([, name]) => name)).toEqual([...EXPENSE_COLORS, 'custom']);
 		for (const [, name, body] of blocks) {
-			expect(body.match(/--role-expense[\w-]*/g), name).toEqual(
+			expect(body.match(/--role-expense[\w-]*(?=:)/g), name).toEqual(
 				['', '-solid', '-soft'].map((step) => `--role-expense${step}`)
 			);
+			if (name === 'custom') continue; // Its bar is its text, measured below.
 			const solid = body.match(/-solid: (?:var\(--color-([\w-]+)\)|(.+));/)!;
 			for (const side of [1, 2] as const)
 				expect(
@@ -173,6 +193,57 @@ describe('the dark ramp covers every painted hue step', () => {
 					`${name}, ${side}`
 				).toBeGreaterThanOrEqual(3);
 		}
+	});
+
+	// Outside @supports the build rewrites it, and the ink card, dark in both themes, then takes the
+	// light side: figures at 2:1 that no count of the ramp sees.
+	it('writes a role with light-dark() behind @supports only', () => {
+		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8').replace(
+			/\/\*[\s\S]*?\*\//g,
+			''
+		);
+		const bare = css.replace(/^@supports[^{]+\{\n[\s\S]*?^\}/gm, '');
+		expect(css).toContain('light-dark(');
+		expect(bare).not.toMatch(/--(?:role|color)-[\w-]+: light-dark\(/);
+	});
+
+	// The member's own colour: whatever they pick, its text reads on every ground, its tint included.
+	it('keeps any custom colour at 4.5:1, in both themes', () => {
+		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8');
+		const bounds = (kind: string, role: string) => {
+			const block = css.match(new RegExp(`\\[data-${kind}='custom'\\] \\{([^}]+)\\}`))![1];
+			const numbers = block
+				.match(new RegExp(`--role-${role}: light-dark\\(([^;]+);`))![1]
+				.match(/min\(l, ([\d.]+)\) c h\)|max\(l, ([\d.]+)\) c h\)/g)!;
+			return numbers.map((bound) => Number(bound.match(/[\d.]+/)![0]));
+		};
+		const [most, least] = bounds('gain', 'positive');
+		expect(bounds('expense', 'expense')).toEqual([most, least]);
+
+		const oklch = (l: number, c: number, h: number) => luminance(`oklch(${l * 100}% ${c} ${h})`);
+		let worst = { light: 21, dark: 21 };
+		const steps = [0, 51, 102, 153, 204, 255];
+		for (const r of steps)
+			for (const g of steps)
+				for (const b of steps) {
+					const [l, c, h] = toOklch([r, g, b]);
+					const light = oklch(Math.min(l, most), c, h);
+					const dark = oklch(Math.max(l, least), c, h);
+					worst = {
+						light: Math.min(
+							worst.light,
+							contrast(light, oklch(0.967, 0, 0)),
+							contrast(light, oklch(0.97, Math.min(c, 0.02), h))
+						),
+						dark: Math.min(
+							worst.dark,
+							contrast(dark, oklch(0.25, 0, 0)),
+							contrast(dark, oklch(0.25, Math.min(c, 0.045), h))
+						)
+					};
+				}
+		expect(worst.light).toBeGreaterThanOrEqual(4.5);
+		expect(worst.dark).toBeGreaterThanOrEqual(4.5);
 	});
 
 	// The PDF reads no CSS, so its green is a copy: this is what keeps it one.

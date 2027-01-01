@@ -70,8 +70,6 @@
 		themeColorMedia,
 		PRIMARY_LOOKS,
 		THEMES,
-		type ExpenseColor,
-		type GainColor,
 		type PrimaryLook,
 		type Theme
 	} from '$lib/domain/appearance';
@@ -88,13 +86,13 @@
 		classic: m.settings_primary_look_classic
 	};
 
-	const GAIN_COLOR_LABELS: Record<GainColor, () => string> = {
+	const GAIN_COLOR_LABELS: Record<(typeof GAIN_COLORS)[number], () => string> = {
 		green: m.settings_gain_color_green,
 		blue: m.settings_gain_color_blue,
 		violet: m.settings_gain_color_violet
 	};
 
-	const EXPENSE_COLOR_LABELS: Record<ExpenseColor, () => string> = {
+	const EXPENSE_COLOR_LABELS: Record<(typeof EXPENSE_COLORS)[number], () => string> = {
 		red: m.settings_expense_color_red,
 		plum: m.settings_expense_color_plum,
 		neutral: m.settings_expense_color_neutral

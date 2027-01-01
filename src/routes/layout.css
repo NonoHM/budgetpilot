@@ -186,7 +186,6 @@
 	--role-positive-line: var(--color-violet-200);
 	--role-investment: var(--color-sky-600);
 }
-
 /*
  * `expense` is money out, never an error. `solid` is a bar: in the dark theme the paler red and the
  * pale green read alike to a colour-blind eye (deutan 5.3, against 19.2), so a bar keeps a deeper one.
@@ -336,6 +335,46 @@ body {
 		--color-indigo-800: light-dark(oklch(39.8% 0.195 277.366), oklch(87% 0.065 274.039));
 		--color-indigo-900: light-dark(oklch(35.9% 0.144 278.697), oklch(93% 0.034 272.788));
 		--color-indigo-950: light-dark(oklch(25.7% 0.09 281.288), oklch(96.2% 0.018 272.314));
+	}
+}
+
+/*
+ * The member's own colour, `--gain` or `--expense` on <html>. Its hue and strength are kept, its
+ * lightness is held: at most 48% on light grounds and at least 74% on dark ones, the limits that keep
+ * every colour at 4.5:1 (`themeRamp.spec.ts` tries the whole cube). Behind @supports as
+ * the ramp above is, and because the build rewrites a bare light-dark(), and the ink card then loses
+ * its dark side. A browser without it paints the default colours.
+ */
+@supports (color: light-dark(#000, #fff)) and (color: oklch(from red l c h)) {
+	[data-gain='custom'] {
+		--role-positive: light-dark(
+			oklch(from var(--gain) min(l, 0.48) c h),
+			oklch(from var(--gain) max(l, 0.74) c h)
+		);
+		--role-positive-strong: light-dark(
+			oklch(from var(--gain) min(l, 0.41) c h),
+			oklch(from var(--gain) max(l, 0.82) c h)
+		);
+		--role-positive-soft: light-dark(
+			oklch(from var(--gain) 0.97 min(c, 0.02) h),
+			oklch(from var(--gain) 0.25 min(c, 0.045) h)
+		);
+		--role-positive-line: light-dark(
+			oklch(from var(--gain) 0.9 min(c, 0.06) h),
+			oklch(from var(--gain) 0.35 min(c, 0.07) h)
+		);
+		--role-investment: var(--color-indigo-600);
+	}
+	[data-expense='custom'] {
+		--role-expense: light-dark(
+			oklch(from var(--expense) min(l, 0.48) c h),
+			oklch(from var(--expense) max(l, 0.74) c h)
+		);
+		--role-expense-solid: var(--role-expense);
+		--role-expense-soft: light-dark(
+			oklch(from var(--expense) 0.97 min(c, 0.02) h),
+			oklch(from var(--expense) 0.25 min(c, 0.045) h)
+		);
 	}
 }
 

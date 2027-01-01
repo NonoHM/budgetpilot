@@ -187,3 +187,35 @@ for (const { kind, legend, standard, other, role } of [
 			await expect(html).toHaveAttribute(`data-${kind}`, standard[0]);
 		}
 	});
+
+// #2052. A colour of the member's own: typed once, painted here at once and from the first paint after.
+test('a custom colour repaints the expenses, and stays readable', async ({ page }) => {
+	await page.goto('/settings');
+	const html = page.locator('html');
+	const group = page.getByRole('group', { name: m.settings_expense_color_label() });
+	try {
+		await group.locator('label').filter({ hasText: m.settings_money_color_custom() }).click();
+		await expect(html).toHaveAttribute('data-expense', 'custom');
+		const code = group.getByRole('textbox', { name: m.color_picker_code() });
+		const saved = page.waitForResponse((r) => r.url().includes('setExpenseColor'));
+		// The palest yellow there is: unreadable as it stands on a white card.
+		await code.fill('#ffff99');
+		await code.press('Enter');
+		await saved;
+		await expect(html).toHaveAttribute('style', /--expense: ?#ffff99/);
+
+		const next = await page.request.get('/reports');
+		expect(await next.text()).toMatch(/data-expense="custom"\s+style="--expense:#ffff99"/);
+		await page.goto('/reports');
+		const lightness = await page.evaluate(() => {
+			const probe = document.body.appendChild(document.createElement('i'));
+			probe.className = 'text-expense';
+			return Number(getComputedStyle(probe).color.match(/oklch\(([\d.]+)/)?.[1]);
+		});
+		expect(lightness).toBeCloseTo(0.48, 2);
+	} finally {
+		await page.goto('/settings');
+		await group.locator('label').filter({ hasText: m.settings_expense_color_red() }).click();
+		await expect(html).toHaveAttribute('data-expense', 'red');
+	}
+});

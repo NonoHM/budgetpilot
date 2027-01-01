@@ -2508,6 +2508,20 @@ describe.each([
 		expect(cookies.set).toHaveBeenCalledWith(cookie, color, expect.any(Object));
 	});
 
+	it('stores the colour of the picker when the choice is custom, and only then', async () => {
+		const cookies = jar();
+		const post = (choice: string, picked: string) =>
+			invokeAction(action, {
+				cookies,
+				request: buildRequest({ [field]: choice, color: picked }),
+				locals: member
+			});
+		expect(await post('custom', '#1a7f5a')).toEqual({ [stored]: '#1a7f5a' });
+		expect(await post(color, '#1a7f5a')).toEqual({ [stored]: color });
+		expect(await post('custom', 'red;x:y')).toMatchObject({ status: 400 });
+		expect(cookies.set).toHaveBeenCalledTimes(2);
+	});
+
 	it('refuses an unlisted colour, and a request with no signed-in member, and stores nothing', async () => {
 		const cookies = jar();
 		const refused = (await invokeAction(action, {
