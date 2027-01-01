@@ -122,6 +122,7 @@ const rateLimit = vi.hoisted(() => ({
 	recordReauthAttempt: vi.fn(async () => {}),
 	claimReauthAttempt: vi.fn(async () => ({ claim: { id: 'claim' } })),
 	claimPasswordChange: vi.fn(async (): Promise<{ counter: string } | null> => null),
+	claimMailCode: vi.fn(async () => null),
 	settleAttempt: vi.fn(async (_claim: unknown, _wrong: boolean) => {})
 }));
 
@@ -151,6 +152,7 @@ vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
 // What a new password does to the alert addresses is `alertAddresses.db-smoke.ts`'s.
 vi.mock('$lib/server/auth/alertAddresses', () => ({
 	eraseOtherAlertAddresses: async () => false,
+	moveAccountAlerts: vi.fn(),
 	hasOtherAlertAddress: async () => false
 }));
 vi.mock('$lib/server/auth/endAccess', async (importOriginal) => ({
@@ -1538,6 +1540,12 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			codeFrom: 'stored',
 			errorKey: 'passwordError',
 			writes: () => [tx.user.update, tx.session.updateMany]
+		},
+		changeEmail: {
+			fields: () => ({ newEmail: 'nouvelle@example.test' }),
+			codeFrom: 'stored',
+			errorKey: 'emailError',
+			writes: () => [tx.user.updateMany]
 		},
 		deleteAccount: {
 			fields: () => ({ confirmation: 'SUPPRIMER' }),

@@ -1,4 +1,4 @@
-import { fail, type Actions, type RequestEvent } from '@sveltejs/kit';
+import { fail, redirect, type Actions, type RequestEvent } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { formatCents } from '$lib/domain/budget';
 import {
@@ -340,7 +340,17 @@ export const actions: Actions = {
 		}
 		const outcome = await sendMailCode(server, user.id, address, getLocale(), (change) =>
 			isOwn
-				? commitWithLiveSession(user, event.cookies, change)
+				? commitWithLiveSession(user, event.cookies, async (tx) => {
+						// The account may have another address since the mail left (#2030): this one would then
+						// have been given without a password. The write takes the row's lock, and the page then
+						// shows the address in force.
+						const { count } = await tx.user.updateMany({
+							where: { id: user.id, email: user.email },
+							data: { email: user.email }
+						});
+						if (count === 0) redirect(303, '/settings/alerts');
+						return change(tx);
+					})
 				: commitWithRotatedToken(user, event.cookies, change)
 		);
 		if (outcome === 'sent') return { codeSent: true };

@@ -111,11 +111,11 @@ shown.
 
 New alerts then come within the hour, in one message.
 
-**No code?** Look in the spam folder, then select **Send another code**. A code
+**No code?** Look in the spam folder, then select **Resend**. A code
 works for 10 minutes and 5 tries, and only the last one sent counts. You can ask
 for 10 a day.
 
-**Another address.** Select **Another address** under the code, or **Change
+**Another address.** Select the pencil beside the address, or **Change
 address** later. Enter your password, with your two-factor code if you use one,
 then the code sent to the new address. Until you confirm it, alerts keep going
 to the old one.

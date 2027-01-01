@@ -69,20 +69,35 @@ On the page that replaces a temporary password, the temporary one is refused.
 A refused new password says which rule it broke. A wrong current password has its
 own message.
 
+## Email address
+
+|                      |                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Needs                | the password, and a two-factor code when two-factor is on                                                                                  |
+| In use               | once the code sent to the new address is entered; at once without a mail server                                                            |
+| Code                 | 6 digits, **10 minutes**, 5 tries, only in the session that asked                                                                          |
+| Limit                | 5 codes in 15 minutes, 10 a day per member and per address, codes for alerts included                                                      |
+| Used by someone else | same answer with a mail server, and that address is told, without a code; refused without one                                              |
+| Old address          | gets an [email](#emails-about-access), with no link                                                                                        |
+| Alerts by email      | follow the account to a confirmed address, stop at an unconfirmed one; another address in use is kept; one waiting for its code is dropped |
+| Sessions             | stay signed in                                                                                                                             |
+| Forgotten password   | a link sent before the change no longer works                                                                                              |
+| Invitations          | one sent to the old address is not changed                                                                                                 |
+
 ## Emails about access
 
-|                     |                                                                                                                |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Sent when           | the password changes or is reset; two-factor is turned on, off or replaced; a sign-in comes from a new browser |
-| Goes to             | the account's address                                                                                          |
-| Needs               | a mail server, and `BP_SECURITY_MAIL` at **`on`**, its default                                                 |
-| Says                | what happened, when (UTC), the browser and system when it was the account itself, and what to do               |
-| Never holds         | a link, an IP address or an amount                                                                             |
-| New browser         | no sign-in from the same browser and system in the [security activity](#recent-security-activity)              |
-| Turned off in Admin | every administrator gets one last email that says so                                                           |
-| Not sent for        | the sign-up, a refused sign-in                                                                                 |
-| Limit               | 20 a day to one address for changes, and 20 for sign-ins; a reset by somebody else is always told              |
-| If it fails         | the change stands; the email is not sent again                                                                 |
+|                     |                                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Sent when           | the password changes or is reset; the email address changes; two-factor is turned on, off or replaced; a sign-in comes from a new browser |
+| Goes to             | the account's address, the old one when it changes                                                                                        |
+| Needs               | a mail server, and `BP_SECURITY_MAIL` at **`on`**, its default                                                                            |
+| Says                | what happened, when (UTC), the browser and system when it was the account itself, and what to do                                          |
+| Never holds         | a link, an IP address or an amount                                                                                                        |
+| New browser         | no sign-in from the same browser and system in the [security activity](#recent-security-activity)                                         |
+| Turned off in Admin | every administrator gets one last email that says so                                                                                      |
+| Not sent for        | the sign-up, a refused sign-in                                                                                                            |
+| Limit               | 20 a day to one address for changes, and 20 for sign-ins; a reset by somebody else is always told                                         |
+| If it fails         | the change stands; the email is not sent again                                                                                            |
 
 ## Sessions
 
@@ -371,7 +386,6 @@ that posts anything beyond the field the form owns sets nothing.
 
 |                      | Where instead                                                       |
 | -------------------- | ------------------------------------------------------------------- |
-| Change your email    | nowhere; it is fixed at registration                                |
 | Change your own role | only another administrator, in [the admin panel](../using/admin.md) |
 | Create a tag         | on a transaction, see [tags](../using/tags.md)                      |
 | Create an account    | by importing a statement, see [imports](./imports.md)               |

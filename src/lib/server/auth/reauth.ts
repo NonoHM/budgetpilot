@@ -130,6 +130,9 @@ export const REAUTH_FACTORS = {
 	revokeSession: 'one-factor',
 	revokeOtherSessions: 'one-factor',
 	changePassword: 'password+totp-when-enabled',
+	// #2030: the address is where a forgotten password is chosen again. Asked for with the address,
+	// not with the code that confirms it, which only that session can use.
+	changeEmail: 'password+totp-when-enabled',
 	deleteAccount: 'password+totp-when-enabled',
 	disableTotp: 'password+totp',
 	confirmTotpSetup: 'password+new-secret-code',
