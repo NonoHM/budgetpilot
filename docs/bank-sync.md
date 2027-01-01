@@ -463,6 +463,14 @@ records the real balance there as a snapshot.
   are recognized and skipped.
 - **A sync that fails loses nothing.** It does not move that starting point, so
   the next sync fetches the days the failed one missed.
+- **A sync reads only the accounts you agreed to at your bank.** If the
+  connection also holds an account that your current consent doesn't cover, the
+  whole sync stops before it reads anything, and shows "Sync failed. Try again
+  later." This can happen after you renew the consent, or after you restore a
+  backup. To sync again, delete the connection and connect the bank again. Your
+  bank may then come back as a second account that holds the last 90 days again:
+  delete the copies. [#1996](https://github.com/NonoHM/budgetpilot/issues/1996)
+  tracks this.
 - **Deleting a connection keeps the transactions it already imported.** They're
   yours, and they stay.
 - **Each bank account keeps one currency, set when you connect.** It's the

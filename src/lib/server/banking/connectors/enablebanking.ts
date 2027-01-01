@@ -175,7 +175,9 @@ export class EnableBankingConnector implements BankConnector {
 		// Bare uids only at this endpoint — names/currencies were captured at
 		// authorization time (EstablishedConnection.accounts) and live in step-4b's
 		// persistence; this fallback keeps the contract honest without inventing names.
-		return (parsed.accounts ?? []).map((uid, index) => ({
+		// A missing list is not an empty consent: the sync reads the second as « renew » (#1438).
+		if (!parsed.accounts) throw new Error('Enable Banking session without an account list');
+		return parsed.accounts.map((uid, index) => ({
 			id: uid,
 			name: `Compte ${index + 1}`,
 			currency: null
