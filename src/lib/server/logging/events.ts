@@ -238,12 +238,13 @@ export type AuthzFailure =
 	| { [A.authzReason]: 'scope_missing'; [A.tokenId]: string };
 
 /** The admin actions that name an account as their target. */
-export type TargetedAdminAction = 'delete_user' | 'reset_password' | 'create_account';
+export type TargetedAdminAction =
+	'delete_user' | 'reset_password' | 'create_account' | 'grant_admin' | 'revoke_admin';
 /** The admin actions that name no account. */
 export type UntargetedAdminAction = 'create_invitation' | 'revoke_invitation' | 'change_pdf_style';
 export type AdminAction = TargetedAdminAction | UntargetedAdminAction;
 
-/** The target's pseudonym on the three actions that have one, and on no other (same shape as above). */
+/** The target's pseudonym on the actions that have one, and on no other (same shape as above). */
 export type AdminActionFields =
 	| { [A.adminAction]: TargetedAdminAction; [A.targetUserPseudonym]: LogUserPseudonym }
 	| { [A.adminAction]: UntargetedAdminAction };

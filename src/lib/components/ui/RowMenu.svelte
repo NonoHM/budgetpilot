@@ -1,5 +1,13 @@
 <script lang="ts" module>
-	export type RowMenuItem = { label: string; onSelect: () => void; danger?: boolean };
+	import type { IconName } from './Icon.svelte';
+
+	/** `icon`: on every item of a menu, or on none. */
+	export type RowMenuItem = {
+		label: string;
+		onSelect: () => void;
+		danger?: boolean;
+		icon?: IconName;
+	};
 </script>
 
 <script lang="ts">
@@ -30,9 +38,15 @@
 	<div class="py-1.5">
 		{#each items as item (item.label)}
 			<DropdownMenu.Item
-				class="{menuItem} {item.danger ? 'text-rose-600' : 'text-zinc-700'}"
+				class="{menuItem} gap-3 {item.danger ? 'text-rose-600' : 'text-zinc-700'}"
 				onSelect={item.onSelect}
 			>
+				{#if item.icon}
+					<Icon
+						name={item.icon}
+						class="h-4.5 w-4.5 shrink-0 {item.danger ? '' : 'text-zinc-500'}"
+					/>
+				{/if}
 				{item.label}
 			</DropdownMenu.Item>
 		{/each}
