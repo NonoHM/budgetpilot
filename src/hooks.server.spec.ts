@@ -868,7 +868,11 @@ describe('startupEvents', () => {
 	// and the two silent cases that must stay silent: the AI overlay's own `ollama` service, which it
 	// declares internal in LLM_HTTP_PERMITTED_HOSTS, and a connection that is switched off.
 	describe('a model host that is not on this machine', () => {
-		const facts = { cookieTransport: 'secure', trustedProxyRanges: 2, exposedEnvFileMode: null };
+		const facts = {
+			cookieTransport: 'secure' as const,
+			trustedProxyRanges: 2,
+			exposedEnvFileMode: null
+		};
 		const base = { ORIGIN: 'http://localhost:3999' };
 		const remote = {
 			...base,
