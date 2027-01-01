@@ -523,7 +523,8 @@ no link. A change never waits for it, and an email that could not leave is not
 sent again. A browser counts as new when the
 [recent security activity](#recent-security-activity) has no sign-in from the same
 browser and system, so a short `BP_SECURITY_EVENTS_RETENTION_DAYS` means more of
-these emails.
+these emails. Turned off in **Admin**, it sends every administrator one last email
+that says so.
 
 Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
 you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,
