@@ -222,17 +222,17 @@
 				<div
 					class="pointer-events-none absolute inset-0 flex items-center justify-center"
 					style:background-color={swipeProgress > 0
-						? `rgba(16, 185, 129, ${swipeIntensity * 0.16})`
+						? `color-mix(in oklab, var(--role-positive) ${swipeIntensity * 16}%, transparent)`
 						: swipeProgress < 0
-							? `rgba(244, 63, 94, ${swipeIntensity * 0.16})`
+							? `color-mix(in oklab, var(--role-negative) ${swipeIntensity * 16}%, transparent)`
 							: undefined}
 				>
 					{#if swipeProgress > 0}
-						<span class="text-base font-bold text-emerald-700" style:opacity={swipeIntensity}>
+						<span class="text-base font-bold text-positive" style:opacity={swipeIntensity}>
 							{m.transactions_accept()}
 						</span>
 					{:else if swipeProgress < 0}
-						<span class="text-base font-bold text-rose-700" style:opacity={swipeIntensity}>
+						<span class="text-base font-bold text-negative" style:opacity={swipeIntensity}>
 							{m.transactions_ignore()}
 						</span>
 					{/if}
@@ -248,8 +248,8 @@
 					<p class="text-[17px] font-bold tracking-tight text-zinc-900">{transaction.payee}</p>
 					<p
 						class="text-[24px] font-bold tracking-tight tabular-nums {transaction.type === 'income'
-							? 'text-emerald-600'
-							: 'text-rose-600'}"
+							? 'text-positive'
+							: 'text-negative'}"
 					>
 						{formatCents(transaction.amountCents, transaction)}
 					</p>

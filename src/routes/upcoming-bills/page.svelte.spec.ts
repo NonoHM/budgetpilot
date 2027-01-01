@@ -828,7 +828,7 @@ describe('/upcoming-bills page', () => {
 	];
 
 	function isRose(element: Element): boolean {
-		return element.className.includes('text-rose-600');
+		return element.className.includes('text-negative');
 	}
 
 	it('renders exactly the four locked actions, in order, in the desktop row menu, only the last in rose', async () => {
@@ -1170,7 +1170,7 @@ describe('/upcoming-bills page', () => {
 		// Locked design point: ignoring is reversible and local to one period, so the final button is
 		// the default primary, never the rose reserved for the destructive action.
 		expect(confirm.className).toContain('bg-primary');
-		expect(confirm.className).not.toContain('bg-rose-600');
+		expect(confirm.className).not.toContain('bg-negative');
 
 		// `button.form` is the browser's own form-association resolution, so this fails the day the
 		// button stops being inside (or associated with) the wrapping form — the whole-feature-dead
@@ -1194,7 +1194,7 @@ describe('/upcoming-bills page', () => {
 
 		const confirm = confirmButton(container, 'Ne plus détecter');
 		// The one destructive action, and the only rose one.
-		expect(confirm.className).toContain('bg-rose-600');
+		expect(confirm.className).toContain('bg-negative');
 		expect(confirm.className).not.toContain('bg-primary');
 
 		expect(confirm.type).toBe('submit');
@@ -1606,7 +1606,7 @@ describe('/upcoming-bills — declared recurring payments (#189)', () => {
 		const confirm = [...container.querySelectorAll('button')].find(
 			(candidate) => candidate.textContent?.trim() === 'Supprimer'
 		) as HTMLButtonElement;
-		expect(confirm.className).toContain('bg-rose-600');
+		expect(confirm.className).toContain('bg-negative');
 		expect(confirm.form?.getAttribute('action')).toBe('?/deleteSchedule');
 		expect(confirm.form?.querySelector('input[name="scheduledId"]')?.getAttribute('value')).toBe(
 			'sched-0001'

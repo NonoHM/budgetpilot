@@ -2173,7 +2173,7 @@
 				{#if importResult.fileLevelRefusals > 0}
 					<!-- #1273: red for the title only; what to do is read in ink, like `AlertBanner`. -->
 					<div class="mt-4 rounded-xl border border-rose-300 bg-surface p-4">
-						<p class="text-sm font-semibold text-rose-700">{m.import_summary_refused_heading()}</p>
+						<p class="text-sm font-semibold text-negative">{m.import_summary_refused_heading()}</p>
 						<p class="mt-1 text-sm text-ink">{m.import_summary_refused_description()}</p>
 						<ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
 							{#each fileLevelDetails as detail (detail.key)}
@@ -2207,7 +2207,7 @@
 							-->
 							<p
 								class="mt-1 text-xl font-semibold"
-								class:text-emerald-700={importResult.importedRows > 0}
+								class:text-positive={importResult.importedRows > 0}
 							>
 								{importResult.importedRows}
 							</p>
@@ -2230,7 +2230,7 @@
 							-->
 							<p
 								class="mt-1 text-xl font-semibold"
-								class:text-rose-700={importResult.invalidRows > 0}
+								class:text-negative={importResult.invalidRows > 0}
 							>
 								{importResult.invalidRows}
 							</p>
@@ -2308,7 +2308,7 @@
 													{m.import_invalid_group_lines({ count: group.count })}
 												{/if}
 											</td>
-											<td class="px-3 py-2 text-rose-700">{refusalLabel(group.head.fact)}</td>
+											<td class="px-3 py-2 text-negative">{refusalLabel(group.head.fact)}</td>
 											<td class="px-3 py-2">
 												{group.head.field ? fieldLabel(group.head.field) : ''}
 											</td>
@@ -2553,7 +2553,7 @@
 
 				{#if importResult.fileLevelRefusals > 0}
 					<div class="mt-3 rounded-xl border border-rose-300 bg-surface p-3">
-						<p class="text-sm font-semibold text-rose-700">{m.import_summary_refused_heading()}</p>
+						<p class="text-sm font-semibold text-negative">{m.import_summary_refused_heading()}</p>
 						<p class="mt-1 text-xs text-ink">{m.import_summary_refused_description()}</p>
 						<ul class="mt-2 list-disc space-y-1 pl-4 text-xs text-ink">
 							{#each fileLevelDetails as detail (detail.key)}
@@ -2569,10 +2569,7 @@
 					<div class="mt-3 grid grid-cols-2 gap-3" data-testid="import-summary-figures">
 						<div class="rounded-xl bg-zinc-50 p-3">
 							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_imported()}</p>
-							<p
-								class="mt-1 text-lg font-bold"
-								class:text-emerald-700={importResult.importedRows > 0}
-							>
+							<p class="mt-1 text-lg font-bold" class:text-positive={importResult.importedRows > 0}>
 								{importResult.importedRows}
 							</p>
 						</div>
@@ -2587,7 +2584,7 @@
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
 							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_invalid()}</p>
-							<p class="mt-1 text-lg font-bold" class:text-rose-700={importResult.invalidRows > 0}>
+							<p class="mt-1 text-lg font-bold" class:text-negative={importResult.invalidRows > 0}>
 								{importResult.invalidRows}
 							</p>
 						</div>
@@ -2658,7 +2655,7 @@
 										{m.import_invalid_group_lines({ count: group.count })}
 									{/if}
 								</p>
-								<p class="mt-0.5 font-semibold text-rose-600">{refusalLabel(group.head.fact)}</p>
+								<p class="mt-0.5 font-semibold text-negative">{refusalLabel(group.head.fact)}</p>
 								<!-- Both of these are omitted rather than rendered empty: a field prefix with
 								     nothing after it, or an empty preview box, each state something the refusal
 								     does not say. A header scoped refusal names no field and previews no row. -->

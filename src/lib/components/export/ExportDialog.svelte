@@ -391,7 +391,7 @@
 					</div>
 				{/each}
 				{#if backwards}
-					<p class="col-span-2 text-xs text-rose-700" role="alert">
+					<p class="col-span-2 text-xs text-negative" role="alert">
 						{m.export_dates_backwards()}
 					</p>
 				{/if}

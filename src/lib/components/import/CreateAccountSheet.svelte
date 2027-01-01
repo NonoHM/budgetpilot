@@ -292,10 +292,9 @@
 			/>
 			{#if shownFieldError}
 				<!--
-					rose-700 and never rose-400: the pair rose-700 on rose-50 was measured at 5.4:1 by
-					brique 1 and is the only red this product spends outside irreversible deletion.
+					The app's one red, `negative`, for a refusal as for an amount (#2024).
 				-->
-				<p id={fieldErrorId} class="mt-1.5 text-[12.5px] text-rose-700">{shownFieldError}</p>
+				<p id={fieldErrorId} class="mt-1.5 text-[12.5px] text-negative">{shownFieldError}</p>
 			{/if}
 			<p id={hintId} class="mt-1.5 text-[12.5px] text-zinc-500">{hint}</p>
 			{#if currency}

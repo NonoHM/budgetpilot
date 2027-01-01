@@ -213,17 +213,13 @@
 
 	const toneColor = $derived(
 		tone === 'positive'
-			? 'var(--color-emerald-600)'
+			? 'var(--role-positive)'
 			: tone === 'negative'
-				? 'var(--color-rose-600)'
+				? 'var(--role-negative)'
 				: 'var(--color-zinc-500)'
 	);
 	const toneTextClass = $derived(
-		tone === 'positive'
-			? 'text-emerald-600'
-			: tone === 'negative'
-				? 'text-rose-600'
-				: 'text-zinc-500'
+		tone === 'positive' ? 'text-positive' : tone === 'negative' ? 'text-negative' : 'text-zinc-500'
 	);
 
 	const linePath = $derived(
@@ -254,9 +250,9 @@
 			<p
 				data-net-worth-change
 				class={change.delta > 0
-					? 'text-emerald-600'
+					? 'text-positive'
 					: change.delta < 0
-						? 'text-rose-600'
+						? 'text-negative'
 						: 'text-zinc-500'}
 			>
 				{m.net_worth_chart_change_since({

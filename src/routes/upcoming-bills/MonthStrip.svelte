@@ -20,7 +20,7 @@
 	const SHADES = {
 		overdue: 'bg-amber-700',
 		settled: 'bg-zinc-400',
-		income: 'bg-emerald-600',
+		income: 'bg-positive',
 		expense: 'bg-zinc-950'
 	};
 
@@ -141,7 +141,7 @@
 						class="ml-auto shrink-0 pl-2 font-medium tabular-nums {row.status === 'settled'
 							? 'text-zinc-500'
 							: row.amountCents >= 0
-								? 'text-emerald-600'
+								? 'text-positive'
 								: 'text-zinc-900'}"
 					>
 						{billAmount(row)}

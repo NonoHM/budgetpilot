@@ -76,7 +76,7 @@
 		<span class="flex items-center gap-2 font-medium text-zinc-900">
 			<span
 				class="h-1.5 w-1.5 shrink-0 rounded-full"
-				class:bg-rose-500={failed}
+				class:bg-negative={failed}
 				class:bg-zinc-300={!failed}
 				aria-hidden="true"
 			></span>

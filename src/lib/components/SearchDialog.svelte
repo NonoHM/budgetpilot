@@ -471,8 +471,8 @@
 		</span>
 		<span
 			class="shrink-0 font-medium tabular-nums {row.amountMinor > 0
-				? 'text-emerald-700'
-				: 'text-rose-600 group-data-[selected]:text-rose-700'}"
+				? 'text-positive'
+				: 'text-negative'}"
 		>
 			{row.amountMinor > 0 ? '+' : '−'}{formatCents(Math.abs(row.amountMinor), getLocale(), row)}
 		</span>

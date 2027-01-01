@@ -39,10 +39,10 @@ describe('takeawayDot', () => {
 	it('associe les couleurs attendues aux autres codes', () => {
 		expect.assertions(4);
 
-		expect(takeawayDot('balance_positive')).toBe('bg-emerald-600');
-		expect(takeawayDot('expense_decreasing')).toBe('bg-emerald-600');
-		expect(takeawayDot('balance_negative')).toBe('bg-rose-600');
-		expect(takeawayDot('expense_increasing')).toBe('bg-rose-600');
+		expect(takeawayDot('balance_positive')).toBe('bg-positive');
+		expect(takeawayDot('expense_decreasing')).toBe('bg-positive');
+		expect(takeawayDot('balance_negative')).toBe('bg-negative');
+		expect(takeawayDot('expense_increasing')).toBe('bg-negative');
 	});
 });
 

@@ -103,7 +103,7 @@
 			// Six call sites move with this, all of them delete or remove controls in list rows, which
 			// is exactly the family brique 1's « Remplace » section claims: rules, net-worth, imports,
 			// categories, budgets, and the split part row.
-			return 'rounded-full text-zinc-700 hover:bg-rose-50 hover:text-rose-700';
+			return 'rounded-full text-zinc-700 hover:bg-rose-50 hover:text-negative';
 		}
 		return 'rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700';
 	});

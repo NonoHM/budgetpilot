@@ -73,7 +73,7 @@
 			<!-- A positive balance is ink on ink: only a negative one takes the money colour. -->
 			<dd
 				class="font-semibold tracking-[-0.02em] {lead.cents < 0
-					? 'text-rose-600'
+					? 'text-negative'
 					: 'text-zinc-950'} {long
 					? 'text-[min(2.25rem,9cqi,calc((100cqi-2.5rem)/var(--lead-ems)))] @[52rem]:text-[min(3rem,calc((100cqi-10rem)*var(--row-lead)))]'
 					: 'text-[min(2.75rem,12cqi)] @[52rem]:text-[min(4rem,calc((100cqi-10rem)*var(--row-lead)))]'} leading-[1.1]!"
@@ -90,8 +90,8 @@
 						figure || !figure.tone
 						? 'text-zinc-950'
 						: figure.tone === 'in'
-							? 'text-emerald-600'
-							: 'text-rose-600'}"
+							? 'text-positive'
+							: 'text-negative'}"
 				>
 					{#if 'text' in figure && figure.link}
 						<!-- The link covers its label too, so the whole figure answers a thumb. The address is

@@ -72,7 +72,7 @@
 			<span
 				data-left
 				style:font-size={fitFontSize(1.25, [left])}
-				class="font-semibold tabular-nums {over ? 'text-rose-600' : 'text-zinc-900'}"
+				class="font-semibold tabular-nums {over ? 'text-negative' : 'text-zinc-900'}"
 			>
 				{left}
 			</span>
@@ -96,9 +96,9 @@
 			</div>
 			<div
 				class="shrink-0 text-xs tabular-nums"
-				class:text-emerald-600={delta.tone === 'positive'}
+				class:text-positive={delta.tone === 'positive'}
 				class:text-amber-700={delta.tone === 'warning'}
-				class:text-rose-600={delta.tone === 'danger'}
+				class:text-negative={delta.tone === 'danger'}
 			>
 				{delta.text}
 			</div>

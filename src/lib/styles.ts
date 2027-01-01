@@ -203,7 +203,7 @@ export const pressSurface = 'data-[pressed]:bg-zinc-100';
 export const pressNeutral = `${pressSurface} data-[pressed]:text-zinc-900`;
 
 /** IconButton danger. #be123c on #fff1f2 = 5.4:1, measured by brique 1 for its hover state. */
-export const pressDanger = 'data-[pressed]:bg-rose-50 data-[pressed]:text-rose-700';
+export const pressDanger = 'data-[pressed]:bg-rose-50 data-[pressed]:text-negative';
 
 /**
  * The sinking, on its own.
@@ -238,7 +238,7 @@ export const pressFilledRose = `data-[pressed]:bg-rose-800 ${pressInset}`;
  */
 export const pressUnderline = 'data-[pressed]:underline data-[pressed]:underline-offset-2';
 
-/** The same stroke in rose-800, so the darkening is perceptible against rose-700. 6.8:1 on white. */
+/** The same stroke in rose-800, so the darkening is perceptible against `negative`. */
 export const pressUnderlineDanger = `${pressUnderline} data-[pressed]:text-rose-800`;
 
 /** The calendar cell, one step down because zinc-100 already means "in range". */

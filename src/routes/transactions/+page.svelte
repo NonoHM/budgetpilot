@@ -1810,13 +1810,9 @@
 		enabled: () => canSelect && !filingBusy,
 		pick: (id, upTo) => void pickByGesture(id, upTo)
 	});
-	/** One step darker on a ticked row, whose grey takes some of the contrast (4.5:1). */
 	const amountTone = (tx: ListedTransaction) =>
-		tx.type === 'income'
-			? 'text-emerald-700'
-			: selection.has(tx.id)
-				? 'text-rose-700'
-				: 'text-rose-600';
+		tx.type === 'income' ? 'text-positive' : 'text-negative';
+	/** One step darker on a ticked row, whose grey takes some of the contrast (4.5:1). */
 	const quietTone = (tx: ListedTransaction) =>
 		selection.has(tx.id) ? 'text-zinc-600' : 'text-zinc-500';
 	const pickLabel = (tx: ListedTransaction) =>
@@ -2410,7 +2406,7 @@
 
 {#snippet selectEvery()}
 	{#if selectionFailed}
-		<p class="text-sm text-rose-700" role="alert">{m.select_failed()}</p>
+		<p class="text-sm text-negative" role="alert">{m.select_failed()}</p>
 	{/if}
 	{#if pastLimit && !allSelected}
 		<p class="text-sm text-zinc-600">{m.select_limit({ limit: MAX_SELECTED })}</p>
@@ -3089,7 +3085,7 @@
 					{m.transactions_submit_filter()}
 				</Button>
 				{#if data.queryError}
-					<p class="mt-2 text-sm font-medium text-rose-600">
+					<p class="mt-2 text-sm font-medium text-negative">
 						{m.transactions_error_invalid_regex_query()}
 					</p>
 					<!-- Says which results are on screen. The design asked for the totals to keep showing
@@ -3169,7 +3165,7 @@
 					</Button>
 				</div>
 				{#if data.queryError}
-					<p class="flex items-center gap-1.5 px-0.5 text-xs text-rose-600">
+					<p class="flex items-center gap-1.5 px-0.5 text-xs text-negative">
 						<Icon name="warning-circle" class="h-3.5 w-3.5 shrink-0" />
 						{m.transactions_error_invalid_regex_query()}
 					</p>
@@ -4175,8 +4171,8 @@
 										<p
 											class="mt-1 text-xl font-semibold tabular-nums {data.selectedTransaction
 												.type === 'income'
-												? 'text-emerald-700'
-												: 'text-rose-600'}"
+												? 'text-positive'
+												: 'text-negative'}"
 										>
 											{formatCents(
 												data.selectedTransaction.amountCents,
@@ -4236,8 +4232,8 @@
 											<span
 												class="rounded px-1.5 py-0.5 text-xs font-semibold
 											{data.selectedTransaction.type === 'income'
-													? 'bg-emerald-50 text-emerald-700'
-													: 'bg-rose-50 text-rose-700'}"
+													? 'bg-emerald-50 text-positive'
+													: 'bg-rose-50 text-negative'}"
 											>
 												{data.selectedTransaction.type === 'income'
 													? m.nature_income()
@@ -4814,8 +4810,8 @@
 											</div>
 											<div
 												class="shrink-0 text-[14.5px] font-bold tabular-nums {tx.type === 'income'
-													? 'text-emerald-600'
-													: 'text-rose-600'}"
+													? 'text-positive'
+													: 'text-negative'}"
 											>
 												{formatCents(tx.amountCents, getLocale(), tx)}
 											</div>
@@ -5018,7 +5014,7 @@
 				</div>
 			{:else if classificationMode}
 				{#snippet allClassifiedIcon()}
-					<Icon name="check" class="h-6 w-6 text-emerald-600" />
+					<Icon name="check" class="h-6 w-6 text-positive" />
 				{/snippet}
 				<EmptyState
 					icon={allClassifiedIcon}
@@ -5322,8 +5318,8 @@
 				<p
 					class="text-[30px] font-extrabold tracking-tight tabular-nums {data.selectedTransaction
 						.type === 'income'
-						? 'text-emerald-600'
-						: 'text-rose-600'}"
+						? 'text-positive'
+						: 'text-negative'}"
 				>
 					{formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}
 				</p>

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { POSITIVE_HEX } from './domain/colors';
 
 /**
  * #1462. The dark theme sets one light and one dark value per hue step in `src/routes/layout.css`.
@@ -92,7 +93,7 @@ describe('the dark ramp covers every painted hue step', () => {
 		// Calibration: a scan that read nothing would pass the coverage test below vacuously.
 		expect(files).toBeGreaterThan(100);
 		expect(steps).toContain('zinc-500');
-		expect(steps).toContain('rose-600');
+		expect(steps).toContain('rose-50');
 	});
 
 	it('gives each painted step a light and a dark value in layout.css', () => {
@@ -121,6 +122,31 @@ describe('the dark ramp covers every painted hue step', () => {
 					ratio(step, side),
 					`${step}, ${side === 1 ? 'light' : 'dark'}`
 				).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('keeps the green and the red readable on a hover, a ticked row and their own tint', () => {
+		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8');
+		const sides = (name: string) =>
+			css.match(new RegExp(`--color-${name}: light-dark\\((.+?\\)|#fff), (oklch\\(.+?\\))\\)`))!;
+		for (const step of ['emerald-600', 'rose-600'])
+			for (const ground of ['zinc-100', step.replace('600', '50')])
+				for (const side of [1, 2] as const)
+					expect(
+						contrast(luminance(sides(step)[side]), luminance(sides(ground)[side])),
+						`${step} on ${ground}, ${side}`
+					).toBeGreaterThanOrEqual(4.5);
+	});
+
+	// The PDF reads no CSS, so its green is a copy: this is what keeps it one.
+	it('gives the PDF the green of the screen', () => {
+		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8');
+		expect(css).toContain('--role-positive: var(--color-emerald-600);');
+		const green = css.match(/--color-emerald-600: light-dark\((oklch\(.+?\))/)![1];
+		const channels = POSITIVE_HEX.match(/[0-9a-f]{2}/g)!.map((pair) => parseInt(pair, 16) / 255);
+		const [r, g, b] = channels.map((c) =>
+			c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+		);
+		expect(0.2126 * r + 0.7152 * g + 0.0722 * b).toBeCloseTo(luminance(green), 2);
 	});
 
 	it('themes white, the card surface', () => {

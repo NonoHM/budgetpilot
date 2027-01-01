@@ -162,7 +162,7 @@
 		<p
 			id="alert-device-said"
 			role={error ? 'alert' : 'status'}
-			class="pb-4 text-sm {error || (failing && !done) ? 'text-rose-700' : 'text-zinc-700'}"
+			class="pb-4 text-sm {error || (failing && !done) ? 'text-negative' : 'text-zinc-700'}"
 		>
 			{error || reason || (done === 'sent' ? m.alert_device_sent() : failing)}
 		</p>
@@ -182,7 +182,7 @@
 					<Icon name={deviceKind(device.os)} class="h-5 w-5 shrink-0 text-zinc-500" />
 					<div class="min-w-0 flex-1">
 						<p class="truncate text-sm text-zinc-900">{name}</p>
-						<p class="text-xs {device.failing ? 'text-rose-700' : 'text-zinc-500'}">
+						<p class="text-xs {device.failing ? 'text-negative' : 'text-zinc-500'}">
 							{device.failing
 								? m.alert_push_failing()
 								: m.alert_device_since({

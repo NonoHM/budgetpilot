@@ -199,7 +199,7 @@
 				}}
 			/>
 			{#if savedNatureIds.has(cat.id)}
-				<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-emerald-600" />
+				<Icon name="check" class="h-3.5 w-3.5 stroke-[2.5] text-positive" />
 			{/if}
 		</div>
 	</form>

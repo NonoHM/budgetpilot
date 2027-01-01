@@ -769,7 +769,7 @@ describe('/ forecast card: the end of the month as a range', () => {
 			highCents: [100_000, high],
 			months: 6
 		});
-		expect(headline(container)?.classList.contains('text-rose-600')).toBe(red);
+		expect(headline(container)?.classList.contains('text-negative')).toBe(red);
 	});
 
 	it.each([
@@ -815,7 +815,7 @@ describe('/ forecast card: the end of the month as a range', () => {
  * A refusal a screen-reader user cannot perceive is the same defect one layer up, so the message
  * has to be announced rather than merely rendered. `AlertBanner variant="error"` is the app's own
  * component for exactly this and carries `aria-live="assertive"`; the hand-rolled
- * `<p class="text-sm font-medium text-rose-700">` it replaces carried nothing.
+ * `<p class="text-sm font-medium text-negative">` it replaces carried nothing.
  */
 describe('/ manual-add modal — a refused save says why, audibly (#audit-1.0)', () => {
 	it('announces the server refusal instead of only colouring it red', async () => {

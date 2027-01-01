@@ -15,8 +15,8 @@ colors:
   surface: '#fff' # white, cards and fields
   surface-sunken: 'oklch(98.5% 0 0)' # zinc-50, page ground and table stripes
   surface-hover: 'oklch(96.7% 0.001 286.375)' # zinc-100
-  negative: 'oklch(57% 0.246 17.585)' # rose-600, darkened in layout.css (#2024): spending, errors, destructive actions
-  positive: 'oklch(53% 0.125 164.5)' # emerald-600, darkened in layout.css (#2024): income and refunds
+  negative: 'oklch(55.5% 0.24 17.5)' # rose-600, darkened in layout.css (#2024): spending, errors, destructive actions
+  positive: 'oklch(52% 0.122 165)' # emerald-600, darkened in layout.css (#2024): income and refunds
   warning: 'oklch(55.5% 0.163 48.998)' # amber-700, every amber text; amber-600 is for icons
   investment: 'oklch(51.1% 0.262 276.966)' # indigo-600, savings rate only
   brand-accent: '#a3e635' # v3 lime-400 (Tailwind 4's lime-400 is #9ae600), the back face of the logo's ribbon; generated in scripts/brand/marks.mjs
@@ -108,8 +108,12 @@ zinc accounts for every one of the top five text colours.
 **The Money Rule.** Rose and emerald mean the direction of money and nothing else. Never use them
 for decoration, branding or a « nice » accent. Chart hues come from `CATEGORY_PALETTE` and
 `NATURE_COLORS` in `src/lib/domain/colors.ts`, whose comments tie each hue to its text class.
-An amount is text: rose-600 and emerald-600 keep 4.5:1 on white and on zinc-50, where Tailwind's own
-steps gave 4.3 and 3.5 (#2024, `themeRamp.spec.ts`).
+There is one green and one red, `positive` and `negative` (roles in `layout.css`): an amount, its bar,
+its curve, a success and an error all take them, as `text-positive`, `bg-negative` or
+`var(--role-positive)`. `negative-solid` is the red under a white label or beside a green bar.
+`oneGreenOneRed.spec.ts` refuses any other, hex included (owner 2027-01-01, #2024). They stand on
+rose-600 and emerald-600, darkened to hold 4.5:1 on white, zinc-50, zinc-100 and their own tint, where
+Tailwind's own steps gave 4.3 and 3.5 (`themeRamp.spec.ts`).
 
 **The Dark Theme Rule** (#1462). Settings > Appearance offers System (the default, following the
 operating system live), Light and Dark, per browser, server rendered on `<html data-theme>`. Every

@@ -149,7 +149,7 @@
 				</span>
 				<span
 					class="font-medium tabular-nums"
-					class:text-emerald-700={delta.tone === 'positive'}
+					class:text-positive={delta.tone === 'positive'}
 					class:text-amber-700={delta.tone === 'warning'}
 					class:text-zinc-500={delta.tone === 'neutral'}
 				>

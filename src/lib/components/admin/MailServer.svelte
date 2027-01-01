@@ -91,7 +91,7 @@
 								id="mail-test-error"
 								role="alert"
 								in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
-								class="pb-3 text-sm wrap-anywhere text-rose-700"
+								class="pb-3 text-sm wrap-anywhere text-negative"
 							>
 								{error}
 							</p>

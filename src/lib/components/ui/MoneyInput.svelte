@@ -149,6 +149,6 @@
 		<span class="text-xs font-normal text-zinc-500">{hint}</span>
 	{/if}
 	{#if error}
-		<p id={errorId} class="text-sm font-normal text-rose-600">{error}</p>
+		<p id={errorId} class="text-sm font-normal text-negative">{error}</p>
 	{/if}
 </label>

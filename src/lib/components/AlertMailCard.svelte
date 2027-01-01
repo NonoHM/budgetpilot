@@ -91,7 +91,7 @@
 
 {#snippet saidLine()}
 	{#if said}
-		<p id="alert-mail-said" role={error ? 'alert' : 'status'} class="text-sm text-rose-700">
+		<p id="alert-mail-said" role={error ? 'alert' : 'status'} class="text-sm text-negative">
 			{said}
 		</p>
 	{/if}

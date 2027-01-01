@@ -2,9 +2,9 @@
 	export type ProgressTone = 'ok' | 'warning' | 'danger' | 'neutral';
 
 	const FILL: Record<ProgressTone, string> = {
-		ok: 'bg-emerald-500',
+		ok: 'bg-positive',
 		warning: 'bg-amber-500',
-		danger: 'bg-rose-500',
+		danger: 'bg-negative',
 		neutral: 'bg-zinc-800'
 	};
 </script>

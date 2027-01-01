@@ -108,8 +108,8 @@
 	}
 
 	function toneClass(cents: number): string {
-		if (cents > 0) return 'text-emerald-600';
-		if (cents < 0) return 'text-rose-600';
+		if (cents > 0) return 'text-positive';
+		if (cents < 0) return 'text-negative';
 		return 'text-zinc-500';
 	}
 </script>
@@ -232,7 +232,7 @@
 						<div class="mt-5 border-t border-zinc-100 pt-4">
 							<div class="flex items-center justify-between gap-3">
 								<span class="text-sm font-semibold text-zinc-900">{m.net_worth_debt_label()}</span>
-								<span class="text-sm font-semibold text-rose-600 tabular-nums">
+								<span class="text-sm font-semibold text-negative tabular-nums">
 									{formatCents(
 										negativeBalanceDisplayCents(negativeBalanceTotalCents),
 										getLocale(),

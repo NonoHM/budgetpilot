@@ -743,7 +743,7 @@
 			: row.status === 'settled'
 				? 'text-zinc-500'
 				: row.amountCents >= 0
-					? 'text-emerald-600'
+					? 'text-positive'
 					: 'text-zinc-900'}"
 	>
 		{billAmount(row)}
@@ -1175,7 +1175,7 @@
 																	<button
 																		{...props}
 																		type="button"
-																		class="{MENU_ITEM_CLASS} text-rose-600 data-[highlighted]:bg-rose-50"
+																		class="{MENU_ITEM_CLASS} text-negative data-[highlighted]:bg-rose-50"
 																	>
 																		{removeLabel(row)}
 																	</button>
@@ -1369,7 +1369,7 @@
 					: row.status === 'settled'
 						? 'text-zinc-500'
 						: row.amountCents >= 0
-							? 'text-emerald-600'
+							? 'text-positive'
 							: 'text-zinc-900'}"
 			>
 				{billAmount(row)}
@@ -1438,7 +1438,7 @@
 			<!-- The one destructive action, and the only rose item. -->
 			<button
 				type="button"
-				class="{SHEET_ITEM_CLASS} text-rose-600"
+				class="{SHEET_ITEM_CLASS} text-negative"
 				onclick={() => fromSheet(openExclude)}
 			>
 				{removeLabel(row)}

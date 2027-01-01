@@ -618,8 +618,8 @@
 							</div>
 							<div
 								class="shrink-0 text-sm font-semibold tabular-nums"
-								class:text-rose-600={!neutral && kind === 'expense'}
-								class:text-emerald-600={!neutral && kind === 'income'}
+								class:text-negative={!neutral && kind === 'expense'}
+								class:text-positive={!neutral && kind === 'income'}
 								class:text-zinc-500={neutral}
 							>
 								{kind === 'expense' ? '−' : '+'}{formatCents(
@@ -812,7 +812,7 @@
 				<div class="@container">
 					<p
 						class="text-2xl font-semibold tabular-nums {forecastIsNegative
-							? 'text-rose-600'
+							? 'text-negative'
 							: 'text-zinc-900'}"
 						style:font-size={fitFontSize(1.5, [forecastHeadline])}
 					>

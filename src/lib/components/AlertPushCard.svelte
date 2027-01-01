@@ -132,7 +132,7 @@
 
 {#snippet errorLine(text: string)}
 	{#if text}
-		<p id="alert-push-error" role={error ? 'alert' : 'status'} class="text-sm text-rose-700">
+		<p id="alert-push-error" role={error ? 'alert' : 'status'} class="text-sm text-negative">
 			{text}
 		</p>
 	{/if}

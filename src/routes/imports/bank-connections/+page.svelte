@@ -348,7 +348,7 @@
 						})}
 				>
 					{#snippet child({ props })}
-						<button {...props} type="button" class="{menuItemClass} text-rose-600">
+						<button {...props} type="button" class="{menuItemClass} text-negative">
 							{m.bank_connections_revoke_action()}
 						</button>
 					{/snippet}
@@ -480,7 +480,7 @@
 							{#if connection.status === 'error'}
 								<div
 									role="status"
-									class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-rose-700"
+									class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed text-negative"
 								>
 									{m.bank_connections_sync_error_inline()}
 								</div>

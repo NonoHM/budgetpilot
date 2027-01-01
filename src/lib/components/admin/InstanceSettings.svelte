@@ -385,7 +385,7 @@
 			<p
 				role="alert"
 				in:fade={{ duration: motionDuration(MOTION.popoverInMs), easing: easeOut }}
-				class="flex flex-wrap items-center gap-x-2 pb-3 text-sm text-rose-700"
+				class="flex flex-wrap items-center gap-x-2 pb-3 text-sm text-negative"
 			>
 				{failure.message}
 				{#if !failure.answered}
@@ -410,7 +410,7 @@
 		<h2 class="{sectionTitle} hidden lg:block">{ADMIN_SETTINGS_LABELS[category].label()}</h2>
 		{#if saved.on && savedOn === category}
 			<span
-				class="flex items-center gap-1 text-sm text-emerald-700"
+				class="flex items-center gap-1 text-sm text-positive"
 				aria-hidden="true"
 				out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
 			>

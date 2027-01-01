@@ -246,7 +246,7 @@
 						<div class="shrink-0 text-right">
 							<div
 								class="text-sm font-semibold tabular-nums {row.amountCents >= 0
-									? 'text-emerald-600'
+									? 'text-positive'
 									: 'text-zinc-900'}"
 							>
 								{formatSignedRange(row)}
@@ -256,7 +256,7 @@
 					{:else}
 						<div
 							class="shrink-0 text-sm font-semibold tabular-nums {row.amountCents >= 0
-								? 'text-emerald-600'
+								? 'text-positive'
 								: 'text-zinc-900'}"
 						>
 							{row.amountCents >= 0 ? '+' : '−'}{formatCents(

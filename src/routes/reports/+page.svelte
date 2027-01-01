@@ -492,7 +492,7 @@
 	</div>
 {/snippet}
 {#snippet expenseAmount(expense: LargestExpense)}
-	<span class="font-semibold text-rose-600 tabular-nums">
+	<span class="font-semibold text-negative tabular-nums">
 		{formatCents(expense.amountCents, getLocale(), baseUnit)}
 	</span>
 {/snippet}
@@ -540,8 +540,8 @@
 {#snippet flowAmount(flow: Flow)}
 	<span
 		class="font-medium tabular-nums {flow.direction === 'income'
-			? 'text-emerald-700'
-			: 'text-rose-600'}"
+			? 'text-positive'
+			: 'text-negative'}"
 	>
 		{formatFlowAmount(flow.direction, flow.averageAmountCents)}
 	</span>
@@ -905,7 +905,7 @@
 													{/if}
 												</div>
 											</div>
-											<div class="shrink-0 text-sm font-semibold text-rose-600 tabular-nums">
+											<div class="shrink-0 text-sm font-semibold text-negative tabular-nums">
 												{formatCents(expense.amountCents, getLocale(), baseUnit)}
 											</div>
 										</div>
@@ -1095,8 +1095,8 @@
 										</div>
 										<div
 											class="shrink-0 font-semibold tabular-nums {flow.direction === 'income'
-												? 'text-emerald-700'
-												: 'text-rose-600'}"
+												? 'text-positive'
+												: 'text-negative'}"
 										>
 											{formatFlowAmount(flow.direction, flow.averageAmountCents)}
 										</div>
