@@ -118,6 +118,10 @@ of every split the filter pulled in. The `part` column still states the true
 number of parts, so a split you only partly exported reads as incomplete, for
 example `2/3` with no `1/3` or `3/3` beside it.
 
+A transaction filed under the category whose parts all went to other categories
+stays on the list, at zero. It has no money to export there, so the file and the
+count in the export window leave it out.
+
 That is deliberate. A filtered export is a view of what you were looking at,
 not a backup, so importing it back is refused with a clear reason rather than
 silently recreating a smaller, wrong split. For a file that always imports

@@ -324,7 +324,7 @@ test('a receipt finds its transaction by the amount, from its own page, and is l
 		.getByRole('button', { name: m.receipts_match_aria({ name }) })
 		.click();
 	const dialog = page.getByRole('dialog', { name: m.receipts_match_title() });
-	await dialog.getByRole('textbox', { name: m.receipts_match_amount() }).fill('23,80');
+	await dialog.getByRole('searchbox', { name: m.receipts_match_search() }).fill('23,80');
 	const found = dialog.getByTestId('receipt-matches').getByRole('button');
 	await expect(found).toHaveCount(2);
 	await expect(found.filter({ hasText: twin })).toBeVisible();

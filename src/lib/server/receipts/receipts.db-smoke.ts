@@ -884,27 +884,43 @@ describe('the transactions proposed for a receipt that waits', () => {
 			['one cent more'],
 			[]
 		]);
-		for (const text of [
-			'abc',
-			'0',
-			'5,5,5',
-			'1e3',
-			'9'.repeat(40),
-			'1,23456',
-			`55${' '.repeat(39)}`
-		]) {
-			expect([text, await proposed(id, text)]).toEqual([text, 'amount']);
+		// No amount: looked for in the names, and found in none.
+		for (const text of ['abc', '0', '5,5,5', '1e3', '9'.repeat(40), '1,23456']) {
+			expect([text, await proposed(id, text)]).toEqual([text, []]);
 		}
 	});
 
 	it('are not searched in decimals that no transaction of the member has', async () => {
 		const id = await waitingReceipt();
-		expect([await proposed(id, '1,250'), await proposed(id, '12')]).toEqual(['amount', []]);
+		expect([await proposed(id, '1,250'), await proposed(id, '12')]).toEqual([[], []]);
 		await dated('of another member', { amountCents: 1250, exponent: 3, currency: 'KWD' }, bob);
 		await dated('mine', { amountCents: -125000 });
-		expect([await proposed(id, '1,250'), await proposed(id, '1250')]).toEqual(['amount', ['mine']]);
+		expect([await proposed(id, '1,250'), await proposed(id, '1250')]).toEqual([[], ['mine']]);
 		await dated('dinar', { amountCents: -1250, exponent: 3, currency: 'KWD' });
 		expect(await proposed(id, '1,250')).toEqual(['dinar']);
+	});
+
+	it('are those of a name or of a day, whatever the day of the photo (#1990)', async () => {
+		const id = await waitingReceipt();
+		await dated('garage', { label: 'GARAGE DU PARC 55', date: new Date('2026-09-14T00:00:00Z') });
+		await dated('same garage, before', { label: 'Garage du Parc', date: new Date('2025-03-02T00:00:00Z') }); // prettier-ignore
+		await dated('same day', { label: 'Café', date: new Date('2026-09-14T00:00:00Z') });
+		await dated('near the photo', { label: 'Shoes', date: day('10') });
+		await dated('of another member', { label: 'Garage', date: new Date('2026-09-14T00:00:00Z') }, bob); // prettier-ignore
+		const garages = ['garage', 'same garage, before'];
+		for (const text of ['garage', ' GARAGE du pärc ']) expect(await proposed(id, text)).toEqual(garages); // prettier-ignore
+		const ofThatDay = new Set(['garage', 'same day']);
+		for (const text of ['14/09/2026', '14/9', '14.09.26', '14-09-2026', '14092026', '2026-09-14'])
+			expect([text, new Set(await proposed(id, text))]).toEqual([text, ofThatDay]);
+		await dated('of 12.05', { amountCents: -1205, date: day('01') });
+		await dated('on 12 May', { amountCents: -900, date: new Date('2026-05-12T00:00:00Z') });
+		expect([await proposed(id, '12.05'), await proposed(id, '12/05')]).toEqual([
+			['of 12.05'],
+			['on 12 May']
+		]);
+		// Neither a pattern for the database, nor a day that is none, nor the figures of a name.
+		for (const text of ['%', '_', '31/02/2026', '55'])
+			expect([text, await proposed(id, text)]).toEqual([text, []]);
 	});
 
 	it('say what the member reads elsewhere, signed as an expense or an income', async () => {

@@ -133,11 +133,15 @@ export type TransactionScope =
  * through here costs no extra query. `undefined` means "not supplied, resolve it if needed"; `null`
  * is a real resolved value meaning the sentinel category does not exist, which
  * `buildTransactionWhere` reads as match-nothing for the classify branch.
+ * @param options.categoryMoney narrows a category filter to where the money is (`buildTransactionWhere`).
  */
 export async function resolveTransactionScope(
 	userId: string,
 	url: URL,
-	options: { uncategorizedCategoryId?: string | null } = {}
+	options: {
+		uncategorizedCategoryId?: string | null;
+		categoryMoney?: 'here' | 'elsewhere';
+	} = {}
 ): Promise<TransactionScope> {
 	const fromParam = url.searchParams.get('from');
 	const toParam = url.searchParams.get('to');
@@ -185,7 +189,8 @@ export async function resolveTransactionScope(
 		ids: filters.ids,
 		split: filters.split,
 		accountId: filters.accountId,
-		search: filters.qMode === 'contains' ? filters.query : ''
+		search: filters.qMode === 'contains' ? filters.query : '',
+		categoryMoney: options.categoryMoney
 	};
 
 	const where = buildTransactionWhere({ ...common, tagId: filters.tagId });
