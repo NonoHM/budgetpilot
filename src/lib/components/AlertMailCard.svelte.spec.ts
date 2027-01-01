@@ -72,9 +72,7 @@ describe('AlertMailCard', () => {
 		await button('Activer').click();
 		expect(posted).toEqual([['?/mailCode', {}]]);
 		await expect.element(code()).toHaveFocus();
-		await expect
-			.element(page.getByText(`Code envoyé à ${OWN}. Rien reçu ? Voir les indésirables.`))
-			.toBeVisible();
+		await expect.element(page.getByText(`Code envoyé à ${OWN}`)).toBeVisible();
 	});
 
 	it('turns on with the code, posted by Enter too', async () => {
@@ -109,9 +107,9 @@ describe('AlertMailCard', () => {
 
 	it('sends another code to the address that is waiting, and says so', async () => {
 		await show({ ...OFF, pending: OTHER });
-		await button('Renvoyer un code').click();
+		await button('Renvoyer').click();
 		expect(posted).toEqual([['?/mailCode', { address: OTHER, code: '' }]]);
-		await expect.element(button('Nouveau code envoyé')).toBeVisible();
+		await expect.element(button('Envoyé')).toBeVisible();
 	});
 
 	it('gives up on the code', async () => {

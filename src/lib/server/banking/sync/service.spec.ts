@@ -1953,21 +1953,23 @@ describe('deleteBankConnection', () => {
 			callback(prismaMock)
 		);
 		prismaMock.account.updateMany.mockResolvedValue({ count: 0 });
+		// No consent to withdraw: that is `withdrawnConsent.db-smoke.ts`'s.
+		prismaMock.bankConnection.findMany.mockResolvedValue([]);
 	});
 
-	it('scopes the delete by userId and connectionId, returning true when a row was deleted', async () => {
+	it('scopes the delete by userId and connectionId, answering when a row was deleted', async () => {
 		prismaMock.bankConnection.deleteMany.mockResolvedValueOnce({ count: 1 });
 		const result = await deleteBankConnection('user-1', 'conn-1');
-		expect(result).toBe(true);
+		expect(result).toEqual({ consentsKept: [] });
 		expect(prismaMock.bankConnection.deleteMany).toHaveBeenCalledWith({
 			where: { id: 'conn-1', userId: 'user-1' }
 		});
 	});
 
-	it('returns false when no row matched (wrong user or unknown id)', async () => {
+	it('returns null when no row matched (wrong user or unknown id)', async () => {
 		prismaMock.bankConnection.deleteMany.mockResolvedValueOnce({ count: 0 });
 		const result = await deleteBankConnection('user-1', 'conn-not-mine');
-		expect(result).toBe(false);
+		expect(result).toBeNull();
 	});
 
 	/**

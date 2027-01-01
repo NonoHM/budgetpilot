@@ -154,7 +154,7 @@ describe('/imports/bank-connections ?/delete writes sensitive_delete', () => {
 	});
 
 	it('a connection that resolved: one line, scope bank_connection', async () => {
-		service.deleteBankConnection.mockResolvedValue(true);
+		service.deleteBankConnection.mockResolvedValue({ consentsKept: [] });
 		await remove();
 		expect(deletes()).toEqual([
 			{
@@ -169,7 +169,7 @@ describe('/imports/bank-connections ?/delete writes sensitive_delete', () => {
 	});
 
 	it('a connection that does not resolve writes none', async () => {
-		service.deleteBankConnection.mockResolvedValue(false);
+		service.deleteBankConnection.mockResolvedValue(null);
 		await remove();
 		expect(deletes()).toEqual([]);
 	});
@@ -259,9 +259,9 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 				{ currency: 'USD', account: 'EUR', accountName: 'Savings', rows: 1 }
 			]
 		});
-		const result = (await sync()) as { success?: string; notAdded: unknown };
+		const result = (await sync()) as { success?: string; warnings: unknown };
 		expect(result.success).toBeTruthy();
-		expect(result.notAdded).toEqual([
+		expect(result.warnings).toEqual([
 			{
 				lines: [
 					'Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.',
@@ -280,7 +280,7 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 			otherCurrency: [{ currency: 'USD', account: 'EUR', accountName: 'Checking', rows: 2 }],
 			skippedAccounts: ['Savings', 'Joint']
 		});
-		expect(((await sync()) as { notAdded: unknown }).notAdded).toEqual([
+		expect(((await sync()) as { warnings: unknown }).warnings).toEqual([
 			{
 				lines: ['Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.'],
 				help: 'Aucune synchro ne les ajoutera : les saisir à la main.'
@@ -298,6 +298,6 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 			importedRows: 1,
 			duplicateRows: 0
 		});
-		expect(((await sync()) as { notAdded: unknown }).notAdded).toEqual([]);
+		expect(((await sync()) as { warnings: unknown }).warnings).toEqual([]);
 	});
 });

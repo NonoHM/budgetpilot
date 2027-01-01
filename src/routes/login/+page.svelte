@@ -6,6 +6,7 @@
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import { inputBase } from '$lib/styles';
 	import * as m from '$lib/paraglide/messages';
 
@@ -26,6 +27,13 @@
 	{/if}
 	{#if data.notice === 'registration_closed'}
 		<AlertBanner variant="info" class="mb-4">{m.register_notice_closed()}</AlertBanner>
+	{:else if data.notice === 'bank_consent_kept'}
+		<BannerLines
+			lines={[m.login_notice_bank_consent_kept()]}
+			help={m.bank_consent_kept_help()}
+			variant="warning"
+			class="mb-4"
+		/>
 	{/if}
 
 	{#if data.notice === 'password_reset'}

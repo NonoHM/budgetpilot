@@ -257,6 +257,8 @@ export const EVENT = {
 	// key leaves the word « password » out, for the reason given below.
 	authnMainFactorChange: 'authn_password_change',
 	authnSecondFactorChange: 'budgetpilot.authn.second_factor_change',
+	// #2030: the address an account signs in with.
+	authnEmailChange: 'budgetpilot.authn.email_change',
 	// Access tokens (#1523): three names of the vocabulary, and two it has none for.
 	authnTokenCreated: 'authn_token_created',
 	authnTokenRevoked: 'authn_token_revoked',
@@ -333,6 +335,7 @@ export const EVENT = {
 	databaseOverprivileged: 'budgetpilot.database.overprivileged',
 
 	bankBalanceFetchFailed: 'budgetpilot.bank.balance_fetch_failed',
+	bankConsentWithdrawalFailed: 'budgetpilot.bank.consent_withdrawal_failed',
 	rulesCatalogEntrySkipped: 'budgetpilot.rules.catalog_entry_skipped',
 	importWriteFailed: 'budgetpilot.import.write_failed',
 	importAccountNotRemembered: 'budgetpilot.import.account_not_remembered',

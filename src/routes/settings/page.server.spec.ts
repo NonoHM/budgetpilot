@@ -26,6 +26,10 @@ const tx = vi.hoisted(() => ({
 	invitation: {
 		updateMany: vi.fn(async () => ({ count: 0 }))
 	},
+	// The consents a deletion withdraws are `banking/sync/withdrawnConsent.db-smoke.ts`'s: none here.
+	bankConnection: {
+		findMany: vi.fn(async () => [])
+	},
 	session: {
 		updateMany: vi.fn(),
 		deleteMany: vi.fn()
@@ -118,6 +122,7 @@ const rateLimit = vi.hoisted(() => ({
 	recordReauthAttempt: vi.fn(async () => {}),
 	claimReauthAttempt: vi.fn(async () => ({ claim: { id: 'claim' } })),
 	claimPasswordChange: vi.fn(async (): Promise<{ counter: string } | null> => null),
+	claimMailCode: vi.fn(async () => null),
 	settleAttempt: vi.fn(async (_claim: unknown, _wrong: boolean) => {})
 }));
 
@@ -147,6 +152,7 @@ vi.mock('$lib/server/auth/accessTokens', async (importOriginal) => ({
 // What a new password does to the alert addresses is `alertAddresses.db-smoke.ts`'s.
 vi.mock('$lib/server/auth/alertAddresses', () => ({
 	eraseOtherAlertAddresses: async () => false,
+	moveAccountAlerts: vi.fn(),
 	hasOtherAlertAddress: async () => false
 }));
 vi.mock('$lib/server/auth/endAccess', async (importOriginal) => ({
@@ -1217,7 +1223,7 @@ describe('/settings', () => {
 		it('appelle restoreBackup avec le userId du user connecté, pas un userId venant du fichier', async () => {
 			expect.assertions(4);
 
-			backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0 });
+			backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0, consents: [] });
 			const file = buildBackupFile(JSON.stringify(buildValidBackupPayload()));
 
 			const result = (await runRestoreAction(buildBackupFormData(file))) as {
@@ -1535,6 +1541,12 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			errorKey: 'passwordError',
 			writes: () => [tx.user.update, tx.session.updateMany]
 		},
+		changeEmail: {
+			fields: () => ({ newEmail: 'nouvelle@example.test' }),
+			codeFrom: 'stored',
+			errorKey: 'emailError',
+			writes: () => [tx.user.updateMany]
+		},
 		deleteAccount: {
 			fields: () => ({ confirmation: 'SUPPRIMER' }),
 			codeFrom: 'stored',
@@ -1672,7 +1684,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		});
 		db.prisma.session.findFirst.mockResolvedValue({ id: 'autre-session' });
 		tx.session.updateMany.mockResolvedValue({ count: 1 });
-		backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0 });
+		backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0, consents: [] });
 	});
 
 	it('has a case for exactly the settings half of REAUTH_FACTORS, each an action of this route', () => {
@@ -2271,7 +2283,7 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 
 	// The owner's case: an empty file over a full account reads as the wipe it is.
 	it('a restore writes one sensitive_delete with what it deleted and what it restored', async () => {
-		backupImport.restoreBackup.mockResolvedValue({ deleted: 1000, restored: 0 });
+		backupImport.restoreBackup.mockResolvedValue({ deleted: 1000, restored: 0, consents: [] });
 		const file = buildBackupFile(JSON.stringify(buildValidBackupPayload()));
 		await runRestoreAction(buildBackupFormData(file));
 		expect(dataLines()).toEqual([

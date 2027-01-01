@@ -3,6 +3,7 @@
 	import { enhance } from '$lib/forms/enhance';
 	import { tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import EmailDialog from '$lib/components/EmailDialog.svelte';
 	import ProfileDialog from '$lib/components/ProfileDialog.svelte';
 	import RecoveryCodes from '$lib/components/RecoveryCodes.svelte';
 	import TotpSetupFields from '$lib/components/TotpSetupFields.svelte';
@@ -24,6 +25,7 @@
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
 	import NewPasswordField from '$lib/components/ui/NewPasswordField.svelte';
@@ -42,8 +44,10 @@
 		sectionTitle,
 		transitionHover
 	} from '$lib/styles';
+	import { emailLinkCode } from '$lib/domain/emailLink';
 	import { pageOf, shownCount } from '$lib/domain/paging';
 	import Badge from '$lib/components/ui/Badge.svelte';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { getEmailInitials } from '$lib/domain/initials';
 	import { nameInitials } from '$lib/domain/personName';
@@ -79,6 +83,22 @@
 	};
 
 	let profileOpen = $state(false);
+	let emailOpen = $state(false);
+	/** The code of the mail's link, or whether this browser has nothing waiting for it. */
+	let emailCode = $state('');
+	let emailLinkElsewhere = $state(false);
+	async function readEmailLink(): Promise<void> {
+		const code = emailLinkCode(location.hash);
+		if (!code) return;
+		// Once the router has started, which the first call does not wait for.
+		await tick();
+		replaceState(resolve('/settings?view=account'), {});
+		emailLinkElsewhere = data.pendingEmail === null;
+		if (emailLinkElsewhere) return;
+		emailCode = code;
+		emailOpen = true;
+	}
+	afterNavigate(readEmailLink);
 	let exportOpen = $state(false);
 	const exportFormatNames = new Intl.ListFormat(getLocale()).format(
 		EXPORT_FORMATS.map((id) => EXPORT_FORMAT_TEXT[id].label)
@@ -209,7 +229,11 @@
 		}
 	});
 
-	const accessChanged = $derived(form?.passwordSuccess ?? form?.totpDisableSuccess);
+	const accessChanged = $derived(
+		form?.passwordSuccess ??
+			form?.totpDisableSuccess ??
+			(form?.emailChanged ? m.email_change_done() : undefined)
+	);
 
 	// TOTP modal (disabling)
 	let mfaDisableModalOpen = $state(false);
@@ -339,6 +363,8 @@
 	const card = `${cardBase} p-5`;
 </script>
 
+<!-- The link opened in a tab already on this page. -->
+<svelte:window onhashchange={readEmailLink} />
 <svelte:head>
 	<title>{m.settings_page_title()}</title>
 </svelte:head>
@@ -387,6 +413,10 @@
 			{:else}
 				<AlertBanner variant="success">{accessChanged}</AlertBanner>
 			{/if}
+		{/if}
+
+		{#if emailLinkElsewhere}
+			<AlertBanner variant="info">{m.email_change_link_elsewhere()}</AlertBanner>
 		{/if}
 
 		{#if view === 'account'}
@@ -449,10 +479,22 @@
 						type="button"
 						id="profile"
 						onclick={() => (profileOpen = true)}
-						class="-mb-3 flex min-h-12 w-full items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-left text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+						class="flex min-h-12 w-full items-center justify-between gap-3 border-t border-zinc-100 pt-1 text-left text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
 					>
 						{m.profile_edit()}
 						<Icon name="chevron-right" class="h-4 w-4 text-zinc-400 rtl:-scale-x-100" />
+					</button>
+					<button
+						type="button"
+						id="email"
+						onclick={() => (emailOpen = true)}
+						class="-mb-3 flex min-h-12 w-full items-center gap-3 border-t border-zinc-100 pt-1 text-left text-sm font-medium text-zinc-900 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none"
+					>
+						<span class="flex-1">{m.email_change_title()}</span>
+						{#if data.pendingEmail}
+							<span class="text-xs font-normal text-zinc-500">{m.email_change_pending()}</span>
+						{/if}
+						<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-zinc-400 rtl:-scale-x-100" />
 					</button>
 				</div>
 
@@ -960,6 +1002,9 @@
 				{#if form?.restoreSuccess}
 					<AlertBanner variant="success" class="mt-3">{form.restoreSuccess}</AlertBanner>
 				{/if}
+				{#if form?.consentsKept}
+					<BannerLines {...form.consentsKept} variant="warning" class="mt-3" />
+				{/if}
 				<ReceiptReturn
 					bind:this={receiptReturn}
 					missing={data.missingReceipts}
@@ -1268,6 +1313,17 @@
 	accessTokens={data.accessTokens}
 />
 
+<EmailDialog
+	open={emailOpen}
+	byCode={data.emailByCode}
+	pending={data.pendingEmail}
+	asksCode={hasSecondFactor}
+	linkCode={emailCode}
+	onClose={() => {
+		emailOpen = false;
+		emailCode = '';
+	}}
+/>
 <ProfileDialog open={profileOpen} profile={data.account} onClose={() => (profileOpen = false)} />
 
 <!-- Modale : modifier le mot de passe -->

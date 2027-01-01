@@ -191,6 +191,8 @@ export type TokenRevocation =
 /** Where a member changed their password (#938): in the settings, or in place of a temporary one. By mail, it is `reset_by_mail` (#2029). */
 export type PasswordChange = 'settings' | 'temporary_password';
 export type SecondFactorChange = 'enabled' | 'replaced' | 'disabled';
+/** Whether a member's new address (#2030) answered with its code, or no mail server could ask it. */
+export type EmailChange = 'confirmed' | 'unconfirmed';
 /** Who holds the token, as the `User-Agent` says (#1951): declared, never proven. */
 export type ApiClient = 'assistant' | 'other';
 /** The setting that turned an API request away, whoever asked. */
@@ -561,6 +563,15 @@ export type LogEvent =
 			};
 	  }
 	| {
+			event: typeof E.bankConsentWithdrawalFailed;
+			attributes: {
+				[A.bankConnectionId]: string;
+				[A.errorType]: 'http_error' | 'withdrawal_failed';
+				[A.httpStatus]?: number;
+				[A.bankProviderCode]?: string;
+			};
+	  }
+	| {
 			event: typeof E.rulesCatalogEntrySkipped;
 			attributes: {
 				[A.rulesReason]: 'invalid_schema' | 'duplicate_key' | 'dangerous_regex';
@@ -745,6 +756,10 @@ export type LogEvent =
 	| {
 			event: typeof E.authnSecondFactorChange;
 			attributes: UserFields & NoClientFields & { [A.authnChange]: SecondFactorChange };
+	  }
+	| {
+			event: typeof E.authnEmailChange;
+			attributes: UserFields & NoClientFields & { [A.authnChange]: EmailChange };
 	  }
 	| {
 			event: typeof E.authnTokenCreated;
@@ -1228,6 +1243,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 		security: true,
 		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }
 	},
+	[E.authnEmailChange]: {
+		severity: 'WARN',
+		body: 'A member changed the address of their account. The field says whether the new one was confirmed with a code.',
+		flood: false,
+		security: true,
+		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }
+	},
 	[E.authnTokenCreated]: {
 		severity: 'INFO',
 		body: 'A member created an access token for the API.',
@@ -1647,6 +1669,18 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	[E.bankBalanceFetchFailed]: {
 		severity: 'WARN',
 		body: 'A bank balance fetch failed; the transactions of the same sync are kept.',
+		flood: false,
+		security: false,
+		attributes: {
+			[A.bankConnectionId]: 'Operational',
+			[A.errorType]: 'Operational',
+			[A.httpStatus]: 'Operational',
+			[A.bankProviderCode]: 'Operational'
+		}
+	},
+	[E.bankConsentWithdrawalFailed]: {
+		severity: 'WARN',
+		body: 'The provider did not confirm the withdrawal of the consent behind a bank connection deleted here.',
 		flood: false,
 		security: false,
 		attributes: {

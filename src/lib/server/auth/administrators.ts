@@ -15,7 +15,7 @@ export const UNCLAIMED = 'BACKFILL_LOGIN_DISABLED';
 /** An account somebody can sign in as. */
 const REAL = { passwordHash: { not: UNCLAIMED } };
 
-const ADMINISTRATOR = { role: 'ADMIN' as const, ...REAL };
+export const ADMINISTRATOR = { role: 'ADMIN' as const, ...REAL };
 
 /**
  * An instance that has members keeps an administrator (#438). What could take the last one away, or
