@@ -3,7 +3,7 @@ name: Dependabot auto-merge
 # `pull_request`, not `pull_request_target`: GitHub blocks the latter in public repositories since
 # 2026-12-02 unless an Actions policy allows it (#1539), and this job needs no base-branch context.
 # A Dependabot-triggered `pull_request` run honours the `permissions:` below; a fork's run stays
-# read-only whatever this file says, and the job is skipped unless Dependabot is the actor.
+# read-only whatever this file says, and the job is skipped unless Dependabot is the author and the actor.
 on: pull_request
 
 # Least privilege: read-only by default, the write this workflow needs is declared on the
@@ -13,7 +13,9 @@ permissions:
 
 jobs:
   auto-merge:
-    if: github.actor == 'dependabot[bot]'
+    # The author as well as the actor: the actor is only whoever caused the last event, so a pull
+    # request someone else wrote could carry Dependabot's name.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: write
