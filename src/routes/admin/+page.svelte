@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import AdminHeader from '$lib/components/admin/AdminHeader.svelte';
+	import { SETTING_ROWS } from '$lib/components/admin/settingRows';
 	import MemberCard from '$lib/components/admin/MemberCard.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -15,7 +16,7 @@
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import RowMenu, { type RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
-	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { formatMoment, formatShortDate } from '$lib/domain/dateFormat';
 	import { personName } from '$lib/domain/personName';
 	import { WORTH_SEARCHING } from '$lib/domain/paging';
 	import { enhance } from '$lib/forms/enhance';
@@ -363,7 +364,6 @@
 	<ConfirmDialog
 		open={resetTarget !== null}
 		title={m.admin_reset_confirm_title()}
-		description={m.admin_reset_confirm_description()}
 		confirmLabel={m.admin_reset_confirm_label()}
 		tone="danger"
 		phase={resetDialog.phase}
@@ -371,9 +371,28 @@
 		onClose={resetDialog.close}
 	>
 		{#if resetTarget}
-			<p class="text-sm wrap-anywhere text-zinc-600">
-				{m.admin_reset_confirm_body({ email: who(resetTarget) })}
-			</p>
+			<p class="text-sm font-medium wrap-anywhere text-zinc-900">{who(resetTarget)}</p>
+			<div class="mt-3">
+				<OutcomeList
+					rows={[
+						{
+							what: m.admin_temp_password_title(),
+							becomes: m.admin_reset_once({
+								duration: SETTING_ROWS.BP_TEMPORARY_PASSWORD_HOURS.show(
+									String(data.temporaryPasswordHours)
+								)
+							})
+						},
+						{ what: m.admin_reset_access(), becomes: m.admin_reset_access_ended() },
+						...(resetTarget.twoFactor
+							? [{ what: m.admin_member_two_factor(), becomes: m.admin_reset_code_asked() }]
+							: [])
+					]}
+				/>
+			</div>
+			{#if !resetTarget.twoFactor}
+				<p class="mt-3 text-sm text-amber-700">{m.admin_reset_opens_account()}</p>
+			{/if}
 			<div class="mt-4">
 				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-reset" />
 			</div>
@@ -410,6 +429,13 @@
 					data-autofocus
 				/>
 			</div>
+			{#if form?.temporaryPasswordExpiresAt}
+				<p class="text-sm text-zinc-600">
+					{m.admin_temp_password_until({
+						at: formatMoment(form.temporaryPasswordExpiresAt, locale)
+					})}
+				</p>
+			{/if}
 		</div>
 		<div class="flex justify-end">
 			<Button class="h-11 w-full lg:h-auto lg:w-auto" onclick={closeNewPassword}>

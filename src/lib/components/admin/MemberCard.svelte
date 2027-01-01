@@ -5,7 +5,7 @@
 	import ActionRows from '$lib/components/ui/ActionRows.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import type { RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
-	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { formatMoment, formatShortDate } from '$lib/domain/dateFormat';
 	import { personName } from '$lib/domain/personName';
 	import { shownIdentity } from '$lib/shownIdentity';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -34,6 +34,13 @@
 
 	const own = $derived(self ? shownIdentity : (text: string) => text);
 	const name = $derived(personName(member));
+	const passwordLife = $derived(
+		member.temporaryPasswordExpiresAt && new Date(member.temporaryPasswordExpiresAt) > new Date()
+			? m.admin_member_password_until({
+					at: formatMoment(member.temporaryPasswordExpiresAt, locale)
+				})
+			: m.admin_member_password_ended()
+	);
 	const account = $derived([
 		...(member.birthDate
 			? [{ label: m.profile_birth_short(), value: shownIdentity(day(member.birthDate)) }]
@@ -49,7 +56,7 @@
 			value: member.twoFactor ? m.admin_member_on() : m.admin_member_off()
 		},
 		...(member.mustChangePassword
-			? [{ label: m.admin_reset_password_short(), value: m.admin_member_password_temporary() }]
+			? [{ label: m.admin_reset_password_short(), value: passwordLife }]
 			: []),
 		{ label: m.admin_member_tokens(), value: number.format(member.tokenCount) }
 	]);

@@ -79,6 +79,11 @@ export const SETTING_ROWS: Record<InstanceSettingName, SettingRowText> = {
 		info: m.admin_settings_confirmation_info,
 		show: (value) => quantity(value, 'minute')
 	},
+	BP_TEMPORARY_PASSWORD_HOURS: {
+		label: m.admin_settings_temporary_password,
+		info: m.admin_settings_temporary_password_info,
+		show: hours
+	},
 	BP_SECURITY_EVENTS_RETENTION_DAYS: {
 		label: m.admin_settings_activity,
 		show: days

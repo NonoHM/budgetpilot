@@ -94,6 +94,7 @@ vi.mock('$lib/server/auth/mfaChallenge', () => mfaChallenge);
 const { hashPassword } = await import('$lib/server/auth');
 const { actions, load } = await import('./+page.server');
 const pseudonym = await import('$lib/server/logging/pseudonym');
+const m = await import('$lib/paraglide/messages');
 
 describe('/login action', () => {
 	it('connecte avec un mot de passe valide sans retourner passwordHash', async () => {
@@ -119,7 +120,14 @@ describe('/login action', () => {
 
 		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
 			where: { email: 'a@example.test' },
-			select: { id: true, email: true, passwordHash: true, totpEnabled: true }
+			select: {
+				id: true,
+				email: true,
+				passwordHash: true,
+				totpEnabled: true,
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: true
+			}
 		});
 		expect(db.prisma.session.create.mock.calls[0][0].data).toMatchObject({
 			browser: 'firefox',
@@ -189,7 +197,14 @@ describe('/login action', () => {
 		expect(rateLimit.claimLoginAttempt).toHaveBeenCalledWith('a@example.test', expect.any(String));
 		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
 			where: { email: 'a@example.test' },
-			select: { id: true, email: true, passwordHash: true, totpEnabled: true }
+			select: {
+				id: true,
+				email: true,
+				passwordHash: true,
+				totpEnabled: true,
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: true
+			}
 		});
 	});
 
@@ -485,6 +500,28 @@ describe('/login action: security events (L3)', () => {
 		expect({ status: result.status, events: captured.events }).toEqual({
 			status: 400,
 			events: [passwordStepFailure('superseded', 'user-a')]
+		});
+	});
+
+	// #1429: still good when it was read, ended when the session was written, by another sign-in.
+	it('a temporary password ended meanwhile opens nothing and is logged as such, unmarked', async () => {
+		db.prisma.user.findUnique.mockResolvedValue({
+			id: 'user-a',
+			email: 'a@example.test',
+			passwordHash,
+			forcePasswordChange: true,
+			temporaryPasswordExpiresAt: new Date(Date.now() + 60_000)
+		});
+		// The password still stands and is temporary; neither write finds it in its time.
+		db.prisma.user.updateMany.mockImplementation(async (args) => {
+			const waiting = args.where.forcePasswordChange && !args.where.temporaryPasswordExpiresAt;
+			return waiting ? { count: 1 } : answerUserUpdateMany(args);
+		});
+		const result = await signIn(PASSWORD);
+		expect({ result, events: captured.events, headers: captured.headers }).toEqual({
+			result: { status: 400, data: { error: m.login_error_temporary_password_ended() } },
+			events: [passwordStepFailure('temporary_password_ended', 'user-a')],
+			headers: {}
 		});
 	});
 

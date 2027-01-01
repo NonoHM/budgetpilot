@@ -9,6 +9,10 @@ import {
 } from '$lib/server/auth/mfaChallenge';
 import { claimMfaAttempt, settleAttempt } from '$lib/server/auth/rateLimit';
 import { refuseSignIn } from '$lib/server/auth/signInRefusal';
+import {
+	isTemporaryPasswordEnded,
+	TemporaryPasswordEnded
+} from '$lib/server/auth/temporaryPassword';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import {
@@ -48,7 +52,13 @@ export const actions: Actions = {
 
 		const user = await prisma.user.findUnique({
 			where: { id: challenge.userId },
-			select: { id: true, totpEnabled: true, totpSecretEncrypted: true }
+			select: {
+				id: true,
+				totpEnabled: true,
+				totpSecretEncrypted: true,
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: true
+			}
 		});
 
 		if (!user || !user.totpEnabled || !user.totpSecretEncrypted) {
@@ -56,6 +66,18 @@ export const actions: Actions = {
 			await consumeMfaChallenge(challenge.id, cookies);
 			throw redirect(303, '/login');
 		}
+
+		// The challenge is left to expire: without it this page sends to /login and the sentence is lost.
+		const ended = () => {
+			refuseSignIn(setHeaders, ip, origin, {
+				step: 'second_factor',
+				reason: 'temporary_password_ended',
+				userId: user.id
+			});
+			return fail(400, { error: m.login_error_temporary_password_ended() });
+		};
+		// Before the code is judged, so that no recovery code is spent for nothing (#1429).
+		if (isTemporaryPasswordEnded(user)) return ended();
 
 		// An authenticator code is counted per account, a recovery code per challenge
 		// (`claimMfaAttempt` says why). The claim is kept only when the code was judged wrong.
@@ -117,6 +139,7 @@ export const actions: Actions = {
 			try {
 				await createSession(user.id, cookies, origin, (tx) => claimMfaChallenge(tx, challenge.id));
 			} catch (caught) {
+				if (caught instanceof TemporaryPasswordEnded) return ended();
 				if (!(caught instanceof SignInSuperseded)) throw caught;
 				refuseSignIn(setHeaders, ip, origin, {
 					step: 'second_factor',
