@@ -147,6 +147,7 @@ describe('R3 on #841, as data', () => {
 			restoreData: 'password+totp-when-enabled',
 			deleteUser: 'password+totp-when-enabled',
 			resetPassword: 'password+totp-when-enabled',
+			setRole: 'password+totp-when-enabled',
 			liftInferenceHalt: 'password+totp-when-enabled',
 			createAccessToken: 'password+totp-when-enabled',
 			pushOn: 'password+totp-when-enabled',
@@ -1067,7 +1068,7 @@ describe('#904: a stored secret that does not decrypt', () => {
 		};
 	}
 
-	it('the table names eleven actions that ask the stored factor for a code', () => {
+	it('the table names the actions that ask the stored factor for a code', () => {
 		expect(asksStoredCode).toEqual([
 			'changePassword',
 			'deleteAccount',
@@ -1076,6 +1077,7 @@ describe('#904: a stored secret that does not decrypt', () => {
 			'restoreData',
 			'deleteUser',
 			'resetPassword',
+			'setRole',
 			'liftInferenceHalt',
 			'createAccessToken',
 			'pushOn',

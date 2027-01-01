@@ -88,6 +88,19 @@ describe('/settings — one tab at a time (#1295)', () => {
 
 	// A form posted without JavaScript lands on the URL it posted to, so an action that does not
 	// name its tab answers on « preferences » and the member loses the section they were in.
+	// #438: the server refuses it whatever the page shows (`auth/administrators.db-smoke.ts`).
+	it('sends the only administrator to the members before the account can go', async () => {
+		const only = { ...data('account'), lastAdministrator: true } as PageData;
+		await render(Page, { params: {}, data: only, form: null });
+
+		await expect.element(page.getByText(m.settings_error_last_admin())).toBeVisible();
+		await expect
+			.element(page.getByRole('link', { name: m.settings_last_admin_action() }))
+			.toHaveAttribute('href', '/admin');
+		expect(document.querySelector('form[action*="deleteAccount"]')).toBeNull();
+		expect(page.getByRole('button', { name: m.settings_toggle_show() }).query()).toBeNull();
+	});
+
 	it('posts every form outside preferences to an action that names its tab', async () => {
 		let seen = 0;
 		for (const view of ['account', 'data'] as const) {

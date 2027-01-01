@@ -88,11 +88,12 @@ not write. An empty value is the same as leaving the variable out.
 
 ## Reverse proxy
 
-| Setting           | What it does                                                                                                                      | Default | Accepted values                              | Tier     | Guide                    |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------- | -------- | ------------------------ |
-| `TRUSTED_PROXIES` | The proxies whose X-Forwarded-For header is believed. Unset, the connecting address is the client.                                | none    | Comma-separated IP addresses or CIDR ranges. | Common   | [More](reverse-proxy.md) |
-| `ADDRESS_HEADER`  | Read by the Node adapter, which would trust the header from anyone. The app refuses to start when it is set; use TRUSTED_PROXIES. | none    | Must stay unset.                             | Advanced | [More](reverse-proxy.md) |
-| `XFF_DEPTH`       | Read by the Node adapter together with ADDRESS_HEADER. The app refuses to start when it is set; use TRUSTED_PROXIES.              | none    | Must stay unset.                             | Advanced | [More](reverse-proxy.md) |
+| Setting           | What it does                                                                                                                                                             | Default | Accepted values                                     | Tier     | Guide                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | --------------------------------------------------- | -------- | ------------------------------------------------------- |
+| `TRUSTED_PROXIES` | The proxies whose X-Forwarded-For header is believed. Unset, the connecting address is the client.                                                                       | none    | Comma-separated IP addresses or CIDR ranges.        | Common   | [More](reverse-proxy.md)                                |
+| `BP_PROXY_IPV6`   | Whether the network of the bundled Caddy overlay carries IPv6, so that each IPv6 visitor reaches the app with their own address. Read by Docker Compose, not by the app. | true    | True, or false on a host whose kernel has IPv6 off. | Advanced | [More](reverse-proxy.md#visitors-who-share-one-address) |
+| `ADDRESS_HEADER`  | Read by the Node adapter, which would trust the header from anyone. The app refuses to start when it is set; use TRUSTED_PROXIES.                                        | none    | Must stay unset.                                    | Advanced | [More](reverse-proxy.md)                                |
+| `XFF_DEPTH`       | Read by the Node adapter together with ADDRESS_HEADER. The app refuses to start when it is set; use TRUSTED_PROXIES.                                                     | none    | Must stay unset.                                    | Advanced | [More](reverse-proxy.md)                                |
 
 ## Mail
 

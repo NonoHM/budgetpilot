@@ -19,7 +19,7 @@ Settings has three tabs.
 | **Data**                 | [**Export**](./transactions.md#export), [**Backup and restore**](./backup-restore.md), [**Tags**](./tags.md), [**PDF style**](./transactions.md#changing-how-it-looks), **Accounts**, **Remembered columns**, **Remembered accounts** |
 
 Your email cannot be changed from here, and your role is shown rather than
-chosen: only an administrator changes who is one.
+chosen: only [another administrator](./admin.md#naming-an-administrator) changes it.
 
 ## Add your name
 
@@ -363,6 +363,10 @@ Your transactions and your imports don't change.
 This is irreversible. It removes your account and everything in
 it: transactions, categories, budgets, rules, net worth history, goals,
 tags.
+
+If you are the only administrator and other people have an account, first
+[name another administrator](./admin.md#naming-an-administrator). Until then, the
+page offers **Open the members** instead of the options below.
 
 1. In **Settings**, open the **Account and security** tab.
 2. Under **Danger zone**, at the bottom, select **Show options**.

@@ -36,7 +36,8 @@ highest priority.
 
 - **Authentication**: opaque, hashed session tokens; bcrypt password hashing
   (cost 12 minimum); active login rate limiting (per email and per address,
-  an IPv6 address counted by its /56, configurable);
+  an IPv6 address counted by its /56, configurable; per email only for visitors
+  whose [address doesn't reach the app](docs/reverse-proxy.md#visitors-who-share-one-address));
   TOTP/MFA with encrypted secrets and recovery codes, optional unless the
   instance requires it (`BP_REQUIRE_TWO_FACTOR`).
 - **Data isolation**: every sensitive query is scoped to the authenticated
