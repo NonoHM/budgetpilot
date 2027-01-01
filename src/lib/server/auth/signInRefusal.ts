@@ -97,9 +97,9 @@ export function refuseSignIn(
 
 /**
  * Which refusals the member sees in their security activity (#1192): a credential of THEIRS judged
- * wrong, or a temporary password somebody still tries once it has ended. Not `unknown_account` (no member), not `superseded` (a right credential that lost a race
- * with the member's own change), not `unreadable_secret` (the server's key, not a guess). Exhaustive
- * by type, like `MARKED`.
+ * wrong, or a temporary password somebody still tries once it has ended. Not `unknown_account` (no
+ * member), not `superseded` (a right credential that lost a race with the member's own change), not
+ * `unreadable_secret` (the server's key, not a guess). Exhaustive by type, like `MARKED`.
  */
 const MEMBER_ROW: {
 	[Step in SignInFailure['step']]: Record<Reason<Step>, FailedSignInKind | null>;

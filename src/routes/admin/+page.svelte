@@ -384,10 +384,9 @@
 							})
 						},
 						{ what: m.admin_reset_access(), becomes: m.admin_reset_access_ended() },
-						{
-							what: m.admin_member_two_factor(),
-							becomes: resetTarget.twoFactor ? m.admin_reset_code_asked() : m.admin_member_off()
-						}
+						...(resetTarget.twoFactor
+							? [{ what: m.admin_member_two_factor(), becomes: m.admin_reset_code_asked() }]
+							: [])
 					]}
 				/>
 			</div>

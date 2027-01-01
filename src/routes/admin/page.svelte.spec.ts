@@ -411,20 +411,18 @@ describe('the card of a member (#1878)', () => {
 
 	// #836: whoever holds the password shown next signs in as the member, unless a code is asked.
 	it.each([
-		[false, 'Désactivée'],
-		[true, 'Toujours demandée']
-	])('says what a reset gives when two-factor is %s', async (twoFactor, said) => {
+		['the code still asked', true, 'Toujours demandée', m.admin_reset_opens_account],
+		['that it opens the account', false, m.admin_reset_opens_account(), m.admin_reset_code_asked]
+	])('says before a reset %s', async (_what, twoFactor, said, unsaid) => {
 		const data = buildData();
 		data.members[1].twoFactor = twoFactor;
 		await open(1280, null, data);
 		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
 		await card().getByRole('button', { name: m.admin_reset_password() }).click();
 		const question = page.getByRole('dialog', { name: m.admin_reset_confirm_title() });
-		await expect.element(question).toMatchTextContent(said);
 		await expect.element(question).toMatchTextContent('Une connexion, sous 1 jour');
-		const warning = question.getByText(m.admin_reset_opens_account());
-		if (twoFactor) expect(warning.query()).toBeNull();
-		else await expect.element(warning).toBeVisible();
+		await expect.element(question).toMatchTextContent(said);
+		await expect.element(question).not.toMatchTextContent(unsaid());
 	});
 
 	it('shows a temporary password until its own button closes it', async () => {
