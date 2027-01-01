@@ -31,7 +31,7 @@
 
 <Menu
 	bind:open
-	triggerAriaLabel={m.account_menu_trigger_aria()}
+	triggerAriaLabel={[m.account_menu_trigger_aria(), initials].filter(Boolean).join(', ')}
 	triggerClass="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
 	contentClass="w-64"
 	{side}
@@ -89,7 +89,7 @@
 						<button
 							{...props}
 							type="submit"
-							class="block w-full px-4 py-2 text-left text-sm font-medium text-rose-600 outline-none data-[highlighted]:bg-rose-50"
+							class="block w-full px-4 py-2 text-left text-sm font-medium text-negative outline-none data-[highlighted]:bg-rose-50"
 						>
 							{m.account_menu_logout()}
 						</button>

@@ -484,7 +484,7 @@
 				<AlertBanner variant="error" size="sm" autoDismissMs={Infinity}>
 					{error}
 					{#snippet action()}
-						<button type="submit" class="font-semibold text-rose-700 underline underline-offset-2">
+						<button type="submit" class="font-semibold text-negative underline underline-offset-2">
 							{m.splits_error_retry()}
 						</button>
 					{/snippet}

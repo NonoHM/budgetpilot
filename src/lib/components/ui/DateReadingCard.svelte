@@ -168,7 +168,7 @@
 					class="block h-[17px] overflow-hidden text-[13.5px] leading-[17px] overflow-ellipsis whitespace-nowrap"
 				>
 					<span class="text-zinc-500 tabular-nums">{pair.raw}</span>
-					<span class="text-zinc-400">→</span>
+					<span class="text-zinc-500">→</span>
 					<!--
 						A cell that is not a date under this reading shows the verdict, not a bare arrow
 						(#705; canvas « Carte de lecture, valeur non convertible »). Zinc-500 AND italic:

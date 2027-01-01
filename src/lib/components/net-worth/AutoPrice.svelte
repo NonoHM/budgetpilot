@@ -204,7 +204,7 @@
 		</div>
 	{/if}
 	{#if crypto && listings.length > 0}<PoweredByCoinGecko class="-mb-3" />{/if}
-	<p class="text-xs text-rose-600 not-empty:mt-1.5" role="status">{failure}</p>
+	<p class="text-xs text-negative not-empty:mt-1.5" role="status">{failure}</p>
 	{#if code === null}
 		<div class="mt-4 flex border-t border-zinc-100 pt-3 lg:justify-end">
 			<TapLink class="flex-1 justify-center lg:flex-none" onclick={onstop}>

@@ -6,6 +6,7 @@ import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { prisma } from '$lib/server/db';
 import { readChoiceSetting } from '$lib/server/env/readSetting';
 import type { MailOutcome } from '$lib/server/logging/events';
+import type { MailContent } from '$lib/server/mail/compose';
 import { sendMail, type MailResult } from '$lib/server/mail/send';
 import { isMailAddress, readMailServer, type MailServer } from '$lib/server/mail/server';
 import { PUSH_MAX_FAILURES } from './channels';
@@ -105,8 +106,12 @@ export async function sendMailCode(
 		server,
 		{
 			to: address,
+			locale,
 			subject: m.alert_mail_code_subject({}, { locale }),
-			text: m.alert_mail_code_text({ code }, { locale })
+			picture: 'mail',
+			lines: [m.alert_mail_code_line({}, { locale })],
+			code,
+			aside: m.alert_mail_code_aside({}, { locale })
 		},
 		'code'
 	);
@@ -181,16 +186,15 @@ export async function pruneMailCodes(): Promise<void> {
 	await prisma.alertMail.updateMany({ where: expired, data: NO_PENDING });
 }
 
-/** One message to a confirmed address: `subject` in one line, `text` above how to stop them. */
+/** One message to a confirmed address, which says how to stop them. */
 export function sendAlertMail(
 	server: MailServer,
 	to: string,
-	{ subject, text }: { subject: string; text: string },
-	purpose: 'alert' | 'test',
-	locale: Locale
+	content: Omit<MailContent, 'footer' | 'picture'>,
+	purpose: 'alert' | 'test'
 ): Promise<MailResult> {
-	const footer = m.alert_mail_footer({}, { locale });
-	return sendMail(server, { to, subject, text: `${text}\n\n-- \n${footer}\n` }, purpose);
+	const footer = m.alert_mail_footer({}, { locale: content.locale });
+	return sendMail(server, { to, picture: 'bell', ...content, footer }, purpose);
 }
 
 /** Counts how a message ended, on the address it went to and not on one given since. */

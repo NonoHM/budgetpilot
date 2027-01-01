@@ -18,7 +18,7 @@
 				type="button"
 				onclick={onSelect}
 				class="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset {transitionHover} {pressTransition} {danger
-					? `text-rose-700 hover:bg-rose-50 focus-visible:ring-rose-500 ${pressDanger}`
+					? `text-negative hover:bg-rose-50 focus-visible:ring-rose-500 ${pressDanger}`
 					: `text-zinc-900 hover:bg-zinc-50 focus-visible:ring-zinc-400 ${pressNeutral}`}"
 			>
 				{#if icon}

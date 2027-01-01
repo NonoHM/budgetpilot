@@ -4,7 +4,8 @@
 
 	/**
 	 * `symbol={false}`: the caller draws the symbol itself, at the lockup's own distance. `shrinks`:
-	 * under 360 px the symbol stands alone, since the phone's header has no room for the name.
+	 * under 360 px the symbol stands alone, since the phone's header has no room for the name. Elsewhere
+	 * it does so only when the browser's text is set so large that the name would leave its card.
 	 */
 	let { symbol = true, shrinks = false }: { symbol?: boolean; shrinks?: boolean } = $props();
 </script>
@@ -18,7 +19,9 @@
 	class="inline-flex items-center gap-2.5 font-heading text-2xl font-bold text-zinc-950"
 	href={resolve('/')}
 >
-	{#if symbol}<BrandSymbol />{/if}<span class={{ 'max-[359px]:sr-only': shrinks }}>
+	{#if symbol}<BrandSymbol />{/if}<span
+		class={shrinks ? 'max-[22.4375rem]:sr-only' : 'max-[18rem]:sr-only'}
+	>
 		BudgetPilot
 	</span>
 </a>

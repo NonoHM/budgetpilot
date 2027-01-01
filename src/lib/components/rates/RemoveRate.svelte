@@ -46,7 +46,7 @@
 		type="submit"
 		tone="danger"
 		title={m.rates_remove()}
-		class="shrink-0 !text-zinc-500 hover:!text-rose-700"
+		class="shrink-0 !text-zinc-500 hover:!text-negative"
 		label={m.rates_remove_label({
 			currency: rate.currency,
 			date: formatShortDate(rate.date, getLocale())

@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { POSITIVE_HEX } from '$lib/domain/colors';
 import { charactersOf, USES, type Use } from '$lib/pdf/characters';
 import { ellipsisIn, printable } from '$lib/pdf/printable';
 import { headColors, placeLogo, titleSize, type PdfLook } from '$lib/pdf/style';
@@ -78,12 +79,12 @@ const MAX_SUMMARY = 400;
 /** Rows drawn between two turns of the event loop. */
 const ROWS_PER_TURN = 50;
 
-// The screen's own steps, as the hex a PDF takes: zinc-950, zinc-600, zinc-300, emerald-700.
+// The screen's own steps, as the hex a PDF takes: zinc-950, zinc-600, zinc-300, and the app's green.
 const INK = '#09090b';
 const MUTED = '#52525b';
 const RULE = '#d4d4d8';
 const PLATE = '#fafafa';
-const INCOME = '#047857';
+const INCOME = POSITIVE_HEX;
 
 export async function pdfReport(given: PdfReport): Promise<Uint8Array<ArrayBuffer>> {
 	const report = drawable(given);

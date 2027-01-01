@@ -94,7 +94,7 @@
 	<!-- -my-3: the 44 px target overhangs the cell rather than make the row taller than its text. -->
 	<button
 		type="button"
-		class="-my-3 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-rose-600 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none"
+		class="-my-3 inline-flex min-h-11 items-center rounded-lg text-sm font-medium text-negative focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 focus-visible:outline-none"
 		aria-label={m.common_action_named({
 			action: m.admin_invitation_revoke(),
 			name: nameOf(invitation)

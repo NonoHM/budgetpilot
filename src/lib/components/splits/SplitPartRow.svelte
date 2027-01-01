@@ -97,7 +97,7 @@
 
 <div class="grid gap-1.5 border-b border-zinc-100 py-2 last:border-b-0">
 	<div class="flex items-start gap-2">
-		<span class="w-4 shrink-0 pt-3 text-[12px] text-zinc-400 tabular-nums" aria-hidden="true">
+		<span class="w-4 shrink-0 pt-3 text-[12px] text-zinc-500 tabular-nums" aria-hidden="true">
 			{position}
 		</span>
 
@@ -187,7 +187,7 @@
 						class="{controlHeight} w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-400 focus:outline-none"
 					/>
 					{#if showNoteCounter}
-						<span class="text-[11px] text-zinc-400">
+						<span class="text-[11px] text-zinc-500">
 							{m.splits_note_counter({ remaining: noteRemaining })}
 						</span>
 					{/if}

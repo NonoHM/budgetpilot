@@ -53,7 +53,7 @@
 
 	const toneClasses = $derived(
 		tone === 'danger'
-			? 'text-rose-700 focus-visible:ring-rose-500'
+			? 'text-negative focus-visible:ring-rose-500'
 			: 'text-zinc-700 focus-visible:ring-zinc-400'
 	);
 

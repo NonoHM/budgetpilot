@@ -2,6 +2,7 @@ import { createTransport } from 'nodemailer';
 import { log } from '$lib/server/logging';
 import type { MailOutcome, MailPurpose } from '$lib/server/logging/events';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { composeMail, type MailContent } from './compose';
 import type { MailServer } from './server';
 
 /**
@@ -17,11 +18,9 @@ const STEP_TIMEOUT_MS = 10_000;
 /** For the whole exchange: a server that answers a byte at a time never times out on one step. */
 const DEADLINE_MS = 25_000;
 
-export interface MailMessage {
+export interface MailMessage extends MailContent {
 	/** One address, as a member confirmed it. */
 	to: string;
-	subject: string;
-	text: string;
 }
 
 export interface MailResult {
@@ -55,7 +54,7 @@ export async function sendMail(
 
 async function send(
 	{ host, port, encryption, auth, from }: MailServer,
-	{ to, subject, text }: MailMessage,
+	{ to, ...content }: MailMessage,
 	stepMs: number,
 	signal: AbortSignal
 ): Promise<MailResult> {
@@ -90,7 +89,7 @@ async function send(
 		greetingTimeout: stepMs,
 		// Longer, so a server that never says a first word is told from one that stops answering.
 		socketTimeout: 2 * stepMs,
-		// A message is text written here: the library never has a file or an address to open.
+		// A message is made here whole (`composeMail`): the library never has a file or an address to open.
 		disableFileAccess: true,
 		disableUrlAccess: true
 	});
@@ -100,8 +99,7 @@ async function send(
 			from: { name: 'BudgetPilot', address: from },
 			to: { name: '', address: to },
 			envelope: { from: { name: '', address: from }, to: [{ name: '', address: to }] },
-			subject,
-			text,
+			...composeMail(content),
 			headers: { 'Auto-Submitted': 'auto-generated' },
 			signal
 		});

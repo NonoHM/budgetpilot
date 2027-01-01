@@ -125,7 +125,14 @@ export const actions: Actions = {
 		}
 		const result = await sendMail(
 			server,
-			{ to: admin.email, subject: m.admin_mail_subject(), text: m.admin_mail_text() },
+			{
+				to: admin.email,
+				locale: getLocale(),
+				subject: m.admin_mail_subject(),
+				picture: 'mail',
+				lines: [m.admin_mail_line()],
+				aside: m.admin_mail_aside()
+			},
 			'test'
 		);
 		if (result.outcome === 'sent') return { mailSent: true };

@@ -374,7 +374,7 @@
 		<!-- Titre -->
 		<h1 class={pageTitle}>{m.settings_heading()}</h1>
 		<nav aria-label={m.settings_heading()}>
-			<ul class="flex gap-5 border-b border-zinc-200">
+			<ul class="flex flex-wrap gap-x-5 border-b border-zinc-200">
 				{#each views as option (option.id)}
 					<li>
 						<a
@@ -725,7 +725,10 @@
 							<legend class="mb-1.5 text-sm font-medium text-zinc-600">
 								{m.settings_primary_look_label()}
 							</legend>
-							<div class="grid grid-cols-2 gap-2 lg:max-w-xs" data-testid="primary-look">
+							<div
+								class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] gap-2 lg:max-w-xs"
+								data-testid="primary-look"
+							>
 								{#each PRIMARY_LOOKS as look (look)}
 									<label data-primary={look} class={choiceTile}>
 										<input
@@ -768,7 +771,7 @@
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>
-					<div class="flex items-start gap-3">
+					<div class="flex max-w-full items-start gap-3">
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
@@ -802,13 +805,13 @@
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>
-					<div class="flex items-start gap-3">
+					<div class="flex max-w-full items-start gap-3">
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
 							<Icon name="phone" class="h-5 w-5" />
 						</span>
-						<div>
+						<div class="min-w-0 wrap-break-word">
 							<div class="text-sm font-medium text-zinc-900">{m.settings_mfa_title()}</div>
 							<!-- #904: a secret the server can no longer decrypt is still a factor (the switch stays
 						     on), and no code can pass it; the line says the one way back. -->
@@ -1055,7 +1058,7 @@
 						</div>
 						<button
 							type="button"
-							class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:h-auto"
+							class="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:min-h-0"
 							aria-expanded={restoreOpen}
 							onclick={() => (restoreOpen = !restoreOpen)}
 						>
@@ -1070,7 +1073,7 @@
 					{#if restoreOpen}
 						<div class="border-t border-zinc-100 px-4 py-4">
 							<p
-								class="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-600 lg:block lg:rounded-none lg:bg-transparent lg:px-0 lg:py-0"
+								class="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-medium text-negative lg:block lg:rounded-none lg:bg-transparent lg:px-0 lg:py-0"
 							>
 								<Icon name="warning" class="mt-0.5 h-3.5 w-3.5 shrink-0 lg:hidden" />
 								{m.settings_restore_warning()}
@@ -1114,19 +1117,19 @@
 									{m.settings_restore_submit()}
 								</Button>
 								{#if restoreSource === 'unreadable'}
-									<p class="mt-2 text-xs text-rose-600" role="alert">
+									<p class="mt-2 text-xs text-negative" role="alert">
 										{m.receipts_restore_unreadable()}
 									</p>
 								{/if}
 								{#if restoreSource === 'too_large'}
-									<p class="mt-2 text-xs text-rose-600" role="alert">
+									<p class="mt-2 text-xs text-negative" role="alert">
 										{m.settings_error_restore_too_large({
 											max: megabytesDown(data.backupMaxBytes)
 										})}
 									</p>
 								{/if}
 								{#if form?.restoreError}
-									<p class="mt-2 text-xs text-rose-600" role="alert" aria-live="assertive">
+									<p class="mt-2 text-xs text-negative" role="alert" aria-live="assertive">
 										{form.restoreError}
 									</p>
 								{/if}
@@ -1181,7 +1184,7 @@
 			<!-- ZONE DANGER -->
 			<div id="delete-account">
 				<div class="flex items-center gap-2">
-					<h2 class="{sectionTitle} text-rose-700">
+					<h2 class="{sectionTitle} text-negative">
 						{m.settings_danger_heading()}
 					</h2>
 					<div class="h-px flex-1 bg-rose-100"></div>
@@ -1191,10 +1194,10 @@
 					<!-- Trigger row — seul le bouton est interactif, pas toute la ligne -->
 					<div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
 						<div>
-							<div class="text-sm font-medium text-rose-700">
+							<div class="text-sm font-medium text-negative">
 								{m.settings_delete_account_title()}
 							</div>
-							<div class="mt-0.5 text-xs text-rose-700">
+							<div class="mt-0.5 text-xs text-negative">
 								{data.lastAdministrator
 									? m.settings_error_last_admin()
 									: m.settings_delete_account_description()}
@@ -1207,7 +1210,7 @@
 						{:else}
 							<button
 								type="button"
-								class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 lg:h-auto"
+								class="inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-negative hover:bg-rose-50 lg:min-h-0"
 								aria-expanded={dangerOpen}
 								onclick={() => (dangerOpen = !dangerOpen)}
 							>
@@ -1229,7 +1232,7 @@
 								class="space-y-3"
 							>
 								<div>
-									<label for="danger-confirm" class="block text-xs font-medium text-rose-700">
+									<label for="danger-confirm" class="block text-xs font-medium text-negative">
 										{m.settings_delete_confirm_instruction({
 											phrase: m.settings_delete_confirmation_phrase()
 										})}
@@ -1241,11 +1244,11 @@
 										placeholder={m.settings_delete_confirmation_phrase()}
 										autocomplete="off"
 										bind:value={dangerConfirmValue}
-										class="mt-2 h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-rose-300 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 focus:outline-none lg:w-64"
+										class="mt-2 h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 focus:outline-none lg:w-64"
 									/>
 								</div>
 
-								<label class="block space-y-1.5 text-xs font-medium text-rose-700">
+								<label class="block space-y-1.5 text-xs font-medium text-negative">
 									<span>{m.settings_delete_confirm_password_label()}</span>
 									<PasswordInput
 										name={REAUTH_FIELDS.password}
@@ -1257,7 +1260,7 @@
 								{#if hasSecondFactor}
 									<label
 										for="danger-code"
-										class="block space-y-1.5 text-xs font-medium text-rose-700"
+										class="block space-y-1.5 text-xs font-medium text-negative"
 									>
 										<span>{m.settings_delete_confirm_code_label()}</span>
 										<input
@@ -1283,7 +1286,7 @@
 								</Button>
 
 								{#if form?.deleteError}
-									<p class="mt-2 text-xs text-rose-600" role="alert" aria-live="assertive">
+									<p class="mt-2 text-xs text-negative" role="alert" aria-live="assertive">
 										{form.deleteError}
 									</p>
 								{/if}
@@ -1367,7 +1370,7 @@
 					onblur={() => (confirmPasswordTouched = true)}
 				/>
 				{#if passwordMismatch}
-					<p class="text-xs text-rose-600">{m.settings_password_mismatch()}</p>
+					<p class="text-xs text-negative">{m.settings_password_mismatch()}</p>
 				{/if}
 			</label>
 		</div>

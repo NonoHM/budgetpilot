@@ -12,7 +12,7 @@ import Page from './+page.svelte';
  * INVALIDES 0 » drawn in rose. A zero there is the best news the panel has; it was painted in the
  * colour the same panel uses for a refusal, twelve pixels from a red banner.
  *
- * The desktop chrome hardcoded `text-rose-700` on that tile. The mobile chrome, in the same
+ * The desktop chrome hardcoded `text-negative` on that tile. The mobile chrome, in the same
  * component, forty lines apart, gated the identical class on `invalidRows > 0` — and gated an
  * amber on duplicates that the desktop chrome does not have at all.
  *
@@ -72,7 +72,9 @@ function tonesPerChrome(): string[][] {
 		Array.from(grid.children).map((tile) => {
 			const value = tile.querySelector('p:last-of-type');
 			const classes = Array.from(value?.classList ?? []);
-			return classes.find((name) => /^text-(rose|emerald|amber)-\d{3}$/.test(name)) ?? 'none';
+			return (
+				classes.find((name) => /^text-(?:positive|negative|amber-\d{3})$/.test(name)) ?? 'none'
+			);
 		})
 	);
 }
@@ -100,7 +102,7 @@ describe('the two chromes of the summary agree on what each figure means', () =>
 		// The measured case, stated separately from the agreement above, because two chromes that
 		// were BOTH unconditionally rose would satisfy that one.
 		for (const chrome of tonesPerChrome()) {
-			expect(chrome.filter((tone) => tone.startsWith('text-rose'))).toEqual([]);
+			expect(chrome.filter((tone) => tone === 'text-negative')).toEqual([]);
 		}
 	});
 
@@ -143,7 +145,7 @@ describe('the two chromes of the summary agree on what each figure means', () =>
 		await render(Page, { data: DATA, form: formWith({ invalidRows: 3, importedRows: 5 }) });
 
 		for (const chrome of tonesPerChrome()) {
-			expect(chrome.filter((tone) => tone.startsWith('text-rose'))).toHaveLength(1);
+			expect(chrome.filter((tone) => tone === 'text-negative')).toHaveLength(1);
 		}
 	});
 });

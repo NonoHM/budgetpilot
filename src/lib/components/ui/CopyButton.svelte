@@ -39,7 +39,7 @@
 {#if iconOnly}
 	<IconButton {label} onclick={copy} class={extraClass} {...rest}>
 		{#if copied.on}
-			<Icon name="check" draw class="h-5 w-5 text-emerald-600" />
+			<Icon name="check" draw class="h-5 w-5 text-positive" />
 		{:else}
 			<Icon name="copy" class="h-5 w-5" />
 		{/if}
@@ -62,5 +62,5 @@
 	</Button>
 {/if}
 {#if refused}
-	<span role="status" class="text-xs text-rose-700">{m.common_copy_refused()}</span>
+	<span role="status" class="text-xs text-negative">{m.common_copy_refused()}</span>
 {/if}

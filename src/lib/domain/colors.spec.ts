@@ -23,7 +23,8 @@ describe('hexToBgClass', () => {
 
 	it('mappe chaque couleur de NATURE_COLORS vers une classe bg-[hex] cohérente', () => {
 		for (const hex of Object.values(NATURE_COLORS)) {
-			expect(hexToBgClass(hex)).toBe(`bg-[${hex}]`);
+			const role = hex.match(/^var\(--role-(.+)\)$/)?.[1];
+			expect(hexToBgClass(hex)).toBe(role ? `bg-${role}` : `bg-[${hex}]`);
 		}
 	});
 
