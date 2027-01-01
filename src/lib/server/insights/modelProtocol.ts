@@ -38,6 +38,14 @@ export interface ModelTurn {
 	tools?: readonly ModelTool[];
 	numPredict: number;
 	temperature: number;
+	/** The context window to ask for, in tokens. Ollama only: the other protocol cannot carry one. */
+	contextTokens?: number;
+}
+
+/** What a generation cost, as the server counted it. Numbers only, for the log. */
+export interface ModelUsage {
+	promptTokens: number;
+	outputTokens: number;
 }
 
 /** What a protocol read, untrusted: a tool call is whatever the server sent. */
@@ -48,6 +56,8 @@ export interface RawModelAnswer {
 	truncated: boolean;
 	/** The server said the model finished on its own. False for every other ending, and for none given. */
 	finished: boolean;
+	/** As the server sent it, so untrusted too: anything that is no count is left out. */
+	usage?: { promptTokens?: unknown; outputTokens?: unknown };
 }
 
 /** The server answered a generation with an HTTP error. Only the status is kept, never the body. */

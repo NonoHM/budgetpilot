@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * THE MODEL DOOR, LINTED (#535, closed in 1.3 by #1010). `eslint.config.js` refuses any import of
- * `insights/local-llm` and of the `ollama` client outside `local-llm.ts`. A lint rule nobody plants a
+ * `insights/local-llm` outside its one caller, `assistant/answer.ts` (#1995), and of the `ollama`
+ * client outside `local-llm.ts`. A lint rule nobody plants a
  * violation against is believed rather than measured, and the previous form of this door was a list
  * of export names that a rename would have emptied with lint still green. So each case below is a
  * planted import, linted with the repository's own config at a path the rule must cover, and the
@@ -36,14 +37,16 @@ const CLIENT = "import { Ollama } from 'ollama';\nexport const client = Ollama;\
 const BROWSER_CLIENT = "import { Ollama } from 'ollama/browser';\nexport const client = Ollama;\n";
 
 // no-restricted-imports prefixes its own sentence (« '<source>' import is restricted ... »).
-const DOOR = /Nothing calls the model in 1\.3 \(#1009\)/;
-const DOOR_DYNAMIC = /^Nothing reaches the model in 1\.3 \(#1009\), and not through import\(\)\./;
+const DOOR = /Only \$lib\/server\/assistant\/answer\.ts calls the model \(#1995\)/;
+const DOOR_DYNAMIC =
+	/^Only assistant\/answer\.ts reaches the model \(#1995\), and not through import\(\)\./;
 const HOLDER = /Only \$lib\/server\/insights\/local-llm\.ts holds the model client/;
 
 describe('the model door (#535, #1010)', () => {
 	it.each([
 		['a route', 'src/routes/probe/+page.server.ts'],
 		['a server module', 'src/lib/server/probe/door.ts'],
+		["the caller's own neighbor", 'src/lib/server/assistant/tools.ts'],
 		// A file that exists: code for the browser is linted with its types (#2019).
 		['a module under src/lib outside server', 'src/lib/domain/money.ts'],
 		[
@@ -94,6 +97,13 @@ describe('the model door (#535, #1010)', () => {
 			expect(await doorMessages(code, filePath)).toEqual([expect.stringMatching(HOLDER)]);
 		}
 	);
+
+	it('lets the one caller import the transport, and still not the client, nor through import()', async () => {
+		const caller = 'src/lib/server/assistant/answer.ts';
+		expect(await doorMessages(TRANSPORT, caller)).toEqual([]);
+		expect(await doorMessages(CLIENT, caller)).toEqual([expect.stringMatching(HOLDER)]);
+		expect(await doorMessages(DYNAMIC, caller)).toEqual([expect.stringMatching(DOOR_DYNAMIC)]);
+	});
 
 	it('calibration: the same client import at the holder raises nothing from the door', async () => {
 		expect(await doorMessages(CLIENT, 'src/lib/server/insights/local-llm.ts')).toEqual([]);

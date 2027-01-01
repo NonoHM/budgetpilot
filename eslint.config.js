@@ -51,7 +51,7 @@ const MODEL_CLIENT = {
 const MODEL_DOOR_DYNAMIC = [
 	{
 		selector: 'ImportExpression[source.value=/local-llm|^ollama(\\/|$)/]',
-		message: 'Nothing reaches the model in 1.3 (#1009), and not through import().'
+		message: 'Only assistant/answer.ts reaches the model (#1995), and not through import().'
 	},
 	{
 		selector: "ImportExpression[source.type='TemplateLiteral']",
@@ -67,7 +67,7 @@ const MODEL_DOOR = {
 		'$lib/server/insights/local-llm'
 	],
 	message:
-		'Nothing calls the model in 1.3 (#1009): no file imports insights/local-llm. A caller is added to eslint.config.js by name, with its admission (#535).'
+		'Only $lib/server/assistant/answer.ts calls the model (#1995). A caller is added to eslint.config.js by name, with its admission (#535).'
 };
 
 /**
@@ -225,6 +225,19 @@ export default defineConfig(
 				{
 					paths: LOGGING_IMPORT_RESTRICTION.paths,
 					patterns: [...LOGGING_IMPORT_RESTRICTION.patterns, MODEL_DOOR]
+				}
+			]
+		}
+	},
+	{
+		// The one caller, by name (#1995): it takes a ticket from `ai/admission.ts` before each question.
+		files: ['src/lib/server/assistant/answer.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: LOGGING_IMPORT_RESTRICTION.paths,
+					patterns: [...LOGGING_IMPORT_RESTRICTION.patterns, MODEL_CLIENT]
 				}
 			]
 		}
