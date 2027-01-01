@@ -102,7 +102,7 @@
 		onCancel?: () => void;
 	} = $props();
 
-	const uid = crypto.randomUUID().slice(0, 8);
+	const uid = $props.id();
 	const fieldId = `create-account-name-${uid}`;
 	const hintId = `create-account-hint-${uid}`;
 	const fieldErrorId = `create-account-error-${uid}`;
