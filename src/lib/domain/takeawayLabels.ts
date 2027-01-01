@@ -40,8 +40,8 @@ export function takeawayText(takeaway: Takeaway): string {
  * must never take on the color of the "investment share" takeaway (code 'investment').
  */
 export function takeawayDot(code: Takeaway['code']): string {
-	if (code === 'balance_positive' || code === 'expense_decreasing') return 'bg-emerald-600';
-	if (code === 'balance_negative' || code === 'expense_increasing') return 'bg-rose-600';
+	if (code === 'balance_positive' || code === 'expense_decreasing') return 'bg-positive';
+	if (code === 'balance_negative' || code === 'expense_increasing') return 'bg-negative';
 	if (code === 'investment') return 'bg-indigo-600';
 	return 'bg-zinc-400';
 }

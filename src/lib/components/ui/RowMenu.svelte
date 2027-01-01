@@ -38,7 +38,7 @@
 	<div class="py-1.5">
 		{#each items as item (item.label)}
 			<DropdownMenu.Item
-				class="{menuItem} gap-3 {item.danger ? 'text-rose-600' : 'text-zinc-700'}"
+				class="{menuItem} gap-3 {item.danger ? 'text-negative' : 'text-zinc-700'}"
 				onSelect={item.onSelect}
 			>
 				{#if item.icon}

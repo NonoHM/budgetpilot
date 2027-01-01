@@ -44,7 +44,7 @@ describe('TapLink.svelte', () => {
 			children: textSnippet('Supprimer')
 		});
 		const dangerButton = page.getByRole('button', { name: 'Supprimer' });
-		await expect.element(dangerButton).toHaveClass(/text-rose-700/);
+		await expect.element(dangerButton).toHaveClass(/text-negative/);
 		unmount();
 
 		await render(TapLink, { onclick: vi.fn(), children: textSnippet('Modifier') });

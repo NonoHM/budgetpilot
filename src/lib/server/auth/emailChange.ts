@@ -13,6 +13,7 @@ import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { prisma } from '$lib/server/db';
 import type { MailOutcome } from '$lib/server/logging/events';
+import type { MailContent } from '$lib/server/mail/compose';
 import { sendMail } from '$lib/server/mail/send';
 import { isMailAddress, type MailServer } from '$lib/server/mail/server';
 import { configuredOrigin } from '$lib/server/origin';
@@ -94,16 +95,27 @@ export const newCode = (): string => String(randomInt(1_000_000)).padStart(6, '0
 export function codeMail(
 	code: string,
 	locale: Locale,
-	{ path, action, aside }: { path: string; action: string; aside: string }
-): string {
+	{ path, action, ...words }: { path: string; action: string; subject: string; aside: string }
+): MailContent {
 	const origin = configuredOrigin(process.env);
-	return [
-		...(origin ? [`${action}\n${origin}${path}${EMAIL_LINK_HASH}${code}`] : []),
-		m.email_change_mail_code({ code }, { locale }),
-		m.email_change_mail_life({}, { locale }),
-		`${aside}\n`
-	].join('\n\n');
+	const url = `${origin}${path}${EMAIL_LINK_HASH}${code}`;
+	return {
+		locale,
+		picture: 'mail',
+		lines: [m.email_change_mail_life({}, { locale })],
+		...(origin && { action: { label: action, url } }),
+		code,
+		...words
+	};
 }
+
+const takenMail = (locale: Locale): MailContent => ({
+	locale,
+	picture: 'mail',
+	subject: m.email_change_mail_subject({}, { locale }),
+	lines: [m.email_change_mail_taken({}, { locale })],
+	aside: m.email_change_mail_taken_aside({}, { locale })
+});
 
 /**
  * Sends a code to `to`. An address that another account uses gets a mail that says so, without a
@@ -122,14 +134,14 @@ export async function sendEmailCode(
 		server,
 		{
 			to,
-			subject: m.email_change_mail_subject({}, { locale }),
-			text: taken
-				? m.email_change_mail_taken({}, { locale })
+			...(taken
+				? takenMail(locale)
 				: codeMail(code, locale, {
 						path: '/settings?view=account',
+						subject: m.email_change_mail_subject({}, { locale }),
 						action: m.email_change_mail_action({}, { locale }),
 						aside: m.email_change_mail_aside({}, { locale })
-					})
+					}))
 		},
 		'code'
 	);

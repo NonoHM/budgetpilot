@@ -30,7 +30,12 @@ afterEach(async () => {
 });
 
 const PASSWORD = 'letter-box';
-const message = { to: 'paul.mercier@example.test', subject: 'Été', text: 'Ça marche.\n' };
+const message = {
+	to: 'paul.mercier@example.test',
+	subject: 'Été',
+	locale: 'fr',
+	lines: ['Ça marche.']
+} as const;
 
 async function send(
 	script: SmtpScript = {},
@@ -238,7 +243,7 @@ describe('sending a mail (#1735)', () => {
 				auth: null,
 				from: 'a@b.test'
 			},
-			{ to, subject: 'x', text: 'x' },
+			{ to, subject: 'x', locale: 'en' },
 			'test'
 		);
 		const recipients = running.commands
@@ -263,14 +268,17 @@ describe('sending a mail (#1735)', () => {
 					auth: null,
 					from: 'a@b.test'
 				},
-				{ to, subject, text },
+				{ to, subject, locale: 'en', lines: [text] },
 				'test'
 			);
 			const lines = running.commands.map(({ line }) => line);
 			expect(lines.filter((line) => line.startsWith('RCPT'))).toEqual(expected);
 			expect(outcome).toBe(expected.length ? 'sent' : 'recipient');
 			expect(running.messages).toHaveLength(expected.length);
-			expect(running.messages.join()).not.toMatch(/^Bcc:/m);
+			// A body may say « Bcc: »; the lines above the first empty one may not.
+			expect(running.messages.map((raw) => raw.split('\r\n\r\n', 1)[0]).join()).not.toMatch(
+				/^Bcc:/m
+			);
 			// The dot is doubled, and what follows it is still text.
 			if (expected.length) expect(running.messages[0]).toMatch(/^\.\.\r\nQUIT/m);
 		}

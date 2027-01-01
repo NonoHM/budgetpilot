@@ -343,7 +343,7 @@
 
 	<div class="relative">
 		<span
-			class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-400"
+			class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-500"
 			aria-hidden="true"
 		>
 			<Icon name="add" />

@@ -154,3 +154,64 @@ export async function startSmtpServer(
 			})
 	};
 }
+
+export interface ReadMail {
+	to: string;
+	subject: string;
+	text: string;
+	html: string;
+}
+
+/** A message as a mail reader shows it: both versions, out of the encodings a mail travels in. */
+export function readMail(raw: string): ReadMail {
+	const parts = new Map<string, string>();
+	const [head] = raw.split('\r\n\r\n', 1);
+	const walk = (part: string) => {
+		const end = part.indexOf('\r\n\r\n');
+		const [headers, body] = [unfold(part.slice(0, end)), part.slice(end + 4)];
+		const type = field(headers, 'Content-Type');
+		const boundary = /boundary="(.+?)"/.exec(type)?.[1];
+		if (boundary) return body.split(`--${boundary}`).slice(1, -1).forEach(walk);
+		// As first seen: a second part of the same kind is not what a reader shows.
+		const kind = type.split(';')[0];
+		if (!parts.has(kind))
+			parts.set(kind, decode(body, field(headers, 'Content-Transfer-Encoding')).toString('utf8'));
+	};
+	walk(raw.replace(/^\.\./gm, '.'));
+	return {
+		to: field(unfold(head), 'To'),
+		subject: readWords(field(unfold(head), 'Subject')),
+		text: (parts.get('text/plain') ?? '').replace(/\r\n/g, '\n').trimEnd(),
+		html: (parts.get('text/html') ?? '').replace(/\r\n/g, '\n').trimEnd()
+	};
+}
+
+const unfold = (headers: string) => headers.replace(/\r\n[ \t]+/g, ' ');
+const field = (headers: string, name: string) =>
+	headers
+		.split('\r\n')
+		.find((line) => line.toLowerCase().startsWith(`${name.toLowerCase()}: `))
+		?.slice(name.length + 2)
+		.trim() ?? '';
+
+function decode(body: string, encoding: string): Buffer {
+	if (encoding === 'base64') return Buffer.from(body, 'base64');
+	if (encoding !== 'quoted-printable') return Buffer.from(body, 'latin1');
+	return Buffer.from(
+		body
+			.replace(/=\r\n/g, '')
+			.replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))),
+		'latin1'
+	);
+}
+
+/** RFC 2047: how a header writes an accent. */
+const readWords = (value: string) =>
+	value
+		.replace(/\?= =\?/g, '?==?')
+		.replace(/=\?utf-8\?([QB])\?(.*?)\?=/gi, (_, encoding, word) =>
+			(encoding.toUpperCase() === 'B'
+				? Buffer.from(word, 'base64')
+				: decode(word.replaceAll('_', ' '), 'quoted-printable')
+			).toString('utf8')
+		);

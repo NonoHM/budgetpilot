@@ -153,7 +153,7 @@
 					required
 				/>
 			</div>
-			<span class="mt-1 block text-xs font-normal text-zinc-400">
+			<span class="mt-1 block text-xs font-normal text-zinc-500">
 				{m.savings_goal_form_account_hint()}
 			</span>
 		</label>

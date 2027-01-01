@@ -347,7 +347,7 @@
 			{/if}
 			{#if saved.on}
 				<span
-					class="flex items-center gap-1 text-sm text-emerald-700"
+					class="flex items-center gap-1 text-sm text-positive"
 					aria-hidden="true"
 					out:fade={{ duration: motionDuration(MOTION.popoverOutMs), easing: easeIn }}
 				>

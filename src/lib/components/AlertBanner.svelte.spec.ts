@@ -12,6 +12,19 @@ function textSnippet(text: string) {
 }
 
 describe('AlertBanner.svelte', () => {
+	// #2024: the parser closes a <p> at the first form, so the server's page and the component's no
+	// longer matched and Svelte drew /categories again at each load.
+	it('keeps a form in its action when its HTML is parsed', async () => {
+		const form = '<form><button>Go</button></form>';
+		const { container } = await render(AlertBanner, {
+			variant: 'info',
+			action: createRawSnippet(() => ({ render: () => form })),
+			children: textSnippet('Offer')
+		});
+		const parsed = new DOMParser().parseFromString(container.innerHTML, 'text/html');
+		expect(parsed.querySelector('[role="status"] form')).not.toBeNull();
+	});
+
 	it('auto-hides a success banner after autoDismissMs', async () => {
 		await render(AlertBanner, {
 			variant: 'success',

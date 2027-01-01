@@ -229,10 +229,9 @@
 		control the reader just landed on. Polite is the register on-blur validation asks for;
 		assertive belongs to an error raised at submit.
 
-		`text-rose-700` rather than rose-600: 12px text over the dashboard's zinc-50 ground measures
-		4.32:1 at rose-600, under the 4.5:1 floor. rose-700 is 5.80:1 there and 6.06:1 on white.
+		12px text over the dashboard's zinc-50 ground: `negative` is 4.89:1 there.
 	-->
-	<p id={messageId} aria-live="polite" class="text-xs text-rose-700 {invalid ? 'mt-1' : 'sr-only'}">
+	<p id={messageId} aria-live="polite" class="text-xs text-negative {invalid ? 'mt-1' : 'sr-only'}">
 		{invalid ? refusal : ''}
 	</p>
 </div>

@@ -6,6 +6,7 @@ import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { prisma } from '$lib/server/db';
 import type { MailOutcome } from '$lib/server/logging/events';
+import type { MailContent } from '$lib/server/mail/compose';
 import { sendMail } from '$lib/server/mail/send';
 import type { MailServer } from '$lib/server/mail/server';
 import { CODE_LIFE_MS, codeMail, newCode } from './emailChange';
@@ -51,6 +52,14 @@ export function clearPendingSignUp(cookies: Cookies): void {
 	cookies.delete(COOKIE, { path: '/register', secure: areSecureCookiesEnabled() });
 }
 
+const takenMail = (locale: Locale): MailContent => ({
+	locale,
+	picture: 'mail',
+	subject: m.sign_up_mail_subject({}, { locale }),
+	lines: [m.sign_up_mail_taken({}, { locale })],
+	...(resetMail() && { aside: m.sign_up_mail_forgotten({}, { locale }) })
+});
+
 /**
  * Sends the code and keeps the sign-up for it. An address that has an account gets a mail that says
  * so, without a code, and the visitor gets the same answer, the same cookie and the same wait.
@@ -68,17 +77,14 @@ export async function sendSignUpCode(
 		server,
 		{
 			to: email,
-			subject: m.sign_up_mail_subject({}, { locale }),
-			text: taken
-				? [
-						m.sign_up_mail_taken({}, { locale }),
-						...(resetMail() ? [m.sign_up_mail_forgotten({}, { locale })] : [])
-					].join('\n\n') + '\n'
+			...(taken
+				? takenMail(locale)
 				: codeMail(code, locale, {
 						path: CONFIRM_PATH,
+						subject: m.sign_up_mail_subject({}, { locale }),
 						action: m.sign_up_mail_action({}, { locale }),
 						aside: m.sign_up_mail_aside({}, { locale })
-					})
+					}))
 		},
 		'code'
 	);

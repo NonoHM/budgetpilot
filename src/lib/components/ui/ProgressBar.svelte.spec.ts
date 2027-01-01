@@ -16,9 +16,9 @@ describe('ProgressBar', () => {
 	});
 
 	it.each([
-		['ok', 'bg-emerald-500'],
+		['ok', 'bg-positive'],
 		['warning', 'bg-amber-500'],
-		['danger', 'bg-rose-500'],
+		['danger', 'bg-negative'],
 		['neutral', 'bg-zinc-800']
 	] as const)('paints %s with its own colour', async (tone, colour) => {
 		const { container } = await render(ProgressBar, { percent: 50, tone });

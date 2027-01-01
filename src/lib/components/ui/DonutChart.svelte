@@ -136,9 +136,9 @@
 
 <svelte:window onkeydowncapture={reading.escape} onpointerdown={reading.pressElsewhere} />
 
-<div class="flex items-baseline justify-between">
+<div class="flex flex-wrap items-baseline justify-between gap-x-3">
 	<h3 class="{sectionTitle} text-zinc-900">{title}</h3>
-	<span class="text-xs text-zinc-400">{meta}</span>
+	<span class="text-xs text-zinc-500">{meta}</span>
 </div>
 {#if segments.length > 0}
 	<div
@@ -152,7 +152,9 @@
 	>
 		<div
 			bind:this={ring}
-			class="relative shrink-0 {huge ? 'h-52 w-52' : 'h-44 w-44'} {long ? '' : 'lg:h-32 lg:w-32'}"
+			class="relative aspect-square max-w-full shrink-0 {huge ? 'w-52' : 'w-44'} {long
+				? ''
+				: 'lg:w-32'}"
 			role="img"
 			aria-label={ariaLabel ?? title}
 		>

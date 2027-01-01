@@ -5,7 +5,7 @@ import * as m from '$lib/paraglide/messages';
 import { hashPassword, hashSessionToken, readSessionUser, SESSION_COOKIE } from '$lib/server/auth';
 import { claimSignUpMail } from '$lib/server/auth/rateLimit';
 import { prisma } from '$lib/server/db';
-import { startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
+import { readMail, startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 import * as form from '../+page.server';
 import * as confirm from './+page.server';
@@ -133,20 +133,13 @@ const resend = (browser: Browser, options?: Options) =>
 const shown = async (browser: Browser) =>
 	(await confirm.load(requestEvent({ cookies: browser.cookies }))) as { address: string | null };
 
-/** The body of each mail to this address, as its reader has it. */
+/** The text of each mail to this address. */
 const mailsTo = (email: string) =>
 	smtp.messages
-		.filter((message) => message.includes(`To: ${email}`))
-		.map((message) =>
-			Buffer.from(
-				message
-					.slice(message.indexOf('\r\n\r\n'))
-					.replace(/=\r\n/g, '')
-					.replace(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))),
-				'latin1'
-			).toString('utf8')
-		);
-const codeTo = (email: string) => /\b\d{6}\b/.exec(mailsTo(email).at(-1) ?? '')?.[0] ?? '';
+		.map(readMail)
+		.filter(({ to }) => to === email)
+		.map(({ text }) => text);
+const codeTo = (email: string) => /^\d{6}$/m.exec(mailsTo(email).at(-1) ?? '')?.[0] ?? '';
 const wrong = (code: string) => (code === '000000' ? '000001' : '000000');
 const account = (email: string) => prisma.user.findUnique({ where: { email } });
 

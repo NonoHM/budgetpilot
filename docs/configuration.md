@@ -1245,6 +1245,11 @@ The password can also come [from a file](#secrets-in-files). These settings are
 in `.env` only: the admin page shows the server and the sender, and never the
 password.
 
+Every message comes in two versions: one with the logo, a button or a code, and
+one in plain text for a mailbox that shows only that. Nothing in it is loaded
+from the internet or from your server, so opening a message tells nobody, and it
+looks the same when the app is reachable only at home.
+
 ### Encryption
 
 Unless you turn it off, the connection is encrypted and the server's

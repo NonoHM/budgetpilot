@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
 import { openSqlite } from './support/sqlite';
 import { assertOk, E2E_USER_EMAIL, submitForm } from './seed';
+import { SHOWS_AMOUNTS, SHOWS_NONE_HERE } from './pages';
 import * as m from '../src/lib/paraglide/messages';
 
 /**
@@ -12,36 +13,6 @@ import * as m from '../src/lib/paraglide/messages';
  * page of the app is in one of the two lists, so a new screen has to be put in one.
  * #1905: nor the member's own name and email.
  */
-const SHOWS_AMOUNTS = [
-	'/',
-	'/transactions',
-	'/transactions/transfers',
-	'/budgets',
-	'/reports',
-	'/net-worth',
-	'/upcoming-bills',
-	'/settings/accounts'
-];
-const SHOWS_NONE_HERE = [
-	'/alerts',
-	'/categories',
-	'/import',
-	'/imports',
-	'/imports/bank-connections',
-	'/receipts',
-	'/rules',
-	'/settings',
-	'/settings/alerts',
-	'/settings/api',
-	'/settings/api/deletions',
-	'/settings/exchange-rates',
-	'/settings/exchange-rates/typed',
-	'/settings/remembered-accounts',
-	'/settings/remembered-columns',
-	'/settings/security-activity',
-	'/settings/sessions',
-	'/settings/tags'
-];
 const NOT_VISITED: Record<string, string> = {
 	'/force-password-change': 'before the app',
 	'/forgot-password': 'before the app',

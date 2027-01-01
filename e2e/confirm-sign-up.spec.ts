@@ -1,4 +1,8 @@
-import { startSmtpServer, type SmtpServer } from '../src/lib/server/mail/smtpServer.testing';
+import {
+	readMail,
+	startSmtpServer,
+	type SmtpServer
+} from '../src/lib/server/mail/smtpServer.testing';
 import { expect, test } from './fixtures';
 import {
 	bootOwnInstance,
@@ -39,10 +43,7 @@ test.afterAll(async () => {
 	await smtp?.close();
 });
 
-const sentTo = (address: string) =>
-	smtp.messages.filter((message) => message.includes(`To: ${address}`));
-const codeTo = (address: string) =>
-	/\b\d{6}\b/.exec(sentTo(address).at(-1)!.split('\r\n\r\n')[1])![0];
+const sentTo = (address: string) => smtp.messages.map(readMail).filter(({ to }) => to === address);
 
 test('an account is made once the code came back', async ({ browser }) => {
 	expect(sentTo(OWNER)).toHaveLength(0);
@@ -75,10 +76,12 @@ test('an account is made once the code came back', async ({ browser }) => {
 	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: 'Resend' }).click();
 	await expect.poll(() => sentTo(NEW).length).toBe(2);
-	const sent = codeTo(NEW);
+	const { text, html } = sentTo(NEW).at(-1)!;
+	const sent = /^\d{6}$/m.exec(text)![0];
 
 	// The link of the mail: nothing in a browser that did not ask, the code filled in here.
 	const link = `/register/confirm#email-code-${sent}`;
+	expect(html).toContain(`href="${instance!.baseUrl}${link}"`);
 	const other = await browser.newContext({ baseURL: instance!.baseUrl, locale: 'en-US' });
 	const elsewhere = await other.newPage();
 	await elsewhere.goto(link);

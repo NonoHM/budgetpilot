@@ -1810,13 +1810,9 @@
 		enabled: () => canSelect && !filingBusy,
 		pick: (id, upTo) => void pickByGesture(id, upTo)
 	});
-	/** One step darker on a ticked row, whose grey takes some of the contrast (4.5:1). */
 	const amountTone = (tx: ListedTransaction) =>
-		tx.type === 'income'
-			? 'text-emerald-700'
-			: selection.has(tx.id)
-				? 'text-rose-700'
-				: 'text-rose-600';
+		tx.type === 'income' ? 'text-positive' : 'text-negative';
+	/** One step darker on a ticked row, whose grey takes some of the contrast (4.5:1). */
 	const quietTone = (tx: ListedTransaction) =>
 		selection.has(tx.id) ? 'text-zinc-600' : 'text-zinc-500';
 	const pickLabel = (tx: ListedTransaction) =>
@@ -2410,7 +2406,7 @@
 
 {#snippet selectEvery()}
 	{#if selectionFailed}
-		<p class="text-sm text-rose-700" role="alert">{m.select_failed()}</p>
+		<p class="text-sm text-negative" role="alert">{m.select_failed()}</p>
 	{/if}
 	{#if pastLimit && !allSelected}
 		<p class="text-sm text-zinc-600">{m.select_limit({ limit: MAX_SELECTED })}</p>
@@ -2694,7 +2690,11 @@
 			<!-- The export keeps its icon alone (owner 2026-12-04: the download arrow is the
 			     convention); the one icon-only exception to the header rule, a 44 px square beside the
 			     primary, its name in aria-label and title. -->
-			<div data-header-actions class="flex items-center gap-2" hidden={data.hasNoTransactions}>
+			<div
+				data-header-actions
+				class="flex flex-wrap items-center gap-2 lg:flex-nowrap"
+				hidden={data.hasNoTransactions}
+			>
 				<Button href="/import" class="h-11 flex-1 lg:order-last lg:h-auto lg:flex-none">
 					{m.dashboard_import()}
 				</Button>
@@ -3085,7 +3085,7 @@
 					{m.transactions_submit_filter()}
 				</Button>
 				{#if data.queryError}
-					<p class="mt-2 text-sm font-medium text-rose-600">
+					<p class="mt-2 text-sm font-medium text-negative">
 						{m.transactions_error_invalid_regex_query()}
 					</p>
 					<!-- Says which results are on screen. The design asked for the totals to keep showing
@@ -3165,7 +3165,7 @@
 					</Button>
 				</div>
 				{#if data.queryError}
-					<p class="flex items-center gap-1.5 px-0.5 text-xs text-rose-600">
+					<p class="flex items-center gap-1.5 px-0.5 text-xs text-negative">
 						<Icon name="warning-circle" class="h-3.5 w-3.5 shrink-0" />
 						{m.transactions_error_invalid_regex_query()}
 					</p>
@@ -3937,7 +3937,7 @@
 														>
 															{tx.payee}
 														</span>
-														<span class="mt-0.5 block text-xs text-zinc-400">
+														<span class="mt-0.5 block text-xs text-zinc-500">
 															{formatDate(tx.date)} ·
 															<span class="font-semibold text-zinc-700 tabular-nums">
 																{formatCents(tx.amountCents, getLocale(), tx)}
@@ -3972,7 +3972,7 @@
 																	{proposalSource(tx.suggestion)}
 																</span>
 															{:else}
-																<span class="text-xs text-zinc-400">
+																<span class="text-xs text-zinc-500">
 																	{m.transactions_no_suggestion()}
 																</span>
 															{/if}
@@ -4158,7 +4158,7 @@
 							<div class="border-b border-zinc-100 px-4 py-3">
 								<div class="flex items-start justify-between gap-2">
 									<div>
-										<p class="text-sm text-zinc-400">{formatDate(data.selectedTransaction.date)}</p>
+										<p class="text-sm text-zinc-500">{formatDate(data.selectedTransaction.date)}</p>
 										<p class="mt-0.5 text-sm font-semibold text-zinc-900">
 											{selectedPayee}
 										</p>
@@ -4171,8 +4171,8 @@
 										<p
 											class="mt-1 text-xl font-semibold tabular-nums {data.selectedTransaction
 												.type === 'income'
-												? 'text-emerald-700'
-												: 'text-rose-600'}"
+												? 'text-positive'
+												: 'text-negative'}"
 										>
 											{formatCents(
 												data.selectedTransaction.amountCents,
@@ -4232,8 +4232,8 @@
 											<span
 												class="rounded px-1.5 py-0.5 text-xs font-semibold
 											{data.selectedTransaction.type === 'income'
-													? 'bg-emerald-50 text-emerald-700'
-													: 'bg-rose-50 text-rose-700'}"
+													? 'bg-emerald-50 text-positive'
+													: 'bg-rose-50 text-negative'}"
 											>
 												{data.selectedTransaction.type === 'income'
 													? m.nature_income()
@@ -4247,7 +4247,7 @@
 											<span class="text-xs text-zinc-600">
 												{formatNatureLabel(data.selectedTransaction.nature)}
 											</span>
-											<span class="ml-1 text-[11px] text-zinc-400">
+											<span class="ml-1 text-[11px] text-zinc-500">
 												({formatNatureSource(data.selectedTransaction.natureSource)})
 											</span>
 										</dd>
@@ -4707,7 +4707,7 @@
 			     buttons do not outweigh the totals above them. -->
 			{@const pages = data.pagination.hasPrevious || data.pagination.hasNext}
 			{#if classificationMode ? pages : worthSorting || selection.on}
-				<div class="flex min-h-11 items-center justify-between gap-2">
+				<div class="flex min-h-11 flex-wrap items-center justify-between gap-2">
 					{#if selection.on}
 						{@render selectEvery()}
 					{:else if !classificationMode}
@@ -4752,7 +4752,7 @@
 			<div class={anyFilterActive && !selection.on ? 'space-y-3' : 'space-y-1'}>
 				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
 				{#if !selection.on}
-					<div class="flex min-h-11 items-center justify-between gap-3">
+					<div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
 						{@render summaryCount()}
 						{#if canSelect}
 							<button
@@ -4791,7 +4791,9 @@
 					{#each data.transactions as tx, index (tx.id)}
 						<!-- A day heads its rows (#1295): the 390 row carries no date of its own. -->
 						{#if byDay && tx.date !== data.transactions[index - 1]?.date}
-							<h3 class="px-1 pt-2 text-xs font-medium text-zinc-500">{formatDate(tx.date)}</h3>
+							<h2 class="px-1 pt-2 font-sans text-xs font-medium text-zinc-500">
+								{formatDate(tx.date)}
+							</h2>
 						{/if}
 						{#if classificationMode}
 							{#if !focusHandledIds.has(tx.id)}
@@ -4804,12 +4806,12 @@
 											<Avatar initials={getInitials(tx.payee)} size={32} />
 											<div class="min-w-0 flex-1">
 												<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
-												<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
+												<p class="mt-0.5 text-xs text-zinc-500">{formatDate(tx.date)}</p>
 											</div>
 											<div
 												class="shrink-0 text-[14.5px] font-bold tabular-nums {tx.type === 'income'
-													? 'text-emerald-600'
-													: 'text-rose-600'}"
+													? 'text-positive'
+													: 'text-negative'}"
 											>
 												{formatCents(tx.amountCents, getLocale(), tx)}
 											</div>
@@ -4888,7 +4890,7 @@
 												</form>
 											</div>
 										{:else}
-											<p class="mt-3 text-xs text-zinc-400">{m.transactions_no_suggestion()}</p>
+											<p class="mt-3 text-xs text-zinc-500">{m.transactions_no_suggestion()}</p>
 											<div class="mt-3 flex items-center gap-2">
 												<Button
 													variant="ghost"
@@ -5005,12 +5007,14 @@
 						{/if}
 					{/each}
 					{#if hasFoot}
-						<div class="flex items-center justify-between gap-2 pt-1">{@render tableFoot()}</div>
+						<div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+							{@render tableFoot()}
+						</div>
 					{/if}
 				</div>
 			{:else if classificationMode}
 				{#snippet allClassifiedIcon()}
-					<Icon name="check" class="h-6 w-6 text-emerald-600" />
+					<Icon name="check" class="h-6 w-6 text-positive" />
 				{/snippet}
 				<EmptyState
 					icon={allClassifiedIcon}
@@ -5281,7 +5285,7 @@
 		{#if data.selectedTransaction}
 			<div class="flex flex-col gap-1.5">
 				<div class="flex min-h-6 items-center justify-between">
-					<span class="text-[12.5px] font-medium text-zinc-400">
+					<span class="text-[12.5px] font-medium text-zinc-500">
 						{formatDate(data.selectedTransaction.date)}
 					</span>
 					<IconButton
@@ -5314,8 +5318,8 @@
 				<p
 					class="text-[30px] font-extrabold tracking-tight tabular-nums {data.selectedTransaction
 						.type === 'income'
-						? 'text-emerald-600'
-						: 'text-rose-600'}"
+						? 'text-positive'
+						: 'text-negative'}"
 				>
 					{formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}
 				</p>
@@ -5367,7 +5371,7 @@
 					<dt class="text-zinc-500">{m.transactions_summary_nature()}</dt>
 					<dd class="text-zinc-900">
 						{formatNatureLabel(data.selectedTransaction.nature)}
-						<span class="font-normal text-zinc-400">
+						<span class="font-normal text-zinc-500">
 							({formatNatureSource(data.selectedTransaction.natureSource)})
 						</span>
 					</dd>
