@@ -200,6 +200,10 @@ ENV BP_LOG_SEAL_DIR=/data/log-seal
 ENV BP_RECEIPTS_DIR=/data/receipts
 # The largest request, as in every Compose file: without it a plain `docker run` stops at 512 KB.
 ENV BODY_SIZE_LIMIT=41000000
+# Seconds a request still running gets to finish at stop (#1113). adapter-node's own 30 outlasts the
+# 10 s Docker allows, which ended on SIGKILL with the last log lines unwritten. The database then has
+# STOP_LIMIT_MS (src/lib/server/database/closeOnStop.ts) to close, still inside the 10.
+ENV SHUTDOWN_TIMEOUT=6
 
 # The apt-get layer the Debian-based runner used to need is gone with the base: ca-certificates
 # and openssl are both already in distroless (the schema-engine's libssl.so.3 is satisfied by the

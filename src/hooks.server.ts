@@ -19,6 +19,8 @@ import {
 import { backupMaxBytes } from '$lib/server/backup/parseBounds';
 import { FORM_ROOM_BYTES } from '$lib/server/env/bodySizeLimit';
 import { requiredStep } from '$lib/server/auth/requiredStep';
+import { closeDatabaseOnStop } from '$lib/server/database/closeOnStop';
+import { prisma } from '$lib/server/db';
 import { resolveDatabaseProvider } from '$lib/server/database/provider';
 import { warnIfDatabaseRoleIsOverprivileged } from '$lib/server/database/privileges';
 import { assertEnvironmentConfigured } from '$lib/server/env/assertConfigured';
@@ -78,6 +80,7 @@ if (!dev && !building) {
 // start and adapter-node awaits it before listening, so throwing here is still a
 // crash-at-startup rather than a failure on some later request.
 export const init: ServerInit = async () => {
+	closeDatabaseOnStop(prisma);
 	await assertEnvironmentConfigured();
 	// Right after the gate: the passes below and every request read the settings in force (#1737).
 	await loadStoredSettingsAtStart();

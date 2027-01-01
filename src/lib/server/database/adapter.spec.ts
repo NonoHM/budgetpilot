@@ -1,8 +1,10 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { PrismaPg } from '@prisma/adapter-pg';
+import type { PoolConfig } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
-import { createDatabaseAdapter } from './adapter';
+import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
+import { createDatabaseAdapter, SILENCE_LIMIT_MS } from './adapter';
 import { SerializedSqliteAdapterFactory } from './serializedSqliteAdapter';
 
 vi.mock('@prisma/adapter-pg', async (importOriginal) => {
@@ -62,8 +64,50 @@ describe('createDatabaseAdapter', () => {
 		createDatabaseAdapter('mysql', 'mysql://user:pass@localhost:3306/budgetpilot');
 
 		expect(vi.mocked(PrismaMariaDb)).toHaveBeenCalledWith(
-			'mariadb://user:pass@localhost:3306/budgetpilot'
+			expect.stringMatching(/^mariadb:\/\/user:pass@localhost:3306\/budgetpilot\?/)
 		);
+	});
+
+	// #2023. What the limits do to a silent server is silentServer.db-smoke.ts; here, that the
+	// application's own client carries them, and how long they are.
+	it('waits on the database longer than the longest transaction, and not without end', () => {
+		expect.assertions(6);
+
+		vi.mocked(PrismaMariaDb).mockClear();
+		vi.mocked(PrismaPg).mockClear();
+		createDatabaseAdapter('mysql', 'mysql://user:pass@localhost:3306/budgetpilot');
+		createDatabaseAdapter('postgresql', 'postgresql://user:pass@localhost:5432/budgetpilot');
+
+		expect(SILENCE_LIMIT_MS).toBeGreaterThan(LONG_TRANSACTION_OPTIONS.timeout);
+		const query = new URL(vi.mocked(PrismaMariaDb).mock.calls[0][0] as string).searchParams;
+		expect(query.get('socketTimeout')).toBe(String(SILENCE_LIMIT_MS));
+		// Or the limit would cut ten unused connections every two minutes.
+		expect(query.get('minimumIdle')).toBe('0');
+		expect(Number(query.get('idleTimeout')) * 1000).toBeLessThan(SILENCE_LIMIT_MS);
+		const config = vi.mocked(PrismaPg).mock.calls[0][0] as PoolConfig;
+		expect(config.connectionTimeoutMillis).toBe(LONG_TRANSACTION_OPTIONS.maxWait);
+
+		const setTimeout = vi.fn();
+		config.onConnect?.({ connection: { stream: { setTimeout } } } as never);
+		expect(setTimeout).toHaveBeenCalledExactlyOnceWith(SILENCE_LIMIT_MS, expect.any(Function));
+	});
+
+	it('leaves the last word to a limit the operator wrote in the MariaDB URL', () => {
+		expect.assertions(2);
+
+		vi.mocked(PrismaMariaDb).mockClear();
+		createDatabaseAdapter(
+			'mysql',
+			'mysql://user:pass@localhost:3306/budgetpilot?ssl=true&socketTimeout=5000',
+			{ singleConnection: true }
+		);
+
+		// The driver keeps the last value of a repeated option.
+		const options = new URL(vi.mocked(PrismaMariaDb).mock.calls[0][0] as string).searchParams;
+		const last = Object.fromEntries(options);
+		expect(last).toMatchObject({ ssl: 'true', socketTimeout: '5000' });
+		// The session that holds a GET_LOCK has to be the one the keep-alive query reaches.
+		expect(last).toMatchObject({ connectionLimit: '1', minimumIdle: '1' });
 	});
 
 	it('pins the pg pool to one never-reaped connection when asked for a single connection', () => {
@@ -78,10 +122,12 @@ describe('createDatabaseAdapter', () => {
 			singleConnection: true
 		});
 
-		expect(vi.mocked(PrismaPg)).toHaveBeenCalledWith({
-			connectionString: 'postgresql://user:pass@localhost:5432/budgetpilot',
-			max: 1,
-			idleTimeoutMillis: 0
-		});
+		expect(vi.mocked(PrismaPg)).toHaveBeenCalledWith(
+			expect.objectContaining({
+				connectionString: 'postgresql://user:pass@localhost:5432/budgetpilot',
+				max: 1,
+				idleTimeoutMillis: 0
+			})
+		);
 	});
 });

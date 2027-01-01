@@ -91,6 +91,23 @@ docker compose down                  # stop and remove the container, keep your 
 deletes the named volumes, which means your database and any downloaded
 Ollama models. Nothing undoes it.
 
+A stop takes less than a second when nobody is using the app. A request that is
+still running, such as a large import, gets 6 seconds to finish. After that it's
+cut, because Docker kills a container after 10 seconds. To give requests more
+time, set both limits in a `docker-compose.override.yml` file that is in
+[your list](#your-compose-files), with the second one at least 4 seconds longer:
+
+```yaml
+services:
+  budgetpilot:
+    environment:
+      SHUTDOWN_TIMEOUT: 30
+    stop_grace_period: 34s
+```
+
+Up to version 1.7, a request got up to 30 seconds if `stop_grace_period` allowed
+it. If you set that option yourself, add `SHUTDOWN_TIMEOUT` too.
+
 ## Routine maintenance
 
 | When                | What to do                                                                                                        |

@@ -115,12 +115,19 @@ const LOGGABLE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 // label out.
 const LOGGABLE_CODE = /^[A-Z0-9_]{1,40}$/;
 
+/** What `pg-pool` says when no connection came in time, word for word: it gives no code (#2023). */
+const PG_CONNECTION_TIMEOUTS = new Set([
+	'timeout exceeded when trying to connect',
+	'Connection terminated due to connection timeout'
+]);
+
 export function loggableError(caught: unknown): LoggableError {
 	if (!(caught instanceof Error)) return { name: typeof caught };
 
 	const name = LOGGABLE_NAME.test(caught.name) ? caught.name : 'Error';
 	if (caught instanceof OperatorFacingError) return { name, message: caught.message };
 
+	if (PG_CONNECTION_TIMEOUTS.has(caught.message)) return { name, code: 'ETIMEDOUT' };
 	const code = (caught as { code?: unknown }).code;
 	return typeof code === 'string' && LOGGABLE_CODE.test(code) ? { name, code } : { name };
 }
