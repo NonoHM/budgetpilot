@@ -110,7 +110,8 @@ export const internalPages = [
 	'reference/aisvs-map',
 	'reference/asvs-deltas',
 	'reference/brand-assets',
-	'reference/design-referential'
+	'reference/design-referential',
+	'reference/testing-guides'
 ];
 
 /** Whole directories that are never published. */
