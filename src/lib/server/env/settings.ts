@@ -130,7 +130,7 @@ export const SETTINGS = {
 		default: 'true',
 		otherwise: 'treated as true',
 		summary:
-			'Whether session cookies are sent only over HTTPS. Set false only for a local network served over plain http.',
+			'Whether session cookies are sent only over HTTPS. Set false only for a local network served over plain http. An ORIGIN on http://localhost needs no change.',
 		page: 'configuration.md#public_instance-and-the-session-cookie'
 	},
 	REGISTRATION_MODE: {
@@ -668,6 +668,32 @@ export const SETTINGS = {
 		ceiling:
 			'An invitation link is a credential anyone holding it can use. 720 hours is 30 days, the longest validity NIST SP 800-63B-4 gives a recovery code, for one sent by post abroad.',
 		summary: 'How long an invitation link stays valid.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
+	BP_TEMPORARY_PASSWORD_HOURS: {
+		kind: 'integer',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 24,
+		min: 1,
+		max: 168,
+		unit: 'hours',
+		ceiling:
+			'A temporary password opens the account to anyone who reads it where it was sent, and ASVS 5.0.0 (v5.0.0-6.4.1) asks for a short life. 168 hours is a week.',
+		summary: 'How long a temporary password can be used to sign in, after a reset.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
+	BP_PASSWORD_RESET_MAIL: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether a member can receive a link by email to choose a new password, once a mail server is set. off leaves the reset to an administrator.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
 	BP_RATE_LIMIT_IPV6_PREFIX: {

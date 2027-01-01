@@ -44,9 +44,11 @@ const SHOWS_NONE_HERE = [
 ];
 const NOT_VISITED: Record<string, string> = {
 	'/force-password-change': 'before the app',
+	'/forgot-password': 'before the app',
 	'/login': 'before the app',
 	'/login/verify-totp': 'before the app',
 	'/register': 'before the app',
+	'/reset-password': 'before the app',
 	'/setup/origin-mismatch': 'before the app',
 	'/two-factor-setup': 'before the app',
 	'/admin': 'no amount, the emails it lists stay, and closed to a member',

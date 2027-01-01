@@ -2,8 +2,8 @@ import {
 	isInstanceSetting,
 	isOffered,
 	type InstanceSettingName
-} from '$lib/domain/instanceSettings';
-import { SETTINGS } from './settings';
+} from '../../domain/instanceSettings.ts';
+import { SETTINGS } from './settings.ts';
 
 /**
  * WHICH SOURCE WINS for a setting /admin can change (#1737): `.env`, then the value an administrator

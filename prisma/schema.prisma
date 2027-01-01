@@ -80,6 +80,10 @@ model User {
   passwordHash                    String
   role                            Role                       @default(USER)
   forcePasswordChange             Boolean                    @default(false)
+  /// Until when a temporary password opens a session (#1429). NULL: it opens none, which is what an
+  /// account waiting for a new password since before this column holds. Written by
+  /// `setTemporaryPassword`, brought closer by the first sign-in, cleared with the password chosen.
+  temporaryPasswordExpiresAt      DateTime?
   defaultsSeededAt                DateTime?
   defaultRulesSeededAt            DateTime?
   /// TOTP secret encrypted at rest (AES-256-GCM, iv:authTag:ciphertext format in base64url).
@@ -304,18 +308,19 @@ model ApiDeletion {
   @@index([dueAt, seenAt])
 }
 
-/// What an access token added (#1731), written in the same database transaction as the row itself.
-/// It answers two questions: was this request already done (`keyHash`), and who added this row
+/// What an access token (#1731) or a form of the app (#1750) added, written in the same database
+/// transaction as the row itself. It answers two questions: was this request already done (`keyHash`), and who added this row
 /// (`tokenName`). It is kept 30 days at least, also once that row is deleted, so a script that retries
 /// does not bring it back.
 model ApiCreation {
   id                String           @id @default(cuid())
   userId            String
-  /// SHA-256 of the request's `Idempotency-Key`.
+  /// SHA-256 of the request's `Idempotency-Key`, or of the key its form was opened with.
   keyHash           String
-  /// SHA-256 of the request's body: the same key with another body is refused.
+  /// SHA-256 of what was sent: the same key with another body is refused.
   requestHash       String
   /// The token's name at that moment: the token itself is deleted some time after it ends.
+  /// Empty for a form.
   tokenName         String
   /// One of the three is set when the row is written, and none is once what was added is deleted. None
   /// is for a category, a tag or an account either: their id is made from `keyHash` (#1800).

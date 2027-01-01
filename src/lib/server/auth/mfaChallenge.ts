@@ -2,12 +2,12 @@ import type { Cookies } from '@sveltejs/kit';
 import {
 	createSessionToken,
 	hashSessionToken,
-	areSecureCookiesEnabled,
 	signInFactorsStillCurrent,
 	SignInSuperseded,
 	type SignInFactors,
 	type TransactionClient
 } from '$lib/server/auth';
+import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 
@@ -96,5 +96,5 @@ export async function consumeMfaChallenge(id: string, cookies: Cookies): Promise
 }
 
 export function clearMfaChallengeCookie(cookies: Cookies): void {
-	cookies.delete(MFA_PENDING_COOKIE, { path: '/' });
+	cookies.delete(MFA_PENDING_COOKIE, { path: '/', secure: areSecureCookiesEnabled() });
 }

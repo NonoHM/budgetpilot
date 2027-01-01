@@ -4,6 +4,7 @@ import { DEFAULT_DENOMINATION, type Denomination } from '$lib/domain/money';
 import { toBucketExponent } from './bucketExponent';
 import { withoutStoredExportRows } from './storedExportRows';
 import { applyCategoryRules } from '$lib/server/categorization/rules';
+import type { TransactionClient } from '$lib/server/auth';
 import { prisma } from '$lib/server/db';
 import { hashFingerprint } from '$lib/server/import/utils/safety';
 import { anonymizeDetailText } from '$lib/server/transactions/anonymize';
@@ -15,8 +16,13 @@ import { GENERIC_BUCKET_STORED_NAME, MAX_ACCOUNT_NAME_LENGTH } from '$lib/domain
 import { computeDedupeKeyHash, dedupeKeyUpdate } from '$lib/server/import/dedupeKey';
 import { followProviderAccount } from '$lib/server/import/providerKeys';
 import { assignDedupeKeysForBatch } from '$lib/server/import/dedupeRecompute';
-import { isUniqueConstraintViolation, withConcurrentWriteRetry } from '$lib/server/database/upsert';
-import { replaceSplits } from '$lib/server/transactions/splits';
+import { withMemberLock } from '$lib/server/database/memberTransaction';
+import {
+	isTransientWriteConflict,
+	isUniqueConstraintViolation,
+	withConcurrentWriteRetry
+} from '$lib/server/database/upsert';
+import { replaceSplitsWithin, type SplitInput } from '$lib/server/transactions/splits';
 import type { ImportedTransaction } from './types';
 import {
 	declaredCurrencyRefusal,
@@ -1030,9 +1036,9 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
  * Writes the batch's counters and returns the imported figure it wrote.
  *
  * `importedRows` is COUNTED FROM THE LEDGER, never taken from the loop (#660). An accumulator is
- * wrong by exactly the row that matters: a répartition refused after its parent committed leaves
- * the parent in the ledger, and `persistTransaction` never returned to be counted. The count is the
- * one number that cannot disagree with what `/imports` will offer to delete.
+ * wrong by exactly the row that matters: one committed just before the connection was lost, whose
+ * call never returned to be counted. The count is the one number that cannot disagree with what
+ * `/imports` will offer to delete.
  *
  * `userId` in both where clauses (#596). `prepareWrite` already refused a foreign batch, so on the
  * update it is the same claim stated where the write is, not the only line holding it.
@@ -1075,9 +1081,9 @@ async function storedKeyExists(
 /**
  * Returns the created transaction id, or null when the row is a duplicate.
  *
- * Must never run inside a `prisma.$transaction`. It relies on catching a unique violation and
- * carrying on with the next row, and on PostgreSQL a constraint violation aborts the enclosing
- * transaction: every later statement would fail too, turning one duplicate into a failed
+ * Must never run inside a `prisma.$transaction` of its caller's. It relies on catching a unique
+ * violation and carrying on with the next row, and on PostgreSQL a constraint violation aborts the
+ * enclosing transaction: every later statement would fail too, turning one duplicate into a failed
  * import. Every caller (`writeImport.ts` for both import routes, the bank-sync service) invokes
  * it outside one.
  */
@@ -1102,9 +1108,10 @@ async function persistTransaction(
 
 	const category = await resolveCategoryByName(userId, transaction.category);
 
-	let createdId: string;
-	try {
-		const created = await prisma.transaction.create({
+	const parts = await splitPartsOf(userId, transaction);
+
+	const write = async (tx: TransactionClient) => {
+		const { id } = await tx.transaction.create({
 			data: {
 				...denomination,
 				userId,
@@ -1134,7 +1141,15 @@ async function persistTransaction(
 				})
 			}
 		});
-		createdId = created.id;
+		if (parts) await writeSplitParts(tx, userId, id, parts);
+		return id;
+	};
+
+	try {
+		// Together or not at all (#1751): a transaction left without its parts is a duplicate for the
+		// next import, which then never brings them. Under the member's lock: two files imported at once
+		// block each other's rows on MariaDB.
+		return await (parts ? withMemberLock(userId, write, isTransientWriteConflict) : write(prisma));
 	} catch (caught) {
 		if (!isUniqueConstraintViolation(caught)) throw caught;
 
@@ -1151,6 +1166,10 @@ async function persistTransaction(
 		// disagree with the app's (an accent-insensitive collation, or an index covering only a
 		// prefix of a long key), so this branch had to re-query before believing it.
 		//
+		// Outside the transaction above, which is rolled back: on PostgreSQL a violation ends it. What
+		// this finds is therefore never the row this call wrote, so parts that fail are not taken for
+		// a duplicate.
+		//
 		// The re-query stays anyway, because it is the difference between "a duplicate" and "some
 		// other constraint we did not anticipate". Reporting the second as a duplicate would drop
 		// a real transaction and say nothing, which is the exact failure this column exists to
@@ -1163,18 +1182,10 @@ async function persistTransaction(
 
 		throw caught;
 	}
-
-	// Deliberately OUTSIDE the try. Inside it, a failure while writing the parts would be handed to
-	// the duplicate branch above, which re-queries by dedupeKeyHash, finds the row THIS call just
-	// inserted, and returns `null` — reporting a successful import as a duplicate and swallowing the
-	// lost répartition. The parent is already committed by here, so nothing above can be confused
-	// with anything below.
-	await persistSplitParts(userId, createdId, transaction);
-	return createdId;
 }
 
 /**
- * Writes an imported répartition through `replaceSplits`, the single write path — never a
+ * Writes an imported répartition through `replaceSplitsWithin`, the single write path — never a
  * `createMany` against `TransactionSplit`.
  *
  * An import is one of the three usual bypass suspects (restore, import, migration) precisely
@@ -1192,25 +1203,30 @@ async function persistTransaction(
  * than returning quietly — the alternative is a transaction that imported "successfully" with its
  * répartition silently missing, which is the shape no counter in the summary would report.
  */
-async function persistSplitParts(
+async function writeSplitParts(
+	tx: TransactionClient,
 	userId: string,
 	transactionId: string,
-	transaction: ImportedTransaction
+	parts: readonly SplitInput[]
 ): Promise<void> {
-	const parts = transaction.splitParts;
-	if (!parts || parts.length === 0) return;
+	const result = await replaceSplitsWithin(tx, userId, transactionId, parts);
+	if (!result.ok) {
+		throw new Error(`imported répartition refused by replaceSplits: ${result.reason}`);
+	}
+}
 
-	const resolved = await Promise.all(
-		parts.map(async (part) => ({
+/** The parts of an imported row, their categories found or created, or null when it has none. */
+async function splitPartsOf(
+	userId: string,
+	{ splitParts }: ImportedTransaction
+): Promise<SplitInput[] | null> {
+	if (!splitParts?.length) return null;
+	return Promise.all(
+		splitParts.map(async (part) => ({
 			categoryId: (await resolveCategoryByName(userId, part.category)).id,
 			amountCents: Math.abs(part.amountCents)
 		}))
 	);
-
-	const result = await replaceSplits(userId, transactionId, resolved);
-	if (!result.ok) {
-		throw new Error(`imported répartition refused by replaceSplits: ${result.reason}`);
-	}
 }
 
 /**

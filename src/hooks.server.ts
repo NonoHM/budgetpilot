@@ -9,13 +9,8 @@ import {
 import { paraglideMiddleware } from '$lib/paraglide/server';
 import { themeColorMedia } from '$lib/domain/appearance';
 import { readPrimaryLook, readTheme } from '$lib/server/appearance';
-import {
-	areSecureCookiesEnabled,
-	readSessionUser,
-	deadSessionReason,
-	SESSION_COOKIE,
-	signInUrl
-} from '$lib/server/auth';
+import { readSessionUser, deadSessionReason, SESSION_COOKIE, signInUrl } from '$lib/server/auth';
+import { cookieTransport, type CookieTransport } from '$lib/server/cookieTransport';
 import { backupMaxBytes } from '$lib/server/backup/parseBounds';
 import { FORM_ROOM_BYTES } from '$lib/server/env/bodySizeLimit';
 import { requiredStep } from '$lib/server/auth/requiredStep';
@@ -135,15 +130,17 @@ const PUBLIC_ROUTES = new Set([
 	'/login',
 	'/register',
 	'/login/verify-totp',
+	'/forgot-password',
+	'/reset-password',
 	// Signed out by expiry, « Log out » still has the browser's notifications to stop (#1734).
 	'/logout',
 	'/setup/origin-mismatch'
 ]);
 
-// Defense in depth: the real mechanism is areSecureCookiesEnabled() (via PUBLIC_INSTANCE), but the
+// Defense in depth: the real mechanism is cookieTransport() (ORIGIN and PUBLIC_INSTANCE), but the
 // startup line makes the security state visible on every start instead of relying on an operator
 // happening to re-read the configuration.
-const secureCookies = areSecureCookiesEnabled();
+const transport = cookieTransport();
 // Rate limiting keys on the client IP, so whether X-Forwarded-For is trusted is a security state
 // worth reporting on every start (#219).
 const trustedProxyRanges = parseTrustedProxies(process.env.TRUSTED_PROXIES);
@@ -166,7 +163,11 @@ const envFileExposure = exposedEnvFileMode(readEnvFileMode(process.cwd()), proce
  */
 export function startupEvents(
 	env: Record<string, string | undefined>,
-	facts: { secureCookies: boolean; trustedProxyRanges: number; exposedEnvFileMode: string | null }
+	facts: {
+		cookieTransport: CookieTransport;
+		trustedProxyRanges: number;
+		exposedEnvFileMode: string | null;
+	}
 ): LogEvent[] {
 	const settings = describeLogSettings(env);
 	const origin = env.ORIGIN?.trim();
@@ -175,8 +176,8 @@ export function startupEvents(
 			event: E.sysStartup,
 			attributes: {
 				[A.serviceVersion]: APP_VERSION,
-				[A.configPublicInstance]: facts.secureCookies ? 'secure' : 'lan',
-				[A.configCookiesSecure]: facts.secureCookies,
+				[A.configPublicInstance]: facts.cookieTransport,
+				[A.configCookiesSecure]: facts.cookieTransport === 'secure',
 				[A.configDatabaseProvider]: resolveDatabaseProvider(env),
 				[A.configTrustedProxyRanges]: facts.trustedProxyRanges,
 				[A.configOriginSet]: Boolean(origin),
@@ -192,7 +193,9 @@ export function startupEvents(
 	if (facts.trustedProxyRanges === 0) {
 		events.push({ event: E.configTrustedProxiesUnset, attributes: {} });
 	}
-	if (!facts.secureCookies) events.push({ event: E.configInsecureCookies, attributes: {} });
+	// Not for `local`: the browser sends the cookie to its own machine only, so nothing to act on (#2020).
+	if (facts.cookieTransport === 'lan')
+		events.push({ event: E.configInsecureCookies, attributes: {} });
 	if (facts.exposedEnvFileMode !== null) {
 		events.push({
 			event: E.configEnvFileExposed,
@@ -207,7 +210,7 @@ export function startupEvents(
 }
 
 for (const event of startupEvents(process.env, {
-	secureCookies,
+	cookieTransport: transport,
 	trustedProxyRanges: trustedProxyRanges.length,
 	exposedEnvFileMode: envFileExposure
 })) {
@@ -406,7 +409,7 @@ function plainRefusal(status: 411 | 413, text: string): Response {
 
 // Headers not covered by `csp` (kit.config.js): frame-ancestors there already blocks
 // framing per CSP, X-Frame-Options is a defense-in-depth duplicate for older browsers.
-// HSTS is conditioned on areSecureCookiesEnabled() (same fail-safe signal as the Secure
+// HSTS is conditioned on cookieTransport() (same fail-safe signal as the Secure
 // cookie flag): sending it over a plain-HTTP local/LAN deployment would be actively harmful
 // (browsers would refuse to connect over http:// afterwards).
 export const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
@@ -418,7 +421,7 @@ export const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	// ASVS v5.0.0-14.3.2). It is what stops Back from showing the last page after a sign-out. SvelteKit
 	// sets its own stricter value on `__data.json`. Fonts, scripts and icons never pass here.
 	if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
-	if (secureCookies) {
+	if (transport === 'secure') {
 		response.headers.set('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
 	}
 	return response;

@@ -50,9 +50,11 @@ highest priority.
   goes through this API, with that token as its only right.
 - **Registration**: closed (`admin_only`) by default, and self-registration
   must be explicitly opted into.
-- **Cookies**: the session cookie is forced `Secure` whenever the instance
-  declares itself public (`PUBLIC_INSTANCE=true`), independent of
-  `NODE_ENV`.
+- **Cookies**: the session cookie is `Secure` unless the operator sets
+  `PUBLIC_INSTANCE=false`, independent of `NODE_ENV`. One exception: an
+  `ORIGIN` over http on `localhost`, `127.0.0.1` or `[::1]`, where the
+  browser sends the cookie to its own machine only, and Safari before version 27
+  refuses the flag.
 - **Sensitive data at rest**: banking connection credentials and MFA secrets
   are encrypted (AES-256-GCM); raw metadata and banking payloads are never
   logged.

@@ -93,7 +93,7 @@ export interface UserFields {
 
 /** The limiter kinds that are authentication (R1): the only ones whose refusal carries the client. */
 export type AuthAttemptKind =
-	'LOGIN' | 'MFA' | 'REGISTER' | 'INVITE' | 'REAUTH' | 'PASSWORD_CHANGE';
+	'LOGIN' | 'MFA' | 'REGISTER' | 'INVITE' | 'REAUTH' | 'PASSWORD_CHANGE' | 'PASSWORD_RESET';
 
 /**
  * The refusals that bound a member's expensive work (L4b): their line names the user, never the
@@ -123,7 +123,7 @@ export type RedirectUpstream =
 export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
 
 /** What a mail was for (#1735). */
-export type MailPurpose = 'test' | 'code' | 'alert';
+export type MailPurpose = 'test' | 'code' | 'alert' | 'reset_link' | 'reset_notice';
 
 /** How handing one mail to the operator's server ended (#1735). */
 export type MailOutcome =
@@ -152,7 +152,10 @@ export type RateLimitCounter = 'address' | 'subject' | 'both';
 
 export type LoginFailure =
 	| { [A.authnStep]: 'password'; [A.authnReason]: 'unknown_account' }
-	| ({ [A.authnStep]: 'password'; [A.authnReason]: 'wrong_password' | 'superseded' } & UserFields)
+	| ({
+			[A.authnStep]: 'password';
+			[A.authnReason]: 'wrong_password' | 'superseded' | 'temporary_password_ended';
+	  } & UserFields)
 	| ({
 			[A.authnStep]: 'second_factor';
 			[A.authnReason]:
@@ -161,7 +164,8 @@ export type LoginFailure =
 				| 'wrong_recovery_code'
 				| 'unrecognised_code'
 				| 'unreadable_secret'
-				| 'superseded';
+				| 'superseded'
+				| 'temporary_password_ended';
 	  } & UserFields);
 
 export type SignInFactor = 'password' | 'totp' | 'recovery_code';
@@ -182,8 +186,9 @@ export type DeadSessionReason = 'unknown' | 'revoked' | 'expired' | 'idle';
 export type TokenRefusal =
 	'malformed' | 'unknown' | 'expired' | 'password_change_required' | 'two_factor_required';
 /** What ended access tokens: the member on their page, or a change that ends the other sessions. */
-export type TokenRevocation = 'member' | 'other_sessions_ended' | 'password_reset_by_admin';
-/** Where a member changed their password (#938): in the settings, or in place of a temporary one. */
+export type TokenRevocation =
+	'member' | 'other_sessions_ended' | 'password_reset_by_admin' | 'password_reset_by_mail';
+/** Where a member changed their password (#938): in the settings, or in place of a temporary one. By mail, it is `reset_by_mail` (#2029). */
 export type PasswordChange = 'settings' | 'temporary_password';
 export type SecondFactorChange = 'enabled' | 'replaced' | 'disabled';
 /** Who holds the token, as the `User-Agent` says (#1951): declared, never proven. */
@@ -432,7 +437,7 @@ export type LogEvent =
 			event: typeof E.sysStartup;
 			attributes: {
 				[A.serviceVersion]: string;
-				[A.configPublicInstance]: 'secure' | 'lan';
+				[A.configPublicInstance]: 'secure' | 'lan' | 'local';
 				[A.configCookiesSecure]: boolean;
 				[A.configDatabaseProvider]: 'sqlite' | 'postgresql' | 'mysql';
 				[A.configTrustedProxyRanges]: number;
@@ -731,7 +736,11 @@ export type LogEvent =
 	  }
 	| {
 			event: typeof E.authnMainFactorChange;
-			attributes: UserFields & NoClientFields & { [A.authnChange]: PasswordChange };
+			attributes: UserFields &
+				(
+					| (NoClientFields & { [A.authnChange]: PasswordChange })
+					| (ClientFields & { [A.authnChange]: 'reset_by_mail' })
+				);
 	  }
 	| {
 			event: typeof E.authnSecondFactorChange;
@@ -1202,10 +1211,14 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.authnMainFactorChange]: {
 		severity: 'INFO',
-		body: 'A member changed their password. The field says whether in the settings or in place of a temporary one.',
+		body: 'A member changed their password. The field says whether in the settings, in place of a temporary one or with a link sent by email.',
 		flood: false,
 		security: true,
-		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }
+		attributes: {
+			[A.clientPseudonym]: 'Pseudonymous',
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.authnChange]: 'Operational'
+		}
 	},
 	[E.authnSecondFactorChange]: {
 		severity: 'WARN',
