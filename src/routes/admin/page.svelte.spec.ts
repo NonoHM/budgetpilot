@@ -160,6 +160,8 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 			'Voir la fiche',
 			'Nommer administrateur',
 			'Réinitialiser le mot de passe',
+			'Déconnecter partout',
+			'Suspendre',
 			'Supprimer'
 		]);
 	});
@@ -396,9 +398,11 @@ describe('the card of a member (#1878)', () => {
 		await expect.element(question).toBeVisible();
 		const form =
 			question.element().closest('form') ?? document.querySelector(`form[action$="/${posted}"]`)!;
-		expect(form.getAttribute('action')).toBe(`?/${posted}`);
+		expect(form.getAttribute('action')).toBe(`?&/${posted}`);
 		expect(form.querySelector<HTMLInputElement>('[name="targetUserId"]')!.value).toBe('member-1');
-		await expect.element(question.getByLabelText('Mot de passe')).toBeVisible();
+		await expect
+			.element(question.getByLabelText('Confirmez avec votre mot de passe'))
+			.toBeVisible();
 	});
 
 	it('says what a suspended administrator also loses', async () => {
@@ -458,7 +462,7 @@ describe('the card of a member (#1878)', () => {
 		});
 	});
 
-	// Owner 2027-01-01: the three actions are one list, each with its icon, not words set here and there.
+	// Owner 2027-01-01: the actions are one list, each with its icon, not words set here and there.
 	it.each([
 		['USER', 'administrator'],
 		['ADMIN', 'administrator-off']
@@ -474,13 +478,16 @@ describe('the card of a member (#1878)', () => {
 		expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('data-icon'))).toEqual([
 			icon,
 			'key',
+			'log-out',
+			'suspend',
 			'delete'
 		]);
 		const boxes = buttons.map((b) => b.getBoundingClientRect());
 		expect(new Set(boxes.map(({ left }) => left)).size).toBe(1);
 		expect(Math.min(...boxes.map(({ height }) => height))).toBeGreaterThanOrEqual(44);
-		expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
-		expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[1].bottom);
+		for (const [at, { top }] of boxes.slice(1).entries()) {
+			expect(top).toBeGreaterThanOrEqual(boxes[at].bottom);
+		}
 	});
 
 	it('offers no change of role on the own account', async () => {

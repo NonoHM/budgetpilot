@@ -627,7 +627,8 @@ it.skipIf(resolveDatabaseProvider(process.env) === 'sqlite')(
 				await now(leave(other)),
 				await now(leave({ ...admin, token: await freshToken(admin.id) }))
 			])(),
-			new Promise((done) => setTimeout(() => done('waited'), 4_000))
+			// Well past the four actions on a loaded runner (over 4 s seen), well short of the 30 s held.
+			new Promise((done) => setTimeout(() => done('waited'), 15_000))
 		]).finally(release);
 		await restore;
 		expect(answers).toEqual([

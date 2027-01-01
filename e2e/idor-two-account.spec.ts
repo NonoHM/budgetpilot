@@ -934,7 +934,11 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 		const pdf = sites.find(({ path }) => path.includes('admin/pdf'));
 		expect(pdf?.count).toBe(4);
 		const total = sites.reduce((sum, { count }) => sum + count, 0);
-		expect(total - 1).toBe(ADMIN_SURFACES.length);
+		// One call answers for every access action (#2032): a surface each, counted where they ask it.
+		const shared = readFileSync('src/routes/admin/+page.server.ts', 'utf8');
+		const access = shared.split('await accessTarget(').length - 1;
+		expect(access).toBeGreaterThan(0);
+		expect(total - 1 + (access - 1)).toBe(ADMIN_SURFACES.length);
 		expect(sites.filter(({ path }) => !path.startsWith('src/routes/admin/'))).toEqual([]);
 
 		// And no page under /admin forgot to ask.
