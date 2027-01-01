@@ -35,7 +35,7 @@ describe('Badge.svelte', () => {
 
 		const span = (await page.getByText('Success').element()).parentElement!;
 		expect(span.className).toContain('bg-emerald-50');
-		expect(span.className).toContain('text-emerald-700');
+		expect(span.className).toContain('text-positive');
 	});
 
 	it('applies the warning tone color classes', async () => {
@@ -51,7 +51,7 @@ describe('Badge.svelte', () => {
 
 		const span = (await page.getByText('Danger').element()).parentElement!;
 		expect(span.className).toContain('bg-rose-50');
-		expect(span.className).toContain('text-rose-700');
+		expect(span.className).toContain('text-negative');
 	});
 
 	it('applies the count tone color classes regardless of bordered/solid', async () => {
@@ -92,7 +92,7 @@ describe('Badge.svelte', () => {
 		expect(span.className).toContain('border');
 		expect(span.className).toContain('border-emerald-200');
 		expect(span.className).toContain('bg-transparent');
-		expect(span.className).toContain('text-emerald-700');
+		expect(span.className).toContain('text-positive');
 		expect(span.className).not.toContain('bg-emerald-50');
 	});
 
@@ -104,7 +104,7 @@ describe('Badge.svelte', () => {
 		});
 
 		const span = (await page.getByText('Reached').element()).parentElement!;
-		expect(span.className).toContain('bg-emerald-700');
+		expect(span.className).toContain('bg-positive');
 		expect(span.className).toContain('text-white');
 		expect(container.querySelector('svg')).not.toBeNull();
 	});
@@ -119,7 +119,7 @@ describe('Badge.svelte', () => {
 		const span = (await page.getByText('Warning solid').element()).parentElement!;
 		expect(span.className).toContain('bg-amber-50');
 		expect(span.className).toContain('text-amber-700');
-		expect(span.className).not.toContain('bg-emerald-700');
+		expect(span.className).not.toContain('bg-positive');
 		expect(container.querySelector('svg')).toBeNull();
 	});
 
@@ -181,7 +181,7 @@ describe('Badge.svelte', () => {
 
 		const span = (await page.getByText('Danger solid').element()).parentElement!;
 		expect(span.className).toContain('bg-rose-50');
-		expect(span.className).not.toContain('bg-emerald-700');
+		expect(span.className).not.toContain('bg-positive');
 		expect(container.querySelector('svg')).toBeNull();
 	});
 });

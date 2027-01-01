@@ -159,9 +159,9 @@
 		}
 	}
 
-	const ink = { danger: 'text-rose-700', warning: 'text-amber-700', plain: 'text-zinc-500' };
+	const ink = { danger: 'text-negative', warning: 'text-amber-700', plain: 'text-zinc-500' };
 	const tint = { danger: 'bg-rose-50', warning: 'bg-amber-50', plain: 'bg-zinc-100' };
-	const solid = { danger: 'bg-rose-700', warning: 'bg-amber-700', plain: 'bg-zinc-600' };
+	const solid = { danger: 'bg-negative', warning: 'bg-amber-700', plain: 'bg-zinc-600' };
 
 	const rows = $derived(todos.map(describe));
 	const shown = $derived(folds && !all ? rows.slice(0, SUMMARY_ROWS) : rows);
@@ -176,7 +176,7 @@
 	{#if todos.length === 0}
 		<!-- Said, not left out: an empty place could also mean the list was not read (#1880). -->
 		<p class="flex min-h-11 items-center gap-2.5 text-sm text-zinc-500">
-			<Icon name="check-circle" class="h-5 w-5 shrink-0 text-emerald-600" />
+			<Icon name="check-circle" class="h-5 w-5 shrink-0 text-positive" />
 			{m.dashboard_todo_none()}
 		</p>
 	{:else}

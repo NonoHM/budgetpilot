@@ -61,10 +61,15 @@ test.describe('/transactions — Période', () => {
 		await expect(page.getByRole('tooltip')).toHaveCount(0);
 	});
 
-	test('the value carries the unabridged form as its accessible name', async ({ page }) => {
+	// WCAG 2.5.3: the name is what the button shows, and the whole dates follow it (#2024).
+	test('the button is named by the words it shows, and described by the unabridged form', async ({
+		page
+	}) => {
 		await page.goto('/transactions?from=2026-09-30&to=2027-02-28');
-		await expect(
-			page.getByRole('button', { name: /30 septembre 2026 → 28 février 2027/ }).first()
-		).toBeVisible();
+		const trigger = page.getByRole('button', { name: /^Période/ }).first();
+		const shown = (await trigger.getByTestId('period-value').innerText()).trim();
+		expect(shown).not.toContain('septembre');
+		await expect(trigger).toHaveAccessibleName(new RegExp(`${RegExp.escape(shown)}$`));
+		await expect(trigger).toHaveAccessibleDescription('30 septembre 2026 → 28 février 2027');
 	});
 });

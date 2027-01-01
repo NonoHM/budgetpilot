@@ -125,7 +125,7 @@
 				{@render action?.(receipt)}
 				<IconButton
 					tone="danger"
-					class="-mr-2 shrink-0 !text-zinc-500 hover:!text-rose-700 sm:mr-0"
+					class="-mr-2 shrink-0 !text-zinc-500 hover:!text-negative sm:mr-0"
 					label={m.receipts_delete_aria({ name: receipt.fileName })}
 					onclick={() => (deleting = receipt)}
 				>

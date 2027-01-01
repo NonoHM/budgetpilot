@@ -172,12 +172,12 @@
 		// surface. Never a white label on lime: 1.51:1.
 		primary:
 			'bg-primary text-on-primary hover:bg-primary-hover aria-disabled:hover:bg-primary focus-visible:ring-zinc-950',
-		positive: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500',
-		danger: 'bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500',
+		positive: 'bg-positive text-white hover:bg-emerald-700 focus-visible:ring-emerald-500',
+		danger: 'bg-negative text-white hover:bg-rose-700 focus-visible:ring-rose-500',
 		secondary:
 			'border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 focus-visible:ring-zinc-900',
 		ghost: 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 focus-visible:ring-zinc-900',
-		'ghost-danger': 'text-rose-600 hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-rose-500'
+		'ghost-danger': 'text-negative hover:bg-rose-50 focus-visible:ring-rose-500'
 	};
 </script>
 

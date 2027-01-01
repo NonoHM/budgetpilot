@@ -13,7 +13,7 @@
 	import Button from './Button.svelte';
 	import Icon from './ui/Icon.svelte';
 	import IconButton from './ui/IconButton.svelte';
-	import InfoTip from './ui/InfoTip.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
 	import SwitchSetting from './ui/SwitchSetting.svelte';
 
 	/**
@@ -140,30 +140,29 @@
 			onchange={() => here && void remove(here.id)}
 		/>
 	{:else}
-		<div class="flex min-h-14 items-center gap-1">
-			<span class="text-sm font-medium text-zinc-900">{m.alert_device_title()}</span>
-			<InfoTip text={m.alert_device_info()} />
-			<span class="flex-1"></span>
-			{#if !reason}
-				<Button
-					variant={isSecondary ? 'secondary' : 'primary'}
-					size="field"
-					data-turn-on
-					loading={busy}
-					busyLabel={m.alert_device_asking()}
-					aria-describedby={error ? 'alert-device-said' : undefined}
-					onclick={start}
-				>
-					{m.alert_device_on()}
-				</Button>
-			{/if}
-		</div>
+		<SettingRow label={m.alert_device_title()} info={m.alert_device_info()}>
+			{#snippet control()}
+				{#if !reason}
+					<Button
+						variant={isSecondary ? 'secondary' : 'primary'}
+						size="field"
+						data-turn-on
+						loading={busy}
+						busyLabel={m.alert_device_asking()}
+						aria-describedby={error ? 'alert-device-said' : undefined}
+						onclick={start}
+					>
+						{m.alert_device_on()}
+					</Button>
+				{/if}
+			{/snippet}
+		</SettingRow>
 	{/if}
 	{#if error || reason || done === 'sent' || failing}
 		<p
 			id="alert-device-said"
 			role={error ? 'alert' : 'status'}
-			class="pb-4 text-sm {error || (failing && !done) ? 'text-rose-700' : 'text-zinc-700'}"
+			class="pb-4 text-sm {error || (failing && !done) ? 'text-negative' : 'text-zinc-700'}"
 		>
 			{error || reason || (done === 'sent' ? m.alert_device_sent() : failing)}
 		</p>
@@ -183,7 +182,7 @@
 					<Icon name={deviceKind(device.os)} class="h-5 w-5 shrink-0 text-zinc-500" />
 					<div class="min-w-0 flex-1">
 						<p class="truncate text-sm text-zinc-900">{name}</p>
-						<p class="text-xs {device.failing ? 'text-rose-700' : 'text-zinc-500'}">
+						<p class="text-xs {device.failing ? 'text-negative' : 'text-zinc-500'}">
 							{device.failing
 								? m.alert_push_failing()
 								: m.alert_device_since({

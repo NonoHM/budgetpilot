@@ -244,8 +244,9 @@
 	 */
 	const isActive = $derived(from !== '' || to !== '');
 
-	/** aria-label ALWAYS carries the unabridged form, whichever rung the value slot renders. */
-	const fullAriaLabel = $derived(labelledValue(dimensionLabel, label.full));
+	/** The name holds the words on the button, so a voice command that reads them out finds it (WCAG
+	 *  2.5.3). When those are shortened, the unabridged dates follow as its description. */
+	const nameAsShown = $derived(labelledValue(dimensionLabel, label.text));
 
 	/**
 	 * No `selectedPreset` derived any more, deliberately. The armed state used to be computed from
@@ -432,7 +433,10 @@
 
 <svelte:window onclick={closeIfOutside} />
 
-<div class={resting || isActive ? 'relative inline-block' : 'contents'} onfocusout={onFocusOut}>
+<div
+	class={resting || isActive ? 'relative inline-block max-w-full' : 'contents'}
+	onfocusout={onFocusOut}
+>
 	<!-- Mirrors FilterDropdown's trigger group exactly: 34px desktop / 44px mobile, overflow-hidden
 	     rounded-xl border, and (when active) two ADJOINED buttons rather than one nested inside the
 	     other (nested buttons are invalid HTML).
@@ -456,8 +460,8 @@
 	{#snippet triggerGroup()}
 		<div
 			data-testid="period-trigger-group"
-			class="inline-flex items-stretch overflow-hidden rounded-xl border {surface === 'mobile' ||
-			triggerSize === 'field'
+			class="inline-flex max-w-full items-stretch overflow-hidden rounded-xl border {surface ===
+				'mobile' || triggerSize === 'field'
 				? 'min-h-11'
 				: 'h-[34px]'} {isActive ? 'border-zinc-900 bg-white' : 'border-zinc-200 bg-white'}"
 		>
@@ -467,8 +471,8 @@
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				aria-controls={open ? panelId : undefined}
-				aria-label={isActive ? fullAriaLabel : undefined}
-				aria-describedby={invalid ? messageId : undefined}
+				aria-label={isActive ? nameAsShown : undefined}
+				aria-describedby={invalid ? messageId : label.shortened ? `${uid}-full` : undefined}
 				{...invalid ? { 'aria-invalid': 'true' } : {}}
 				class="inline-flex min-w-[24px] items-center gap-1.5 px-3 text-sm text-zinc-900 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none {surface ===
 				'mobile'
@@ -478,34 +482,39 @@
 				onkeydown={onKeydown}
 			>
 				{#if isActive}
-					<!-- The dimension name never truncates. -->
-					<span class="whitespace-nowrap">{dimensionLabel}</span>
-					<span aria-hidden="true">:</span>
-					{#if invalid}
-						<!-- NEUTRAL, never destructive/rose or overdue/amber: the group's border above stays
+					<!-- The words wrap among themselves, so the chevron keeps its place beside them. -->
+					<span class="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 py-1 text-left">
+						<!-- The dimension name never truncates. -->
+						<span class="whitespace-nowrap">{dimensionLabel}</span>
+						<span aria-hidden="true">:</span>
+						{#if invalid}
+							<!-- NEUTRAL, never destructive/rose or overdue/amber: the group's border above stays
 					     border-zinc-900 either way. The glyph alone must not carry the signal (colour
 					     alone is not sufficient), which is why the word itself is in `label.text` too. -->
-						<span class="text-zinc-600" aria-hidden="true">(!)</span>
-					{/if}
-					{#if label.shortened}
-						<!-- Tooltip, never `title`: `title` only fires on mouse hover and leaves the sighted
+							<span class="text-zinc-600" aria-hidden="true">(!)</span>
+						{/if}
+						{#if label.shortened}
+							<!-- Tooltip, never `title`: `title` only fires on mouse hover and leaves the sighted
 					     keyboard user with no way to read the unabridged form. The dotted underline is the
 					     only visual cue left here — the Tooltip itself now wraps the trigger GROUP, not
 					     this span, so that focusing the button actually opens it (see the comment beside
 					     the wrapping below). -->
-						<span
-							data-testid="period-value"
-							class="max-w-[206px] tabular-nums underline decoration-zinc-400 decoration-dotted underline-offset-2"
-						>
-							{label.text}
-						</span>
-					{:else}
-						<!-- No `truncate` here, deliberately, on either branch: Période is exempt from the
+							<span
+								data-testid="period-value"
+								class="max-w-[206px] tabular-nums underline decoration-zinc-400 decoration-dotted underline-offset-2"
+							>
+								{label.text}
+							</span>
+						{:else}
+							<!-- No `truncate` here, deliberately, on either branch: Période is exempt from the
 					     bar's ellipsis convention because a truncated range is a DIFFERENT period, and
 					     nothing on screen says which one is real. The 206px cap is enforced upstream by
 					     the shortening ladder in periodLabel.ts, not by CSS overflow. -->
-						<span data-testid="period-value" class="max-w-[206px] tabular-nums">{label.text}</span>
-					{/if}
+							<span data-testid="period-value" class="max-w-[206px] tabular-nums">
+								{label.text}
+							</span>
+						{/if}
+					</span>
 				{:else}
 					<span class="whitespace-nowrap">{dimensionLabel}</span>
 				{/if}
@@ -514,6 +523,9 @@
 					class="h-4 w-4 shrink-0 text-zinc-400 {open ? 'rotate-180' : ''}"
 				/>
 			</button>
+			{#if label.shortened}
+				<span id="{uid}-full" hidden>{label.full}</span>
+			{/if}
 			{#if isActive}
 				<span class="w-px self-stretch bg-zinc-200" aria-hidden="true"></span>
 				<button
@@ -590,7 +602,7 @@
 		     button being focused, so it degrades to hover-only — which is exactly the `title` behaviour
 		     the design rejects. An e2e test focuses the trigger and reads the tooltip, and it was
 		     watched fail against the nested arrangement. -->
-		<Tooltip label={label.full} wrapperClass="relative inline-flex">
+		<Tooltip label={label.full} wrapperClass="relative inline-flex max-w-full">
 			{@render triggerGroup()}
 		</Tooltip>
 	{:else if resting || isActive}

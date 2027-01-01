@@ -105,7 +105,7 @@ describe('the pressed state paints, tone by tone', () => {
 		);
 	});
 
-	// rose-50 / rose-700 = 5.4:1, already measured by brique 1 for its hover state.
+	// `negative` on rose-50 = 4.65:1, held by themeRamp.spec.ts.
 	it('IconButton danger presses to the brick-1 rose pair', async () => {
 		const screen = await render(IconButton, {
 			tone: 'danger',
@@ -118,7 +118,7 @@ describe('the pressed state paints, tone by tone', () => {
 		expect(getComputedStyle(el).backgroundColor).toBe(
 			designColour('bg-rose-50', 'backgroundColor')
 		);
-		expect(getComputedStyle(el).color).toBe(designColour('text-rose-700', 'color'));
+		expect(getComputedStyle(el).color).toBe(designColour('text-negative', 'color'));
 	});
 
 	// A fill cannot lighten without changing tone, so it presses by sinking: the primary lime sinks to
@@ -159,14 +159,14 @@ describe('the pressed state paints, tone by tone', () => {
 		expect(getComputedStyle(el).backgroundColor).toBe('rgba(0, 0, 0, 0)');
 	});
 
-	// The same stroke in rose-800, so the darkening is perceptible against a rose-700 rest.
+	// The same stroke in rose-800, so the darkening is perceptible against the resting red.
 	it('TapLink danger darkens to rose-800 under the same stroke', async () => {
 		const screen = await render(TapLink, {
 			tone: 'danger',
 			children: textSnippet('Supprimer cet import')
 		});
 		const el = await screen.getByRole('button').element();
-		expect(getComputedStyle(el).color).toBe(designColour('text-rose-700', 'color'));
+		expect(getComputedStyle(el).color).toBe(designColour('text-negative', 'color'));
 
 		pointerDown(el);
 		expect(getComputedStyle(el).textDecorationLine).toBe('underline');

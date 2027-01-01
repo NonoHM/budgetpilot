@@ -21,7 +21,7 @@
 
 <div class="overflow-hidden rounded-xl border border-zinc-200">
 	<p
-		class="border-b border-zinc-200 px-3 py-2 text-[11px] font-bold tracking-wider text-zinc-400 uppercase"
+		class="border-b border-zinc-200 px-3 py-2 text-[11px] font-bold tracking-wider text-zinc-500 uppercase"
 	>
 		{m.bank_connections_accounts_section_title()}
 	</p>

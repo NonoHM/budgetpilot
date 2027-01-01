@@ -80,7 +80,7 @@
 		<SplitBar class="mt-4" thick kept={next.principalCents} cost={next.interestCents} />
 		<dl class="mt-3 flex justify-between gap-4 text-sm">
 			{@render part(m.loan_principal(), next.principalCents, 'bg-zinc-800')}
-			{@render part(m.loan_interest(), next.interestCents, 'bg-rose-400', true)}
+			{@render part(m.loan_interest(), next.interestCents, 'bg-negative', true)}
 		</dl>
 	</div>
 

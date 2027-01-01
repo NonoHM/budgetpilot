@@ -27,6 +27,14 @@ async function openMenu() {
 }
 
 describe('AccountMenu.svelte', () => {
+	// WCAG 2.5.3 (#2024): the letters on the button are part of its name.
+	it('is named by what it opens and the letters it shows', async () => {
+		await render(AccountMenu, { email: 'a@example.com', name: 'Sophie Martin', isAdmin: false });
+		await expect
+			.element(page.getByRole('button', { name: 'Menu du compte, SM', exact: true }))
+			.toHaveTextContent('SM');
+	});
+
 	it('cache le lien Administration pour un utilisateur non admin', async () => {
 		await render(AccountMenu, { email: 'sophie.martin@example.com', isAdmin: false });
 

@@ -139,8 +139,8 @@
 <main class={pageShell}>
 	<section class="mx-auto max-w-3xl space-y-4">
 		<PageTrail of="/settings/api" />
-		<div class="flex items-center justify-between gap-4">
-			<div class="flex items-center gap-1">
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+			<div class="flex min-w-0 items-center gap-1">
 				<h1 class={pageTitle}>{m.api_title()}</h1>
 				<InfoTip text={m.api_info()} />
 			</div>

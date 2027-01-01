@@ -168,7 +168,7 @@
 						/>
 					{/key}
 					{#if refusedDate}
-						<p role="alert" class="mt-1 text-sm text-rose-700">{form?.error}</p>
+						<p role="alert" class="mt-1 text-sm text-negative">{form?.error}</p>
 					{/if}
 				</div>
 				<MoneyInput

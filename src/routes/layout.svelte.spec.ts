@@ -40,3 +40,10 @@ it('keeps the last alert count until the newest one is in, and drops an overtake
 	await rerender(props(new Promise(() => {})));
 	await expect.element(bell('Alertes')).toBeVisible();
 });
+
+// #909: with no Accept-Language the server writes lang="en", and a French browser draws French.
+it('names the language the page is drawn in', async () => {
+	document.documentElement.lang = 'en';
+	await render(Layout, props());
+	await vi.waitFor(() => expect(document.documentElement.lang).toBe('fr'));
+});

@@ -39,8 +39,9 @@
 		<div class="min-w-0">
 			<BrandLink shrinks />
 		</div>
-		<!-- The bell is taller than the avatar: the header keeps its height. -->
-		<div class="-my-1 flex items-center gap-1">
+		<!-- The bell is taller than the avatar: the header keeps its height. A seventh of the screen at
+		     most for each, so the four still fit once the browser's text is twice its size. -->
+		<div class="-my-1 flex items-center gap-1 *:max-w-[14vw]">
 			<SearchButton {onsearch} phone />
 			<AmountsToggle compact />
 			<AlertsLink count={alertCount} current={active === 'alerts'} compact />

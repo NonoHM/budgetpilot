@@ -146,14 +146,14 @@
 			</span>
 		{/if}
 	{:else}
-		<span class="text-zinc-400" aria-hidden="true">–</span>
+		<span class="text-zinc-500" aria-hidden="true">–</span>
 	{/if}
 {/snippet}
 {#snippet netWorthCell({ netWorthAccountName: name }: Account)}
 	{#if name}
 		<span class="block truncate text-zinc-500" title={name}>{name}</span>
 	{:else}
-		<span class="text-zinc-400" aria-hidden="true">–</span>
+		<span class="text-zinc-500" aria-hidden="true">–</span>
 	{/if}
 {/snippet}
 {#snippet actionsCell(account: Account)}

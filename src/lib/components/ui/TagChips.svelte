@@ -188,7 +188,7 @@
 						{:else if onRemove}
 							<button
 								type="button"
-								class="relative -mr-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md text-zinc-400 before:absolute before:-inset-[11px] before:content-[''] hover:bg-zinc-200 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none sm:before:-inset-[1px]"
+								class="relative -mr-0.5 inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md text-zinc-500 before:absolute before:-inset-[11px] before:content-[''] hover:bg-zinc-200 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none sm:before:-inset-[1px]"
 								aria-label={m.tags_remove_aria({ name: tag.name })}
 								onclick={() => onRemove(tag.key)}
 							>
