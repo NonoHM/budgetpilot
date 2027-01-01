@@ -113,6 +113,11 @@ export function buildTransactionWhere(input: {
 	/** A plain search (`?q=`), as typed. Compared with the stored text of the label (#1904), so the
 	 *  engine gives the rows `normalizeForMatch` would. A regular expression never comes here. */
 	search?: string;
+	/**
+	 * Of the rows of `category`, those with money in it, or those filed there whose parts all are
+	 * elsewhere. The list shows both, an export writes the first alone (#1816).
+	 */
+	categoryMoney?: 'here' | 'elsewhere';
 }): Prisma.TransactionWhereInput {
 	// The one conjunct every other filter here relies on. `?ids=` in particular is raw client input
 	// naming rows directly, so this equality is the whole thing standing between it and a
@@ -168,18 +173,19 @@ export function buildTransactionWhere(input: {
 	}
 
 	if (input.category) {
+		const category = {
+			is: { userId: input.userId, nameKey: computeNameKey(input.category) }
+		};
+		if (input.categoryMoney === 'here') {
+			conditions.push({ OR: [{ splits: { none: {} } }, { splits: { some: { category } } }] });
+		} else if (input.categoryMoney === 'elsewhere') {
+			conditions.push({ splits: { some: {}, none: { category } } });
+		}
 		conditions.push({
 			OR: [
 				{ manualCategoryKey: computeNameKey(input.category) },
 				{
-					AND: [
-						{ manualCategory: null },
-						{
-							category: {
-								is: { userId: input.userId, nameKey: computeNameKey(input.category) }
-							}
-						}
-					]
+					AND: [{ manualCategory: null }, { category }]
 				},
 				// OD-1: a transaction whose PART carries the category matches too. A widening, which is
 				// the safe direction — no row that matched before stops matching.
@@ -195,15 +201,7 @@ export function buildTransactionWhere(input: {
 				// keys are independent: nothing in the schema ties Category.userId to
 				// Transaction.userId, so only this conjunct keeps a part's category inside the account.
 				// Same rule, same reason, as the `tag: { userId }` note in tags/counts.ts.
-				{
-					splits: {
-						some: {
-							category: {
-								is: { userId: input.userId, nameKey: computeNameKey(input.category) }
-							}
-						}
-					}
-				}
+				{ splits: { some: { category } } }
 			]
 		});
 	}
