@@ -201,6 +201,22 @@ function contentFieldsOf(row: KeyableRow): string | null {
 }
 
 /**
+ * Everything a provider-reference key carries before the reference itself. The one place the id a
+ * bank account is stored under enters a key, so a change of that id rewrites this and nothing else
+ * (#1996, `banking/sync/accountIdentity.ts`).
+ */
+export function providerKeyPrefix(source: string, providerAccountId: string): string {
+	return (
+		[DEDUPE_KEY_MARKER, encodeKeyField(source)].join('|') + providerKeyScope(providerAccountId)
+	);
+}
+
+/** The part of that prefix that names the account, delimiters included, whatever the source. */
+export function providerKeyScope(providerAccountId: string): string {
+	return `|${encodeKeyField(providerAccountId)}|`;
+}
+
+/**
  * The provider-reference key, or null when this row does not have one.
  *
  * Built from the row's OWN `source` rather than from a hardcoded provider name, which is what
@@ -211,12 +227,7 @@ export function buildProviderRowKey(row: KeyableRow): string | null {
 	if (!row.keyed) return null;
 	const reference = row.entryReference?.trim() ?? '';
 	if (!row.providerAccountId || !reference) return null;
-	return [
-		DEDUPE_KEY_MARKER,
-		encodeKeyField(row.source),
-		encodeKeyField(row.providerAccountId),
-		encodeKeyField(reference)
-	].join('|');
+	return providerKeyPrefix(row.source, row.providerAccountId) + encodeKeyField(reference);
 }
 
 /**

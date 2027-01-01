@@ -47,7 +47,7 @@
 	import { encodeSeenRow, seenRowOf } from '$lib/domain/seenRow';
 	import TransactionNoteEditor from '$lib/components/TransactionNoteEditor.svelte';
 	import TransactionTagsEditor from '$lib/components/TransactionTagsEditor.svelte';
-	import RefusedFiles from '$lib/components/receipts/RefusedFiles.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import TransactionReceipts from '$lib/components/TransactionReceipts.svelte';
 	import SplitEditor from '$lib/components/splits/SplitEditor.svelte';
 	import TransactionFocusOverlay from '$lib/components/TransactionFocusOverlay.svelte';
@@ -2215,7 +2215,7 @@
 {/snippet}
 
 {#snippet receiptRefusalsBanner()}
-	<RefusedFiles bind:lines={lateReceiptRefusals} />
+	<BannerLines bind:lines={lateReceiptRefusals} />
 {/snippet}
 
 {#snippet receiptsBlock()}

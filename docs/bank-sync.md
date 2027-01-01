@@ -463,14 +463,17 @@ records the real balance there as a snapshot.
   are recognized and skipped.
 - **A sync that fails loses nothing.** It does not move that starting point, so
   the next sync fetches the days the failed one missed.
-- **A sync reads only the accounts you agreed to at your bank.** If the
-  connection also holds an account that your current consent doesn't cover, the
-  whole sync stops before it reads anything, and shows "Sync failed. Try again
-  later." This can happen after you renew the consent, or after you restore a
-  backup. To sync again, delete the connection and connect the bank again. Your
-  bank may then come back as a second account that holds the last 90 days again:
-  delete the copies. [#1996](https://github.com/NonoHM/budgetpilot/issues/1996)
-  tracks this.
+- **Renewing keeps the same accounts.** The sync goes on with the accounts you
+  already have, and recognizes their transactions. It works the same way after
+  you restore a backup.
+- **A sync reads only the accounts you agreed to at your bank.** If you leave an
+  account out when you renew, the sync skips it and names it. To add it back,
+  renew the connection and select the account at your bank. The next sync then
+  fetches the days it missed, up to the longest window a sync asks for.
+- **When BudgetPilot can't tell which account is which, the sync stops before it
+  reads anything**, rather than store the same transactions twice, and shows
+  "Sync failed. Try again later." See
+  [When a sync stops after a renewal](#when-a-sync-stops-after-a-renewal).
 - **Deleting a connection keeps the transactions it already imported.** They're
   yours, and they stay.
 - **Each bank account keeps one currency, set when you connect.** It's the
@@ -505,6 +508,9 @@ A sync fetches its whole window when any of these is true:
 - **The last finished sync is older than the window minus the overlap**, 83 days
   with the defaults, for example after a consent renewed late. A sync never asks
   for more than the window.
+- **You left an account out when you renewed.** Until you add it back, each sync
+  starts 7 days before the last one that read every account, so its window grows up
+  to the full one.
 - **The recorded finished sync is later than the server's clock**, after a clock
   change or a restore.
 
@@ -520,6 +526,32 @@ is built from the account, the date, label, amount, type (debit or credit) and
 currency, and the row's position among identical rows in the same fetch. A row
 the bank sends again with any of those changed gets a new key and is stored as a
 new row.
+
+### When a sync stops after a renewal
+
+The bank gives an account a new ID each time you consent. BudgetPilot matches the
+account by the identifier that the bank keeps from one consent to the next
+(`identification_hash`). It can't match an account in these cases:
+
+- **The account was connected in version 1.7 or earlier, and no sync ran after the
+  update while the consent was still valid.** To avoid this, run one sync after
+  you update, before you renew. A backup made in version 1.7 or earlier has the
+  same limit.
+- **You had already renewed in version 1.7 or earlier**, and the renewal had added
+  a second account.
+- **The bank gives the same identifier to several accounts**, or gives none.
+
+To sync again, delete the connection and connect the bank again. The transactions
+already imported stay. Your bank may come back as a second account that holds the
+last 90 days again: delete the copies. In the first two cases, later renewals keep
+the accounts you have then.
+
+Some banks may give two accounts the same identifier, currency and type. If you
+then renew with only the other one selected, its transactions are added to the
+first. Select both: the sync stops instead of mixing them.
+
+If you connect the bank again while the first connection still works, the new
+connection shows 0 accounts. The accounts stay with the first one: renew that one.
 
 ### When the bank refuses the window
 
