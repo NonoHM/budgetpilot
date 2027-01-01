@@ -37,12 +37,15 @@ cost, as the first step of a PR.
    disjoint chains run in parallel, at most two sessions at once. Give each chain its own port and
    container prefix. The e2e suite has one fixed port, so parallel sessions serialise it on a lock.
 7. **Name the boundary**: which PRs let untrusted bytes reach storage, and which only move a screen.
-8. **End the chantier with the blind test** (the `walk` skill, blind mode) before the release PR.
-9. **Write the plan** to `docs/superpowers/<date>-<name>-plan.md` (gitignored), with a status
-   section where RESUME HERE blocks go, newest first. Put the PR list in a tracking issue named
-   « Release <x>: scope and PR list », which `start-session` picks from: it is the only form of the
-   plan that survives a clone and that other work can cite.
-10. **Write one brief per PR** from [references/brief.md](references/brief.md). The rules live in the
+8. **List what the release must run on** before its tests are chosen, in the order of
+   `docs/reference/testing-guides.md` « Plan the tests of a release »: security standards do not ask it
+   (#2014).
+9. **End the chantier with the blind test** (the `walk` skill, blind mode) before the release PR.
+10. **Write the plan** to `docs/superpowers/<date>-<name>-plan.md` (gitignored), with a status
+    section where RESUME HERE blocks go, newest first. Put the PR list in a tracking issue named
+    « Release <x>: scope and PR list », which `start-session` picks from: it is the only form of the
+    plan that survives a clone and that other work can cite.
+11. **Write one brief per PR** from [references/brief.md](references/brief.md). The rules live in the
     `ship` skill; a brief does not paste them.
 
 ## Report

@@ -6,14 +6,16 @@ The list is tracked; the copies are not. Which of these bind the project, and ho
 - **Copies** live in the main checkout under `scr/references/<family>/` (gitignored, so a linked
   worktree reads them through `$(git rev-parse --git-common-dir)/..`), each with a row in that
   folder's `MANIFEST.md`: file, URL, retrieval date, bytes, sha256.
-- **Not on disk**: download from the URL below into that folder and add the row. Four works are the
+- **Not on disk**: download from the URL below into that folder and add the row. Six works are the
   exception, tracked verbatim with licence and provenance in `docs/reference/standards/`: ASVS 5.0.0
   and AISVS 1.0, which `cite/scripts/resolve.mjs` reads (#601), the OWASP Top 10 for LLM
-  Applications 2025, and ANSSI-PA-102 (French and English).
-- **Never commit a copy, except those four.** A copy is tracked only when its licence permits
+  Applications 2025, ANSSI-PA-102 (French and English), the OSPS Baseline checklist, and MDN's list of
+  features restricted to secure contexts.
+- **Never commit a copy, except those six.** A copy is tracked only when its licence permits
   redistribution and a citation needs to resolve from a clone. Licences differ: the three OWASP works
   are CC BY-SA 4.0 and ANSSI-PA-102 is under the Licence Ouverte 2.0 (redistribution allowed with
-  attribution, so the licence travels with them), the CNIL's texts CC BY-ND 4.0 FR, the CIS Controls
+  attribution, so the licence travels with them), the OSPS Baseline is Apache 2.0 and CC BY 4.0, MDN's
+  prose CC BY-SA 2.5, the CNIL's texts CC BY-ND 4.0 FR, the CIS Controls
   CC BY-NC-ND 4.0, NIST publications public domain, ISO standards are sold.
 - **A page that changes without a version** (vendor docs): cite it with the date read; before quoting
   it in published text, save a Web Archive snapshot and put that URL in the MANIFEST row.
@@ -110,8 +112,45 @@ The list is tracked; the copies are not. Which of these bind the project, and ho
 
 ## ISO/IEC
 
+- ISO/IEC 25010:2023, product quality model, second edition (November 2023, current on 2027-01-01; sold
+  by ISO, never copied): https://www.iso.org/standard/78176.html. Free descriptions of its nine
+  families: https://quality.arc42.org/standards/iso-25010 (CC BY-SA 4.0; it puts testability under
+  flexibility, where the standard has it under maintainability)
 - ISO/IEC 25010, maintainability (summary page; the standard itself is sold by ISO): https://iso25000.com/index.php/en/iso-25000-standards/iso-25010/57-maintainability
 - ISO/IEC 27002:2022, section 8.8: URL to record at first use (sold by ISO)
+
+## Testing and quality
+
+Supporting reading, none of it binding. What each one is for, and how to use them together, is
+`docs/reference/testing-guides.md`. All read 2027-01-01; copies in `testing/`.
+
+- HTSM, Heuristic Test Strategy Model, version 6.0 (2024-02-08), James Bach, copyright Satisfice, Inc.,
+  no licence to redistribute: https://www.developsense.com/resource/htsm.pdf
+- NIST SP 800-142, Practical Combinatorial Testing (October 2010), « not subject to U.S. copyright »:
+  https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-142.pdf
+- W3C Secure Contexts, Candidate Recommendation Draft (section 3.1, which origins are trustworthy):
+  https://www.w3.org/TR/secure-contexts/
+- MDN, features restricted to secure contexts (tracked in `docs/reference/standards/mdn-secure-contexts/`,
+  pin commit 7dedd04d31588c45a0b4bf296122ee7cea947592):
+  https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts/features_restricted_to_secure_contexts
+- GOV.UK Service Manual, designing for different browsers and devices (updated 2026-01-30, a living page,
+  Open Government Licence v3.0):
+  https://www.gov.uk/service-manual/technology/designing-for-different-browsers-and-devices
+- ISTQB CTAL Technical Test Analyst syllabus v4.0 (2021-06-30; section 4.7.2 Installability Testing, 4.8
+  Compatibility Testing; it follows ISO/IEC 25010:2011). Extracts for non-commercial use, source
+  acknowledged: https://www.istqb.org/wp-content/uploads/2024/11/ISTQB-CTAL-TTA_Syllabus_v4.0.pdf
+- ISTQB CTAL Test Analyst syllabus v4.0 (2025-05-02), same terms. Read only in part: its Appendix F maps
+  ISO/IEC 25010:2023 to 2011 (read in the Japanese edition). Sections 4.3 Flexibility Testing and 5.3.2
+  Supporting Root Cause Analysis with Defect Classification are to read before quoting:
+  https://www.istqb.org/wp-content/uploads/sdm-uploads/ISTQB-CTAL-TA-Syllabus-v4.0-EN-4.pdf
+- Yuan et al., « Simple Testing Can Prevent Most Critical Failures », OSDI 2014. Error handling as the
+  cause of catastrophic failures (Findings 10 and 11):
+  https://www.usenix.org/conference/osdi14/technical-sessions/presentation/yuan
+- OSPS Baseline 2026.08.28 (tracked in `docs/reference/standards/osps-baseline-2026.08.28/`, pin commit
+  4fde524604151efa4f5bbe5a08e49e866d2c7af9, not the tag, whose checklist is out of date):
+  https://baseline.openssf.org/versions/2026-08-28
+- Google, Site Reliability Engineering, Appendix E, launch coordination checklist (circa 2005), CC
+  BY-NC-ND 4.0: https://sre.google/sre-book/launch-checklist/
 
 ## Supply chain
 
