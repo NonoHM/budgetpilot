@@ -3011,7 +3011,7 @@
 	"alert_mail_code_line": "À saisir sous 10 minutes pour recevoir les alertes à cette adresse.",
 	"alert_mail_code_aside": "Code non demandé ? Ignorer ce message : rien ne sera envoyé ici.",
 	"alert_mail_open": "Voir les alertes",
-	"alert_mail_footer": "Pour ne plus recevoir ces e-mails : Réglages > Préférences > Alertes.",
+	"alert_mail_footer": "Pour ne plus recevoir ces e-mails : Paramètres > Préférences > Alertes.",
 	"admin_settings_mail_info": "Nécessite un serveur d'envoi. Chaque membre confirme son adresse.",
 	"admin_settings_group_imports": "Imports et sauvegardes",
 	"admin_settings_group_receipts": "Justificatifs et exports",
