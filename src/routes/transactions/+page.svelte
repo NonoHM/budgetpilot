@@ -2694,7 +2694,11 @@
 			<!-- The export keeps its icon alone (owner 2026-12-04: the download arrow is the
 			     convention); the one icon-only exception to the header rule, a 44 px square beside the
 			     primary, its name in aria-label and title. -->
-			<div data-header-actions class="flex items-center gap-2" hidden={data.hasNoTransactions}>
+			<div
+				data-header-actions
+				class="flex flex-wrap items-center gap-2 lg:flex-nowrap"
+				hidden={data.hasNoTransactions}
+			>
 				<Button href="/import" class="h-11 flex-1 lg:order-last lg:h-auto lg:flex-none">
 					{m.dashboard_import()}
 				</Button>
