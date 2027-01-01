@@ -87,9 +87,9 @@ async function endOfPart(
 }
 
 /**
- * The labels made only of printable ASCII, one statement for each part: there `foldForSearch` is `lower(trim())`
- * on every engine, and banks write most of their labels so. Row by row, a million takes minutes. A
- * label with one of the characters `foldForSearch` replaces is left to it.
+ * The labels made only of printable ASCII, one statement for each part: there `foldForSearch` is
+ * `lower(trim())` on every engine, and banks write most of their labels so. Row by row, a million
+ * takes minutes. A label with one of the characters `foldForSearch` replaces is left to it.
  *
  * Bytes are compared, never letters through a collation, which can hold « ſ » for « s ».
  */
