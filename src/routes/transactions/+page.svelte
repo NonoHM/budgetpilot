@@ -1811,7 +1811,7 @@
 		pick: (id, upTo) => void pickByGesture(id, upTo)
 	});
 	const amountTone = (tx: ListedTransaction) =>
-		tx.type === 'income' ? 'text-positive' : 'text-negative';
+		tx.type === 'income' ? 'text-positive' : 'text-expense';
 	/** One step darker on a ticked row, whose grey takes some of the contrast (4.5:1). */
 	const quietTone = (tx: ListedTransaction) =>
 		selection.has(tx.id) ? 'text-zinc-600' : 'text-zinc-500';
@@ -2181,7 +2181,7 @@
 							<button
 								type="submit"
 								disabled={undoAcceptSubmitting}
-								class="inline-flex min-h-11 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+								class="inline-flex min-h-11 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-positive focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 							>
 								{m.transactions_accepted_undo()}
 							</button>
@@ -2494,7 +2494,7 @@
 						type="submit"
 						form="bulk-tag-undo-banner"
 						disabled={bulkTagUndoSubmitting}
-						class="-my-2.5 inline-flex min-h-11 shrink-0 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+						class="-my-2.5 inline-flex min-h-11 shrink-0 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-positive focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 					>
 						{m.tags_bulk_banner_undo()}
 					</button>
@@ -4172,7 +4172,7 @@
 											class="mt-1 text-xl font-semibold tabular-nums {data.selectedTransaction
 												.type === 'income'
 												? 'text-positive'
-												: 'text-negative'}"
+												: 'text-expense'}"
 										>
 											{formatCents(
 												data.selectedTransaction.amountCents,
@@ -4232,8 +4232,8 @@
 											<span
 												class="rounded px-1.5 py-0.5 text-xs font-semibold
 											{data.selectedTransaction.type === 'income'
-													? 'bg-emerald-50 text-positive'
-													: 'bg-rose-50 text-negative'}"
+													? 'bg-positive-soft text-positive'
+													: 'bg-expense-soft text-expense'}"
 											>
 												{data.selectedTransaction.type === 'income'
 													? m.nature_income()
@@ -4811,7 +4811,7 @@
 											<div
 												class="shrink-0 text-[14.5px] font-bold tabular-nums {tx.type === 'income'
 													? 'text-positive'
-													: 'text-negative'}"
+													: 'text-expense'}"
 											>
 												{formatCents(tx.amountCents, getLocale(), tx)}
 											</div>
@@ -5018,7 +5018,7 @@
 				{/snippet}
 				<EmptyState
 					icon={allClassifiedIcon}
-					iconBgClass="bg-emerald-50"
+					iconBgClass="bg-positive-soft"
 					title={m.transactions_empty_all_classified_title()}
 				/>
 			{:else}
@@ -5319,7 +5319,7 @@
 					class="text-[30px] font-extrabold tracking-tight tabular-nums {data.selectedTransaction
 						.type === 'income'
 						? 'text-positive'
-						: 'text-negative'}"
+						: 'text-expense'}"
 				>
 					{formatCents(data.selectedTransaction.amountCents, getLocale(), data.selectedTransaction)}
 				</p>

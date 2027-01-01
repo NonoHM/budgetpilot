@@ -46,12 +46,16 @@ export async function revokeAllAccessTokens(
 }
 
 /**
- * Every way in the account has, for a reset made by somebody else. Answers how many access tokens it
- * revoked. The order is the two functions' above: sign-ins waiting at their code step, then the
+ * Every way in the account has, for a change made by somebody else. Answers how many sessions that
+ * still worked, and how many access tokens, it ended. The order is the two functions' above: sign-ins waiting at their code step, then the
  * sessions, then the tokens.
  */
-export async function endAllAccess(tx: TransactionClient, userId: string): Promise<number> {
+export async function endAllAccess(tx: TransactionClient, userId: string) {
 	await endPendingSignIns(tx, userId);
+	// Those that still work go first: their number says whether this ended anything.
+	const { count: sessions } = await tx.session.deleteMany({
+		where: { userId, revokedAt: null, expiresAt: { gt: new Date() } }
+	});
 	await tx.session.deleteMany({ where: { userId } });
-	return revokeAllAccessTokens(tx, userId);
+	return { sessions, tokens: await revokeAllAccessTokens(tx, userId) };
 }

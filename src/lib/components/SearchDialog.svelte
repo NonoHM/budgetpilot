@@ -472,7 +472,7 @@
 		<span
 			class="shrink-0 font-medium tabular-nums {row.amountMinor > 0
 				? 'text-positive'
-				: 'text-negative'}"
+				: 'text-expense'}"
 		>
 			{row.amountMinor > 0 ? '+' : '−'}{formatCents(Math.abs(row.amountMinor), getLocale(), row)}
 		</span>

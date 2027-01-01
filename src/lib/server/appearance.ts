@@ -1,9 +1,15 @@
 import type { Cookies } from '@sveltejs/kit';
 import {
+	isExpenseColor,
+	isGainColor,
 	isPrimaryLook,
 	isTheme,
+	parseExpenseColor,
+	parseGainColor,
 	parsePrimaryLook,
 	parseTheme,
+	type ExpenseColor,
+	type GainColor,
 	type PrimaryLook,
 	type Theme
 } from '$lib/domain/appearance';
@@ -16,6 +22,8 @@ import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
  */
 export const PRIMARY_LOOK_COOKIE = 'bp-primary';
 export const THEME_COOKIE = 'bp-theme';
+export const GAIN_COLOR_COOKIE = 'bp-gain';
+export const EXPENSE_COLOR_COOKIE = 'bp-expense';
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
@@ -54,5 +62,33 @@ export function writeTheme(
 ): Theme | null {
 	if (!isTheme(raw)) return null;
 	writeChoice(cookies, THEME_COOKIE, raw);
+	return raw;
+}
+
+export function readGainColor(cookies: Pick<Cookies, 'get'>): GainColor {
+	return parseGainColor(cookies.get(GAIN_COLOR_COOKIE));
+}
+
+/** Writes a listed colour and returns it; returns null and writes nothing for anything else. */
+export function writeGainColor(
+	cookies: Pick<Cookies, 'set'>,
+	raw: FormDataEntryValue | null
+): GainColor | null {
+	if (!isGainColor(raw)) return null;
+	writeChoice(cookies, GAIN_COLOR_COOKIE, raw);
+	return raw;
+}
+
+export function readExpenseColor(cookies: Pick<Cookies, 'get'>): ExpenseColor {
+	return parseExpenseColor(cookies.get(EXPENSE_COLOR_COOKIE));
+}
+
+/** Writes a listed colour and returns it; returns null and writes nothing for anything else. */
+export function writeExpenseColor(
+	cookies: Pick<Cookies, 'set'>,
+	raw: FormDataEntryValue | null
+): ExpenseColor | null {
+	if (!isExpenseColor(raw)) return null;
+	writeChoice(cookies, EXPENSE_COLOR_COOKIE, raw);
 	return raw;
 }

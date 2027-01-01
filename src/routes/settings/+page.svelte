@@ -32,12 +32,14 @@
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
 	import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
+	import MoneyColorForm from '$lib/components/MoneyColorForm.svelte';
 	import Switch from '$lib/components/Switch.svelte';
 	import SwitchSetting from '$lib/components/ui/SwitchSetting.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
 	import {
 		cardBase,
+		choiceTile,
 		inputBase,
 		pageShell,
 		pageTitle,
@@ -60,6 +62,8 @@
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale, setLocale, locales, type Locale } from '$lib/paraglide/runtime';
 	import {
+		EXPENSE_COLORS,
+		GAIN_COLORS,
 		isPrimaryLook,
 		isTheme,
 		THEME_COLORS,
@@ -80,6 +84,18 @@
 	const PRIMARY_LOOK_LABELS: Record<PrimaryLook, () => string> = {
 		lime: m.settings_primary_look_lime,
 		classic: m.settings_primary_look_classic
+	};
+
+	const GAIN_COLOR_LABELS: Record<(typeof GAIN_COLORS)[number], () => string> = {
+		green: m.settings_gain_color_green,
+		blue: m.settings_gain_color_blue,
+		violet: m.settings_gain_color_violet
+	};
+
+	const EXPENSE_COLOR_LABELS: Record<(typeof EXPENSE_COLORS)[number], () => string> = {
+		red: m.settings_expense_color_red,
+		plum: m.settings_expense_color_plum,
+		neutral: m.settings_expense_color_neutral
 	};
 
 	let profileOpen = $state(false);
@@ -103,10 +119,6 @@
 	const exportFormatNames = new Intl.ListFormat(getLocale()).format(
 		EXPORT_FORMATS.map((id) => EXPORT_FORMAT_TEXT[id].label)
 	);
-
-	// One radio tile for both appearance choices, so the two rows read as one control family.
-	const choiceTile =
-		'flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:border-zinc-300 has-checked:border-zinc-900 has-checked:text-zinc-950 has-checked:ring-1 has-checked:ring-zinc-900 has-checked:hover:border-zinc-900 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-offset-2';
 
 	const THEME_LABELS: Record<Theme, () => string> = {
 		system: m.settings_theme_system,
@@ -404,7 +416,7 @@
 						<span>{accessChanged} {m.settings_alert_address_erased()}</span>
 						<a
 							href={resolve('/settings/alerts')}
-							class="-mx-1.5 -mb-2.5 inline-flex min-h-11 shrink-0 items-center rounded px-1.5 font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none focus-visible:ring-inset sm:-my-3"
+							class="-mx-1.5 -mb-2.5 inline-flex min-h-11 shrink-0 items-center rounded px-1.5 font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-positive focus-visible:outline-none focus-visible:ring-inset sm:-my-3"
 						>
 							{m.settings_alert_address_again()}
 						</a>
@@ -618,7 +630,8 @@
 					</div>
 				</div>
 
-				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One
+				<!-- APPEARANCE (#1237, #1462, #2052): the theme, the look of the primary action and the colours
+		     of money, per browser. One
 		     tap: each choice posts on change, and the enhanced result repaints this page through the
 		     root attribute. -->
 				<div id="appearance" class={card}>
@@ -758,6 +771,22 @@
 							</Button>
 						</noscript>
 					</form>
+					<MoneyColorForm
+						kind="gain"
+						legend={m.settings_gain_color_label()}
+						options={GAIN_COLORS.map((id) => ({ id, label: GAIN_COLOR_LABELS[id]() }))}
+						value={data.gainColor}
+						sample="+12"
+						describedby="appearance-scope"
+					/>
+					<MoneyColorForm
+						kind="expense"
+						legend={m.settings_expense_color_label()}
+						options={EXPENSE_COLORS.map((id) => ({ id, label: EXPENSE_COLOR_LABELS[id]() }))}
+						value={data.expenseColor}
+						sample="−12"
+						describedby="appearance-scope"
+					/>
 				</div>
 			</div>
 		{/if}

@@ -83,7 +83,7 @@ export type SignInFailure =
 	| { step: 'password'; reason: 'unknown_account' }
 	| {
 			step: 'password';
-			reason: 'wrong_password' | 'superseded' | 'temporary_password_ended';
+			reason: 'wrong_password' | 'superseded' | 'suspended' | 'temporary_password_ended';
 			userId: string;
 	  }
 	| {

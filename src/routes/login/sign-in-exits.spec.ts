@@ -166,7 +166,7 @@ const SIGN_IN_EXITS: readonly SignInExit[] = [
 			// The code's step is accepted (#818); the seeding claims still find nothing to seed.
 			db.prisma.user.updateMany.mockImplementation(
 				async (args: { data: Record<string, unknown> }) => ({
-					count: 'totpLastUsedStep' in args.data ? 1 : 0
+					count: 'totpLastUsedStep' in args.data || 'suspendedAt' in args.data ? 1 : 0
 				})
 			);
 			return locationOf(() =>
@@ -181,7 +181,7 @@ const SIGN_IN_EXITS: readonly SignInExit[] = [
 beforeEach(() => {
 	// The seeding claims find nothing to seed; the password step's compare-and-set (#923) holds.
 	db.prisma.user.updateMany.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
-		count: 'passwordHash' in args.data ? 1 : 0
+		count: 'passwordHash' in args.data || 'suspendedAt' in args.data ? 1 : 0
 	}));
 	db.prisma.session.create.mockResolvedValue({ id: 'session-a' });
 });

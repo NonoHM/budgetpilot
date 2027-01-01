@@ -83,7 +83,7 @@
 	});
 
 	const variantClasses = {
-		success: 'border-emerald-200 bg-emerald-50 text-positive',
+		success: 'border-positive-line bg-positive-soft text-positive',
 		// #1273: red marks an error (border, glyph) and never carries the sentence; the text and the
 		// ground are the chrome roles, so a dark theme (#1462) repaints them once.
 		error: 'border-rose-300 bg-surface text-ink',
@@ -92,7 +92,7 @@
 	} as const;
 
 	const iconWrapClasses = {
-		success: 'bg-emerald-100/60 text-positive',
+		success: 'bg-positive/10 text-positive',
 		error: 'bg-rose-50 text-negative',
 		warning: 'bg-amber-100/60 text-amber-700',
 		info: 'bg-zinc-200/70 text-zinc-700'

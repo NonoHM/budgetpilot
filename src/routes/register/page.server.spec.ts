@@ -102,6 +102,11 @@ const { BACKFILL_USER_ID } = await import('$lib/server/auth');
 const { logPseudonym, logSubnet, logUserPseudonym } = await import('$lib/server/logging/pseudonym');
 const m = await import('$lib/paraglide/messages');
 
+/** Nothing left to seed, and `createSession` finds the account active (#2032). */
+const seededAndActive = async ({ data }: { data: object }) => ({
+	count: 'suspendedAt' in data ? 1 : 0
+});
+
 describe('/register action', () => {
 	afterEach(() => {
 		privateEnv.env.BOOTSTRAP_TOKEN = 'bootstrap-secret';
@@ -126,6 +131,24 @@ describe('/register action', () => {
 		expect(db.prisma.user.create).not.toHaveBeenCalled();
 	});
 
+	it('sends to sign-in an account suspended before its first session', async () => {
+		db.prisma.user.count.mockResolvedValue(0);
+		db.prisma.user.findUnique.mockResolvedValue(null);
+		db.prisma.user.create.mockResolvedValue({ id: 'user-a' });
+		// Nothing left to seed, and `createSession` finds no active account.
+		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		const cookies = { get: vi.fn(), set: vi.fn() };
+
+		await expect(
+			runRegister(cookies, {
+				email: 'a@example.test',
+				password: 'mot-de-passe-long',
+				bootstrapToken: 'bootstrap-secret'
+			})
+		).rejects.toMatchObject({ status: 303, location: '/login' });
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+
 	it('creates the first admin user with a bcrypt passwordHash without exposing the hash', async () => {
 		expect.assertions(7);
 
@@ -134,7 +157,7 @@ describe('/register action', () => {
 		db.prisma.user.create.mockResolvedValue({ id: 'user-a' });
 		db.prisma.session.create.mockResolvedValue({ id: 'session-a' });
 		// ensureDefaultCategoriesSeeded calls user.updateMany; count:0 = already seeded, no-op.
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 		const cookies = { get: vi.fn(), set: vi.fn() };
 
 		await expect(
@@ -188,7 +211,7 @@ describe('/register action', () => {
 		db.prisma.user.findUnique.mockResolvedValue(null);
 		db.prisma.user.create.mockResolvedValue({ id: 'user-a' });
 		db.prisma.session.create.mockResolvedValue({ id: 'session-a' });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 
 		await expect(
 			runRegister(
@@ -291,7 +314,9 @@ describe('/register action', () => {
 		db.prisma.user.count.mockResolvedValue(1);
 		db.prisma.user.findUnique.mockResolvedValue({ email: 'local-backfill@budgetpilot.local' });
 		// First call: claimBackfillUser (count:1). Second call: ensureDefaultCategoriesSeeded (count:0 = already seeded).
-		db.prisma.user.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany
+			.mockResolvedValueOnce({ count: 1 })
+			.mockImplementation(seededAndActive);
 		db.prisma.session.create.mockResolvedValue({ id: 'session-a' });
 
 		await expect(
@@ -428,7 +453,7 @@ describe('/register action', () => {
 		db.prisma.user.count.mockResolvedValue(2);
 		db.prisma.user.findUnique.mockResolvedValue(null);
 		db.prisma.user.create.mockResolvedValue({ id: 'user-by-admin' });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 
 		const result = await runRegister(
 			{ get: vi.fn(), set: vi.fn() },
@@ -449,7 +474,7 @@ describe('/register action', () => {
 		db.prisma.user.findUnique.mockResolvedValue(null);
 		db.prisma.user.create.mockResolvedValue({ id: 'user-b' });
 		db.prisma.session.create.mockResolvedValue({ id: 'session-b' });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 		const cookies = { get: vi.fn(), set: vi.fn() };
 
 		await expect(
@@ -479,7 +504,7 @@ describe('/register action', () => {
 		db.prisma.user.create.mockResolvedValue({ id: 'user-b' });
 		db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
 		db.prisma.session.create.mockResolvedValue({ id: 'session-b' });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 		try {
 			await expect(
 				runRegister(
@@ -537,7 +562,7 @@ describe('/register action', () => {
 		db.prisma.user.findUnique.mockResolvedValue(null);
 		db.prisma.user.create.mockResolvedValue({ id: 'user-c' });
 		db.prisma.session.create.mockResolvedValue({ id: 'session-c' });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 
 		await runRegister(
 			{ get: vi.fn(), set: vi.fn() },
@@ -561,7 +586,7 @@ describe('/register action — invitation', () => {
 		db.prisma.user.count.mockResolvedValue(2);
 		db.prisma.user.create.mockResolvedValue({ id: 'user-invited' });
 		db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 		db.prisma.session.create.mockResolvedValue({ id: 'session-invited' });
 
 		await expect(
@@ -644,7 +669,7 @@ describe('/register action — invitation', () => {
 
 			invitations.findValidInvitationByToken.mockResolvedValue({ id: 'invite-race', email: null });
 			db.prisma.user.count.mockResolvedValue(2);
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 			let created = 0;
 			db.prisma.user.create.mockImplementation(async () => {
 				created += 1;
@@ -707,7 +732,7 @@ describe('/register action — invitation', () => {
 			db.prisma.user.count.mockResolvedValue(2);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-invited-by-admin' });
 			db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 			const cookies = { get: vi.fn(), set: vi.fn() };
 
 			const result = await runRegister(
@@ -735,7 +760,7 @@ describe('/register action — invitation', () => {
 			db.prisma.user.count.mockResolvedValue(2);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-open-invite' });
 			db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 			db.prisma.session.create.mockResolvedValue({ id: 'session-open-invite' });
 
 			await expect(
@@ -789,7 +814,7 @@ describe('/register action — invitation', () => {
 			db.prisma.user.count.mockResolvedValue(2);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-case-match' });
 			db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 			db.prisma.session.create.mockResolvedValue({ id: 'session-case-match' });
 
 			await expect(
@@ -823,7 +848,7 @@ describe('/register action: the name and the date of birth', () => {
 		db.prisma.user.count.mockResolvedValue(0);
 		db.prisma.user.findUnique.mockResolvedValue(null);
 		db.prisma.user.create.mockResolvedValue({ id: 'user-a' });
-		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany.mockImplementation(seededAndActive);
 		db.prisma.session.create.mockResolvedValue({ id: 'session-a' });
 	});
 	afterEach(() => {
@@ -854,7 +879,9 @@ describe('/register action: the name and the date of birth', () => {
 	it('the account a new SQLite database comes with', async () => {
 		db.prisma.user.count.mockResolvedValue(1);
 		db.prisma.user.findUnique.mockResolvedValue({ email: 'local-backfill@budgetpilot.local' });
-		db.prisma.user.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+		db.prisma.user.updateMany
+			.mockResolvedValueOnce({ count: 1 })
+			.mockImplementation(seededAndActive);
 		await expect(runRegister(cookies(), { ...account, ...typed })).rejects.toMatchObject({
 			status: 303
 		});
@@ -1195,7 +1222,7 @@ describe('/register action: security events (L3, #250)', () => {
 			db.prisma.user.findUnique.mockResolvedValue(null);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-bootstrap' });
 			db.prisma.session.create.mockResolvedValue({ id: 'session-bootstrap' });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 
 			await expect(
 				runRegister(
@@ -1217,7 +1244,9 @@ describe('/register action: security events (L3, #250)', () => {
 		it('backfill: the claim of the technical backfill account', async () => {
 			db.prisma.user.count.mockResolvedValue(1);
 			db.prisma.user.findUnique.mockResolvedValue({ email: 'local-backfill@budgetpilot.local' });
-			db.prisma.user.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany
+				.mockResolvedValueOnce({ count: 1 })
+				.mockImplementation(seededAndActive);
 			db.prisma.session.create.mockResolvedValue({ id: 'session-backfill' });
 
 			await expect(
@@ -1241,7 +1270,7 @@ describe('/register action: security events (L3, #250)', () => {
 			db.prisma.user.findUnique.mockResolvedValue(null);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-open' });
 			db.prisma.session.create.mockResolvedValue({ id: 'session-open' });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 
 			await expect(
 				runRegister(
@@ -1259,7 +1288,7 @@ describe('/register action: security events (L3, #250)', () => {
 			db.prisma.user.count.mockResolvedValue(2);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-invited-l3' });
 			db.prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 			db.prisma.session.create.mockResolvedValue({ id: 'session-invited-l3' });
 
 			await expect(
@@ -1284,7 +1313,7 @@ describe('/register action: security events (L3, #250)', () => {
 			db.prisma.user.count.mockResolvedValue(2);
 			db.prisma.user.findUnique.mockResolvedValue(null);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-made-by-admin' });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 
 			const result = await runRegister(
 				{ get: vi.fn(), set: vi.fn() },
@@ -1317,7 +1346,7 @@ describe('/register action: security events (L3, #250)', () => {
 			db.prisma.user.count.mockResolvedValue(2);
 			db.prisma.user.findUnique.mockResolvedValue(null);
 			db.prisma.user.create.mockResolvedValue({ id: 'user-made-by-member' });
-			db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+			db.prisma.user.updateMany.mockImplementation(seededAndActive);
 
 			const result = await runRegister(
 				{ get: vi.fn(), set: vi.fn() },

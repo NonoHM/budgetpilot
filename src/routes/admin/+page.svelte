@@ -13,6 +13,7 @@
 	import DataTable, { type DataColumn } from '$lib/components/ui/DataTable.svelte';
 	import DialogPhoneHeader from '$lib/components/ui/DialogPhoneHeader.svelte';
 	import ListCard from '$lib/components/ui/ListCard.svelte';
+	import type { IconName } from '$lib/components/ui/Icon.svelte';
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
@@ -126,6 +127,64 @@
 		opened = null;
 		deleteTarget = member;
 	};
+	type AccessAction = 'suspendUser' | 'reactivateUser' | 'endSessions';
+	let accessTarget = $state<Member | null>(null);
+	// Kept apart from the target, as `revoking` is.
+	let accessAction: AccessAction = $state('suspendUser');
+	const askAccess = (action: AccessAction) => (member: Member) => {
+		opened = null;
+		accessTarget = member;
+		accessAction = action;
+	};
+	type Question = {
+		title: string;
+		label: string;
+		icon?: IconName;
+		outcome: { what: string; becomes: string }[];
+	};
+	const accessQuestion = $derived.by((): Question => {
+		if (accessAction === 'reactivateUser') {
+			return {
+				title: m.admin_reactivate_title(),
+				label: m.admin_reactivate(),
+				icon: 'reactivate',
+				outcome: [
+					{ what: m.admin_access_sign_in(), becomes: m.admin_access_allowed() },
+					{ what: m.admin_reset_access(), becomes: m.admin_access_still_ended() }
+				]
+			};
+		}
+		const ended = { what: m.admin_reset_access(), becomes: m.admin_reset_access_ended() };
+		if (accessAction === 'endSessions') {
+			return {
+				title: m.admin_end_sessions_title(),
+				label: m.admin_end_sessions_label(),
+				outcome: [
+					ended,
+					{ what: m.admin_reset_password_short(), becomes: m.admin_access_password_kept() }
+				]
+			};
+		}
+		const invitations = {
+			what: m.admin_access_invitations(),
+			becomes: m.admin_access_invitations_revoked()
+		};
+		return {
+			title: m.admin_suspend_title(),
+			label: m.admin_suspend(),
+			outcome: [
+				{ what: m.admin_access_sign_in(), becomes: m.admin_access_refused() },
+				ended,
+				{ what: m.admin_access_background(), becomes: m.admin_access_stopped() },
+				...(accessTarget?.role === 'ADMIN' ? [invitations] : []),
+				{ what: m.admin_access_data(), becomes: m.admin_access_data_kept() }
+			]
+		};
+	});
+	const accessDialog = new ReauthDialog(
+		() => 'accessError',
+		() => (accessTarget = null)
+	);
 	const roleDialog = new ReauthDialog(
 		() => 'roleError',
 		() => (roleTarget = null)
@@ -138,17 +197,48 @@
 		() => 'resetError',
 		() => (resetTarget = null)
 	);
-	const actionsOn = (member: Member): RowMenuItem[] => [
-		member.role === 'ADMIN'
-			? {
-					label: m.admin_role_revoke(),
-					icon: 'administrator-off',
-					onSelect: () => askRole(member)
-				}
-			: { label: m.admin_role_grant(), icon: 'administrator', onSelect: () => askRole(member) },
-		{ label: m.admin_reset_password(), icon: 'key', onSelect: () => askReset(member) },
-		{ label: m.common_delete(), icon: 'delete', danger: true, onSelect: () => askDelete(member) }
-	];
+	/** One with no use on a suspended account, or nothing to end, is not offered. */
+	const actionsOn = (member: Member): RowMenuItem[] => {
+		const demote: RowMenuItem = {
+			label: m.admin_role_revoke(),
+			icon: 'administrator-off',
+			onSelect: () => askRole(member)
+		};
+		const act = (action: AccessAction, label: string, icon: RowMenuItem['icon']): RowMenuItem => ({
+			label,
+			icon,
+			onSelect: () => askAccess(action)(member)
+		});
+		const remove: RowMenuItem = {
+			label: m.common_delete(),
+			icon: 'delete',
+			danger: true,
+			onSelect: () => askDelete(member)
+		};
+		const isAdmin = member.role === 'ADMIN';
+		if (member.suspendedAt) {
+			return [
+				act('reactivateUser', m.admin_reactivate(), 'reactivate'),
+				...(isAdmin ? [demote] : []),
+				remove
+			];
+		}
+		return [
+			isAdmin
+				? demote
+				: {
+						label: m.admin_role_grant(),
+						icon: 'administrator',
+						onSelect: () => askRole(member)
+					},
+			{ label: m.admin_reset_password(), icon: 'key', onSelect: () => askReset(member) },
+			...(member.sessionCount + member.tokenCount > 0
+				? [act('endSessions', m.admin_end_sessions(), 'log-out')]
+				: []),
+			act('suspendUser', m.admin_suspend(), 'suspend'),
+			remove
+		];
+	};
 	const menuOf = (member: Member): RowMenuItem[] => [
 		{ label: m.admin_member_open(), icon: 'user', onSelect: () => (opened = member) },
 		...actionsOn(member)
@@ -160,6 +250,8 @@
 			return;
 		opened = member;
 	};
+
+	const done = $derived(form?.deleteSuccess ?? form?.roleSuccess ?? form?.accessSuccess);
 
 	// Shown until closed, and never again: the server keeps only its hash.
 	let closedPassword = $state<string>();
@@ -192,7 +284,11 @@
 			{/if}
 		</button>
 		{#if isSelf(member)}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
+		{@render suspendedBadge(member)}
 	</span>
+{/snippet}
+{#snippet suspendedBadge({ suspendedAt }: Member)}
+	{#if suspendedAt}<Badge tone="warning">{m.admin_suspended()}</Badge>{/if}
 {/snippet}
 {#snippet roleCell({ role }: Member)}
 	<Badge tone="neutral" solid={role === 'ADMIN'} bordered={role !== 'ADMIN'}>
@@ -225,9 +321,7 @@
 			{/snippet}
 		</AdminHeader>
 		<div class="space-y-4">
-			{#if form?.deleteSuccess || form?.roleSuccess}
-				<AlertBanner variant="success">{form.deleteSuccess ?? form.roleSuccess}</AlertBanner>
-			{/if}
+			{#if done}<AlertBanner variant="success">{done}</AlertBanner>{/if}
 			{#if form?.consentKept}
 				<BannerLines
 					lines={[m.admin_delete_consent_kept()]}
@@ -262,6 +356,7 @@
 								<span class="mt-1.5 flex flex-wrap items-center gap-1.5">
 									{@render roleCell(member)}
 									{#if isSelf(member)}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
+									{@render suspendedBadge(member)}
 								</span>
 								<span class="mt-1.5 block text-[12.5px] text-zinc-500">
 									{m.admin_table_created()}
@@ -319,6 +414,34 @@
 			<p class="text-sm font-medium wrap-anywhere text-zinc-900">{who(roleTarget)}</p>
 			<div class="mt-4">
 				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-role" />
+			</div>
+		{/if}
+	</ConfirmDialog>
+</form>
+
+<form
+	bind:this={accessDialog.formEl}
+	method="POST"
+	action={actionHere(page.url, accessAction)}
+	oninput={accessDialog.resume}
+	use:enhance={accessDialog.submit}
+>
+	<input type="hidden" name="targetUserId" value={accessTarget?.id ?? ''} />
+	<ConfirmDialog
+		open={accessTarget !== null}
+		title={accessQuestion.title}
+		confirmLabel={accessQuestion.label}
+		icon={accessQuestion.icon}
+		tone={accessAction === 'reactivateUser' ? 'default' : 'danger'}
+		phase={accessDialog.phase}
+		error={accessDialog.error}
+		onClose={accessDialog.close}
+	>
+		{#if accessTarget}
+			<p class="text-sm font-medium wrap-anywhere text-zinc-900">{who(accessTarget)}</p>
+			<div class="mt-3"><OutcomeList rows={accessQuestion.outcome} /></div>
+			<div class="mt-4">
+				<ReauthFields asksCode={data.reauthAsksCode} idPrefix="admin-access" />
 			</div>
 		{/if}
 	</ConfirmDialog>

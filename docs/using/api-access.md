@@ -785,6 +785,7 @@ A token also ends:
 - when you change your password, turn two-factor authentication on or off, or
   select **Log out other sessions**;
 - when your password is reset, by an administrator or on the server;
+- when an administrator logs you out everywhere, or suspends your account;
 - when the person who runs your instance lowers the longest life allowed, if the
   token is already older.
 

@@ -251,12 +251,13 @@ describe('every 404 in shipped src is a logged refusal or says why not (L4a inva
 	// 99 -> 100: #1939, a note on a transaction that is not the member's (logged).
 	// 100 -> 102: #1460, an account and a position of its own.
 	// 102 -> 106: #438, the account whose role changes, and an account deleted since any of the three actions found it (all exempt: an administrator is unscoped).
-	it('reads every file and the 106 lines of the 404 class', () => {
+	// 106 -> 107: #2032 and #252, one line for the account the three access actions do not find (exempt, as above).
+	it('reads every file and the 107 lines of the 404 class', () => {
 		expect({
 			filesRead: files.length > 100,
 			lines404: scanned.reduce((sum, file) => sum + file.lines.length, 0),
 			filesWith404: scanned.filter((file) => file.lines.length > 0).length
-		}).toEqual({ filesRead: true, lines404: 106, filesWith404: 37 });
+		}).toEqual({ filesRead: true, lines404: 107, filesWith404: 37 });
 	});
 
 	it('finds no 404 line that is neither preceded by its log call nor exempt with a reason', () => {

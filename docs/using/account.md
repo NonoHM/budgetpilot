@@ -239,7 +239,8 @@ are kept. There you can keep only the sign-ins, the failed attempts or the other
 events. It holds each sign-in, each wrong password or wrong code, a
 recovery code used, two-factor authentication turned on or off, or removed on the server, a password
 change or reset, an access token created or revoked, sessions you ended yourself,
-and alerts sent outside the app turned on, or stopped by a new password or a two-factor change. The changes your scripts made through the
+alerts sent outside the app turned on, or stopped by a new password or a two-factor change,
+and your account suspended, reactivated or logged out everywhere by an administrator. The changes your scripts made through the
 [API](./api-access.md) are there too. Repeated wrong passwords, and the changes of
 a day, show as one line with a count. Lines are kept for 180 days unless the person who runs the
 instance changed that.
@@ -256,7 +257,7 @@ the first attempt, and a sentence says if others came from another device or
 address. **Unknown device** means the browser wasn't recognised. A line that
 doesn't open was recorded before version 1.6, or was not made by you: a reset of your
 password by an administrator or on the server, two-factor removed on the server,
-and the alerts either one stopped.
+the alerts either one stopped, and a suspension, a reactivation or a logout by an administrator.
 
 If a line is not something you did, change your password. A **Wrong code after
 the right password** line means someone typed your password: change it even if

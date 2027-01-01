@@ -75,7 +75,7 @@ export const actions: Actions = {
 			logRateLimited('LOGIN', attempt.trip, ip);
 			return tooManyAttempts();
 		}
-		// Kept only when the password was judged wrong; every other exit, the redirects included,
+		// Kept only when the password was answered as wrong; every other exit, the redirects included,
 		// releases it (`claimLoginAttempt`).
 		let passwordWrong = false;
 		try {
@@ -87,7 +87,8 @@ export const actions: Actions = {
 					passwordHash: true,
 					totpEnabled: true,
 					forcePasswordChange: true,
-					temporaryPasswordExpiresAt: true
+					temporaryPasswordExpiresAt: true,
+					suspendedAt: true
 				}
 			});
 			// The counter above is keyed on the posted bytes, and MySQL's `utf8mb4_unicode_ci` also
@@ -98,14 +99,19 @@ export const actions: Actions = {
 			const user = found?.email === email ? found : null;
 
 			const passwordOk = await verifyPasswordTimingSafe(password, user?.passwordHash);
-			if (!user || !passwordOk) {
+			// Suspended, the right password is answered as a wrong one, before anything else is said.
+			if (!user || !passwordOk || user.suspendedAt) {
 				passwordWrong = true;
 				refuseSignIn(
 					setHeaders,
 					ip,
 					origin,
 					user
-						? { step: 'password', reason: 'wrong_password', userId: user.id }
+						? {
+								step: 'password',
+								reason: passwordOk ? 'suspended' : 'wrong_password',
+								userId: user.id
+							}
 						: { step: 'password', reason: 'unknown_account' }
 				);
 				return invalid();

@@ -7,8 +7,13 @@ import {
 	type ServerInit
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '$lib/paraglide/server';
-import { themeColorMedia } from '$lib/domain/appearance';
-import { readPrimaryLook, readTheme } from '$lib/server/appearance';
+import { colorName, customColors, themeColorMedia } from '$lib/domain/appearance';
+import {
+	readExpenseColor,
+	readGainColor,
+	readPrimaryLook,
+	readTheme
+} from '$lib/server/appearance';
 import { readSessionUser, deadSessionReason, SESSION_COOKIE, signInUrl } from '$lib/server/auth';
 import { cookieTransport, type CookieTransport } from '$lib/server/cookieTransport';
 import { backupMaxBytes } from '$lib/server/backup/parseBounds';
@@ -225,6 +230,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// behaviour (#1336). With this app's strategies Paraglide hands back a clone at the same URL.
 		(event as { request: Request }).request = request;
 		const theme = readTheme(event.cookies);
+		const gain = readGainColor(event.cookies);
+		const expense = readExpenseColor(event.cookies);
 		const barMedia = themeColorMedia(theme);
 		const response = await resolve(event, {
 			// Fonts too, not only SvelteKit's default js and css: the first paint already has both faces.
@@ -238,6 +245,10 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 					// #1237: the look of the primary action, from the closed list only, so the first paint
 					// already has it and no inline style is needed (the CSP refuses one).
 					.replace('%budgetpilot.primary%', readPrimaryLook(event.cookies))
+					// #2052: the colours of money, a name of a closed list or a checked `#rrggbb`.
+					.replace('%budgetpilot.gain%', colorName(gain))
+					.replace('%budgetpilot.expense%', colorName(expense))
+					.replace('%budgetpilot.customColors%', customColors(gain, expense))
 					// #1462: the theme, same closed-list rule, so the first paint is already dark.
 					.replace('%budgetpilot.theme%', theme)
 					// #1191: the installed app's status bar follows the same theme.
@@ -265,8 +276,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		// The negotiated locale is exactly what `<html lang>` was just set to above.
 		if (response.headers.get('Content-Type')?.startsWith('text/html')) {
 			response.headers.set('Content-Language', locale);
-			// The document also depends on the appearance cookies (#1237, #1462): `<html data-primary
-			// data-theme>`.
+			// The document also depends on the appearance cookies (#1237, #1462, #2052): `<html
+			// data-primary data-theme data-gain data-expense>`.
 			appendVary(response.headers, 'Cookie');
 		}
 		return response;

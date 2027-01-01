@@ -342,6 +342,8 @@ temporary password, or it has expired, run it again.
 
 - **Too many attempts.** Wrong passwords typed earlier still count. Wait 15
   minutes, then sign in.
+- **The command says that the account is suspended.** Another administrator has
+  to [reactivate it](./using/admin.md#suspending-a-member) first.
 - **The app asks for a two-factor code.** A reset leaves two-factor
   authentication on. See [the next section](#i-lost-my-two-factor-device).
 

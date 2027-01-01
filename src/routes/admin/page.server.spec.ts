@@ -40,7 +40,11 @@ const tx = vi.hoisted(() => ({
 	securityEvent: {
 		create: vi.fn()
 	},
+	// What a suspension also ends: `auth/suspension.db-smoke.ts`'s, on an engine.
+	invitation: { updateMany: vi.fn(async () => ({ count: 0 })) },
+	alertPush: { updateMany: vi.fn(async () => ({ count: 0 })) },
 	user: {
+		findUniqueOrThrow: vi.fn(async () => ({ id: 'user-b' })),
 		delete: vi.fn(),
 		update: vi.fn(),
 		// The role changed, and the lock before it: `auth/administrators.db-smoke.ts`'s, on an engine.
@@ -655,11 +659,21 @@ describe('/admin action revokeInvitation', () => {
  */
 describe('#229: the admin re-authenticates before acting on another account', () => {
 	type AdminReauthAction =
-		'setRole' | 'deleteUser' | 'resetPassword' | 'liftInferenceHalt' | 'saveSecuritySetting';
+		| 'setRole'
+		| 'deleteUser'
+		| 'resetPassword'
+		| 'suspendUser'
+		| 'reactivateUser'
+		| 'endSessions'
+		| 'liftInferenceHalt'
+		| 'saveSecuritySetting';
 	const ACTIONS: AdminReauthAction[] = [
 		'deleteUser',
 		'resetPassword',
 		'setRole',
+		'suspendUser',
+		'reactivateUser',
+		'endSessions',
 		'liftInferenceHalt',
 		'saveSecuritySetting'
 	];
@@ -671,6 +685,9 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 		setRole: 'roleError',
 		deleteUser: 'deleteError',
 		resetPassword: 'resetError',
+		suspendUser: 'accessError',
+		reactivateUser: 'accessError',
+		endSessions: 'accessError',
 		liftInferenceHalt: 'haltError',
 		saveSecuritySetting: 'settingError'
 	} as const;
@@ -897,6 +914,7 @@ async function invokeAction(
 		status: number;
 		data: {
 			roleError?: string;
+			accessError?: string;
 			deleteError?: string;
 			resetError?: string;
 			inviteError?: string;

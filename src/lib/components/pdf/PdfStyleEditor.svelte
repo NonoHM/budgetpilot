@@ -9,6 +9,7 @@
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import PageTrail from '$lib/components/ui/PageTrail.svelte';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
+	import ColorPicker from '$lib/components/ui/ColorPicker.svelte';
 	import Icon from '$lib/components/ui/Icon.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import OptionTiles from '$lib/components/ui/OptionTiles.svelte';
@@ -550,17 +551,11 @@
 					{@render dot(accent, style.accent === accent)}
 				</label>
 			{/each}
-			<label
-				class="relative flex h-11 cursor-pointer items-center justify-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-zinc-900"
+			<ColorPicker
+				value={style.accent}
+				label={m.pdf_style_color_other()}
+				onchange={(accent) => choose({ accent })}
 			>
-				<!-- `change` and not `input`: one save when the picker closes, not one per shade. -->
-				<input
-					type="color"
-					value={style.accent}
-					aria-label={m.pdf_style_color_other()}
-					onchange={(event) => choose({ accent: event.currentTarget.value.toLowerCase() })}
-					class="absolute inset-0 size-full cursor-pointer opacity-0"
-				/>
 				{#if custom}
 					{@render dot(style.accent, true)}
 				{:else}
@@ -570,7 +565,7 @@
 						<Icon name="add" />
 					</span>
 				{/if}
-			</label>
+			</ColorPicker>
 		</div>
 	</fieldset>
 {/snippet}
