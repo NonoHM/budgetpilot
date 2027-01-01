@@ -859,14 +859,14 @@ describe('/ manual-add modal: the type decides the sign', () => {
 		const key = () => new FormData(form()).get('formKey');
 		await open();
 		const first = key();
-		expect(first).toMatch(/^[0-9a-f-]{36}$/);
+		expect(first).toMatch(/^[0-9a-f]{32}$/);
 		await chooseIncome();
 		form().reset();
 		expect(key()).toBe(first);
 		await userEvent.click(page.getByRole('button', { name: m.common_cancel() }));
 		await expect.poll(form).toBeNull();
 		await open();
-		expect(key()).toMatch(/^[0-9a-f-]{36}$/);
+		expect(key()).toMatch(/^[0-9a-f]{32}$/);
 		expect(key()).not.toBe(first);
 	});
 

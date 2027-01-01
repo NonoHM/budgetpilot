@@ -14,7 +14,7 @@ import {
 import { withMemberLock } from './memberTransaction';
 import { isTransientWriteConflict } from './upsert';
 
-const KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const KEY = /^[0-9a-f]{32}$/;
 
 export interface SentForm {
 	/** What `FormKey.svelte` posts. None from a page opened before it existed: stored each time. */

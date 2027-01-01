@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createManualTransaction } from '$lib/server/budget/dashboard';
 import { prisma } from '$lib/server/db';
@@ -19,6 +20,7 @@ beforeAll(async () => {
 	[{ id: userId }, { id: otherId }] = [await member(), await member()];
 });
 
+const key = () => randomBytes(16).toString('hex');
 const today = new Date().toISOString().slice(0, 10);
 const COFFEE = { date: today, label: 'Coffee', amount: '-2.50', category: 'Going out' };
 const TRIP = { name: 'Trip', targetAmount: '1000', trackingMode: 'manual', currentAmount: '10' };
@@ -53,8 +55,6 @@ const FORMS = [
 ];
 
 describe.each(FORMS)('$name', ({ send, change, unreadable, count, remove }) => {
-	const key = () => crypto.randomUUID();
-
 	it('sent twice is stored once', async () => {
 		const before = await count(userId);
 		const same = key();
@@ -122,27 +122,27 @@ describe.each(FORMS)('$name', ({ send, change, unreadable, count, remove }) => {
 });
 
 it('a key already used through the API does not refuse a form', async () => {
-	const key = crypto.randomUUID();
+	const same = key();
 	await prisma.apiCreation.create({
 		data: {
 			userId,
-			keyHash: sha256(key),
+			keyHash: sha256(same),
 			requestHash: sha256('another request'),
 			tokenName: 'script',
 			createdAt: new Date()
 		}
 	});
-	expect(await createManualTransaction(userId, COFFEE, key)).toMatchObject({ added: true });
+	expect(await createManualTransaction(userId, COFFEE, same)).toMatchObject({ added: true });
 });
 
 it('the same key in two kinds of form is refused, never answered with the other one', async () => {
-	const same = crypto.randomUUID();
+	const same = key();
 	await createManualTransaction(userId, COFFEE, same);
 	await expect(createSavingsGoal(userId, TRIP, same)).rejects.toMatchObject({ status: 409 });
 });
 
 it('sent again once its category was renamed, brings back no category', async () => {
-	const same = crypto.randomUUID();
+	const same = key();
 	const sent = { ...COFFEE, category: 'Soon renamed' };
 	await createManualTransaction(userId, sent, same);
 	await prisma.category.updateMany({
