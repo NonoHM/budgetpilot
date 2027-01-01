@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { isRedirect, type Cookies } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
@@ -228,8 +228,13 @@ describe('the consent is withdrawn', () => {
 
 describe('the consent is left alone', () => {
 	it('when the last administrator is refused the deletion of their account', async () => {
-		// « Last » is about every account there is, and other files leave made-up ones behind.
-		await prisma.user.updateMany({ where: { role: 'ADMIN' }, data: { role: 'USER' } });
+		// « Last » is about every account there is: the migration's own administrator, given back after.
+		const others = await prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } });
+		const named = { id: { in: others.map(({ id }) => id) } };
+		await prisma.user.updateMany({ where: named, data: { role: 'USER' } });
+		onTestFinished(async () => {
+			await prisma.user.updateMany({ where: named, data: { role: 'ADMIN' } });
+		});
 		const admin = await person('ADMIN');
 		await person();
 		await connect(admin.id, 'Banque A');
