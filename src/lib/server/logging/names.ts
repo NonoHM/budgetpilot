@@ -292,6 +292,8 @@ export const EVENT = {
 	configOriginSet: 'budgetpilot.config.origin_set',
 	configOriginUnset: 'budgetpilot.config.origin_unset',
 	configTrustedProxiesUnset: 'budgetpilot.config.trusted_proxies_unset',
+	// An address the proxy hid, met at a sign-in (#1435).
+	configClientAddressHidden: 'budgetpilot.config.client_address_hidden',
 	configInsecureCookies: 'budgetpilot.config.insecure_cookies',
 	configBootstrapTokenEmpty: 'budgetpilot.config.bootstrap_token_empty',
 	configBoundChanged: 'budgetpilot.config.bound_changed',

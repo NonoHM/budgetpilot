@@ -246,6 +246,7 @@ logged:
 - A forwarded address the app cannot read. The app hashes the proxy's address.
 - An IPv6 client reaching a Compose network that has no IPv6. Docker's port proxy forwards it, so
   the web server and the app both see the network's gateway and neither has the client's address.
+  See [Visitors who share one address](./reverse-proxy.md#visitors-who-share-one-address).
 
 The spelling matters in three cases:
 

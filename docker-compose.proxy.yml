@@ -37,13 +37,14 @@ services:
       # container IP, collapsing every per-IP rate limit (login, MFA, registration,
       # bank-sync consent) into a single shared bucket. The app trusts the real client
       # from X-Forwarded-For ONLY when the socket peer is inside TRUSTED_PROXIES; the
-      # network below is pinned to 172.28.5.0/24, so it trusts Caddy and nothing else.
+      # network below is pinned to these two ranges: this stack's own containers and the
+      # network's gateway, and no address from outside.
       # It validates the header itself (do NOT set ADDRESS_HEADER: that makes the
       # framework trust the header from anyone, and the app now refuses to boot if it is
       # set, see #219). Combined with `ports: !reset []` above (Caddy is the sole way
       # in), a client that could reach the app directly is on a different peer address
       # and its forged header is ignored.
-      TRUSTED_PROXIES: 172.28.5.0/24
+      TRUSTED_PROXIES: 172.28.5.0/24,fd5f:9c1e:7b42:5::/64
 
   caddy:
     image: caddy:2-alpine
@@ -67,12 +68,20 @@ services:
         max-file: '5'
 
 # Pinned so TRUSTED_PROXIES above is a fixed, knowable value rather than whatever subnet
-# Docker happens to assign. Caddy and the app both get an address in this /24.
+# Docker happens to assign. Caddy and the app both get an address in each range.
+#
+# IPv6 is on so that Caddy sees each IPv6 visitor's own address. On a network without it, Docker
+# hands Caddy every IPv6 visitor under the network's gateway address, and they then share one
+# sign-in limit (#1435). The range is a private one (RFC 4193), never routed outside this host.
+# Docker cannot create the network on a host whose kernel has IPv6 off: there, set
+# BP_PROXY_IPV6=false in .env. See docs/reverse-proxy.md, « Visitors who share one address ».
 networks:
   default:
+    enable_ipv6: ${BP_PROXY_IPV6:-true}
     ipam:
       config:
         - subnet: 172.28.5.0/24
+        - subnet: fd5f:9c1e:7b42:5::/64
 
 volumes:
   caddy_data:

@@ -6,7 +6,9 @@ import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { readOperatorBound, reportBoundDeparture } from '$lib/server/env/operatorBound';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
 import { readRateLimitSecret } from '$lib/server/auth/rateLimitSecret';
-import { rateLimitAddressKey } from '$lib/server/net/clientAddress';
+import { isTrustedProxyAddress, rateLimitAddressKey } from '$lib/server/net/clientAddress';
+import { log } from '$lib/server/logging';
+import { EVENT } from '$lib/server/logging/names';
 // Order kept on purpose: with the secret assertion first and a name after it on the next line,
 // gitleaks' generic-api-key rule reads that name as a secret value (as in logging/pseudonym.ts).
 import {
@@ -271,6 +273,8 @@ function deleteExpiredAttempts() {
 /** An attempt admitted by `claimAttempt`: its row is in the table until `settleAttempt` decides. */
 export interface AttemptClaim {
 	id: string;
+	/** Gives back the place a password check holds (`claimLoginAttempt`). */
+	release?: () => void;
 }
 
 /**
@@ -310,13 +314,69 @@ async function claimAttempt(
 
 /** Keeps the claim's row when the credential was wrong; deletes it otherwise. */
 export async function settleAttempt(claim: AttemptClaim, credentialWrong: boolean): Promise<void> {
+	claim.release?.();
 	if (credentialWrong) await deleteExpiredAttempts();
 	else await prisma.loginAttempt.deleteMany({ where: { id: claim.id } });
 }
 
-/** The password step: counted per posted email and per address. */
-export async function claimLoginAttempt(email: string, ip: string) {
-	return claimAttempt('LOGIN', { ip, subject: email });
+let hiddenAddressReported = false;
+
+/**
+ * How many passwords are checked at once for visitors who arrive under a proxy's address. An
+ * invented email has a fresh counter every time, so without the address nothing else bounds the
+ * bcrypt work a stranger asks for. Two of the four threads Node checks passwords on, so the visitors
+ * whose address does arrive keep the other two. Unlike a count over a window, it holds nobody out
+ * once the burst stops. Per process, as the threads are.
+ */
+const HIDDEN_ADDRESS_MAX_CHECKS = 2;
+let hiddenAddressChecks = 0;
+
+/**
+ * The counters of a sign-in step: the account's, and the address's when the address is a visitor's.
+ *
+ * An address that is a trusted proxy is the same for every visitor behind it, so a counter on it is
+ * one that any stranger fills for all of them: five wrong passwords every quarter of an hour, and
+ * nobody signs in, right password included (#1435; ASVS v5.0.0-6.1.1, « prevent malicious account
+ * lockout »). The account's own counter still bounds guessing, and is the only one ASP.NET Identity
+ * and Devise have. What is given up: guesses spread over many accounts from behind that proxy are
+ * bounded by five per account alone, so the operator is told, once per start.
+ *
+ * Sign-in only. REGISTER and INVITE have no other counter, and a recovery code's other counter
+ * starts again with each sign-in (`claimMfaAttempt`): without the address they would have no bound.
+ */
+function signInCounters(keys: { ip: string; subject: string }): RateLimitKeys {
+	if (!isTrustedProxyAddress(keys.ip)) return keys;
+	if (!hiddenAddressReported) {
+		hiddenAddressReported = true;
+		log({ event: EVENT.configClientAddressHidden, attributes: {} });
+	}
+	return { subject: keys.subject };
+}
+
+/**
+ * The password step: counted per posted email and per address (`signInCounters`), or, without an
+ * address, per posted email and a few at a time.
+ */
+export async function claimLoginAttempt(
+	email: string,
+	ip: string
+): Promise<{ trip: RateLimitTrip } | { claim: AttemptClaim }> {
+	const keys = { ip, subject: email };
+	const counted = signInCounters(keys);
+	if (counted === keys) return claimAttempt('LOGIN', keys);
+
+	if (hiddenAddressChecks >= HIDDEN_ADDRESS_MAX_CHECKS) return { trip: { counter: 'address' } };
+	hiddenAddressChecks += 1;
+	const release = () => void (hiddenAddressChecks -= 1);
+	try {
+		const attempt = await claimAttempt('LOGIN', keys, counted);
+		if ('claim' in attempt) return { claim: { ...attempt.claim, release } };
+		release();
+		return attempt;
+	} catch (error) {
+		release();
+		throw error;
+	}
 }
 
 export async function isRegisterRateLimited(ip: string): Promise<RateLimitTrip | null> {
@@ -336,7 +396,8 @@ export async function recordInviteAttempt(ip: string): Promise<void> {
 }
 
 /**
- * The code step, by the kind of code typed. Both kinds also count the address.
+ * The code step, by the kind of code typed. Both kinds also count the address, an authenticator code
+ * only when it is a visitor's (`signInCounters`).
  *
  * - An authenticator code is counted per ACCOUNT. It used to be counted per challenge, and every
  *   correct password opens a new challenge, so whoever knew the password could guess codes without
@@ -357,9 +418,11 @@ export async function claimMfaAttempt(
 	code: { factor: 'totp'; userId: string } | { factor: 'recovery_code'; challengeId: string },
 	ip: string
 ) {
-	return code.factor === 'totp'
-		? claimAttempt('MFA', { ip, subject: code.userId })
-		: claimAttempt('MFA_RECOVERY', { ip, subject: code.challengeId });
+	if (code.factor === 'recovery_code') {
+		return claimAttempt('MFA_RECOVERY', { ip, subject: code.challengeId });
+	}
+	const keys = { ip, subject: code.userId };
+	return claimAttempt('MFA', keys, signInCounters(keys));
 }
 
 // Consent-start actions (start/renew) each trigger an outbound call to the bank
