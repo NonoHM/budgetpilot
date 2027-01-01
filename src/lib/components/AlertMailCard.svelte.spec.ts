@@ -72,9 +72,7 @@ describe('AlertMailCard', () => {
 		await button('Activer').click();
 		expect(posted).toEqual([['?/mailCode', {}]]);
 		await expect.element(code()).toHaveFocus();
-		await expect
-			.element(page.getByText(`Code envoyé à ${OWN}`))
-			.toBeVisible();
+		await expect.element(page.getByText(`Code envoyé à ${OWN}`)).toBeVisible();
 	});
 
 	it('turns on with the code, posted by Enter too', async () => {
