@@ -810,6 +810,22 @@ describe('what the app draws', () => {
 		);
 	});
 
+	it('names what is planned as Reports does, without the number of a card', () =>
+		withRows(
+			['2026-09', '2026-10', '2026-11', '2026-12'].map((month) => ({
+				date: `${month}-25`,
+				label: 'CB GYMCLUB 4242424242424242',
+				cents: 3300n
+			})),
+			async () => {
+				const { chart } = await chartOf('balance', 'get_forecast', {});
+				const day = chart.days.find(({ date }) => date === '2027-01-25');
+				expect(day?.planned).toEqual([
+					{ label: { outside: 'Gymclub - Fir gifts' }, kind: 'expense', amount: euros(3300) }
+				]);
+			}
+		));
+
 	it('draws net worth from the start of the card to its end, a month at a time', async () => {
 		const account = await prisma.netWorthAccount.findFirstOrThrow({
 			where: { userId: fir.id, type: 'checking' }
@@ -966,6 +982,14 @@ describe('where a row leads', () => {
 			const shop = await run('get_totals', fir, { period: '2026-12', label: 'market' });
 			expect(JSON.stringify(shop.data)).toContain(`?q=market&category=Fir+food&${days}`);
 		}));
+
+	it('opens the earlier period for a category with nothing in the later one', async () => {
+		const { data } = await run('compare_periods', fir, { period: '2027-01', with: '2026-11' });
+		const rows = (data as Record<string, unknown>).spending_that_changed_most;
+		expect(hrefs(rows, 'category')).toEqual([
+			'/transactions?category=Fir+food&from=2026-11-01&to=2026-11-15&type=expense'
+		]);
+	});
 
 	it('opens the category of a budget, and the payments behind a bill by their ids', async () => {
 		const { budgets } = (await run('get_budgets', fir)).data as Record<string, unknown>;

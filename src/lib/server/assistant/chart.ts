@@ -11,7 +11,7 @@ import type { Amount, Outside } from './card';
  */
 export type Chart =
 	/** `get_totals`, when there are three to twelve months to draw: none before the member's first
-	 *  transaction, and none to come that is empty. So it follows from no argument: read `kind`. */
+	 *  transaction, and none to come after the last that holds one. So it follows from no argument: read `kind`. */
 	| {
 			kind: 'months';
 			months: ({ month: string; transactions: number } & MonthSums)[];

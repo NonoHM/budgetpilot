@@ -216,8 +216,8 @@ const transfersIn = (allocations: readonly CategoryAllocation[]) =>
 	transactionsIn(allocations) - transactionsIn(countedInIncomeAndExpense(allocations)) || undefined;
 
 /**
- * One entry a month, but for the months before the member's first transaction and the empty ones to
- * come: « nothing spent » is not what the member would say of them. What is left adds up to the card.
+ * One entry a month, but for the months before the member's first transaction and the empty ones
+ * after the last to hold one, to come: « nothing spent » is not what the member would say of them. What is left adds up to the card.
  */
 async function byMonth(
 	reader: Reader,
@@ -597,7 +597,7 @@ export const TOOLS = {
 								spending_that_changed_most: byCategory
 									.slice(0, 8)
 									.map(({ name, after, earlier }) => ({
-										category: linkedCategory(reader, now.period, {
+										category: linkedCategory(reader, (after > 0 ? now : before).period, {
 											category: name,
 											kind: 'expense'
 										}),

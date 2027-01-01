@@ -17,7 +17,8 @@ import { money, toDecimalString, type Denomination } from '$lib/domain/money';
 export interface Amount extends Denomination {
 	cents: number;
 }
-/** Where a tap on the row leads, for the window alone: `CardWriter` never writes it. */
+/** Where a tap on the row leads, for the window alone: `CardWriter` never writes it. The page counts as
+ *  it always does, so it can list more than the row's figure: own transfers, a split purchase whole. */
 interface Linked {
 	href?: string;
 }

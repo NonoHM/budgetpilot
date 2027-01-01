@@ -36,7 +36,7 @@ export const HISTORY_MAX_TURNS = 3;
 export const MAX_CALLS = 4;
 /** One for each call at worst, and one to write. */
 const MAX_GENERATIONS = MAX_CALLS + 1;
-/** Three sentences, or four tool calls. */
+/** One sentence, or four tool calls. */
 const ANSWER_TOKENS = 400;
 /** What the instructions, the tools, four results and the answer fit in, and what was measured. */
 const CONTEXT_TOKENS = 8192;
