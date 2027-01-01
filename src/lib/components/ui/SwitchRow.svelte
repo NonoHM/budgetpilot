@@ -85,7 +85,7 @@
 	} = $props();
 
 	const locked = $derived(lockedReason !== undefined);
-	const uid = crypto.randomUUID().slice(0, 8);
+	const uid = $props.id();
 	const consequenceId = `switchrow-consequence-${uid}`;
 	const shownValue = $derived(busyLabel ?? (checked ? valueLabel[1] : valueLabel[0]));
 	const shownConsequence = $derived(lockedReason ?? consequence);
