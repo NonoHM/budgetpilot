@@ -26,7 +26,7 @@ export const CATEGORY_PALETTE_OTHERS = '#d4d4d8';
 export const POSITIVE_HEX = '#007e57';
 
 // Semantic colors by transaction nature. Money takes the theme's own green and red (#2024), so a
-// bar is the colour of its amount; the solid red holds a white label in both themes.
+// bar is the colour of its amount; the solid red is the one that a colour-blind eye tells from the green.
 // investment matches text-indigo-600 used for savings rate
 // transfer/fee/uncategorized use zinc neutral shades
 export const NATURE_COLORS: Record<string, string> = {

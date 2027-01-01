@@ -128,7 +128,7 @@
 	/*
 	 * The one green and the one red of the app: money in and out, a success and an error, in text, in
 	 * an icon, in a bar and in a curve (#2024). `negative-solid` keeps the light theme's red in the dark
-	 * one: under a white label, and beside a green bar, where the paler red and the pale green read
+	 * one, beside a green bar, where the paler red and the pale green read
 	 * alike to a colour-blind eye (deutan 5.3, against 19.2). Both hold 4.5:1 on every ground a text
 	 * stands on: white, zinc-50, zinc-100 and their own tint.
 	 */
