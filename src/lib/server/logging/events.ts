@@ -432,7 +432,7 @@ export type LogEvent =
 			event: typeof E.sysStartup;
 			attributes: {
 				[A.serviceVersion]: string;
-				[A.configPublicInstance]: 'secure' | 'lan';
+				[A.configPublicInstance]: 'secure' | 'lan' | 'local';
 				[A.configCookiesSecure]: boolean;
 				[A.configDatabaseProvider]: 'sqlite' | 'postgresql' | 'mysql';
 				[A.configTrustedProxyRanges]: number;

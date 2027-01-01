@@ -36,6 +36,32 @@ function fakeCookies() {
 }
 
 describe('createMfaChallenge', () => {
+	// On a LAN over http, a Secure cookie is refused and the code page never finds its challenge.
+	it.each([
+		['https://budget.example.test', 'true', true],
+		['http://192.168.1.42:3000', 'false', false],
+		['http://127.0.0.1:3000', 'true', false]
+	])('ORIGIN=%s PUBLIC_INSTANCE=%s => secure %s', async (origin, publicInstance, secure) => {
+		vi.stubEnv('ORIGIN', origin);
+		vi.stubEnv('PUBLIC_INSTANCE', publicInstance);
+		const cookies = fakeCookies();
+		try {
+			await createMfaChallenge(
+				'user-a',
+				{ passwordHash: 'hash-a', totpEnabled: true },
+				cookies as never
+			);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+
+		expect(cookies.set).toHaveBeenCalledWith(
+			MFA_PENDING_COOKIE,
+			expect.any(String),
+			expect.objectContaining({ secure })
+		);
+	});
+
 	it('pose un cookie httpOnly contenant un token opaque, jamais le userId', async () => {
 		expect.assertions(4);
 
@@ -111,6 +137,6 @@ describe('consumeMfaChallenge', () => {
 		expect(db.prisma.pendingMfaChallenge.deleteMany).toHaveBeenCalledWith({
 			where: { id: 'challenge-1' }
 		});
-		expect(cookies.delete).toHaveBeenCalledWith(MFA_PENDING_COOKIE, { path: '/' });
+		expect(cookies.delete).toHaveBeenCalledWith(MFA_PENDING_COOKIE, { path: '/', secure: true });
 	});
 });
