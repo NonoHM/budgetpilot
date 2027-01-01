@@ -33,14 +33,14 @@
 	<div
 		data-split
 		aria-hidden={label ? undefined : 'true'}
-		class="flex gap-0.5 overflow-hidden rounded-full transition-[width] duration-300 {thick
+		class="flex gap-0.5 overflow-hidden rounded-full transition-[width] duration-500 {thick
 			? 'h-2.5'
 			: 'h-2'} {widthClass(percent(whole, of))}"
 	>
 		<div class="min-w-0 flex-1 bg-zinc-800"></div>
 		{#if cost > 0}
 			<div
-				class="shrink-0 bg-negative transition-[width] duration-300 {widthClass(costPercent)}"
+				class="shrink-0 bg-negative transition-[width] duration-500 {widthClass(costPercent)}"
 			></div>
 		{/if}
 	</div>

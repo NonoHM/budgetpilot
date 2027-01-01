@@ -52,13 +52,14 @@ spacing:
 motion:
   popover-in: '160ms ease-out'
   popover-out: '120ms ease-in'
-  overlay-in: '180ms ease-out'
-  overlay-out: '140ms ease-in'
+  overlay-in: '250ms ease-out'
+  overlay-out: '200ms ease-in'
   press-min: '120ms'
   hover: '120ms ease-out, colours only'
-  selected-pill: '200ms ease-in-out'
+  selected-pill: '250ms ease-in-out'
   drawn-check: '180ms ease-out'
   row-leave: '260ms, fade then close'
+  chart-period: '800ms ease-in-out (cubicInOut)'
   page-fade: '120ms ease-out, opacity only'
   reveal: '200ms cubic-bezier(0.2,0,0,1), what a press unfolds: opacity and 4px down'
 components:
@@ -455,7 +456,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   refused together share one banner, three lines and « See all (50) » (`BannerLines`, #1912), and so do the accounts
   a sync skipped: what to do about them sits behind its info icon (owner 2027-01-01, #1996).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
-- **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
+- **Motion** (`src/lib/motion.ts`): enter eases out (`--ease-settle`, the same curve as
+  `EASE_OUT`), exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the
   sign-in panel's ribbon: 2.2 s, once, on arrival, never after a refused form and never in the way
   of typing. The eye of a password field is struck through in 180 ms.
@@ -468,6 +470,13 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   - _A result worked out as it is typed_ (`RepaymentFields`, `PlanFields`): the block fades in once, when it first has
     something to say, and its figures then change in place. Digits roll and bars move only after a
     save. What opens under a row fades in (`reveal`) and the chevron turns; the rows below do not slide.
+  - _A chart whose period changes_ (`redrawn` in `src/lib/redraw.svelte.ts`, #2016): the old drawing becomes the new
+    one in 800 ms, slow at both ends, and a choice made on the way leaves from where it is. Never through a blank
+    chart. At once on arrival, when only its figures change and for the arrows. What is read (columns, labels, totals)
+    is at its new place at once. Bars that show fixed months never move.
+  - _How long_ (owner 2027-01-01: 500 ms with a sharp curve read as too fast): what the eye follows from one shape to
+    another takes longer and starts slowly. A window takes 250 ms and leaves in 200, a sheet 300, the pill 250. A
+    press, a hover and a menu stay under 160 ms: they are an answer, and waiting for them is felt.
   - _Saved_: on a form that stays open, the button itself answers with a drawn check and « Saved »
     for 1.5 s, after the server's yes, at a width that never changes (`Button`'s `doneLabel` and
     `createFlash`). A form that closes on success needs nothing more.
@@ -493,7 +502,7 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   - _Another page_: its content fades in, the navigation stays still. Opacity only, because a
     transform would move the page's `fixed` bars. A filter or a selected row is not another page.
 - **A figure that changes** (`RollingAmount`, #1670): the new amount is in the page at once and only
-  the digits that differ slide in, up for a rise and down for a fall, 220 ms each. Never count from
+  the digits that differ slide in, up for a rise and down for a fall, 360 ms each. Never count from
   zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only
   after the member changed something. It is for the headline totals of a screen (dashboard, reports, budgets, transactions), never in
   a list, and never where a pointer changes the figure as it moves (the net worth chart).
@@ -603,6 +612,12 @@ without moving the focus. Its card stands under the chart, so the
 figures above stay whole; on a tall curve (`top`) it stands on the day read. The card fades in once and never slides from mark to mark, and the marks
 not being read fade back. The exception is a curve under its own headline (net worth): its value goes
 there.
+
+**A ring says the slice read in its middle** (`DonutChart`, #2021). On the ring or on its row, each lights the
+other: the other slices fade back, the row takes a ground, and the middle, which holds the total at rest,
+gives the name and the amount. Nothing floats over it. Same gestures as `ChartReader`, through
+`ChartReading`, which a chart of another shape takes too. In a dialog, a first Escape closes the
+reading alone.
 
 **Airy, quiet controls.** Settings > Display preferences is the reference screen: full-width rows
 that are the target themselves, a chevron for a row that leads somewhere, selects without a border

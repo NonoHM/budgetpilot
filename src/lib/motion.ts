@@ -10,17 +10,19 @@ import { slide, type TransitionConfig } from 'svelte/transition';
 export const MOTION = {
 	popoverInMs: 160,
 	popoverOutMs: 120,
-	overlayInMs: 180,
-	overlayOutMs: 140,
+	overlayInMs: 250,
+	overlayOutMs: 200,
 	/** One digit of an amount that changed, and the gap before the next (`RollingAmount`). */
-	digitMs: 220,
-	digitStaggerMs: 18,
+	digitMs: 360,
+	digitStaggerMs: 30,
 	/** The selected pill travelling to the tab just pressed (`slidePill`). */
-	pillMs: 200,
+	pillMs: 250,
 	/** A row that has been dealt with: it fades, then its place closes, overlapping by 40 ms. */
 	rowLeaveMs: 260,
 	rowFadeMs: 120,
 	rowCloseMs: 180,
+	/** A chart going from one period to another (`redrawn`): long enough to follow the shape. */
+	redrawMs: 800,
 	/** The content of a page just navigated to (`fadeInPage`). */
 	pageFadeMs: 120,
 	/** How long « Saved » or « Copied » stays before the control reads as before (`createFlash`). */
@@ -29,6 +31,8 @@ export const MOTION = {
 
 export const easeIn = cubicIn;
 export const easeOut = cubicOut;
+/** `easeOut`, sharper: for what arrives or settles. `--ease-settle` in `layout.css` is the same. */
+export const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 /** For what is already on screen and moves from one place to another. */
 export const EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 

@@ -66,7 +66,8 @@
 		assetBreakdown.map((entry) => ({
 			label: netWorthAccountTypeLabel(entry.type),
 			color: NET_WORTH_TYPE_COLORS[entry.type],
-			pct: entry.pct
+			pct: entry.pct,
+			amount: formatCents(entry.totalCents, getLocale(), totalsUnit)
 		}))
 	);
 	const assetDonutMeta = $derived(

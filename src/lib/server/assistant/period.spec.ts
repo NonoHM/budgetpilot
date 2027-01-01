@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comparable, readPeriod } from './period';
+import { comparable, monthsIn, periodBefore, readPeriod } from './period';
 
 const TODAY = '2027-01-15';
 const days = (asked: string, today = TODAY) => {
@@ -82,5 +82,29 @@ describe('the two sides of a comparison', () => {
 		expect(compare('2027-02', '2027-01', '2027-02-28')[1]).toEqual(['2027-01-01', '2027-01-31']);
 		expect(compare('2026-12', '2026-11')[0]).toEqual(['2026-12-01', '2026-12-31']);
 		expect(compare('2027-01', '2026-12', '2027-01-31')[1]).toEqual(['2026-12-01', '2026-12-31']);
+	});
+});
+
+describe('the period before', () => {
+	const before = (asked: string) => {
+		const { from, to } = periodBefore(readPeriod(asked, TODAY)!, TODAY)!;
+		return [from, to];
+	};
+	it('is as many months, just before', () => {
+		expect(before('2027-01')).toEqual(['2026-12-01', '2026-12-31']);
+		expect(before('2026-02..2026-03')).toEqual(['2025-12-01', '2026-01-31']);
+		expect(before('2026')).toEqual(['2025-01-01', '2025-12-31']);
+	});
+	it('is none past the first year a row can hold', () => {
+		const first = { from: '0001-01-01', to: '0001-01-31', running: false };
+		expect(periodBefore(first, TODAY)).toBeNull();
+	});
+	it('names every month of a period', () => {
+		expect(monthsIn(readPeriod('2026-11..2027-02', TODAY)!)).toEqual([
+			'2026-11',
+			'2026-12',
+			'2027-01',
+			'2027-02'
+		]);
 	});
 });

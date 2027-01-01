@@ -46,6 +46,10 @@
 	--font-heading:
 		'Bricolage Grotesque', 'Bricolage Grotesque Fallback', ui-sans-serif, system-ui, sans-serif;
 }
+/* `EASE_OUT` of `src/lib/motion.ts`, for what arrives or settles. `static`: components read it too. */
+@theme static {
+	--ease-settle: cubic-bezier(0.23, 1, 0.32, 1);
+}
 @layer base {
 	/* A heading set as a small label takes `font-sans` back. */
 	h1,

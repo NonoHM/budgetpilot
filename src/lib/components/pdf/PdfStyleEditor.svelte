@@ -372,7 +372,7 @@
 						style={{ ...style, ...typed }}
 						logo={drawnLogo}
 						font={drawnFont}
-						class="transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none {shownPart}"
+						class="transition-transform duration-200 ease-settle motion-reduce:transition-none {shownPart}"
 					/>
 				</div>
 			</div>

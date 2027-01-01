@@ -12,18 +12,29 @@ import { computeSuggestedMonthlyPaceCents } from '$lib/domain/savingsGoal';
 import { getTransactionKind, type TransactionKind } from '$lib/domain/transaction';
 import type { Locale } from '$lib/paraglide/runtime';
 import { readBudgetMonth } from '$lib/server/budget/month';
-import type { DashboardData } from '$lib/server/budget/dashboard';
+import { readFirstTransactionDate, type DashboardData } from '$lib/server/budget/dashboard';
 import { exclusiveEndOf } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
+import { toDisplayCashFlowForecast } from '$lib/server/forecast';
 import type { ModelTool } from '$lib/server/insights/modelProtocol';
 import { convertBalances, type Coverage } from '$lib/server/money/conversion';
-import { totalsCurrency } from '$lib/server/money/totalsCurrency';
+import { inTotalsCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { readNetWorthAccounts, readNetWorthSeries } from '$lib/server/net-worth/service';
+import { refusingParse } from '$lib/server/refusingParse';
 import { readForecastWithCoverage, readTransactionsForRange } from '$lib/server/reports/read';
 import { viewSavingsGoals } from '$lib/server/savings-goals/service';
 import { getCurrentBillsMonth, readBillsMonth } from '$lib/server/upcoming-bills/service';
 import { amount, named, outside, readableName, type CardValue } from './card';
-import { comparable, PERIOD_MAX_CHARS, readPeriod, type AssistantPeriod } from './period';
+import type { Chart, MonthSums } from './chart';
+import {
+	comparable,
+	lastDayOf,
+	monthsIn,
+	PERIOD_MAX_CHARS,
+	periodBefore,
+	readPeriod,
+	type AssistantPeriod
+} from './period';
 
 /**
  * WHAT THE ASSISTANT MAY READ (#1995, A2), and nothing it may write. Each tool is one question people
@@ -50,18 +61,29 @@ export interface Reader {
 	categories: readonly string[];
 	/** The words of the question, folded: what tells « my Livret A » from the other accounts. */
 	asked: ReadonlySet<string>;
+	/** Once it is aborted, no other range is read. */
+	signal?: AbortSignal;
 	/** One range is read once in a question. */
 	ranges: Map<string, Promise<DashboardData>>;
 }
 
+/** What a tool found. The model is given `data` alone: see `chart.ts`. */
+interface Found {
+	data: CardValue;
+	href: string;
+	chart?: Chart;
+}
 /** A tool's answer: a card, or what the model has to correct. */
-export type ToolAnswer = { data: CardValue; href: string } | { error: string };
+export type ToolAnswer = Found | { error: string };
 
 const ROWS = 10;
 const LIST = 15;
+/** Months a chart has a bar for, and the longest period that is compared with the one before. */
+const CHART_MONTHS = { least: 3, most: 12 };
+const BUDGET_ROWS = 3;
 /** Choices listed to the model. Another category is still found by its name. */
 const CATEGORY_CHOICES = 60;
-/** A name costs at most a token a byte, and the list goes out twice: this keeps room for the rest. */
+/** A name costs at most a token a byte, and the list goes out three times: this keeps room for the rest. */
 const CATEGORY_CHOICES_MAX_BYTES = 1500;
 
 const foldedWords = (text: string) =>
@@ -73,7 +95,7 @@ export async function createReader(
 	userId: string,
 	question: string,
 	locale: Locale,
-	now = new Date()
+	{ now = new Date(), signal }: { now?: Date; signal?: AbortSignal } = {}
 ): Promise<Reader> {
 	const [base, categories] = await Promise.all([
 		totalsCurrency(userId),
@@ -88,6 +110,7 @@ export async function createReader(
 		locale,
 		base,
 		now,
+		signal,
 		today: now.toISOString().slice(0, 10),
 		categories: categories.map(({ name }) => name),
 		asked: new Set(foldedWords(question)),
@@ -129,10 +152,11 @@ function periodIn(reader: Reader, asked: string): AssistantPeriod {
 	return period;
 }
 
-function rangeOf(reader: Reader, { from, to }: AssistantPeriod): Promise<DashboardData> {
+async function rangeOf(reader: Reader, { from, to }: AssistantPeriod): Promise<DashboardData> {
 	const key = `${from}/${to}`;
 	const known = reader.ranges.get(key);
 	if (known) return known;
+	reader.signal?.throwIfAborted();
 	const read = readTransactionsForRange(
 		reader.userId,
 		new Date(`${from}T00:00:00.000Z`),
@@ -192,11 +216,136 @@ const transactionsIn = (allocations: readonly CategoryAllocation[]) =>
 const transfersIn = (allocations: readonly CategoryAllocation[]) =>
 	transactionsIn(allocations) - transactionsIn(countedInIncomeAndExpense(allocations)) || undefined;
 
+/**
+ * One entry a month, but for the months before the member's first transaction and the empty ones
+ * after the last to hold one, to come: « nothing spent » is not what the member would say of them. What is left adds up to the card.
+ */
+async function byMonth(
+	reader: Reader,
+	period: AssistantPeriod,
+	{ transactions, coverage }: DashboardData,
+	matching: readonly CategoryAllocation[],
+	kind: TransactionKind | undefined
+): Promise<Extract<Chart, { kind: 'months' }> | undefined> {
+	const asked = monthsIn(period);
+	if (asked.length < CHART_MONTHS.least || asked.length > CHART_MONTHS.most) return undefined;
+	const recorded = new Set(transactions.map(({ date }) => date.slice(0, 7)));
+	const thisMonth = reader.today.slice(0, 7);
+	const firstDay = await readFirstTransactionDate(reader.userId);
+	const first = asked.findIndex((month) => firstDay !== null && month >= firstDay.slice(0, 7));
+	const last = asked.findLastIndex((month) => month <= thisMonth || recorded.has(month));
+	const months = first < 0 ? [] : asked.slice(first, last + 1);
+	if (months.length < CHART_MONTHS.least) return undefined;
+	const sums = months.map((month) => {
+		const own = matching.filter(({ date }) => date.startsWith(month));
+		return {
+			month,
+			transactions: transactionsIn(countedInIncomeAndExpense(own)),
+			...sumIncomeAndExpense(own)
+		};
+	});
+	const shown = (incomeCents: number, expenseCents: number): MonthSums => ({
+		...(kind !== 'income' && { spent: amount(expenseCents, reader.base) }),
+		...(kind !== 'expense' && { received: amount(incomeCents, reader.base) })
+	});
+	const over = sums.filter(({ month }) => month < thisMonth);
+	const mean = (side: 'incomeCents' | 'expenseCents') =>
+		Math.round(over.reduce((total, each) => total + each[side], 0) / over.length);
+	return {
+		kind: 'months',
+		months: sums.map(({ month, transactions, incomeCents, expenseCents }) => ({
+			month,
+			transactions,
+			...shown(incomeCents, expenseCents)
+		})),
+		...(over.length > 0 &&
+			coverage.leftOut.count === 0 && {
+				average: { months: over.length, ...shown(mean('incomeCents'), mean('expenseCents')) }
+			})
+	};
+}
+
+/** The same days of the period before, or nothing when the two cannot be compared. */
+async function before(
+	reader: Reader,
+	asked: AssistantPeriod,
+	whole: DashboardData,
+	filter: Filter
+): Promise<Extract<Chart, { kind: 'before' }> | undefined> {
+	if (asked.from > reader.today || monthsIn(asked).length > CHART_MONTHS.most) return undefined;
+	const earlier = periodBefore(asked, reader.today);
+	if (!earlier) return undefined;
+	const sides = await Promise.all(
+		comparable(asked, earlier, reader.today).map(async (period, index) => {
+			const read = index === 0 ? whole : await rangeOf(reader, period);
+			const { incomeCents, expenseCents } = sumIncomeAndExpense(
+				keep(read, filter).filter(({ date }) => date <= period.to)
+			);
+			return {
+				read,
+				shown: {
+					from: period.from,
+					to: period.to,
+					...(filter.kind !== 'income' && { spent: amount(expenseCents, reader.base) }),
+					...(filter.kind !== 'expense' && { received: amount(incomeCents, reader.base) })
+				}
+			};
+		})
+	);
+	// As on Reports: a period with rows left out is no base for a comparison, nor is an empty one.
+	if (sides.some(({ read }) => read.coverage.leftOut.count > 0)) return undefined;
+	if (sides[1].read.transactions.length === 0) return undefined;
+	return { kind: 'before', period: sides[0].shown, before: sides[1].shown };
+}
+
+/** The largest rows a budget counts: own transfers too, and a split purchase for its part alone. */
+function largestOf(
+	reader: Reader,
+	read: DashboardData,
+	category: string
+): Extract<Chart, { kind: 'rows' }> {
+	const spent = new Map<string, number>();
+	for (const { transactionId, amountCents } of keep(read, { category, kind: 'expense' })) {
+		spent.set(transactionId, (spent.get(transactionId) ?? 0) + Math.abs(amountCents));
+	}
+	const rows = read.transactions
+		.flatMap(({ id, date, label }) => {
+			const cents = spent.get(id);
+			return cents === undefined ? [] : [{ date, label, cents }];
+		})
+		.sort((a, b) => b.cents - a.cents);
+	return {
+		kind: 'rows',
+		transactions: rows.length,
+		largest: rows.slice(0, BUDGET_ROWS).map(({ date, label, cents }) => ({
+			date,
+			label: outside(label),
+			amount: amount(cents, reader.base)
+		}))
+	};
+}
+
+/** The monthly budget of a category as it is set today. None when an earlier month carries over into
+ *  it: its limit then changes from a month to the next, and no one line is right. */
+async function budgetLimit(reader: Reader, category: string) {
+	const budgets = await prisma.monthlyBudget.findMany({
+		where: { userId: reader.userId, carryFromMonth: null, ...inTotalsCurrency(reader.base) },
+		select: { categoryName: true, amountCents: true }
+	});
+	const key = normalizeForMatch(category);
+	const budget = budgets.find(({ categoryName }) => normalizeForMatch(categoryName) === key);
+	return budget && amount(budget.amountCents, reader.base);
+}
+
 /** Nothing when nothing was left out, so that the model reads no zero. */
 const notCounted = ({ leftOut }: Coverage) =>
 	leftOut.count === 0
 		? undefined
-		: { rows: leftOut.count, currencies: leftOut.currencies.map(named), why: 'no exchange rate' };
+		: {
+				rows: leftOut.count,
+				currencies: leftOut.currencies.map((code) => named(code)),
+				why: 'no exchange rate'
+			};
 
 const dayRange = ({ from, to, running }: AssistantPeriod) => ({
 	from,
@@ -212,6 +361,16 @@ function listed(reader: Reader, from: AssistantPeriod, { category, label, kind }
 	params.set('to', from.to);
 	if (kind) params.set('type', kind);
 	return `/transactions?${params}`;
+}
+
+/** A category with the link to its rows: by the name it is stored under, which may not be the shown one. */
+function linkedCategory(
+	reader: Reader,
+	period: AssistantPeriod,
+	filter: Omit<Filter, 'category'> & { category: string | null }
+) {
+	const category = filter.category ?? UNCLASSIFIED_CATEGORY;
+	return named(shownCategory(reader, category), listed(reader, period, { ...filter, category }));
 }
 
 /** Reports leaves transfers out as a card does, so its totals over the same days are the card's. */
@@ -246,12 +405,53 @@ const BILL_LISTS: [string, number, (row: Bill) => boolean][] = [
 	['already_paid_or_received', ROWS, (row) => row.status === 'settled'],
 	['ignored_by_the_member', 3, (row) => row.status === 'ignored']
 ];
+/** The transactions behind a bill, by id as on its own page: no shop's name in an address. */
+function paidBefore({ actionPayload }: Bill): string | undefined {
+	const ids: string[] = JSON.parse(actionPayload.anchorTransactionIds);
+	return ids.length > 0
+		? `/transactions?${new URLSearchParams({ ids: ids.join(',') })}`
+		: undefined;
+}
 const isOpen = ({ status }: Bill) => status === 'upcoming' || status === 'overdue';
+
+type WorthPoint = Awaited<ReturnType<typeof readNetWorthSeries>>['points'][number];
+/** From the card's start to its end, with the last total known at the end of each month between. */
+function worthByMonth(
+	reader: Reader,
+	period: AssistantPeriod,
+	points: readonly WorthPoint[],
+	start: WorthPoint,
+	end: WorthPoint
+): Extract<Chart, { kind: 'worth' }> {
+	const dayOf = ({ capturedAt }: WorthPoint) => capturedAt.slice(0, 10);
+	const later = (a: string, b: string) => (a > b ? a : b);
+	const drawn = (date: string, { totalCents }: WorthPoint) => ({
+		date,
+		total: amount(totalCents, reader.base)
+	});
+	// A restored balance can be dated after today, and the card ends on it.
+	const until = later(reader.today, dayOf(end)).slice(0, 7);
+	const line = [drawn(dayOf(start), start)];
+	// Both lists are in order, so one pass is enough however many balances there are.
+	let at = -1;
+	for (const month of monthsIn(period)) {
+		if (month > until) break;
+		const last = lastDayOf(month);
+		while (at + 1 < points.length && dayOf(points[at + 1]) <= last) at++;
+		// Nothing is recorded yet.
+		if (at < 0) continue;
+		const isThisMonth = month === reader.today.slice(0, 7);
+		const point = drawn(isThisMonth ? later(reader.today, dayOf(points[at])) : last, points[at]);
+		const isStart = point.date === line[0].date && point.total.cents === line[0].total.cents;
+		if (!isStart) line.push(point);
+	}
+	return { kind: 'worth', points: line };
+}
 
 interface Tool<S extends z.ZodType> {
 	description: string;
 	arguments: S;
-	run(asked: z.output<S>, reader: Reader): Promise<{ data: CardValue; href: string }>;
+	run(asked: z.output<S>, reader: Reader): Promise<Found>;
 }
 const tool = <S extends z.ZodType>(definition: Tool<S>) => definition;
 const NOTHING = z.strictObject({});
@@ -274,9 +474,9 @@ export const TOOLS = {
 			const counted = countedInIncomeAndExpense(matching);
 			const { incomeCents, expenseCents } = sumIncomeAndExpense(matching);
 			const { income, expenses } = buildCashFlowSankey(matching, Infinity);
-			const split = (side: typeof income) => ({
+			const split = (side: typeof income, kind: TransactionKind) => ({
 				list: side.slice(0, ROWS).map(({ category, cents }) => ({
-					category: named(shownCategory(reader, category ?? UNCLASSIFIED_CATEGORY)),
+					category: linkedCategory(reader, period, { ...filter, category, kind }),
 					amount: amount(cents, reader.base)
 				})),
 				...(side.length > ROWS && {
@@ -288,7 +488,21 @@ export const TOOLS = {
 			});
 			const whole = !filter.category && !filter.label && !filter.kind;
 			const left = incomeCents - expenseCents;
+			const months = await byMonth(reader, period, read, matching, filter.kind);
+			const limit =
+				// A budget counts own transfers and these bars do not: with one among them, a bar under the
+				// line could be a budget gone over.
+				months &&
+				filter.category &&
+				!filter.label &&
+				filter.kind !== 'income' &&
+				!transfersIn(matching)
+					? await budgetLimit(reader, filter.category)
+					: undefined;
 			return {
+				chart: months
+					? { ...months, ...(limit && { limit }) }
+					: await before(reader, period, read, filter),
 				href: whole ? reported(period) : listed(reader, period, filter),
 				data: {
 					...dayRange(period),
@@ -303,8 +517,8 @@ export const TOOLS = {
 					}),
 					transactions: transactionsIn(counted),
 					...(!filter.category && {
-						...(expenses.length > 0 && { spent_by_category: split(expenses) }),
-						...(income.length > 0 && { received_by_category: split(income) })
+						...(expenses.length > 0 && { spent_by_category: split(expenses, 'expense') }),
+						...(income.length > 0 && { received_by_category: split(income, 'income') })
 					}),
 					transfers_left_out: transfersIn(matching),
 					not_counted: notCounted(read.coverage)
@@ -384,7 +598,10 @@ export const TOOLS = {
 								spending_that_changed_most: byCategory
 									.slice(0, 8)
 									.map(({ name, after, earlier }) => ({
-										category: named(shownCategory(reader, name)),
+										category: linkedCategory(reader, (after > 0 ? now : before).period, {
+											category: name,
+											kind: 'expense'
+										}),
 										period: amount(after, reader.base),
 										compared_with: amount(earlier, reader.base),
 										...moved(after, earlier, reader.base)
@@ -466,7 +683,7 @@ export const TOOLS = {
 						amount: amount(own, reader.base),
 						...(categories.length === 1
 							? { category: named(categories[0]) }
-							: { split_between: categories.map(named) })
+							: { split_between: categories.map((name) => named(name)) })
 					})),
 					transfers_left_out: transfersIn(kept),
 					not_counted: notCounted(read.coverage)
@@ -476,27 +693,53 @@ export const TOOLS = {
 	}),
 
 	get_budgets: tool({
-		description: 'The budgets of this month: the limit, what is spent and what is left.',
-		arguments: NOTHING,
-		async run(_, reader) {
+		description:
+			'The budgets of this month: the limit, what is spent and what is left. With a category: its budget alone.',
+		arguments: z.strictObject({ category: category.describe('Left out: every budget.') }),
+		async run(asked, reader) {
 			const { month, currency, budgets, otherBudgets, coverage } = await readBudgetMonth(
 				reader.userId
 			);
+			const only = storedCategory(reader, asked.category);
+			const key = only && normalizeForMatch(only);
+			const wanted = key
+				? budgets.filter(({ categoryName }) => normalizeForMatch(categoryName) === key)
+				: budgets;
+			const period = periodIn(reader, month);
 			return {
-				href: '/budgets',
+				href: only ? listed(reader, period, { category: only, kind: 'expense' }) : '/budgets',
+				chart:
+					only && wanted.length > 0
+						? largestOf(reader, await rangeOf(reader, period), only)
+						: undefined,
 				data: {
 					month,
-					budgets: budgets.slice(0, LIST).map((budget) => ({
-						category: named(shownCategory(reader, budget.categoryName)),
-						limit: amount(budget.availableCents, currency),
-						spent: amount(budget.spentCents, currency),
-						[budget.spentCents > budget.availableCents ? 'over_budget_by' : 'left']: amount(
-							Math.abs(budget.availableCents - budget.spentCents),
-							currency
-						)
-					})),
-					...(budgets.length > LIST && { budgets_in_all: budgets.length }),
-					...(otherBudgets.length > 0 && { budgets_in_another_currency: otherBudgets.length }),
+					...(only && { category: named(shownCategory(reader, only)) }),
+					...(only && wanted.length === 0
+						? {
+								no_budget: otherBudgets.some(
+									({ categoryName }) => normalizeForMatch(categoryName) === key
+								)
+									? 'its budget is in another currency'
+									: 'no budget is set for this category'
+							}
+						: {
+								budgets: wanted.slice(0, LIST).map((budget) => ({
+									category: linkedCategory(reader, period, {
+										category: budget.categoryName,
+										kind: 'expense'
+									}),
+									limit: amount(budget.availableCents, currency),
+									spent: amount(budget.spentCents, currency),
+									[budget.spentCents > budget.availableCents ? 'over_budget_by' : 'left']: amount(
+										Math.abs(budget.availableCents - budget.spentCents),
+										currency
+									)
+								}))
+							}),
+					...(wanted.length > LIST && { budgets_in_all: wanted.length }),
+					...(!only &&
+						otherBudgets.length > 0 && { budgets_in_another_currency: otherBudgets.length }),
 					not_counted: notCounted(coverage)
 				}
 			};
@@ -522,7 +765,7 @@ export const TOOLS = {
 								.filter(holds)
 								.slice(0, most)
 								.map((row) => ({
-									name: outside(row.label),
+									name: outside(row.label, paidBefore(row)),
 									asked_about: mentions(reader, row.label),
 									kind: row.direction,
 									...(row.category && { category: named(shownCategory(reader, row.category)) }),
@@ -557,7 +800,7 @@ export const TOOLS = {
 				return { href, data: { no_balance: 'no checking account balance is recorded' } };
 			}
 			const days = forecast.ledger.days.slice(forecast.ledger.todayIndex);
-			const point = ({ date, balanceCents }: (typeof days)[number]) => ({
+			const point = ({ date, balanceCents }: { date: string; balanceCents: number }) => ({
 				date,
 				balance: amount(balanceCents, reader.base)
 			});
@@ -565,6 +808,22 @@ export const TOOLS = {
 			const below = days.find(({ balanceCents }) => balanceCents < 0);
 			return {
 				href,
+				chart: {
+					kind: 'balance',
+					// Labels as Reports shows them.
+					days: toDisplayCashFlowForecast(forecast)
+						.days.slice(forecast.ledger.todayIndex)
+						.map((day) => ({
+							...point(day),
+							...(day.events.length > 0 && {
+								planned: day.events.map(({ label, amountCents }) => ({
+									label: outside(label),
+									kind: amountCents < 0 ? ('expense' as const) : ('income' as const),
+									amount: amount(Math.abs(amountCents), reader.base)
+								}))
+							})
+						}))
+				},
 				data: {
 					days: DEFAULT_FORECAST_DAYS,
 					until: days[days.length - 1].date,
@@ -601,6 +860,7 @@ export const TOOLS = {
 				const known = start && end && start.capturedAt <= end.capturedAt;
 				return {
 					href: '/net-worth',
+					chart: known ? worthByMonth(reader, period, points, start, end) : undefined,
 					data: {
 						...dayRange(period),
 						...(known
@@ -709,10 +969,10 @@ export async function runTool(
 	reader: Reader
 ): Promise<ToolAnswer & { arguments?: Record<string, unknown> }> {
 	const { arguments: schema, run } = TOOLS[name] as Tool<z.ZodType<Record<string, unknown>>>;
-	const asked = schema.safeParse(given);
+	const asked = refusingParse(schema, given);
 	if (!asked.success) {
 		// The paths and codes of our own schema, never the value: it can hold what the member typed.
-		const wrong = asked.error.issues.map((issue) => issue.path.join('.') || issue.code);
+		const wrong = (asked.error?.issues ?? []).map(({ path, code }) => path.join('.') || code);
 		return { error: `arguments not accepted: ${[...new Set(wrong)].slice(0, 5).join(', ')}` };
 	}
 	try {

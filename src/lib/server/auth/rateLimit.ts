@@ -41,8 +41,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Of codes, and of the reset links one visitor sends to one address (#2029). */
 const MAIL_CODES_PER_DAY = 10;
 const RESET_MAILS_PER_DAY = 30;
+/** Mails that say what an account did (#2031), to one address: of changes, and of sign-ins apart. */
+const SECURITY_MAILS_PER_DAY = 20;
 /** Kinds counted over a day, so their rows are kept that long. */
-const DAILY_KINDS: AttemptKind[] = ['MAIL_CODE', 'RESET_MAIL'];
+const DAILY_KINDS: AttemptKind[] = ['MAIL_CODE', 'RESET_MAIL', 'SECURITY_MAIL'];
 /**
  * Every new password judged counts, refused ones included, so five would stop somebody whose first
  * choices are too common, on a forced change that has no other way in. Twenty is about a second of
@@ -174,6 +176,7 @@ type AttemptKind =
 	| 'PASSWORD_CHANGE'
 	| 'PASSWORD_RESET'
 	| 'RESET_MAIL'
+	| 'SECURITY_MAIL'
 	| 'IMPORT'
 	| 'ALERT_PUSH'
 	| 'MAIL_TEST'
@@ -191,6 +194,7 @@ function maxAttemptsForKind(kind: AttemptKind): number {
 	if (kind === 'EXPORT') return readIntegerSetting('BP_EXPORTS_PER_15_MINUTES');
 	if (kind === 'MAIL_CODE') return MAIL_CODES_PER_DAY;
 	if (kind === 'RESET_MAIL') return RESET_MAILS_PER_DAY;
+	if (kind === 'SECURITY_MAIL') return SECURITY_MAILS_PER_DAY;
 	if (kind === 'PRICE_LOOKUP') return PRICE_LOOKUPS;
 	return kind === 'PASSWORD_CHANGE' ? PASSWORD_CHANGE_MAX_ATTEMPTS : MAX_ATTEMPTS;
 }
@@ -517,6 +521,22 @@ export async function claimResetMail(email: string, ip: string): Promise<RateLim
 	if ('trip' in own) return own.trip;
 	const all = await claimAttempt('RESET_MAIL', { ip, subject: email }, { subject: email });
 	return 'trip' in all ? all.trip : null;
+}
+
+/**
+ * A mail about to say what an account did (#2031). An account can be opened at a stranger's address,
+ * and then sign in and change its password all day. Counted on the address, which deleting the account
+ * does not clear, and never on the request's, which is not kept. Sign-ins apart, so that none of them
+ * can use up the mail of a change. One at a time: a burst counted at once is refused whole
+ * (`claimAttempt`), and forty sign-ins sent together would then be told by no mail at all.
+ */
+let securityMails: Promise<unknown> = Promise.resolve();
+export async function claimSecurityMail(to: string, about: 'sign_in' | 'change') {
+	const subject = `${about}:${to}`;
+	const claim = () => claimAttempt('SECURITY_MAIL', { ip: '', subject }, { subject });
+	const mine = securityMails.then(claim, claim);
+	securityMails = mine;
+	return !('trip' in (await mine));
 }
 
 /** Once the password was chosen again by mail: the wrong ones typed before must not keep its owner out. */

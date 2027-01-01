@@ -14,7 +14,8 @@ import {
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { foldForSearch } from '$lib/server/transactions/searchText';
 import { answerQuestion, assistantEpoch } from './answer';
-import { CardWriter } from './card';
+import { CardWriter, type Amount } from './card';
+import type { Chart } from './chart';
 import { createReader, runTool, TOOLS, toolsFor, type ToolName } from './tools';
 
 /**
@@ -40,6 +41,17 @@ const ASKED: Record<ToolName, Record<string, unknown>> = {
 	get_goals: {}
 };
 const NAMES = Object.keys(TOOLS) as ToolName[];
+/** The calls that come with a chart: the same promises, on what only the app is given. */
+const CHARTS: [ToolName, Record<string, unknown>, string][] = [
+	['get_totals', { period: '2026-09..2026-12' }, 'months'],
+	['get_totals', { period: '2026-12' }, 'before'],
+	['get_budgets', { category: 'gifts' }, 'rows'],
+	['get_forecast', {}, 'balance'],
+	['get_net_worth', { period: '2026' }, 'worth']
+];
+/** A category is each member's own. */
+const ownOf = (of: Member, asked: Record<string, unknown>) =>
+	asked.category ? { ...asked, category: `${of.mark} ${asked.category}` } : asked;
 
 interface Member {
 	id: string;
@@ -175,6 +187,72 @@ const centsIn = (card: string) =>
 	[...card.matchAll(/"cents":(-?\d+)/g)].map(([, cents]) => cents).filter((cents) => cents !== '0');
 const euros = (cents: number) => ({ cents, currency: 'EUR', exponent: 2 });
 
+/** Rows of one test, taken back after it. */
+async function withRows(
+	rows: {
+		date: string;
+		label: string;
+		cents: bigint;
+		type?: string;
+		currency?: string;
+		nature?: 'transfer';
+	}[],
+	check: () => Promise<void>,
+	{ id: userId, mark } = fir
+) {
+	const { id: accountId } = await prisma.account.findFirstOrThrow({ where: { userId } });
+	const { id: categoryId } = await prisma.category.findFirstOrThrow({
+		where: { userId, name: `${mark} gifts` }
+	});
+	const ids = rows.map(() => crypto.randomUUID());
+	await prisma.transaction.createMany({
+		data: rows.map(({ date, label, cents, type = 'expense', currency = 'EUR', nature }, index) => ({
+			...DEFAULT_DENOMINATION,
+			currency,
+			id: ids[index],
+			userId,
+			accountId,
+			categoryId,
+			date: day(date),
+			label,
+			labelFolded: foldForSearch(label),
+			amountCents: cents,
+			type,
+			natureManual: nature ?? null,
+			source: 'import'
+		}))
+	});
+	try {
+		await check();
+	} finally {
+		await prisma.transaction.deleteMany({ where: { userId, id: { in: ids } } });
+	}
+}
+
+/** One row and one budget this month in the category the fixture leaves without any. */
+const withGifts = (of: Member, check: () => Promise<void>) =>
+	withRows(
+		[{ date: '2027-01-02', label: `${of.mark} ring`, cents: BigInt(4000 + of.cents) }],
+		async () => {
+			const categoryName = `${of.mark} gifts`;
+			const { id } = await prisma.monthlyBudget.create({
+				data: {
+					...DEFAULT_DENOMINATION,
+					userId: of.id,
+					categoryName,
+					categoryNameKey: computeNameKey(categoryName),
+					amountCents: BigInt(10000 + of.cents)
+				}
+			});
+			try {
+				await check();
+			} finally {
+				await prisma.monthlyBudget.deleteMany({ where: { userId: of.id, id } });
+			}
+		},
+		of
+	);
+
 describe.each(NAMES)('%s', (name) => {
 	it('reads the member it is given, and nothing of another', async () => {
 		for (const [own, other] of [
@@ -201,6 +279,25 @@ describe.each(NAMES)('%s', (name) => {
 	});
 });
 
+describe.each(CHARTS)('the chart of %s %j', (name, asked, kind) => {
+	const bothWays = async () => {
+		for (const [own, other] of [
+			[fir, oak],
+			[oak, fir]
+		]) {
+			const { chart } = await run(name, own, ownOf(own, asked));
+			expect(chart).toMatchObject({ kind });
+			const drawn = JSON.stringify(chart);
+			expect(drawn).toContain('"cents":');
+			expect(drawn).not.toContain(other.mark);
+			const theirs = centsIn(JSON.stringify((await run(name, other, ownOf(other, asked))).chart));
+			expect(centsIn(drawn).filter((cents) => theirs.includes(cents))).toEqual([]);
+		}
+	};
+	it('draws the member it is given, and nothing of another', () =>
+		withGifts(fir, () => withGifts(oak, bothWays)));
+});
+
 it('writes nothing, whatever the tool', async () => {
 	const stored = async () =>
 		JSON.stringify(
@@ -220,6 +317,7 @@ it('writes nothing, whatever the tool', async () => {
 	});
 	const before = await stored();
 	for (const name of NAMES) await run(name, fir);
+	for (const [name, asked] of CHARTS) await run(name, fir, ownOf(fir, asked));
 	expect(await stored()).toBe(before);
 });
 
@@ -338,39 +436,6 @@ describe('what the filters keep', () => {
 		});
 	});
 
-	/** Rows of one test, taken back after it. */
-	async function withRows(
-		rows: { date: string; label: string; cents: bigint; type?: string; currency?: string }[],
-		check: () => Promise<void>
-	) {
-		const { id: accountId } = await prisma.account.findFirstOrThrow({ where: { userId: fir.id } });
-		const { id: categoryId } = await prisma.category.findFirstOrThrow({
-			where: { userId: fir.id, name: 'Fir gifts' }
-		});
-		const ids = rows.map(() => crypto.randomUUID());
-		await prisma.transaction.createMany({
-			data: rows.map(({ date, label, cents, type = 'expense', currency = 'EUR' }, index) => ({
-				...DEFAULT_DENOMINATION,
-				currency,
-				id: ids[index],
-				userId: fir.id,
-				accountId,
-				categoryId,
-				date: day(date),
-				label,
-				labelFolded: foldForSearch(label),
-				amountCents: cents,
-				type,
-				source: 'import'
-			}))
-		});
-		try {
-			await check();
-		} finally {
-			await prisma.transaction.deleteMany({ where: { userId: fir.id, id: { in: ids } } });
-		}
-	}
-
 	it('keeps a row typed in ahead out of the change, as Reports does, and says it', () =>
 		withRows(
 			[
@@ -428,10 +493,14 @@ describe('what the filters keep', () => {
 
 	it('marks the account the question names, without giving its name', async () => {
 		const { data } = await run('get_net_worth', fir, {}, 'How much is left on my loan?');
-		expect((data as { accounts: unknown[] }).accounts).toMatchObject([
-			{ type: 'checking', asked_about: undefined },
-			{ type: 'loan or debt', asked_about: true }
-		]);
+		const { accounts } = data as { accounts: { type: string; asked_about?: true }[] };
+		// Created in the same millisecond, they come in either order.
+		expect(new Map(accounts.map((each) => [each.type, each.asked_about]))).toEqual(
+			new Map([
+				['checking', undefined],
+				['loan or debt', true]
+			])
+		);
 	});
 
 	it('sorts the bills by what is left to do, and says which ones the total leaves out', async () => {
@@ -452,6 +521,508 @@ describe('what the filters keep', () => {
 		const { href } = await run('get_totals', fir, { period: '2026-12', category: 'Fir gifts' });
 		expect(href).toBe('/transactions?category=Fir+gifts&from=2026-12-01&to=2026-12-31');
 	});
+});
+
+describe('what the app draws', () => {
+	const chartOf = async <K extends Chart['kind']>(
+		kind: K,
+		name: ToolName,
+		asked: Record<string, unknown>
+	) => {
+		const { chart, data } = await run(name, fir, asked);
+		if (chart?.kind !== kind) throw new Error(`no ${kind}, but ${chart?.kind}`);
+		return {
+			chart: chart as Extract<Chart, { kind: K }>,
+			data: data as Record<string, Amount & { balance: Amount; date: string; total: Amount }>
+		};
+	};
+	const sum = (amounts: (Amount | undefined)[]) =>
+		amounts.reduce((total, each) => total + (each?.cents ?? NaN), 0);
+
+	it.each([{}, { category: 'Fir gifts' }, { label: 'market' }])(
+		'adds a bar for each month up to the card: %j',
+		async (filter) => {
+			const { chart, data } = await chartOf('months', 'get_totals', {
+				period: '2026-09..2026-12',
+				...filter
+			});
+			expect(chart.months.map(({ month }) => month)).toEqual([
+				'2026-09',
+				'2026-10',
+				'2026-11',
+				'2026-12'
+			]);
+			expect(sum(chart.months.map(({ spent }) => spent))).toBe(data.spent.cents);
+			expect(sum(chart.months.map(({ received }) => received))).toBe(data.received.cents);
+			expect(chart.months.reduce((total, each) => total + each.transactions, 0)).toBe(
+				(data as unknown as { transactions: number }).transactions
+			);
+			expect(chart.average).toMatchObject({
+				months: 4,
+				spent: euros(Math.round(data.spent.cents / 4))
+			});
+		}
+	);
+
+	it('draws no month before the first row, and none to come that holds nothing', async () => {
+		const { chart } = await chartOf('months', 'get_totals', {
+			period: '2026-07..2027-06',
+			kind: 'expense'
+		});
+		expect(chart.months.map(({ month }) => month)).toEqual([
+			'2026-09',
+			'2026-10',
+			'2026-11',
+			'2026-12',
+			'2027-01'
+		]);
+		// January still runs: it is drawn, and is in no average.
+		expect(chart.months[4]).toEqual({ month: '2027-01', transactions: 0, spent: euros(0) });
+		expect(chart.average).toEqual({
+			months: 4,
+			spent: euros(Math.round((1211 + 1211 + 3222 + 9233) / 4))
+		});
+	});
+
+	it('draws an empty month after the first transaction, which is one where nothing was spent', () =>
+		withRows([{ date: '2026-06-15', label: 'Book', cents: 900n }], async () => {
+			const { chart } = await chartOf('months', 'get_totals', {
+				period: '2026-07..2026-12',
+				kind: 'expense'
+			});
+			expect(chart.months[0]).toEqual({ month: '2026-07', transactions: 0, spent: euros(0) });
+			expect(chart.average).toEqual({
+				months: 6,
+				spent: euros(Math.round((1211 + 1211 + 3222 + 9233) / 6))
+			});
+		}));
+
+	it('gives no average of months with a row it could not count', () =>
+		withRows([{ date: '2026-10-03', label: 'Kiosk', cents: 500n, currency: 'GEL' }], async () => {
+			const { chart } = await chartOf('months', 'get_totals', { period: '2026-09..2026-12' });
+			expect(chart.months).toHaveLength(4);
+			expect(chart).not.toHaveProperty('average');
+		}));
+
+	it('keeps a month to come that holds a row, so that the bars still add up', () =>
+		withRows([{ date: '2027-03-02', label: 'Trip', cents: 7700n }], async () => {
+			const { chart, data } = await chartOf('months', 'get_totals', {
+				period: '2026-11..2027-06'
+			});
+			expect(chart.months.at(-1)).toMatchObject({ month: '2027-03', spent: euros(7700) });
+			expect(sum(chart.months.map(({ spent }) => spent))).toBe(data.spent.cents);
+		}));
+
+	it('draws no budget for anything but one whole category', async () => {
+		const ask = async (filter: object) =>
+			(await chartOf('months', 'get_totals', { period: '2026-09..2026-12', ...filter })).chart
+				.limit;
+		for (const other of [
+			{},
+			{ category: 'Fir gifts' },
+			{ category: 'Fir food', label: 'market' },
+			{ category: 'Fir food', kind: 'income' }
+		]) {
+			expect(await ask(other)).toBeUndefined();
+		}
+	});
+
+	it('draws no budget beside bars that count otherwise: an own transfer, an amount carried over', async () => {
+		const asked = { period: '2026-10..2027-01', category: 'Fir food' };
+		const limit = async () => (await chartOf('months', 'get_totals', asked)).chart.limit;
+		// December holds the transfer to savings, in this category.
+		expect(await limit()).toBeUndefined();
+		const plain = { userId: fir.id, natureManual: 'transfer' as const };
+		const moved = await prisma.transaction.findFirstOrThrow({ where: plain });
+		await prisma.transaction.updateMany({ where: plain, data: { natureManual: null } });
+		const set = (carryFromMonth: string | null) =>
+			prisma.monthlyBudget.updateMany({ where: { userId: fir.id }, data: { carryFromMonth } });
+		const inCurrency = (currency: string) =>
+			prisma.monthlyBudget.updateMany({ where: { userId: fir.id }, data: { currency } });
+		try {
+			expect(await limit()).toEqual(euros(30011));
+			await set('2026-10');
+			expect(await limit()).toBeUndefined();
+			await set(null);
+			await inCurrency('USD');
+			expect(await limit()).toBeUndefined();
+			expect((await run('get_budgets', fir, { category: 'Fir food' })).data).toMatchObject({
+				no_budget: 'its budget is in another currency'
+			});
+		} finally {
+			await inCurrency('EUR');
+			await set(null);
+			await prisma.transaction.updateMany({
+				where: { userId: fir.id, id: moved.id },
+				data: { natureManual: 'transfer' }
+			});
+		}
+	});
+
+	it('gives the period before in place of fewer than three bars', async () => {
+		const { chart, data } = await chartOf('before', 'get_totals', { period: '2026-12' });
+		expect(chart.period).toMatchObject({ from: '2026-12-01', spent: data.spent });
+		expect(chart.before).toEqual({
+			from: '2026-11-01',
+			to: '2026-11-30',
+			spent: euros(3222),
+			received: euros(0)
+		});
+		const two = await chartOf('before', 'get_totals', {
+			period: '2026-11..2026-12',
+			category: 'Fir gifts',
+			kind: 'expense'
+		});
+		expect(two.chart.before).toEqual({
+			from: '2026-09-01',
+			to: '2026-10-31',
+			spent: euros(2422)
+		});
+	});
+
+	it('draws no budget of another member, even of the same name', async () => {
+		const { id } = await prisma.monthlyBudget.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: oak.id,
+				categoryName: 'Fir gifts',
+				categoryNameKey: computeNameKey('Fir gifts'),
+				amountCents: 12300n
+			}
+		});
+		try {
+			const { chart } = await chartOf('months', 'get_totals', {
+				period: '2026-09..2026-12',
+				category: 'Fir gifts'
+			});
+			expect(chart.limit).toBeUndefined();
+		} finally {
+			await prisma.monthlyBudget.deleteMany({ where: { userId: oak.id, id } });
+		}
+	});
+
+	it('filters the period before as it does the one asked', async () => {
+		const { chart } = await chartOf('before', 'get_totals', {
+			period: '2026-12',
+			category: 'Fir food',
+			kind: 'expense'
+		});
+		// November's market, without its subscription, which is filed under gifts.
+		expect(chart.before.spent).toEqual(euros(2011));
+	});
+
+	it('compares no period that has not begun', () =>
+		withRows([{ date: '2027-01-03', label: 'Shoes', cents: 6000n }], async () => {
+			expect((await run('get_totals', fir, { period: '2027-02' })).chart).toBeUndefined();
+		}));
+
+	it('stops both periods at the same day while one is running', () =>
+		withRows(
+			[
+				{ date: '2027-01-03', label: 'Shoes', cents: 6000n },
+				{ date: '2027-01-28', label: 'Coat', cents: 9000n }
+			],
+			async () => {
+				const { chart, data } = await chartOf('before', 'get_totals', { period: '2027-01' });
+				expect(data.spent).toEqual(euros(15000));
+				expect(chart.period).toMatchObject({ to: '2027-01-15', spent: euros(6000) });
+				expect(chart.before).toMatchObject({ to: '2026-12-15', spent: euros(3011 + 5011) });
+			}
+		));
+
+	it('compares with nothing: an empty period, one to come, a row without a rate', async () => {
+		const chart = async (period: string) => (await run('get_totals', fir, { period })).chart;
+		expect(await chart('2026-09')).toBeUndefined();
+		expect(await chart('2027-02')).toBeUndefined();
+		expect(await chart('2020-01..2026-12')).toBeUndefined();
+		for (const date of ['2026-12-29', '2026-11-29']) {
+			await withRows([{ date, label: 'Kiosk', cents: 500n, currency: 'GEL' }], async () => {
+				expect(await chart('2026-12')).toBeUndefined();
+			});
+		}
+	});
+
+	it('lists the rows a budget counts, the largest first', () =>
+		withRows(
+			[
+				{ date: '2027-01-02', label: 'Ring', cents: 4000n },
+				{ date: '2027-01-03', label: 'Book', cents: 1500n },
+				{ date: '2027-01-04', label: 'To my savings', cents: 9000n, nature: 'transfer' },
+				{ date: '2027-01-29', label: 'Scarf', cents: 2500n },
+				{ date: '2027-01-05', label: 'Refund', cents: 99000n, type: 'income' }
+			],
+			async () => {
+				const { id } = await prisma.monthlyBudget.create({
+					data: {
+						...DEFAULT_DENOMINATION,
+						userId: fir.id,
+						categoryName: 'Fir gifts',
+						categoryNameKey: computeNameKey('Fir gifts'),
+						amountCents: 10000n
+					}
+				});
+				const { chart, data } = await chartOf('rows', 'get_budgets', { category: 'fir GIFTS' });
+				await prisma.monthlyBudget.delete({ where: { id } });
+				expect(data.budgets).toMatchObject([
+					{ category: { name: 'Fir gifts' }, spent: euros(17000), over_budget_by: euros(7000) }
+				]);
+				expect(chart).toEqual({
+					kind: 'rows',
+					transactions: 4,
+					largest: [
+						{ date: '2027-01-04', label: { outside: 'To my savings' }, amount: euros(9000) },
+						{ date: '2027-01-02', label: { outside: 'Ring' }, amount: euros(4000) },
+						{ date: '2027-01-29', label: { outside: 'Scarf' }, amount: euros(2500) }
+					]
+				});
+			}
+		));
+
+	it('gives one budget, or says there is none, and refuses what is no category', async () => {
+		const one = await run('get_budgets', fir, { category: 'Fir food' });
+		expect(one.data).toMatchObject({ budgets: [{ limit: euros(30011) }] });
+		expect(one.href).toBe(
+			'/transactions?category=Fir+food&from=2027-01-01&to=2027-01-31&type=expense'
+		);
+		const none = await run('get_budgets', fir, { category: 'Fir gifts' });
+		expect(none.data).toHaveProperty('no_budget', 'no budget is set for this category');
+		expect(none.data).not.toHaveProperty('budgets');
+		expect(none.chart).toBeUndefined();
+		expect(await run('get_budgets', fir)).toMatchObject({ href: '/budgets', chart: undefined });
+		const reader = await readerOf(fir);
+		expect(await runTool('get_budgets', { category: 'Oak food' }, reader)).toHaveProperty('error');
+	});
+
+	it('draws the balance from today to the last day, with the lowest of the card', async () => {
+		const { chart, data } = await chartOf('balance', 'get_forecast', {});
+		expect(chart.days).toHaveLength(91);
+		expect(chart.days[0]).toEqual(data.today);
+		// The subscription found in the past months, on its day, as Reports names it.
+		expect(chart.days.filter(({ planned }) => planned)[0]).toMatchObject({
+			date: '2027-01-20',
+			planned: [
+				{
+					label: { outside: expect.stringMatching(/netstream/i) },
+					kind: 'expense',
+					amount: euros(1211)
+				}
+			]
+		});
+		expect(chart.days.at(-1)?.date).toBe(data.until);
+		expect(Math.min(...chart.days.map(({ balance }) => balance.cents))).toBe(
+			data.lowest.balance.cents
+		);
+	});
+
+	it('names what is planned as Reports does, without the number of a card', () =>
+		withRows(
+			['2026-09', '2026-10', '2026-11', '2026-12'].map((month) => ({
+				date: `${month}-25`,
+				label: 'CB GYMCLUB 4242424242424242',
+				cents: 3300n
+			})),
+			async () => {
+				const { chart } = await chartOf('balance', 'get_forecast', {});
+				const day = chart.days.find(({ date }) => date === '2027-01-25');
+				expect(day?.planned).toEqual([
+					{ label: { outside: 'Gymclub - Fir gifts' }, kind: 'expense', amount: euros(3300) }
+				]);
+			}
+		));
+
+	it('draws net worth from the start of the card to its end, a month at a time', async () => {
+		const account = await prisma.netWorthAccount.findFirstOrThrow({
+			where: { userId: fir.id, type: 'checking' }
+		});
+		const snapshot = await prisma.netWorthSnapshot.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: fir.id,
+				accountId: account.id,
+				type: 'checking',
+				balanceCents: 50000n,
+				capturedAt: day('2026-11-20')
+			}
+		});
+		const year = await chartOf('worth', 'get_net_worth', { period: '2026' });
+		const running = await chartOf('worth', 'get_net_worth', { period: '2026-12..2027-06' });
+		await prisma.netWorthSnapshot.delete({ where: { id: snapshot.id } });
+		// 900.11 less 100.11 in June, then 500.00 less 100.11.
+		expect(year.chart.points.map(({ date, total }) => [date, total.cents])).toEqual([
+			['2026-06-01', 80000],
+			['2026-06-30', 80000],
+			['2026-07-31', 80000],
+			['2026-08-31', 80000],
+			['2026-09-30', 80000],
+			['2026-10-31', 80000],
+			['2026-11-30', 39989],
+			['2026-12-31', 39989]
+		]);
+		expect(year.data.start).toEqual(year.chart.points[0]);
+		expect(year.data.end.total).toEqual(year.chart.points.at(-1)?.total);
+		expect(running.chart.points.map(({ date }) => date)).toEqual([
+			'2026-11-20',
+			'2026-12-31',
+			'2027-01-15'
+		]);
+	});
+});
+
+it('ends net worth where the card does, for a first balance on a last day and one dated ahead', async () => {
+	const { id: userId } = await prisma.user.create({
+		data: { email: `assistant-${crypto.randomUUID()}@budgetpilot.invalid`, passwordHash: 'x' }
+	});
+	created.push(userId);
+	const account = (name: string, balances: [string, bigint][]) =>
+		prisma.netWorthAccount.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId,
+				name,
+				nameKey: computeNameKey(name),
+				type: 'savings',
+				balanceCents: balances[0][1],
+				snapshots: {
+					create: balances.map(([at, balanceCents]) => ({
+						...DEFAULT_DENOMINATION,
+						userId,
+						type: 'savings',
+						balanceCents,
+						capturedAt: new Date(at)
+					}))
+				}
+			}
+		});
+	await account('One', [['2026-06-30T10:00:00Z', 100000n]]);
+	await account('Two', [
+		['2026-06-30T10:05:00Z', 400000n],
+		['2027-03-10T10:00:00Z', 900000n]
+	]);
+	const reader = await createReader(userId, '', 'en');
+	const drawn = async (period: string) => {
+		const answer = await runTool('get_net_worth', { period }, reader);
+		if ('error' in answer || answer.chart?.kind !== 'worth') throw new Error('no curve');
+		const { end } = answer.data as unknown as { end: { total: Amount } };
+		expect(answer.chart.points.at(-1)?.total).toEqual(end.total);
+		return answer.chart.points.map(({ date, total }) => [date, total.cents]);
+	};
+	expect(await drawn('2026-06')).toEqual([
+		['2026-06-30', 100000],
+		['2026-06-30', 500000]
+	]);
+	expect(await drawn('2026-06..2026-07')).toHaveLength(3);
+	expect(await drawn('2027')).toEqual([
+		['2026-06-30', 500000],
+		['2027-01-15', 500000],
+		['2027-02-28', 500000],
+		['2027-03-31', 1000000]
+	]);
+});
+
+it('draws a balance of today once, and one dated later this month on its day', async () => {
+	const { id: userId } = await prisma.user.create({
+		data: { email: `assistant-${crypto.randomUUID()}@budgetpilot.invalid`, passwordHash: 'x' }
+	});
+	created.push(userId);
+	const balance = (at: string, balanceCents: bigint) => ({
+		...DEFAULT_DENOMINATION,
+		userId,
+		type: 'savings' as const,
+		balanceCents,
+		capturedAt: new Date(at)
+	});
+	const { id: accountId } = await prisma.netWorthAccount.create({
+		data: {
+			...DEFAULT_DENOMINATION,
+			userId,
+			name: 'One',
+			nameKey: computeNameKey('One'),
+			type: 'savings',
+			balanceCents: 100000n,
+			snapshots: { create: balance('2027-01-15T09:00:00Z', 100000n) }
+		}
+	});
+	const drawn = async () => {
+		const reader = await createReader(userId, '', 'en');
+		const answer = await runTool('get_net_worth', { period: '2027-01' }, reader);
+		if ('error' in answer || answer.chart?.kind !== 'worth') throw new Error('no curve');
+		return answer.chart.points.map(({ date, total }) => [date, total.cents]);
+	};
+	expect(await drawn()).toEqual([['2027-01-15', 100000]]);
+	await prisma.netWorthSnapshot.create({
+		data: { ...balance('2027-01-20T09:00:00Z', 300000n), accountId }
+	});
+	expect(await drawn()).toEqual([
+		['2027-01-15', 100000],
+		['2027-01-20', 300000]
+	]);
+});
+
+describe('where a row leads', () => {
+	const hrefs = (rows: unknown, key: string) =>
+		(rows as Record<string, { href?: string }>[]).map((row) => row[key].href);
+
+	it('opens its own transactions, by the name the category is stored under', () =>
+		withRows([{ date: '2026-12-03', label: 'Unknown', cents: 300n }], async () => {
+			const { id: categoryId } = await prisma.category.findFirstOrThrow({
+				where: { userId: fir.id, name: UNCLASSIFIED_CATEGORY }
+			});
+			await prisma.transaction.updateMany({
+				where: { userId: fir.id, label: 'Unknown' },
+				data: { categoryId }
+			});
+			const days = 'from=2026-12-01&to=2026-12-31&type=expense';
+			const { data } = await run('get_totals', fir, { period: '2026-12' });
+			const { list } = (data as { spent_by_category: { list: unknown } }).spent_by_category;
+			expect(hrefs(list, 'category')).toEqual([
+				`/transactions?category=Fir+gifts&${days}`,
+				`/transactions?category=Fir+food&${days}`,
+				`/transactions?category=${UNCLASSIFIED_CATEGORY}&${days}`
+			]);
+			const changed = (await run('compare_periods', fir)).data as Record<string, unknown>;
+			expect(hrefs(changed.spending_that_changed_most, 'category')).toContain(
+				`/transactions?category=Fir+gifts&${days}`
+			);
+			const shop = await run('get_totals', fir, { period: '2026-12', label: 'market' });
+			expect(JSON.stringify(shop.data)).toContain(`?q=market&category=Fir+food&${days}`);
+		}));
+
+	it('opens the earlier period for a category with nothing in the later one', async () => {
+		const { data } = await run('compare_periods', fir, { period: '2027-01', with: '2026-11' });
+		const rows = (data as Record<string, unknown>).spending_that_changed_most;
+		expect(hrefs(rows, 'category')).toEqual([
+			'/transactions?category=Fir+food&from=2026-11-01&to=2026-11-15&type=expense'
+		]);
+	});
+
+	it('opens the category of a budget, and the payments behind a bill by their ids', async () => {
+		const { budgets } = (await run('get_budgets', fir)).data as Record<string, unknown>;
+		expect(hrefs(budgets, 'category')).toEqual([
+			'/transactions?category=Fir+food&from=2027-01-01&to=2027-01-31&type=expense'
+		]);
+		const bills = (await run('get_recurring_payments', fir)).data as Record<string, unknown>;
+		const [href] = hrefs(bills.still_to_come, 'name');
+		const ids = new URL(href!, 'http://localhost').searchParams.get('ids')!.split(',');
+		const rows = await prisma.transaction.findMany({
+			where: { userId: fir.id, id: { in: ids } },
+			select: { label: true }
+		});
+		expect(rows).toHaveLength(4);
+		expect(new Set(rows.map(({ label }) => label))).toEqual(new Set(['Fir netstream']));
+	});
+
+	it.each(NAMES)('is never told to the model: %s', async (name) => {
+		const told = new CardWriter('2027-01-15').write((await run(name, fir)).data);
+		expect(told).not.toMatch(/href|\/transactions/);
+	});
+});
+
+it('reads no other range once the question is stopped', async () => {
+	const leave = new AbortController();
+	const reader = await createReader(fir.id, '', 'en', { signal: leave.signal });
+	await runTool('get_totals', { period: '2026-12' }, reader);
+	leave.abort();
+	await expect(runTool('get_totals', { period: '2026-10' }, reader)).rejects.toThrow();
 });
 
 it('offers the model the categories of the member, and no other', async () => {

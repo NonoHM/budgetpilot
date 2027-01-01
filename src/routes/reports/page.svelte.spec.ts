@@ -347,6 +347,38 @@ describe('/reports donut centre — formatCents, and whether it still fits', () 
 		} as PageData;
 	}
 
+	// #2016
+	it('moves the ring to another period, not to other figures', async () => {
+		const shares = (first: number, fromDate = '2026-07-01') => {
+			const data = donutData(EXPENSE_CENTS);
+			const topCategories = data.report!.topCategories.map((category, i) => ({
+				...category,
+				percentageOfExpenses: i === 0 ? first : 1 - first
+			}));
+			return {
+				...data,
+				period: { ...data.period, fromDate },
+				report: { ...data.report, topCategories }
+			} as PageData;
+		};
+		const { container, rerender } = await render(Page, { data: shares(0.6) });
+		const ring = () =>
+			[...container.querySelectorAll('circle')].map((c) => c.getAttribute('stroke-dasharray'));
+		const later = () => new Promise((done) => setTimeout(done, 200));
+		const before = ring();
+		await rerender({ data: shares(0.5) });
+		const still = ring();
+		expect(still).not.toEqual(before);
+		await later();
+		expect(ring()).toEqual(still);
+
+		await rerender({ data: shares(0.1, '2026-06-01') });
+		await later();
+		const moving = ring();
+		expect(moving).not.toEqual(still);
+		await expect.poll(ring).not.toEqual(moving);
+	});
+
 	/** The centre value is the second span of the absolutely-positioned inner disc. */
 	function centerValueElement(container: HTMLElement): HTMLElement {
 		const disc = container.querySelector<HTMLElement>('div.absolute.rounded-full');
@@ -690,7 +722,7 @@ describe('/reports donut — counts every category in the total (#1408)', () => 
 				expenseCategoryCount: 6,
 				topCategories: shares.map((share, i) => ({
 					category: `Category ${i}`,
-					amountCents: -share * 10_000,
+					amountCents: share * 10_000,
 					transactionCount: 1,
 					percentageOfExpenses: share
 				}))
@@ -705,6 +737,16 @@ describe('/reports donut — counts every category in the total (#1408)', () => 
 		// textContent, not toHaveTextContent: that one collapses formatCents' narrow no-break space.
 		const meta = page.getByText(count, { exact: false }).element();
 		expect(meta.textContent).toBe(`${formatCents(10_000)} · ${count}`);
+	});
+
+	// #2021: the amounts said add up to the total in the middle, the remainder included.
+	it('says the amount of every slice, the remainder included', async () => {
+		expect.assertions(1);
+		const screen = await render(Page, { data: sixCategoryData() });
+		const said = [...(screen.container as HTMLElement).querySelectorAll('[data-slice] button')].map(
+			(slice) => slice.getAttribute('aria-label')!.split(' · ')[1]
+		);
+		expect(said).toEqual([4_000, 2_500, 1_500, 1_000, 700, 300].map((cents) => formatCents(cents)));
 	});
 
 	it('renders when a category is literally named like the remainder row', async () => {
