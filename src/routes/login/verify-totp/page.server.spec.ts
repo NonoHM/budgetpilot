@@ -463,7 +463,7 @@ describe('/login/verify-totp action: security events (L3)', () => {
 	});
 
 	// #1429: another sign-in used it up between the code and the session.
-	it('a temporary password ended after an accepted code is logged as such and ends the step', async () => {
+	it('a temporary password ended after an accepted code is logged as such, and the page stays to say so', async () => {
 		const code = enrolledAccount();
 		userClaims({ totpStepMatches: true });
 		mfaChallenge.claimMfaChallenge.mockRejectedValueOnce(new TemporaryPasswordEnded());
@@ -472,7 +472,7 @@ describe('/login/verify-totp action: security events (L3)', () => {
 			answer: { status: 400 },
 			events: [secondFactorFailure('temporary_password_ended')]
 		});
-		expect(mfaChallenge.consumeMfaChallenge).toHaveBeenCalledOnce();
+		expect(mfaChallenge.consumeMfaChallenge).not.toHaveBeenCalled();
 	});
 
 	it('a success by TOTP code logs one login success with the factor totp', async () => {

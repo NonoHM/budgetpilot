@@ -67,8 +67,8 @@ export const actions: Actions = {
 			throw redirect(303, '/login');
 		}
 
-		const ended = async () => {
-			await consumeMfaChallenge(challenge.id, cookies);
+		// The challenge is left to expire: without it this page sends to /login and the sentence is lost.
+		const ended = () => {
 			refuseSignIn(setHeaders, ip, origin, {
 				step: 'second_factor',
 				reason: 'temporary_password_ended',

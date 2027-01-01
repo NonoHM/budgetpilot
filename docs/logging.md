@@ -870,7 +870,7 @@ At the second factor it is `wrong_code`, `reused_code`, `wrong_recovery_code`, `
 (matches neither format), `unreadable_secret` (a code from the app, against a stored secret the
 configured key cannot decrypt; `crypt_decrypt_fail` is written beside it), `superseded` (the sign-in was ended by a password change or « log out
 other sessions » after the code was accepted) or `temporary_password_ended` (the temporary password
-ended between the two steps; no code is used up). A form with an empty field writes nothing.
+ended between the two steps; no code is used up, except one accepted just before the end). A form with an empty field writes nothing.
 
 ### `excess_rate_limit_exceeded`
 

@@ -323,7 +323,8 @@ The settings that decide who gets in, and for how long, ask for the password
 every time, and for the code when two-factor authentication is on:
 `REGISTRATION_MODE`, `BP_PASSWORD_MIN_LENGTH`, `BP_REQUIRE_TWO_FACTOR`,
 `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`,
-`BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`, `BP_API`,
+`BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`,
+`BP_SECURITY_EVENTS_RETENTION_DAYS`, `BP_API`,
 `BP_API_ASSISTANT` and `BP_API_TOKEN_MAX_DAYS`. The other settings accept a
 [recent confirmation](#passwords-and-sessions). Each change is written to the
 [log](logging.md#budgetpilotconfigsetting_changed) with the previous value.

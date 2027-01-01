@@ -345,7 +345,9 @@ describe('with two-factor authentication', () => {
 		expect(
 			await prisma.recoveryCode.count({ where: { userId: target.id, usedAt: { not: null } } })
 		).toBe(0);
-		expect(browser.value(MFA_PENDING_COOKIE)).toBeUndefined();
+		// The page still loads, or it would send to /login and nobody would read why.
+		const { load } = await import('../../../routes/login/verify-totp/+page.server');
+		expect(await load(requestEvent({ cookies: browser.cookies }) as never)).toEqual({});
 	});
 });
 
