@@ -561,6 +561,15 @@ export type LogEvent =
 			};
 	  }
 	| {
+			event: typeof E.bankConsentWithdrawalFailed;
+			attributes: {
+				[A.bankConnectionId]: string;
+				[A.errorType]: 'http_error' | 'withdrawal_failed';
+				[A.httpStatus]?: number;
+				[A.bankProviderCode]?: string;
+			};
+	  }
+	| {
 			event: typeof E.rulesCatalogEntrySkipped;
 			attributes: {
 				[A.rulesReason]: 'invalid_schema' | 'duplicate_key' | 'dangerous_regex';
@@ -1647,6 +1656,18 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	[E.bankBalanceFetchFailed]: {
 		severity: 'WARN',
 		body: 'A bank balance fetch failed; the transactions of the same sync are kept.',
+		flood: false,
+		security: false,
+		attributes: {
+			[A.bankConnectionId]: 'Operational',
+			[A.errorType]: 'Operational',
+			[A.httpStatus]: 'Operational',
+			[A.bankProviderCode]: 'Operational'
+		}
+	},
+	[E.bankConsentWithdrawalFailed]: {
+		severity: 'WARN',
+		body: 'The provider did not confirm the withdrawal of the consent behind a bank connection deleted here.',
 		flood: false,
 		security: false,
 		attributes: {

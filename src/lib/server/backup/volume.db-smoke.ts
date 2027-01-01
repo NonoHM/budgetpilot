@@ -180,7 +180,11 @@ describe('restore purge and the join table', () => {
 		// First restore: creates the tag, the transaction and the link.
 		// L4b-2: a restore answers how many transactions its purge removed and how many it wrote, from
 		// the engine's own answers inside the commit; none removed on a fresh user.
-		expect(await restoreBackup(userId, buildVolumePayload(1))).toEqual({ deleted: 0, restored: 1 });
+		expect(await restoreBackup(userId, buildVolumePayload(1))).toEqual({
+			deleted: 0,
+			restored: 1,
+			consents: []
+		});
 		expect(await prisma.transactionTag.count({ where: { transaction: { userId } } })).toBe(1);
 
 		const linkedTagIds = (
@@ -194,7 +198,11 @@ describe('restore purge and the join table', () => {
 		empty.tags = [];
 		empty.transactionTags = [];
 		// The second restore's purge removed the first one's transaction.
-		expect(await restoreBackup(userId, empty)).toEqual({ deleted: 1, restored: 1 });
+		expect(await restoreBackup(userId, empty)).toEqual({
+			deleted: 1,
+			restored: 1,
+			consents: []
+		});
 
 		expect(await prisma.transactionTag.count({ where: { transaction: { userId } } })).toBe(0);
 		// Nothing survives pointing at the tags the purge removed, on any engine.

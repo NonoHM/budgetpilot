@@ -62,6 +62,21 @@ const SESSION_STATUS_MAP: Record<string, BankConnectionLifecycleStatus> = {
 	CLOSED: 'revoked'
 };
 
+/** How long a deletion waits for the provider: the member is looking at the page (#832). */
+const WITHDRAWAL_TIMEOUT_MS = 10_000;
+
+/**
+ * The refusals of `DELETE /sessions/{id}` that say the consent is already over, from the ErrorCode
+ * list of https://enablebanking.com/docs/api/reference/ (read 2027-01-01). Read by code and never by
+ * status: a 401 is also an unsigned request and a 404 also a wrong address, and neither ends anything.
+ */
+const SESSION_OVER_CODES = new Set([
+	'CLOSED_SESSION',
+	'EXPIRED_SESSION',
+	'REVOKED_SESSION',
+	'SESSION_DOES_NOT_EXIST'
+]);
+
 /**
  * Real Enable Banking implementation of the BankConnector contract.
  *
@@ -227,6 +242,26 @@ export class EnableBankingConnector implements BankConnector {
 			continuationKey = parsed.continuation_key;
 		}
 		return transactions;
+	}
+
+	/** « PSU's bank consent will be closed automatically if possible », says the API reference. */
+	async withdrawConsent(connection: ConnectionContext): Promise<void> {
+		const sessionId = this.requireSession(connection);
+		try {
+			await enableBankingRequest(
+				{
+					method: 'DELETE',
+					path: `/sessions/${encodeURIComponent(sessionId)}`,
+					signal: AbortSignal.timeout(WITHDRAWAL_TIMEOUT_MS)
+				},
+				this.httpOptions
+			);
+		} catch (caught) {
+			const over =
+				caught instanceof EnableBankingApiError &&
+				SESSION_OVER_CODES.has(caught.providerCode ?? '');
+			if (!over) throw caught;
+		}
 	}
 
 	async getConnectionStatus(connection: ConnectionContext): Promise<BankConnectionLifecycleStatus> {

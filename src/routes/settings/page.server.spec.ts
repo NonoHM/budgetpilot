@@ -26,6 +26,10 @@ const tx = vi.hoisted(() => ({
 	invitation: {
 		updateMany: vi.fn(async () => ({ count: 0 }))
 	},
+	// The consents a deletion withdraws are `banking/sync/withdrawnConsent.db-smoke.ts`'s: none here.
+	bankConnection: {
+		findMany: vi.fn(async () => [])
+	},
 	session: {
 		updateMany: vi.fn(),
 		deleteMany: vi.fn()
@@ -1217,7 +1221,7 @@ describe('/settings', () => {
 		it('appelle restoreBackup avec le userId du user connecté, pas un userId venant du fichier', async () => {
 			expect.assertions(4);
 
-			backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0 });
+			backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0, consents: [] });
 			const file = buildBackupFile(JSON.stringify(buildValidBackupPayload()));
 
 			const result = (await runRestoreAction(buildBackupFormData(file))) as {
@@ -1672,7 +1676,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		});
 		db.prisma.session.findFirst.mockResolvedValue({ id: 'autre-session' });
 		tx.session.updateMany.mockResolvedValue({ count: 1 });
-		backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0 });
+		backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0, consents: [] });
 	});
 
 	it('has a case for exactly the settings half of REAUTH_FACTORS, each an action of this route', () => {
@@ -2271,7 +2275,7 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 
 	// The owner's case: an empty file over a full account reads as the wipe it is.
 	it('a restore writes one sensitive_delete with what it deleted and what it restored', async () => {
-		backupImport.restoreBackup.mockResolvedValue({ deleted: 1000, restored: 0 });
+		backupImport.restoreBackup.mockResolvedValue({ deleted: 1000, restored: 0, consents: [] });
 		const file = buildBackupFile(JSON.stringify(buildValidBackupPayload()));
 		await runRestoreAction(buildBackupFormData(file));
 		expect(dataLines()).toEqual([
