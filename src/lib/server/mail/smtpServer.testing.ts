@@ -188,7 +188,11 @@ export function readMail(raw: string): ReadMail {
 
 const unfold = (headers: string) => headers.replace(/\r\n[ \t]+/g, ' ');
 const field = (headers: string, name: string) =>
-	new RegExp(`^${name}: (.*)$`, 'im').exec(headers)?.[1].trim() ?? '';
+	headers
+		.split('\r\n')
+		.find((line) => line.toLowerCase().startsWith(`${name.toLowerCase()}: `))
+		?.slice(name.length + 2)
+		.trim() ?? '';
 
 function decode(body: string, encoding: string): Buffer {
 	if (encoding === 'base64') return Buffer.from(body, 'base64');
