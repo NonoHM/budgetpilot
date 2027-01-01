@@ -80,6 +80,7 @@ own message.
 | Never holds  | a link, an IP address or an amount                                                                             |
 | New browser  | no sign-in from the same browser and system in the [security activity](#recent-security-activity)              |
 | Not sent for | the sign-up, a refused sign-in                                                                                 |
+| Limit        | 20 a day to one address for changes, and 20 for sign-ins; a reset by somebody else is always told              |
 | If it fails  | the change stands; the email is not sent again                                                                 |
 
 ## Sessions

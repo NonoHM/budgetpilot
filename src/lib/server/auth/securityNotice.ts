@@ -8,6 +8,7 @@ import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { sendMail } from '$lib/server/mail/send';
 import { readMailServer, type MailServer } from '$lib/server/mail/server';
 import { resetMail } from './passwordReset';
+import { claimSecurityMail } from './rateLimit';
 import type { RequestOrigin } from './requestOrigin';
 import type { SecurityEventKind } from './securityEvents';
 
@@ -32,6 +33,14 @@ interface Notice {
 const askForAnother = (options: MessageOptions) =>
 	resetMail() ? m.security_notice_forgotten({}, options) : m.security_notice_ask_reset({}, options);
 const changePassword = (options: MessageOptions) => m.security_notice_change_password({}, options);
+/**
+ * Whoever set up their own two-factor knows the password. That goes first: it ends their session,
+ * and with two-factor off it alone would open the account to them again.
+ */
+const lockOut = (options: MessageOptions) =>
+	resetMail()
+		? m.security_notice_two_factor({}, options)
+		: m.security_notice_two_factor_ask({}, options);
 const askAdministrator = (options: MessageOptions) => m.security_notice_ask_admin({}, options);
 const askOperator = (options: MessageOptions) => m.security_notice_ask_operator({}, options);
 
@@ -51,11 +60,11 @@ const NOTICES = {
 	},
 	two_factor_enabled: {
 		what: m.settings_activity_two_factor_enabled,
-		ifUnexpected: (options) => m.security_notice_two_factor({}, options)
+		ifUnexpected: lockOut
 	},
 	two_factor_replaced: {
 		what: m.settings_activity_two_factor_replaced,
-		ifUnexpected: (options) => m.security_notice_two_factor({}, options)
+		ifUnexpected: lockOut
 	},
 	two_factor_disabled: {
 		what: m.settings_activity_two_factor_disabled,
@@ -124,6 +133,14 @@ export function sendSecurityNoticeTo(
 async function deliver({ to, kind, locale, origin, at = new Date() }: SecurityNotice) {
 	const server = securityMailServer();
 	if (!server) return;
+	// What somebody else did is not the member's to repeat, so it is always told.
+	if (origin && !(await claimSecurityMail(to, kind === 'sign_in' ? 'sign_in' : 'change'))) {
+		log({
+			event: E.mailSend,
+			attributes: { [A.mailPurpose]: 'security_notice', [A.mailOutcome]: 'limited' }
+		});
+		return;
+	}
 	const options = { locale };
 	const notice: Notice = NOTICES[kind];
 	const what = notice.what({}, options);

@@ -10,13 +10,14 @@ import { holdStoredSettings } from '$lib/server/env/instanceSettings';
 import { startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { signResetLink } from './passwordReset';
+import { sendSecurityNotice } from './securityNotice';
 import { logServerResets } from './serverResets';
 import { setTemporaryPassword, temporaryPasswordEndsAt } from './temporaryPassword';
 import { resetTwoFactor } from './twoFactorReset';
 
 /**
- * #2031 against a real engine and a real SMTP socket: each change is made by the route action or the
- * command that makes it in the app, and what is judged is the mail that arrives.
+ * #2031 against a real engine and a real SMTP socket: each change is made by the route action, or by
+ * the function the server command calls, and what is judged is the mail that arrives.
  */
 
 if (!process.env.DATABASE_URL) {
@@ -101,7 +102,7 @@ async function post(
 	route: { actions: Record<string, unknown> },
 	action: string,
 	fields: Record<string, string>,
-	{ cookies = jar(), userAgent = FIREFOX } = {}
+	{ session = jar(), userAgent = FIREFOX } = {}
 ) {
 	const body = new FormData();
 	for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -109,14 +110,14 @@ async function post(
 	try {
 		return await (route.actions[action] as (event: unknown) => Promise<unknown>)(
 			requestEvent({
-				cookies,
+				cookies: session,
 				getClientAddress: () => ip,
 				request: new Request('http://localhost/', {
 					method: 'POST',
 					body,
 					headers: { 'user-agent': userAgent }
 				}),
-				locals: { user: await readSessionUser(cookies.get(SESSION_COOKIE) ?? '') }
+				locals: { user: await readSessionUser(session.get(SESSION_COOKIE) ?? '') }
 			})
 		);
 	} catch (thrown) {
@@ -173,8 +174,11 @@ async function mail() {
 	return read(smtp.messages.pop()!);
 }
 async function noMail() {
+	await noMore(0);
+}
+async function noMore(count: number) {
 	await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
-	expect(smtp.messages).toEqual([]);
+	expect(smtp.messages).toHaveLength(count);
 }
 
 const WHEN = /\n(?:On|Le) \d{1,2} \S+ \d{4}|\n(?:On|Le) \S+ \d{1,2}, \d{4}/;
@@ -191,7 +195,7 @@ const CHANGES: Record<
 				await settingsRoute(),
 				'changePassword',
 				{ currentPassword: PASSWORD, newPassword: CHOSEN, confirmPassword: CHOSEN },
-				{ cookies: await signedIn(user.id) }
+				{ session: await signedIn(user.id) }
 			);
 			return user;
 		},
@@ -209,7 +213,7 @@ const CHANGES: Record<
 				await forcedRoute(),
 				'default',
 				{ newPassword: CHOSEN, confirmPassword: CHOSEN },
-				{ cookies: await signedIn(user.id) }
+				{ session: await signedIn(user.id) }
 			);
 			return user;
 		},
@@ -238,7 +242,7 @@ const CHANGES: Record<
 				await adminRoute(),
 				'resetPassword',
 				{ targetUserId: user.id, currentPassword: PASSWORD },
-				{ cookies: await signedIn(admin.id) }
+				{ session: await signedIn(admin.id) }
 			);
 			return user;
 		},
@@ -267,7 +271,23 @@ const CHANGES: Record<
 				await settingsRoute(),
 				'confirmTotpSetup',
 				{ secretBase32, currentPassword: PASSWORD, code: codeOf(secretBase32) },
-				{ cookies: await signedIn(user.id) }
+				{ session: await signedIn(user.id) }
+			);
+			return user;
+		},
+		what: m.settings_activity_two_factor_enabled,
+		advice: m.security_notice_two_factor,
+		own: true
+	},
+	'two-factor, turned on because the instance requires it': {
+		make: async () => {
+			vi.stubEnv('BP_REQUIRE_TWO_FACTOR', 'everyone');
+			const [user, secretBase32] = [await seed(), generateTotpSecretBase32()];
+			await post(
+				await import('../../../routes/two-factor-setup/+page.server'),
+				'default',
+				{ secretBase32, currentPassword: PASSWORD, code: codeOf(secretBase32) },
+				{ session: await signedIn(user.id) }
 			);
 			return user;
 		},
@@ -288,7 +308,7 @@ const CHANGES: Record<
 					code: codeOf(old),
 					newCode: codeOf(secretBase32)
 				},
-				{ cookies: await signedIn(user.id) }
+				{ session: await signedIn(user.id) }
 			);
 			return user;
 		},
@@ -304,7 +324,7 @@ const CHANGES: Record<
 				await settingsRoute(),
 				'disableTotp',
 				{ currentPassword: PASSWORD, code: codeOf(secret) },
-				{ cookies: await signedIn(user.id) }
+				{ session: await signedIn(user.id) }
 			);
 			return user;
 		},
@@ -346,10 +366,16 @@ describe('a change of how an account signs in', () => {
 		}
 	);
 
-	it('asks an administrator where no link can be sent', async () => {
+	it.each([
+		['the password, in the settings', m.security_notice_ask_reset],
+		['two-factor, turned on', m.security_notice_two_factor_ask]
+	])('%s: names somebody who can undo it where no link can be sent', async (change, advice) => {
 		vi.stubEnv('BP_PASSWORD_RESET_MAIL', 'off');
-		await CHANGES['the password, in the settings'].make();
-		expect((await mail()).text).toContain(m.security_notice_ask_reset());
+		await CHANGES[change].make();
+		const { text } = await mail();
+		expect(text.trimEnd().endsWith(advice())).toBe(true);
+		// A sole administrator has no other one to ask.
+		expect(text).toContain('the person who runs the server');
 	});
 
 	it('made by somebody else, is told in the language of the alerts of the member', async () => {
@@ -378,7 +404,7 @@ describe('a change of how an account signs in', () => {
 			await settingsRoute(),
 			'changePassword',
 			{ currentPassword: 'not it', newPassword: CHOSEN, confirmPassword: CHOSEN },
-			{ cookies: await signedIn(user.id) }
+			{ session: await signedIn(user.id) }
 		);
 		await noMail();
 	});
@@ -415,7 +441,7 @@ describe('a sign-in', () => {
 		const user = await seed(twoFactor(secret));
 		await signedIn(user.id);
 		const cookies = jar();
-		const browser = { cookies, userAgent: CHROME };
+		const browser = { session: cookies, userAgent: CHROME };
 		await post(await loginRoute(), 'default', { email: user.email, password: PASSWORD }, browser);
 		await noMail();
 		await post(await codeRoute(), 'default', { code: codeOf(secret) }, browser);
@@ -444,6 +470,38 @@ describe('a sign-in', () => {
 	});
 });
 
+// An account can be opened at a stranger's address, and change its password all day.
+describe('a mailbox that is not theirs to fill', () => {
+	const tell = (
+		to: string,
+		kind: 'sign_in' | 'password_changed',
+		origin: typeof LINUX_FIREFOX | null
+	) => sendSecurityNotice({ to, kind, locale: 'en', origin });
+	const arrived = async (count: number) => {
+		await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(count);
+		await noMore(count);
+	};
+
+	it('gets 20 mails a day of changes, sign-ins counted apart, whatever the account', async () => {
+		const to = `${crypto.randomUUID()}@budgetpilot.invalid`;
+		for (let i = 0; i < 20; i++) tell(to, 'password_changed', LINUX_FIREFOX);
+		await arrived(20);
+		tell(to.toUpperCase(), 'password_changed', LINUX_FIREFOX);
+		await arrived(20);
+		tell(to, 'sign_in', LINUX_FIREFOX);
+		await arrived(21);
+		// Somebody else's reset is always told.
+		tell(to, 'password_changed', null);
+		await arrived(22);
+	});
+
+	it('gets those 20, no more and no fewer, when they all leave at once', async () => {
+		const to = `${crypto.randomUUID()}@budgetpilot.invalid`;
+		for (let i = 0; i < 40; i++) tell(to, 'sign_in', LINUX_FIREFOX);
+		await arrived(20);
+	});
+});
+
 describe('what the mail can never do', () => {
 	it.each(
 		Object.entries({
@@ -463,7 +521,7 @@ describe('what the mail can never do', () => {
 				await settingsRoute(),
 				'changePassword',
 				{ currentPassword: PASSWORD, newPassword: CHOSEN, confirmPassword: CHOSEN },
-				{ cookies }
+				{ session: cookies }
 			)) as { passwordSuccess?: string };
 			expect(answer.passwordSuccess).toBeTruthy();
 			// Still open: the answer came before the mail server had said its last word.

@@ -846,7 +846,8 @@ export type LogEvent =
 			event: typeof E.mailSend;
 			attributes: NoClientFields & {
 				[A.mailPurpose]: MailPurpose;
-				[A.mailOutcome]: MailOutcome;
+				/** `limited`: too many to this address today, so the server was not asked (#2031). */
+				[A.mailOutcome]: MailOutcome | 'limited';
 				[A.mailReply]?: number;
 			};
 	  }

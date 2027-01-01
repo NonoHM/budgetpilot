@@ -28,7 +28,7 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 ## 2027-01-01, a change of access is told by email
 
 Closes #2031. No letter moves: both rows are Level 3, above the level we are held to.
-`securityNotice.db-smoke.ts` covers the first on three engines, from each screen or command that makes a change.
+`securityNotice.db-smoke.ts` covers the first on three engines, from each screen that makes a change and what each server command calls.
 
 | Row                 | Letter | Ground                                                                                                                                                                                            |
 | ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
