@@ -4,10 +4,12 @@ BudgetPilot is a local-first personal finance app. It is designed so that,
 by default, your financial data never leaves your machine: no bank cloud
 sync, no scraping, no mandatory external calls. The optional PSD2 bank
 connection via Enable Banking is opt-in and gated behind explicit
-configuration and a host allowlist. The app makes no call to a model; the
-connection to a model server (Ollama, or one that speaks the OpenAI-compatible
-protocol) is kept with no caller, behind the same kind of
-allowlist.
+configuration and a host allowlist. The assistant, which reads a member's own
+data to answer a question, is off until an operator connects it to a model
+server (Ollama, or one that speaks the OpenAI-compatible protocol), behind the
+same kind of allowlist. When that server is on another machine, each member
+agrees before anything is sent to it, except for a host the operator declared as
+local ([who decides](./docs/reference/ai-model.md#who-decides-what-reaches-the-model)).
 
 ## Supported versions
 
@@ -234,7 +236,8 @@ that the figures on your screen are right.
 
 ## Self-assessed against OWASP AISVS 1.0, for the AI path
 
-Release 1.3 makes no call to a model (#1009): the map's rows describe 1.3, where most requirements
+Since #1995 a route answers a member's question with a model, and no screen offers it yet. The map's
+rows still describe 1.3, which made no call to a model (#1009), where most requirements
 have nothing to attach to and the rest bear on the connection and the Compose overlay that still
 ship. The verdicts the removed advice earned are in the page's history. Its counts fell because
 the scope fell: no gap was closed by removing the feature, and the page says so beside them. The AI path is mapped separately, against every Level 1 and Level 2 requirement of

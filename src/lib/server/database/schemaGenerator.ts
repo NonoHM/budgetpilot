@@ -65,6 +65,8 @@ export const NATIVE_TYPE_OVERRIDES: NativeTypeOverrides = {
 	// The options of a PDF's look, as JSON: three hundred characters, and more with each option.
 	'PdfStyle.style': { mysql: '@db.Text' },
 	'User.dashboardLayout': { mysql: '@db.Text' },
+	// A host name can be 253 characters.
+	'User.assistantChoice': { mysql: '@db.Text' },
 	'AlertPush.addressEncrypted': { mysql: '@db.Text' },
 	'AlertDevice.subscriptionEncrypted': { mysql: '@db.Text' },
 	'AlertMail.pendingEncrypted': { mysql: '@db.Text' },

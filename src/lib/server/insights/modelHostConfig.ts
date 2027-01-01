@@ -118,7 +118,8 @@ function getHttpPermittedHosts(env: NodeJS.ProcessEnv): string[] {
  * operator declares internal in `LLM_HTTP_PERMITTED_HOSTS`, which is how the AI overlay declares its
  * `ollama` container (a Compose service name has no dot). A dotted name or an address declared there
  * is still named: a declaration that plain http is acceptable is not proof the host is local. The
- * known limit is a single-label name for another machine, which is taken at the operator's word.
+ * known limit is a single-label name for another machine, which is taken at the operator's word: no
+ * warning, and no agreement asked of a member (`assistant/access.ts`).
  */
 export function remoteModelHost(env: Record<string, string | undefined>): string | null {
 	if (!isLocalLlmEnabled(env)) return null;
