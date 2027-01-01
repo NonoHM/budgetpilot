@@ -259,16 +259,20 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 				{ currency: 'USD', account: 'EUR', accountName: 'Savings', rows: 1 }
 			]
 		});
-		const result = (await sync()) as { success?: string; notAdded?: string[] };
+		const result = (await sync()) as { success?: string; notAdded: unknown };
 		expect(result.success).toBeTruthy();
 		expect(result.notAdded).toEqual([
-			'Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.',
-			'Savings : 1 opération(s) en USD non importée(s), le compte est en EUR.',
-			'Aucune synchro ne les ajoutera : saisissez-les à la main.'
+			{
+				lines: [
+					'Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.',
+					'Savings : 1 opération(s) en USD non importée(s), le compte est en EUR.'
+				],
+				help: 'Aucune synchro ne les ajoutera : les saisir à la main.'
+			}
 		]);
 	});
 
-	it('names an account the consent leaves out, after the currency lines and their own next step (#1996)', async () => {
+	it('names the accounts the consent leaves out, apart from the currency lines (#1996)', async () => {
 		service.syncBankConnection.mockResolvedValue({
 			outcome: 'synced',
 			importedRows: 1,
@@ -276,25 +280,15 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 			otherCurrency: [{ currency: 'USD', account: 'EUR', accountName: 'Checking', rows: 2 }],
 			skippedAccounts: ['Savings', 'Joint']
 		});
-		expect(((await sync()) as { notAdded?: string[] }).notAdded).toEqual([
-			'Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.',
-			'Aucune synchro ne les ajoutera : saisissez-les à la main.',
-			"Savings : non synchronisé, le consentement bancaire ne l'inclut pas.",
-			"Joint : non synchronisé, le consentement bancaire ne l'inclut pas.",
-			'Pour ajouter un compte, renouveler la connexion et le sélectionner auprès de la banque.'
-		]);
-	});
-
-	it('names an account the consent leaves out, with no line about a currency (#1996)', async () => {
-		service.syncBankConnection.mockResolvedValue({
-			outcome: 'synced',
-			importedRows: 0,
-			duplicateRows: 0,
-			skippedAccounts: ['Savings']
-		});
-		expect(((await sync()) as { notAdded?: string[] }).notAdded).toEqual([
-			"Savings : non synchronisé, le consentement bancaire ne l'inclut pas.",
-			'Pour ajouter un compte, renouveler la connexion et le sélectionner auprès de la banque.'
+		expect(((await sync()) as { notAdded: unknown }).notAdded).toEqual([
+			{
+				lines: ['Checking : 2 opération(s) en USD non importée(s), le compte est en EUR.'],
+				help: 'Aucune synchro ne les ajoutera : les saisir à la main.'
+			},
+			{
+				lines: ['Savings : non synchronisé', 'Joint : non synchronisé'],
+				help: 'Hors du consentement bancaire. Pour ajouter un compte : renouveler la connexion et le sélectionner auprès de la banque.'
+			}
 		]);
 	});
 
@@ -304,6 +298,6 @@ describe('/imports/bank-connections ?/sync names the rows left out for their cur
 			importedRows: 1,
 			duplicateRows: 0
 		});
-		expect(((await sync()) as { notAdded?: string[] }).notAdded).toBeUndefined();
+		expect(((await sync()) as { notAdded: unknown }).notAdded).toEqual([]);
 	});
 });
