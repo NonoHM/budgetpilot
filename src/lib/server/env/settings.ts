@@ -1148,12 +1148,33 @@ export const SETTINGS = {
 		tier: 'advanced',
 		group: 'AI connection',
 		readBy: 'app',
-		values: ['ollama'],
+		values: ['ollama', 'openai-compatible'],
 		default: 'ollama',
 		otherwise: 'treated as the connection off',
 		summary:
-			'Which model server to call. Only Ollama exists; any other value turns the connection off. No feature reads it (#1009); kept for a later one.',
+			'Which protocol the model server speaks: ollama, or openai-compatible for vLLM, llama.cpp and others. Any other value turns the connection off. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
+	},
+	BP_LLM_API_KEY: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'AI connection',
+		readBy: 'app',
+		secret: true,
+		format: 'the key the model server was started with',
+		summary:
+			'Sent to the model server with every request, with LLM_PROVIDER=openai-compatible only. No feature reads it (#1009); kept for a later one.',
+		page: 'reference/ai-model.md'
+	},
+	BP_LLM_API_KEY_FILE: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'AI connection',
+		readBy: 'app',
+		secret: true,
+		format: 'the path of a file holding the value; set this or BP_LLM_API_KEY, never both',
+		summary: 'BP_LLM_API_KEY read from a file, such as a Compose or systemd secret.',
+		page: 'configuration.md#secrets-in-files'
 	},
 	LLM_BASE_URL: {
 		kind: 'text',
@@ -1170,7 +1191,7 @@ export const SETTINGS = {
 		tier: 'common',
 		group: 'AI connection',
 		readBy: 'app',
-		format: 'an Ollama model name',
+		format: 'the name the model server lists, such as an Ollama tag',
 		// A literal, not an import of `ai/qualification/qualified-model.json`: this module is a leaf the
 		// image copies on its own for `scripts/log-pseudonym.mjs`, and an import it does not carry
 		// stopped that tool (docker-smoke, #971). `qualifiedModel.spec.ts` holds it to the pin.
@@ -1267,7 +1288,7 @@ export const SETTINGS = {
 		readBy: 'app',
 		format: '64 lowercase hexadecimal characters, the digest the model server lists for LLM_MODEL',
 		summary:
-			'Refuses to generate with any other model than this one, even under the same name. Detects a swap; it does not authenticate the server. No feature reads it (#1009); kept for a later one.',
+			'Refuses to generate with any other model than this one, even under the same name. Detects a swap; it does not authenticate the server. With LLM_PROVIDER=ollama only. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
 	},
 	BP_OLLAMA_MEM_LIMIT: {

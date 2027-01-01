@@ -1,4 +1,5 @@
 import { parseHostsCsv } from '$lib/server/hosts';
+import { SETTINGS } from '$lib/server/env/settings';
 import { OperatorFacingError } from '$lib/server/operatorFacingError';
 
 /**
@@ -17,8 +18,46 @@ const DEFAULT_ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 // it isn't a remote server, so http: remains acceptable (Ollama doesn't serve TLS there).
 const DEFAULT_HTTP_PERMITTED_HOSTS = [...DEFAULT_ALLOWED_HOSTS, 'host.docker.internal'];
 
+/** The protocols the connection speaks: Ollama's own, and the one vLLM and llama.cpp share (#1995). */
+export type LlmProvider = (typeof SETTINGS.LLM_PROVIDER.values)[number];
+
+/** The protocol to speak, or `null` for a name that is neither, which leaves the connection off. */
+export function llmProvider(env: NodeJS.ProcessEnv = process.env): LlmProvider | null {
+	const wanted = env.LLM_PROVIDER ?? SETTINGS.LLM_PROVIDER.default;
+	return SETTINGS.LLM_PROVIDER.values.find((value) => value === wanted) ?? null;
+}
+
 export function isLocalLlmEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-	return env.LLM_ENABLED === 'true' && (env.LLM_PROVIDER ?? 'ollama') === 'ollama';
+	return env.LLM_ENABLED === 'true' && llmProvider(env) !== null;
+}
+
+/** The key an OpenAI-compatible server may ask for, or `null`. An empty `.env` line is no key. */
+export function llmApiKey(env: NodeJS.ProcessEnv): string | null {
+	return env.BP_LLM_API_KEY?.trim() || null;
+}
+
+/**
+ * Boot check for `BP_LLM_API_KEY`, whose value is never quoted. It must be what an HTTP header can
+ * carry: anything else would make every request raise before it is sent, which reads as a stopped
+ * server. And it never crosses a network in the clear (ASVS v5.0.0-12.3.1), as the mail password
+ * does not.
+ */
+export function assertLlmApiKeyConfigured(env: NodeJS.ProcessEnv = process.env): void {
+	const key = llmApiKey(env);
+	if (key === null) return;
+	if (!/^[\x21-\x7e]+$/.test(key)) {
+		throw new OperatorFacingError(
+			'BP_LLM_API_KEY holds a space, a line break or a character outside ASCII, which a request ' +
+				'cannot carry. Copy the key again.'
+		);
+	}
+	const sent = llmProvider(env) === 'openai-compatible' && remoteModelHost(env) !== null;
+	if (sent && new URL(env.LLM_BASE_URL!).protocol === 'http:') {
+		throw new OperatorFacingError(
+			'BP_LLM_API_KEY would travel unencrypted to the host in LLM_BASE_URL, which is not on this ' +
+				'machine. Give that server an https address, or remove the key.'
+		);
+	}
 }
 
 /**
@@ -33,10 +72,20 @@ export function modelDigestPin(env: NodeJS.ProcessEnv): string | null {
 	return env.BP_LLM_MODEL_DIGEST ? env.BP_LLM_MODEL_DIGEST : null;
 }
 
-/** Boot check for `BP_LLM_MODEL_DIGEST` (#967): unset, empty, or a full digest. */
+/**
+ * Boot check for `BP_LLM_MODEL_DIGEST` (#967): unset, empty, or a full digest. Refused with the
+ * OpenAI-compatible protocol too, which lists no digest: the pin would refuse every generation.
+ */
 export function assertLlmModelDigestConfigured(env: NodeJS.ProcessEnv = process.env): void {
 	const pin = modelDigestPin(env);
-	if (pin === null || MODEL_DIGEST.test(pin)) return;
+	if (pin === null) return;
+	if (isLocalLlmEnabled(env) && llmProvider(env) !== 'ollama') {
+		throw new OperatorFacingError(
+			'BP_LLM_MODEL_DIGEST works with LLM_PROVIDER=ollama only: an OpenAI-compatible server lists ' +
+				'no digest to compare it with. Remove it, and pin the model where that server starts.'
+		);
+	}
+	if (MODEL_DIGEST.test(pin)) return;
 	throw new OperatorFacingError(
 		`BP_LLM_MODEL_DIGEST must be 64 lowercase hexadecimal characters, the digest the model ` +
 			`server lists for LLM_MODEL (received ${pin.length} characters). \`ollama list\` prints ` +

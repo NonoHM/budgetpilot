@@ -1,0 +1,480 @@
+[
+	{
+		"type": "function",
+		"function": {
+			"name": "list_accounts",
+			"description": "The accounts transactions belong to.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_transactions",
+			"description": "Transactions, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"from": {
+						"description": "First day, included.",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"to": {
+						"description": "Last day, included.",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"accountId": {
+						"description": "Only this account.",
+						"type": "string"
+					},
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_categories",
+			"description": "The categories, by name.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_notes",
+			"description": "The transactions that have a note, or a note on one of their parts, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"from": {
+						"description": "First day, included.",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"to": {
+						"description": "Last day, included.",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_tags",
+			"description": "The tags, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "get_budgets",
+			"description": "The budgets of the current month (UTC), and what is spent.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "get_net_worth",
+			"description": "The net worth now, and the accounts it adds up.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_net_worth_history",
+			"description": "The net worth each time it changed, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"from": {
+						"description": "First day (UTC), included.",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"to": {
+						"description": "Last day (UTC), included.",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_goals",
+			"description": "The savings goals and their progress, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_rules",
+			"description": "The categorization rules, newest first, one page at a time. The oldest that matches applies.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_recurring_payments",
+			"description": "The recurring payments of a month, last first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"month": {
+						"description": "`YYYY-MM`, from the last 12 months on. Left out: this month (UTC).",
+						"type": "string",
+						"pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+					},
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_planned_payments",
+			"description": "The planned payments added by hand, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_alerts",
+			"description": "The alerts of now, the most pressing first.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "get_alert_settings",
+			"description": "Which alerts are on.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_exchange_rates",
+			"description": "The exchange rates entered by hand, the last added first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "get_report",
+			"description": "What came in and went out over a period, in all and by category.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"from": {
+						"description": "First day, included. With `to`. Left out: this month (UTC).",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					},
+					"to": {
+						"description": "Last day, included. With `from`.",
+						"type": "string",
+						"format": "date",
+						"pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "get_monthly_report",
+			"description": "What came in and went out each month: the last 12 and this one, oldest first.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "get_forecast",
+			"description": "The balance day by day: the last 90 days, then the 90 to come.",
+			"parameters": {
+				"type": "object",
+				"properties": {},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_imports",
+			"description": "The imports, from a file or a bank connection, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_bank_connections",
+			"description": "The bank connections: their state and last sync, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_statement_balances",
+			"description": "The last statement balance recorded for each account, against its transactions, newest account first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	},
+	{
+		"type": "function",
+		"function": {
+			"name": "list_receipts",
+			"description": "The receipts, without their files, newest first, one page at a time.",
+			"parameters": {
+				"type": "object",
+				"properties": {
+					"limit": {
+						"default": 50,
+						"description": "How many to return.",
+						"type": "integer",
+						"minimum": 1,
+						"maximum": 100
+					},
+					"cursor": {
+						"description": "`nextCursor` of the previous page, with the same other parameters.",
+						"type": "string"
+					}
+				},
+				"additionalProperties": false
+			}
+		}
+	}
+]

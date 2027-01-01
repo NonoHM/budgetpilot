@@ -55,7 +55,10 @@ import {
 } from '$lib/server/env/readSetting';
 import { assertSecretFilesSafe } from '$lib/server/env/secretFiles';
 import { assertSecretSourcesConfigured } from '$lib/server/env/secretSources';
-import { assertLlmModelDigestConfigured } from '$lib/server/insights/modelHostConfig';
+import {
+	assertLlmApiKeyConfigured,
+	assertLlmModelDigestConfigured
+} from '$lib/server/insights/modelHostConfig';
 import { assertNewMemberCurrencyConfigured } from '$lib/server/money/newMemberCurrency';
 import { assertExchangeRatesConfigured } from '$lib/server/money/referenceRates';
 import {
@@ -195,6 +198,7 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_LLM_QUEUE_DEPTH', assertLlmQueueDepthConfigured],
 	['BP_LLM_USER_HOURLY', assertLlmUserHourlyConfigured],
 	['BP_LLM_MODEL_DIGEST', assertLlmModelDigestConfigured],
+	['BP_LLM_API_KEY', assertLlmApiKeyConfigured],
 	['BP_DEFAULT_CURRENCY', assertNewMemberCurrencyConfigured],
 	['BP_ADMIN_SETTINGS', assertAdminSettingsConfigured],
 	['BP_EXCHANGE_RATES', assertExchangeRatesConfigured],

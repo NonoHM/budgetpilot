@@ -66,6 +66,7 @@ and give the app the file's path in a variable named after the secret with
 | `BP_SMTP_PASSWORD_FILE`       | `BP_SMTP_PASSWORD`                                                    |
 | `BP_EODHD_API_KEY_FILE`       | `BP_EODHD_API_KEY`                                                    |
 | `BP_COINGECKO_API_KEY_FILE`   | `BP_COINGECKO_API_KEY`                                                |
+| `BP_LLM_API_KEY_FILE`         | `BP_LLM_API_KEY`                                                      |
 
 This is the convention of the official Docker database images, so a Docker
 Compose `secrets:` entry, a Kubernetes secret, a systemd credential or a vault
@@ -1234,7 +1235,7 @@ start and names the variable.
 Both are off by default, and neither makes a single network call while off.
 
 ```dotenv
-LLM_ENABLED=false         # local model connection, no feature calls it: docs/reference/ai-model.md
+LLM_ENABLED=false         # model connection, no feature calls it: docs/reference/ai-model.md
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 

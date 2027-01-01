@@ -53,7 +53,8 @@ export type { LocalLlmFailureCode };
  * unreviewed swap and authenticates nothing.
  */
 export interface ModelIdentity {
-	digest: string;
+	/** `null` from an OpenAI-compatible server, which lists names and no digest (#1995). */
+	digest: string | null;
 	format: string;
 }
 
