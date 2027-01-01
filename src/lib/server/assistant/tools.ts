@@ -693,7 +693,7 @@ export const TOOLS = {
 
 	get_budgets: tool({
 		description:
-			'The budgets of this month: the limit, what is spent and what is left. With a category: its budget alone. Use it for any question on a budget, « why is it over » too.',
+			'The budgets of this month: the limit, what is spent and what is left. With a category: its budget alone.',
 		arguments: z.strictObject({ category: category.describe('Left out: every budget.') }),
 		async run(asked, reader) {
 			const { month, currency, budgets, otherBudgets, coverage } = await readBudgetMonth(
