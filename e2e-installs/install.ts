@@ -47,17 +47,13 @@ export interface Access {
 	secureContext: boolean;
 	publicInstance?: false;
 	proxy?: 'caddy' | 'nginx';
-	/** A browser known not to stay signed in there. The test fails the day it does, so the line goes. */
-	signInRefusedBy?: 'webkit';
 }
 
 export const ACCESSES: Record<string, Access> = {
 	localhost: {
 		guide: 'getting-started.md, option A with another port',
 		url: `http://localhost:${APP_PORT}`,
-		secureContext: true,
-		// Safari before version 27 as well (#2020).
-		signInRefusedBy: 'webkit'
+		secureContext: true
 	},
 	'LAN address': {
 		guide: 'getting-started.md, « Reaching it from another device »',

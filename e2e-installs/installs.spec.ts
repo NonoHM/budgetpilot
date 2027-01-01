@@ -31,9 +31,7 @@ const PAGES = readdirSync('src/routes', { recursive: true, encoding: 'utf8' })
 /** What a browser says on a working install. Anything else in its console fails the test. */
 const KNOWN_MESSAGES = [
 	// Browsers clear a site's data over HTTPS only. « no-store » on every page is what covers sign-out.
-	/Clear-Site-Data header .* Not supported for insecure origins/,
-	// Signing out leaves the ended session's cookie behind over plain HTTP (#2020).
-	/budgetpilot_session.* has been rejected because a non-HTTPS cookie/
+	/Clear-Site-Data header .* Not supported for insecure origins/
 ];
 
 test.beforeAll(nameImage);
@@ -46,7 +44,7 @@ const installs = Object.keys(ACCESSES).flatMap((access) =>
 
 for (const [index, { access, database }] of installs.entries()) {
 	test(`${access}, ${database}`, async () => {
-		const { guide, url, signInRefusedBy } = ACCESSES[access];
+		const { guide, url } = ACCESSES[access];
 		test.info().annotations.push({ type: 'guide', description: guide });
 		const install = new Install(access, database);
 		const browsers: Browser[] = [];
@@ -58,9 +56,8 @@ for (const [index, { access, database }] of installs.entries()) {
 			for (const name of names) browsers.push(await BROWSERS[name].launch());
 
 			// Another browser creates the first account from one install to the next.
-			const able = browsers.filter((_, i) => names[i] !== signInRefusedBy);
 			const turn = index + Math.floor(index / Object.keys(DATABASES).length);
-			await createFirstAccount(able[turn % able.length], url, install.bootstrapToken);
+			await createFirstAccount(browsers[turn % browsers.length], url, install.bootstrapToken);
 
 			const results = await Promise.all(
 				browsers.map((browser, i) => journey(browser, names[i], ACCESSES[access]))
@@ -74,9 +71,7 @@ for (const [index, { access, database }] of installs.entries()) {
 			expect(startup).toContain(
 				`"budgetpilot.config.database_provider":"${DATABASES[database].provider}"`
 			);
-			expect(startup).toContain(
-				`"budgetpilot.config.cookies_secure":${ACCESSES[access].publicInstance !== false}`
-			);
+			expect(startup).toContain(`"budgetpilot.config.cookies_secure":${url.startsWith('https:')}`);
 		} finally {
 			await Promise.all(browsers.map((browser) => browser.close()));
 			install.stop();
@@ -157,7 +152,7 @@ async function journey(browser: Browser, name: BrowserName, access: Access): Pro
 async function signInReadWriteSignOut(
 	page: Page,
 	name: BrowserName,
-	{ url, secureContext, signInRefusedBy }: Access,
+	{ url, secureContext }: Access,
 	note: (text: string) => void
 ): Promise<void> {
 	await page.goto('/login', { waitUntil: 'networkidle' });
@@ -166,11 +161,6 @@ async function signInReadWriteSignOut(
 	await page.locator('[name=email]').fill(EMAIL);
 	await page.locator('[name=password]').fill(PASSWORD);
 	await page.getByRole('button', { name: m.login_submit() }).click();
-	if (name === signInRefusedBy) {
-		// The password was right, and the page asks for it again.
-		await expect(page).toHaveURL(`${url}/login?redirectTo=%2F`);
-		return;
-	}
 	await expect(page).toHaveURL(`${url}/`);
 	// Leaving a page that is still loading its scripts makes Firefox report them as errors.
 	await page.waitForLoadState('networkidle');
