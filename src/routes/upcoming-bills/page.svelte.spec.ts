@@ -897,10 +897,10 @@ describe('/upcoming-bills page', () => {
 
 		// Enumerated structurally, NOT filtered down to the expected labels first: filtering would
 		// make a fifth action — including a rose one — invisible to this assertion and to the rose
-		// count computed from it. BottomSheet's only other interactive-looking chrome is its drag
-		// handle, which is a div, so every button/anchor inside the sheet is one of the row's own
-		// actions and a fifth would show up here.
-		const items = [...(sheet?.querySelectorAll('button, a') ?? [])];
+		// count computed from it. The close button of the sheet, without text, is taken off by name.
+		const items = [...(sheet?.querySelectorAll('button, a') ?? [])].filter(
+			(item) => item.getAttribute('aria-label') !== m.common_close()
+		);
 		expect(items.map((item) => item.textContent?.trim())).toEqual(LOCKED_ACTIONS);
 		expect(items.filter(isRose).length).toBe(1);
 		expect(isRose(items[3])).toBe(true);
@@ -919,7 +919,10 @@ describe('/upcoming-bills page', () => {
 			);
 			await userEvent.click(rowButton!);
 			const sheet = document.querySelector('[role="dialog"][aria-label="Netflix"]');
-			await userEvent.click(sheet!.querySelectorAll('button, a')[position]);
+			const actions = [...sheet!.querySelectorAll('button, a')].filter(
+				(item) => item.getAttribute('aria-label') !== m.common_close()
+			);
+			await userEvent.click(actions[position]);
 			await expect
 				.poll(() => document.querySelector('[role="dialog"][aria-label="Netflix"]'))
 				.toBeNull();
@@ -1863,5 +1866,37 @@ describe('/upcoming-bills yearly payments (#1807)', () => {
 		await section.getByRole('button', { expanded: false }).click();
 		await expect.element(section.getByText('Assurauto')).toBeVisible();
 		await expect.element(section.getByText(eur(46_000))).toBeVisible();
+	});
+});
+
+describe('/upcoming-bills with nothing left this month (#1990)', () => {
+	const next = () => page.getByRole('link', { name: m.bills_see_month({ month: 'août 2026' }) });
+	const paid = buildRow({ status: 'settled', settledKind: 'transaction' as never });
+
+	it.each([
+		['everything is paid', { remainingExpenseCents: 0, rows: [paid] }],
+		['the month holds nothing', { remainingExpenseCents: 0, rows: [] }]
+	])('names the next month when %s', async (_, view) => {
+		await render(Page, { data: buildData(view) });
+		await expect.element(next()).toHaveAttribute('href', '/upcoming-bills?month=2026-08');
+	});
+
+	// Owner 2027-01-01: as a line of its own under the card, it looked like a stain.
+	it('names it in the card, where the next bill stands, the whole figure to touch', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data: buildData({ remainingExpenseCents: 0, rows: [paid] }) });
+		const link = next().element();
+		expect(link.closest('[data-hero]')).not.toBeNull();
+		const box = link.closest('div')!.getBoundingClientRect();
+		expect(box.height).toBeGreaterThanOrEqual(44);
+		expect(document.elementFromPoint(box.left + 4, box.top + 4)?.closest('a')).toBe(link);
+	});
+
+	it.each([
+		['something is left to pay', {}],
+		['another month is open', { isCurrentMonth: false, isFutureMonth: true, rows: [] }]
+	])('says nothing when %s', async (_, view) => {
+		await render(Page, { data: buildData(view) });
+		expect(next().elements()).toHaveLength(0);
 	});
 });
