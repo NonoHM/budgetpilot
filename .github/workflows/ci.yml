@@ -329,8 +329,52 @@ jobs:
       - name: Check the migration history reaches the schema
         run: npx prisma migrate diff --from-config-datasource --to-schema "prisma/schema.$DATABASE_PROVIDER.prisma" --exit-code
 
+      # One suite, four parts side by side. Its files run one at a time because they share a
+      # database, so a single run leaves most of the runner idle and reached the job's limit (#2040).
+      # Each part gets a database of its own on the same server, and the app's advisory locks
+      # already carry the database name. Vitest puts every file in exactly one part, and a part with
+      # no file fails. Inside the job rather than in the matrix, which would rename the required
+      # checks (see above).
       - name: Cross-provider suite
-        run: npm run test:db
+        env:
+          PARTS: 4
+        run: |
+          run_part() {
+            export DATABASE_URL="${DATABASE_URL}_$1"
+            npx prisma migrate deploy &&
+              npm run test:db -- --shard="$1/$PARTS"
+          }
+          export -f run_part
+
+          for part in $(seq "$PARTS"); do
+            if [ "$DATABASE_PROVIDER" = mysql ]; then
+              docker exec db mariadb -uroot -pbudgetpilot-root -e \
+                "CREATE DATABASE budgetpilot_$part; GRANT ALL ON budgetpilot_$part.* TO budgetpilot;"
+            else
+              docker exec db createdb -U budgetpilot "budgetpilot_$part"
+            fi
+          done
+
+          # The limit is below the job's, so a part that hangs is red with its log, not « cancelled ».
+          pids=()
+          for part in $(seq "$PARTS"); do
+            timeout --kill-after=10s 12m bash -c "run_part $part" > "$RUNNER_TEMP/part-$part.log" 2>&1 &
+            pids+=("$!")
+          done
+
+          failed=0
+          for part in $(seq "$PARTS"); do
+            status=0
+            wait "${pids[part - 1]}" || status=$?
+            echo "::group::Part $part of $PARTS (exit $status)"
+            cat "$RUNNER_TEMP/part-$part.log"
+            echo '::endgroup::'
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Part $part of $PARTS failed (exit $status; 124 means it ran over 12 minutes)."
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   # SQLite's own migration history, checked the same way the db-matrix legs check theirs.
   #
