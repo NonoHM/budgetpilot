@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { SubmitFunction } from '$app/forms';
@@ -15,6 +15,12 @@ import { monthPage } from './monthPage';
 import * as m from '$lib/paraglide/messages';
 import type { PageData } from './$types';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-31T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 /**
  * `use:enhance` is replaced by a recorder rather than stubbed out, so the page's own submit

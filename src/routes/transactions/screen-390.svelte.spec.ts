@@ -1,13 +1,19 @@
 import { page, userEvent } from 'vitest/browser';
 import { restingColumns } from '$lib/domain/tableColumns';
 import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
 import { expectHeaderActionsAt390 } from '$lib/headerActions.testing';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-15T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 // Wave 0 (#1295), audit « Transactions ». Tests run in `fr` (pinned cookie), so literals are French.
 const ROW = {

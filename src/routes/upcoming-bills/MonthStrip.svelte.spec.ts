@@ -1,5 +1,5 @@
 import '../layout.css';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, beforeAll, afterAll, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import MonthStrip from './MonthStrip.svelte';
@@ -10,6 +10,12 @@ import type {
 	UpcomingBillsMonthView
 } from '$lib/server/upcoming-bills/service';
 import { monthPage } from './monthPage';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-02-14T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 let key = 0;
 function row(day: string, overrides: Partial<UpcomingBillRowView> = {}): UpcomingBillRowView {
