@@ -84,6 +84,16 @@ own message.
 | Forgotten password   | a link sent before the change no longer works                                                                                              |
 | Invitations          | one sent to the old address is not changed                                                                                                 |
 
+## Confirming an address at sign-up
+
+|                      |                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Asked for            | when sign-up is open to anyone and a mail server is set; not for the first account, an invitation or an account an administrator creates                                                               |
+| Account              | created once the code is entered; until then the server stores nothing that was typed, only hashes for the limits                                                                                      |
+| Code                 | 6 digits, **10 minutes**, 5 tries, only in the browser that asked                                                                                                                                      |
+| Limit                | 5 sign-ups or codes in 15 minutes per visitor; 10 codes a day per visitor and address, 30 per visitor, 30 per address; visitors hidden by a proxy count as one for the 15 minutes, and not for the day |
+| Used by someone else | same answer, and that address is told, without a code                                                                                                                                                  |
+
 ## Emails about access
 
 |                     |                                                                                                                                           |

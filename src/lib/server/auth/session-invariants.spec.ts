@@ -191,17 +191,18 @@ describe('v5.0.0-7.3.2: the absolute session lifetime', () => {
 });
 
 /**
- * The three call sites, as published. Each is the direct result of a deliberate credential
- * submission: a password, a TOTP code, a registration.
+ * The four call sites, as published. Each is the direct result of a deliberate credential
+ * submission: a password, a TOTP code, a registration, the code that confirms one's address.
  *
  * A closed list rather than a count, because the requirement is about WHICH interactions mint a
- * session. A fourth entry is a decision, and the reviewable question is what user action stands
+ * session. A fifth entry is a decision, and the reviewable question is what user action stands
  * behind it.
  */
 const SESSION_CREATION_SITES = [
 	join('src', 'routes', 'login', '+page.server.ts'),
 	join('src', 'routes', 'login', 'verify-totp', '+page.server.ts'),
-	join('src', 'routes', 'register', '+page.server.ts')
+	join('src', 'routes', 'register', '+page.server.ts'),
+	join('src', 'routes', 'register', 'confirm', '+page.server.ts')
 ];
 
 /**
@@ -227,7 +228,7 @@ function sessionCreationCallers(files: string[] = productionSourceFiles()): stri
 }
 
 describe('v5.0.0-7.6.2: no session is created without deliberate user action', () => {
-	it('createSession is called from exactly the three declared modules', () => {
+	it('createSession is called from exactly the declared modules', () => {
 		expect.assertions(1);
 
 		// An equality rather than a subset. A new caller is the whole point of this check, and a
@@ -235,9 +236,9 @@ describe('v5.0.0-7.6.2: no session is created without deliberate user action', (
 		expect(sessionCreationCallers().sort()).toEqual([...SESSION_CREATION_SITES].sort());
 	});
 
-	// The matcher's own test, with all four near-misses in one fixture. Without it, "exactly three"
+	// The matcher's own test, with all four near-misses in one fixture. Without it, "exactly these"
 	// is equally consistent with a pattern that has stopped matching anything and a codebase that
-	// happens to have three files naming the word.
+	// happens to have four files naming the word.
 	//
 	// IT CALLS `sessionCreationCallsIn` RATHER THAN RESTATING THE PATTERN, and that is not tidiness.
 	// The first version inlined its own copy of the regex, and the break-check that widened the REAL

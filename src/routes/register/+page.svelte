@@ -16,10 +16,11 @@
 	import * as m from '$lib/paraglide/messages';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-	const refusedEmail = $derived(form && 'email' in form ? form.email : undefined);
+	const refusedEmail = $derived(form && 'email' in form ? form.email : data.typed?.email);
 	let typedEmail = $state<string>();
 	const profile = $derived(
-		(form && 'profile' in form && form.profile) || { firstName: '', lastName: '', birthDate: '' }
+		(form && 'profile' in form && form.profile) ||
+			data.typed?.profile || { firstName: '', lastName: '', birthDate: '' }
 	);
 	const refused = $derived(
 		form && 'profileField' in form && form.profileField && form.profileError

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdStoredSettings } from '$lib/server/env/instanceSettings';
 import { ATTRIBUTE, EVENT } from '$lib/server/logging/names';
+import { requestEvent } from '$lib/testing/requestEvent';
 
 const db = vi.hoisted(() => ({
 	prisma: {
@@ -124,6 +125,30 @@ describe('/register action', () => {
 
 		expect(answer).toMatchObject({ status: 409, data: { error: m.register_error_unavailable() } });
 		expect(db.prisma.user.create).not.toHaveBeenCalled();
+	});
+
+	it('asks for no code from the first account, where a broken mail server would shut its operator out', async () => {
+		vi.stubEnv('BP_SMTP_HOST', '127.0.0.1');
+		vi.stubEnv('BP_SMTP_PORT', '1');
+		vi.stubEnv('BP_SMTP_SECURITY', 'off');
+		vi.stubEnv('BP_SMTP_FROM', 'budget@example.test');
+		privateEnv.env.REGISTRATION_MODE = 'open';
+		db.prisma.user.count.mockResolvedValue(0);
+		db.prisma.user.findUnique.mockResolvedValue(null);
+		db.prisma.user.create.mockResolvedValue({ id: 'user-a' });
+		db.prisma.user.updateMany.mockResolvedValue({ count: 0 });
+		db.prisma.session.create.mockResolvedValue({ id: 'session-a' });
+
+		try {
+			await expect(
+				runRegister(
+					{ get: vi.fn(), set: vi.fn() },
+					{ email: 'a@example.test', password: 'mot-de-passe-long' }
+				)
+			).rejects.toMatchObject({ status: 303, location: '/' });
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	it('creates the first admin user with a bcrypt passwordHash without exposing the hash', async () => {
@@ -1042,12 +1067,8 @@ async function runLoad(
 		? `http://localhost/register?invite=${inviteToken}`
 		: 'http://localhost/register';
 
-	return (await (
-		load as unknown as (event: { locals: typeof locals; url: URL }) => Promise<LoadResult>
-	)({
-		locals,
-		url: new URL(requestUrl)
-	})) as LoadResult;
+	const event = requestEvent({ locals, url: new URL(requestUrl) });
+	return (await load(event as never)) as LoadResult;
 }
 
 type LoadResult = {
@@ -1642,6 +1663,7 @@ describe('L4a: authorization events on /register', () => {
 					canRegister: true,
 					passwordMinLength: 12,
 					inviteEmail: null,
+					typed: null,
 					requiresBootstrapToken: false
 				}
 			},

@@ -178,6 +178,7 @@ export type RegistrationFailure =
 	| 'email_mismatch'
 	| 'bootstrap_token_invalid'
 	| 'email_taken'
+	| 'code_wrong'
 	| 'invitation_consumed';
 export type ReauthFailure =
 	'wrong_password' | 'wrong_code' | 'reused_code' | 'wrong_recovery_code' | 'unreadable_secret';

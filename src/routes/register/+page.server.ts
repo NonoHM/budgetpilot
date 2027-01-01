@@ -1,27 +1,11 @@
 import { error, fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
-import {
-	BACKFILL_USER_EMAIL,
-	BACKFILL_USER_ID,
-	createSession,
-	hashPassword,
-	isNonAsciiEmail,
-	validateNewEmail,
-	type AuthUser
-} from '$lib/server/auth';
-import {
-	administratorIds,
-	isOneLeft,
-	judgeAdministratorSession,
-	UNCLAIMED
-} from '$lib/server/auth/administrators';
+import { getLocale } from '$lib/paraglide/runtime';
+import { createSession, hashPassword, isNonAsciiEmail, validateNewEmail } from '$lib/server/auth';
+import { parseNewAddress } from '$lib/server/auth/emailChange';
 import { isBootstrapTokenValid } from '$lib/server/auth/bootstrapToken';
-import {
-	parseProfile,
-	profileRefusal,
-	typedProfile,
-	type MemberProfile
-} from '$lib/server/auth/profile';
+import { createUser, fillNewAccount } from '$lib/server/auth/newAccount';
+import { parseProfile, profileRefusal, typedProfile } from '$lib/server/auth/profile';
 import { findValidInvitationByToken } from '$lib/server/auth/invitations';
 import {
 	newPasswordMinLength,
@@ -30,6 +14,7 @@ import {
 } from '$lib/server/auth/passwordPolicy';
 import { getRegistrationMode, isOnlyBackfillUser, isOpenWith } from '$lib/server/auth/registration';
 import {
+	claimSignUpMail,
 	isInviteRateLimited,
 	isRegisterRateLimited,
 	recordInviteAttempt,
@@ -38,22 +23,29 @@ import {
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import {
+	CONFIRM_PATH,
+	readPendingSignUp,
+	sendSignUpCode,
+	signUpMailError,
+	typedSignUp
+} from '$lib/server/auth/signUpConfirmation';
+import {
 	logAccountCreated,
 	logRateLimited,
 	logRegistrationFailed
 } from '$lib/server/logging/authn';
 import type { RegistrationFailure } from '$lib/server/logging/events';
-import { ensureDefaultCategoriesSeeded } from '$lib/server/categories/defaults';
-import { ensureDefaultRulesSeeded } from '$lib/server/categorization/defaultRules';
-import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
+import { readMailServer } from '$lib/server/mail/server';
+import {
+	isTransientWriteConflict,
+	isUniqueConstraintViolation,
+	withConcurrentWriteRetry
+} from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
-import { ANCHOR_CURRENCY } from '$lib/domain/exchangeRate';
-import { newMemberCurrency } from '$lib/server/money/newMemberCurrency';
-import { requestReferenceRefresh } from '$lib/server/money/referenceRates';
 import type { PageServerLoad } from './$types';
 import { logAdminAction, logRoleRefused } from '$lib/server/logging/authz';
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 	const inviteToken = url.searchParams.get('invite') ?? '';
 	const invitation = inviteToken ? await findValidInvitationByToken(inviteToken) : null;
 	if (inviteToken && !invitation) throw error(410, m.register_error_invitation_invalid());
@@ -65,6 +57,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			canRegister: true,
 			passwordMinLength: newPasswordMinLength(),
 			inviteEmail: invitation?.email ?? null,
+			// Back from the code's page to change the address: what was typed, but the password.
+			typed: invitation || locals.user ? null : typedSignUp(readPendingSignUp(cookies)),
 			requiresBootstrapToken: false
 		};
 	}
@@ -84,6 +78,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		canRegister,
 		passwordMinLength: newPasswordMinLength(),
 		inviteEmail: null,
+		typed: null,
 		// Mirrors the condition on the token check in the action below, which is gated on
 		// `!locals.user`. An authenticated admin has never been asked for BOOTSTRAP_TOKEN by the
 		// server, and the form asked anyway: a field for the DEPLOYMENT secret, on the screen an
@@ -225,7 +220,30 @@ export const actions: Actions = {
 			);
 		}
 
+		// Anyone may sign up, so nobody vouches for the address: a code goes to it first (#2030). Never
+		// for the first account, whose operator may be here to repair that very mail server.
+		const mailServer =
+			!invitation && !byAdmin && userCount > 0 && isOpenWith(userCount) ? readMailServer() : null;
+		if (mailServer) {
+			if (!parseNewAddress(email, mailServer)) {
+				return fail(400, { error: m.register_error_invalid_email(), email, ...kept });
+			}
+			const trip = await claimSignUpMail(email, ip);
+			if (trip) {
+				logRateLimited('REGISTER', trip, ip);
+				return fail(429, { error: m.register_error_too_many_attempts(), email, ...kept });
+			}
+		}
 		const passwordHash = await hashPassword(password);
+		if (mailServer) {
+			const waiting = { email, passwordHash, profile };
+			const sent = await sendSignUpCode(mailServer, cookies, waiting, getLocale());
+			if ('refused' in sent) {
+				return fail(503, { error: signUpMailError(sent.refused, email), email, ...kept });
+			}
+			if (sent.taken) logRegistrationFailed(ip, 'email_taken');
+			throw redirect(303, CONFIRM_PATH);
+		}
 		let user: { id: string };
 		try {
 			// Run again when the engine aborts it: it waits for the administrators' rows, which others write.
@@ -243,7 +261,7 @@ export const actions: Actions = {
 				isTransientWriteConflict
 			);
 		} catch (caught) {
-			if (isUniqueConstraintError(caught)) {
+			if (isUniqueConstraintViolation(caught)) {
 				return refuse('email_taken', fail(400, { error: m.register_error_failed(), ...kept }));
 			}
 			if (caught instanceof Error && caught.message === 'INVITATION_CONSUME_FAILED') {
@@ -263,10 +281,7 @@ export const actions: Actions = {
 		// The admin action L3 left to L4, written once the create has committed (L4a).
 		if (byAdmin && locals.user) logAdminAction(locals.user.id, 'create_account', user.id);
 
-		await ensureDefaultCategoriesSeeded(user.id);
-		await ensureDefaultRulesSeeded(user.id);
-		// So the first screens have their rates, rather than after the next six hours.
-		if (newMemberCurrency() !== ANCHOR_CURRENCY) void requestReferenceRefresh();
+		await fillNewAccount(user.id);
 
 		if (!byAdmin) {
 			logAccountCreated(
@@ -294,129 +309,4 @@ export const actions: Actions = {
 function getFormValue(formData: FormData, key: string): string {
 	const value = formData.get(key);
 	return typeof value === 'string' ? value : '';
-}
-
-interface NewMember {
-	email: string;
-	passwordHash: string;
-	profile: MemberProfile;
-}
-
-async function createUser(
-	input: NewMember & {
-		admin: AuthUser | null;
-		canClaimBackfillUser: boolean;
-		userCount: number;
-		invitationId?: string;
-	}
-) {
-	if (input.invitationId) {
-		return await createUserFromInvitation(input.invitationId, input);
-	}
-	if (input.canClaimBackfillUser) return await claimBackfillUser(input);
-	const administrators = await administratorIds();
-	return await prisma.$transaction(async (tx) => {
-		// Judged when the request arrived, and its body may have taken minutes to follow (#438).
-		if (input.admin) await judgeAdministratorSession(tx, input.admin);
-		// Waits for an only administrator who is leaving (#438), so that the count sees it.
-		const administered = await isOneLeft(tx, administrators);
-		const currentCount = await tx.user.count();
-		// The first account makes an administrator; any other needs one to be there.
-		if (currentCount !== input.userCount || (currentCount > 0 && !administered))
-			throw new Error('REGISTRATION_RACE');
-		return tx.user.create({
-			data: {
-				email: input.email,
-				passwordHash: input.passwordHash,
-				...input.profile,
-				role: currentCount === 0 ? 'ADMIN' : 'USER',
-				baseCurrency: newMemberCurrency()
-			},
-			select: {
-				id: true
-			}
-		});
-	});
-}
-
-// Marking the invitation as used happens in the SAME transaction as account creation,
-// via a conditional updateMany (usedAt: null, revokedAt: null, expiresAt still valid) where
-// only the affected row count is trusted: count !== 1 rolls back the transaction (undoing
-// the created user), guaranteeing single-use under concurrency without a read-then-write window.
-async function createUserFromInvitation(
-	invitationId: string,
-	{ email, passwordHash, profile }: NewMember
-): Promise<{ id: string }> {
-	const administrators = await administratorIds();
-	return prisma.$transaction(async (tx) => {
-		// It opens a member's account, and the only administrator may be leaving right now (#438).
-		if (!(await isOneLeft(tx, administrators))) throw new Error('INVITATION_CONSUME_FAILED');
-		const user = await tx.user.create({
-			data: { email, passwordHash, ...profile, role: 'USER', baseCurrency: newMemberCurrency() },
-			select: { id: true }
-		});
-		const consumed = await tx.invitation.updateMany({
-			where: {
-				id: invitationId,
-				usedAt: null,
-				revokedAt: null,
-				expiresAt: { gt: new Date() }
-			},
-			data: { usedAt: new Date(), usedByUserId: user.id }
-		});
-		if (consumed.count !== 1) throw new Error('INVITATION_CONSUME_FAILED');
-		return user;
-	});
-}
-
-/**
- * SQLite creates this account on every new database, so it is the first one of most installs, and
- * takes the currency of a new member (#1738). One holding data from before accounts keeps its euros.
- */
-async function claimBackfillUser({
-	email,
-	passwordHash,
-	profile
-}: NewMember): Promise<{ id: string }> {
-	const nothing = { none: {} };
-	const count = await prisma.$transaction(async (tx) => {
-		const claimed = await tx.user.updateMany({
-			where: {
-				id: BACKFILL_USER_ID,
-				email: BACKFILL_USER_EMAIL,
-				passwordHash: UNCLAIMED
-			},
-			data: {
-				email,
-				passwordHash,
-				...profile,
-				role: 'ADMIN'
-			}
-		});
-		if (claimed.count === 1) {
-			await tx.user.updateMany({
-				where: {
-					id: BACKFILL_USER_ID,
-					accounts: nothing,
-					transactions: nothing,
-					monthlyBudgets: nothing,
-					netWorthAccounts: nothing,
-					savingsGoals: nothing
-				},
-				data: { baseCurrency: newMemberCurrency() }
-			});
-		}
-		return claimed.count;
-	});
-	if (count !== 1) throw new Error('BACKFILL_CLAIM_FAILED');
-	return { id: BACKFILL_USER_ID };
-}
-
-function isUniqueConstraintError(caught: unknown): boolean {
-	return (
-		typeof caught === 'object' &&
-		caught !== null &&
-		'code' in caught &&
-		(caught as { code?: string }).code === 'P2002'
-	);
 }

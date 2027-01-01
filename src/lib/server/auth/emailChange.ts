@@ -34,7 +34,7 @@ import { recordSecurityEvent } from './securityEvents';
  */
 
 export const EMAIL_CHANGE_COOKIE = 'budgetpilot_email_change';
-const CODE_LIFE_MS = 10 * 60_000;
+export const CODE_LIFE_MS = 10 * 60_000;
 
 interface PendingEmail {
 	/** What the tries are counted on: the text of the cookie can be written in several ways. */
@@ -85,21 +85,27 @@ export function clearPendingEmail(cookies: Cookies): void {
 	cookies.delete(EMAIL_CHANGE_COOKIE, { path: '/', secure: areSecureCookiesEnabled() });
 }
 
+export const newCode = (): string => String(randomInt(1_000_000)).padStart(6, '0');
+
 /**
- * With the address of the app known, a link too: it opens Settings with the code filled in, which
- * still works only in the session that asked, and waits for its button. After `#`, so it is never in a request's address.
+ * With the address of the app known, a link too: it opens the page with the code filled in, which
+ * still works only in the browser that asked, and waits for its button. After `#`, so it is never in
+ * a request's address.
  */
-function codeMail(code: string, locale: Locale): MailContent {
+export function codeMail(
+	code: string,
+	locale: Locale,
+	{ path, action, ...words }: { path: string; action: string; subject: string; aside: string }
+): MailContent {
 	const origin = configuredOrigin(process.env);
-	const url = `${origin}/settings?view=account${EMAIL_LINK_HASH}${code}`;
+	const url = `${origin}${path}${EMAIL_LINK_HASH}${code}`;
 	return {
 		locale,
 		picture: 'mail',
-		subject: m.email_change_mail_subject({}, { locale }),
 		lines: [m.email_change_mail_life({}, { locale })],
-		...(origin && { action: { label: m.email_change_mail_action({}, { locale }), url } }),
+		...(origin && { action: { label: action, url } }),
 		code,
-		aside: m.email_change_mail_aside({}, { locale })
+		...words
 	};
 }
 
@@ -121,12 +127,22 @@ export async function sendEmailCode(
 	{ to, last }: Pick<PendingEmail, 'to' | 'last'>,
 	locale: Locale
 ): Promise<{ sealed: string; end: number } | { refused: Exclude<MailOutcome, 'sent'> }> {
-	const code = String(randomInt(1_000_000)).padStart(6, '0');
+	const code = newCode();
 	const end = Date.now() + CODE_LIFE_MS;
 	const taken = await isTaken(user.id, to);
 	const { outcome, mayHaveArrived } = await sendMail(
 		server,
-		{ to, ...(taken ? takenMail(locale) : codeMail(code, locale)) },
+		{
+			to,
+			...(taken
+				? takenMail(locale)
+				: codeMail(code, locale, {
+						path: '/settings?view=account',
+						subject: m.email_change_mail_subject({}, { locale }),
+						action: m.email_change_mail_action({}, { locale }),
+						aside: m.email_change_mail_aside({}, { locale })
+					}))
+		},
 		'code'
 	);
 	if (outcome !== 'sent' && !mayHaveArrived) return { refused: outcome };
@@ -175,7 +191,7 @@ export async function lastEmailChange(
 
 /** Judges a code typed. The try is counted before it is compared, so a burst gets no more than five. */
 export async function judgeEmailCode(
-	{ nonce, code }: PendingEmail,
+	{ nonce, code }: Pick<PendingEmail, 'nonce' | 'code'>,
 	typed: string,
 	ip: string
 ): Promise<'right' | 'code' | 'expired'> {

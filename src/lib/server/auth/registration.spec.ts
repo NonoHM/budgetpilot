@@ -18,7 +18,8 @@ vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 vi.mock('$env/dynamic/private', () => privateEnv);
 
 const { BACKFILL_USER_EMAIL } = await import('$lib/server/auth');
-const { getRegistrationMode, isSelfRegistrationOpen } = await import('./registration');
+const { getRegistrationMode, isSelfRegistrationOpen, openSignUpCount } =
+	await import('./registration');
 
 describe('getRegistrationMode', () => {
 	beforeEach(() => {
@@ -96,5 +97,29 @@ describe('isSelfRegistrationOpen', () => {
 		db.prisma.user.findUnique.mockResolvedValue(null);
 
 		await expect(isSelfRegistrationOpen()).resolves.toBe(false);
+	});
+});
+
+describe('openSignUpCount', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		privateEnv.env.REGISTRATION_MODE = 'open';
+		db.prisma.user.findUnique.mockResolvedValue(null);
+	});
+
+	it('counts the accounts while anyone may add one', async () => {
+		db.prisma.user.count.mockResolvedValue(3);
+		await expect(openSignUpCount()).resolves.toBe(3);
+		privateEnv.env.REGISTRATION_MODE = undefined;
+		await expect(openSignUpCount()).resolves.toBeNull();
+	});
+
+	// The next one would be the administrator: a code sent before is not what makes one.
+	it('is null once no account is left, or only the one a migration made', async () => {
+		db.prisma.user.count.mockResolvedValue(0);
+		await expect(openSignUpCount()).resolves.toBeNull();
+		db.prisma.user.count.mockResolvedValue(1);
+		db.prisma.user.findUnique.mockResolvedValue({ email: BACKFILL_USER_EMAIL });
+		await expect(openSignUpCount()).resolves.toBeNull();
 	});
 });

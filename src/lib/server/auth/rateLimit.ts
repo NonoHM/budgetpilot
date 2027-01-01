@@ -38,7 +38,7 @@ const MAX_ATTEMPTS = 5;
  * twenty requests: a fixed cap that low would hold back the paid ones, so the documentation says it. */
 const PRICE_LOOKUPS = 40;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Of codes, and of the reset links one visitor sends to one address (#2029). */
+/** Of codes, and of the reset links one visitor sends to one address (#2029). The larger one is for an address too, and for what one visitor sends at sign-up (#2030). */
 const MAIL_CODES_PER_DAY = 10;
 const RESET_MAILS_PER_DAY = 30;
 /** Mails that say what an account did (#2031), to one address: of changes, and of sign-ins apart. */
@@ -487,7 +487,34 @@ export async function claimMailCode(
 	return null;
 }
 
-/** One try at the code sent to a member's new address (#2030), five for each code. */
+/**
+ * A code about to leave for an address typed at sign-up (#2030), by somebody with no account: a day's
+ * worth for the visitor to this address, for the visitor to any, and for the address. Nobody fills a
+ * mailbox, and one visitor cannot use up what an address gets. Behind a proxy that hides them, all
+ * visitors look like one (`signInCounters`): there the address alone counts for the day, or one stranger would
+ * close sign-ups to everybody until tomorrow.
+ *
+ * And five in a quarter of an hour, as REGISTER allows, but claimed: requests sent together all pass
+ * that one, which reads before it writes, and each would mail somebody else.
+ */
+export async function claimSignUpMail(email: string, ip: string): Promise<RateLimitTrip | null> {
+	const visitor = `sign-up:${hashAddress(ip)}`;
+	const own = [
+		['MAIL_CODE', `${visitor}:${email}`],
+		['RESET_MAIL', visitor]
+	] as const;
+	for (const [kind, subject] of [
+		['MAIL_TEST', visitor] as const,
+		...(isTrustedProxyAddress(ip) ? [] : own),
+		['RESET_MAIL', `sign-up:${email}`] as const
+	]) {
+		const claimed = await claimAttempt(kind, { ip, subject }, { subject });
+		if ('trip' in claimed) return claimed.trip;
+	}
+	return null;
+}
+
+/** One try at the code sent to an address (#2030), five for each code. */
 export async function claimEmailCodeTry(code: string, ip: string) {
 	return claimAttempt('EMAIL_CODE', { ip, subject: code }, { subject: code });
 }

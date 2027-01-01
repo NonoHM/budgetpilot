@@ -40,3 +40,10 @@ export async function isSelfRegistrationOpen(): Promise<boolean> {
 	const userCount = await prisma.user.count();
 	return userCount === 0;
 }
+
+/** How many accounts there are while anyone may add one as a member, or null: the first is no member. */
+export async function openSignUpCount(): Promise<number | null> {
+	if (await isOnlyBackfillUser()) return null;
+	const userCount = await prisma.user.count();
+	return userCount > 0 && isOpenWith(userCount) ? userCount : null;
+}
