@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import type { Alert } from '$lib/domain/alerts';
-import { pushBody } from '$lib/domain/alertText';
+import { alertFacts, pushBody } from '$lib/domain/alertText';
 import * as m from '$lib/paraglide/messages';
 import { isLocale, baseLocale, type Locale } from '$lib/paraglide/runtime';
 import type { TransactionClient } from '$lib/server/auth';
@@ -298,11 +298,11 @@ export async function testMail(
 		server,
 		row.address,
 		{
+			locale,
 			subject: m.admin_mail_subject({}, { locale }),
-			text: m.alert_push_test_body({}, { locale })
+			lines: [m.alert_push_test_body({}, { locale })]
 		},
-		'test',
-		locale
+		'test'
 	);
 	if (outcome === 'sent') await recordMailOutcome(prisma, userId, row.address, outcome);
 	return { outcome, address: row.address };
@@ -549,13 +549,17 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 		url: details && app ? `${app}/alerts` : null
 	};
 	const mailed = {
-		subject: m.alert_mail_subject({ count: pushBody(fresh, false, locale) }, { locale }),
-		text: message.url ? `${message.body}\n\n${message.url}` : message.body
+		locale,
+		subject: pushBody(fresh, false, locale),
+		facts: details ? alertFacts(fresh, locale) : [],
+		...(message.url && {
+			action: { label: m.alert_mail_open({}, { locale }), url: message.url }
+		})
 	};
 	const outcomes = await Promise.all(
 		ways.map(async (way): Promise<{ way: WayOut; outcome: Outcome; mayHaveArrived?: true }> => {
 			if (way.to === 'mail') {
-				const result = await sendAlertMail(way.server, way.address, mailed, 'alert', locale);
+				const result = await sendAlertMail(way.server, way.address, mailed, 'alert');
 				return { way, ...result };
 			}
 			const { target } = way;

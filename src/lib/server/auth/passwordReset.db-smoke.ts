@@ -13,7 +13,7 @@ import { MFA_PENDING_COOKIE } from '$lib/server/auth/mfaChallenge';
 import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { prisma } from '$lib/server/db';
 import { holdStoredSettings } from '$lib/server/env/instanceSettings';
-import { startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
+import { readMail, startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { UNCLAIMED } from './administrators';
 import { signResetLink } from './passwordReset';
@@ -149,21 +149,15 @@ const signIn = async (email: string, password: string, browser = jar()) => ({
 	browser
 });
 
-/** What a mail says, out of the encoding it travels in. */
-const textOf = (message: string) =>
-	Buffer.from(
-		message
-			.replace(/=\r?\n/g, '')
-			.replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))),
-		'latin1'
-	).toString('utf8');
 const quiet = () => new Promise((resolve) => setTimeout(resolve, QUIET_MS));
 
 async function linkFor(email: string): Promise<string> {
 	const before = smtp.messages.length;
 	expect(await ask(email)).toEqual({ sentTo: email });
 	await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(before + 1);
-	const link = /https?:\/\/\S+/.exec(textOf(smtp.messages[before]))?.[0] ?? '';
+	const { text, html } = readMail(smtp.messages[before]);
+	const link = /^https?:\/\/\S+$/m.exec(text)?.[0] ?? '';
+	expect(html).toContain(`href="${link}"`);
 	expect(link.startsWith(`${ORIGIN}/reset-password#`)).toBe(true);
 	return link.slice(link.indexOf('#') + 1);
 }
@@ -195,7 +189,7 @@ describe('a forgotten password', () => {
 
 		// The account's address is told, with no link to follow.
 		await expect.poll(() => smtp.messages.length, { timeout: 5000 }).toBe(2);
-		expect(textOf(smtp.messages[1])).not.toMatch(/https?:/);
+		expect(readMail(smtp.messages[1]).text).not.toMatch(/https?:/);
 	});
 
 	it('works once, and two forms sent together change it once', async () => {
