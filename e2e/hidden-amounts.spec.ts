@@ -19,6 +19,7 @@ const NOT_VISITED: Record<string, string> = {
 	'/login': 'before the app',
 	'/login/verify-totp': 'before the app',
 	'/register': 'before the app',
+	'/register/confirm': 'before the app',
 	'/reset-password': 'before the app',
 	'/setup/origin-mismatch': 'before the app',
 	'/two-factor-setup': 'before the app',
