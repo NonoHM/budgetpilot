@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+	import { betweenRings, redrawn, type Arc } from '$lib/redraw.svelte';
 	import { sectionTitle } from '$lib/styles';
 	import { formatPercent } from '$lib/domain/typography';
 	import { fitFontSize, textEms } from '$lib/domain/textFit';
@@ -23,6 +24,7 @@
 		centerCaption,
 		centerValue,
 		emptyText,
+		period,
 		ariaLabel
 	}: {
 		segments: DonutSegment[];
@@ -32,6 +34,8 @@
 		centerCaption: string;
 		centerValue: string;
 		emptyText: string;
+		/** What the slices are of: the ring moves to another one (`redrawn`). */
+		period?: string;
 		ariaLabel?: string;
 	} = $props();
 
@@ -47,40 +51,26 @@
 	const THICKNESS = 16;
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-	interface RingArc {
-		color: string;
-		dasharray: string;
-		dashoffset: number;
-	}
-
-	function buildArcs(segs: DonutSegment[]): RingArc[] {
-		if (segs.length === 0) {
-			return [{ color: othersColor, dasharray: `${CIRCUMFERENCE} 0`, dashoffset: 0 }];
-		}
+	function buildArcs(segs: DonutSegment[]): Arc[] {
+		if (segs.length === 0) return [{ color: othersColor, start: 0, share: 1 }];
 		let cursorPct = 0;
-		const arcs: RingArc[] = [];
+		const arcs: Arc[] = [];
 		for (const seg of segs) {
 			const pct = Math.max(0, Math.min(seg.pct, 100 - cursorPct));
-			const length = (pct / 100) * CIRCUMFERENCE;
-			arcs.push({
-				color: seg.color,
-				dasharray: `${length} ${CIRCUMFERENCE - length}`,
-				dashoffset: -((cursorPct / 100) * CIRCUMFERENCE)
-			});
+			arcs.push({ color: seg.color, start: cursorPct / 100, share: pct / 100 });
 			cursorPct += pct;
 		}
 		if (cursorPct < 100) {
-			const length = ((100 - cursorPct) / 100) * CIRCUMFERENCE;
-			arcs.push({
-				color: othersColor,
-				dasharray: `${length} ${CIRCUMFERENCE - length}`,
-				dashoffset: -((cursorPct / 100) * CIRCUMFERENCE)
-			});
+			arcs.push({ color: othersColor, start: cursorPct / 100, share: 1 - cursorPct / 100 });
 		}
 		return arcs;
 	}
 
-	const arcs = $derived(buildArcs(segments));
+	const arcs = redrawn(
+		() => period,
+		() => buildArcs(segments),
+		betweenRings
+	);
 
 	const totalEms = $derived(textEms(centerValue));
 	// The hole of the small ring holds six em. Past that the wide screen keeps the phone's ring, and
@@ -167,7 +157,7 @@
 			aria-label={ariaLabel ?? title}
 		>
 			<svg viewBox="0 0 {SIZE} {SIZE}" class="h-full w-full -rotate-90">
-				{#each arcs as arc, i (i)}
+				{#each arcs.current as arc, i (i)}
 					{@const faded = read !== null && read.index !== i}
 					<circle
 						cx={CENTER}
@@ -176,10 +166,10 @@
 						fill="none"
 						stroke={arc.color}
 						stroke-width={THICKNESS}
-						stroke-dasharray={arc.dasharray}
-						stroke-dashoffset={arc.dashoffset}
+						stroke-dasharray="{arc.share * CIRCUMFERENCE} {(1 - arc.share) * CIRCUMFERENCE}"
+						stroke-dashoffset={-arc.start * CIRCUMFERENCE}
 						data-faded={faded ? '' : undefined}
-						class="transition-opacity duration-150 {faded ? 'opacity-20' : ''}"
+						class="[transition:opacity_150ms_ease,stroke_400ms_ease] {faded ? 'opacity-20' : ''}"
 					/>
 				{/each}
 			</svg>

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fadeInPage, MOTION, rowLeave } from './motion';
+import '../routes/layout.css';
+import { EASE_OUT, fadeInPage, MOTION, rowLeave } from './motion';
 
 function reduceMotion() {
 	vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
@@ -86,4 +87,11 @@ describe('fadeInPage', () => {
 		fadeInPage(main);
 		expect(main.getAnimations()).toHaveLength(0);
 	});
+});
+
+it('has one curve, the same in the styles', () => {
+	const inStyles = getComputedStyle(document.documentElement).getPropertyValue('--ease-settle');
+	expect(inStyles.replace(/\s/g, '').replaceAll('0.', '.')).toBe(
+		EASE_OUT.replace(/\s/g, '').replaceAll('0.', '.')
+	);
 });

@@ -154,8 +154,8 @@
 	// slightly longer run than Modal's fade+scale to read at the same speed.
 	// motionDuration() still collapses both to 0 under prefers-reduced-motion —
 	// only the drag *gesture* below stays outside the motion token rules.
-	const SHEET_FADE_MS = 180;
-	const SHEET_FLY_MS = 220;
+	const SHEET_FADE_MS = 250;
+	const SHEET_FLY_MS = 300;
 
 	$effect(() => {
 		const isOpen = open;
