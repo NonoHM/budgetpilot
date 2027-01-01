@@ -88,7 +88,14 @@ export default defineConfig(({ command, mode }) => {
 						name: 'client',
 						browser: {
 							enabled: true,
-							provider: playwright(),
+							// Away from UTC, where a day read from the wrong clock shows (#2025). Behind it, a
+							// UTC midnight read in the local zone is the day before; ahead of it, a UTC noon
+							// can be the day after, which the daily run looks for (time-zones.yml).
+							provider: playwright({
+								contextOptions: {
+									timezoneId: process.env.COMPONENT_TEST_TIME_ZONE ?? 'America/Los_Angeles'
+								}
+							}),
 							instances: [{ browser: 'chromium', headless: true }],
 							// Explicit because Vitest's default differs between CI and a laptop (#691).
 							// `headless` above is per instance, so the top-level `browser.headless` falls

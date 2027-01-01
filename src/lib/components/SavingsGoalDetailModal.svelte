@@ -69,7 +69,13 @@
 	});
 
 	function formatDeadline(date: Date): string {
-		return date.toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+		// A day, stored at noon UTC (#2025).
+		return date.toLocaleDateString(getLocale(), {
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric',
+			timeZone: 'UTC'
+		});
 	}
 
 	// Same technique as NetWorthChart (time-proportional x, value-normalized y, viewBox + w-full

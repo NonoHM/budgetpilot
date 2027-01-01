@@ -280,9 +280,10 @@
 									grid's own width.
 								-->
 								<Bits.HeadCell
-									abbr={new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(
-										new Date(Date.UTC(2024, 0, 1 + index))
-									)}
+									abbr={new Intl.DateTimeFormat(locale, {
+										weekday: 'long',
+										timeZone: 'UTC'
+									}).format(new Date(Date.UTC(2024, 0, 1 + index)))}
 									class="flex h-[var(--rc-head)] w-[var(--rc-cell)] items-center justify-center text-[length:var(--rc-head-digit)] font-semibold text-zinc-400"
 								>
 									{day}

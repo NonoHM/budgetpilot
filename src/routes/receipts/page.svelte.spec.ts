@@ -24,7 +24,8 @@ const data = (total: number, shown = total) => ({
 			format: 'pdf' as const,
 			sizeBytes: 1_234_567,
 			available: true,
-			addedAt: new Date('2025-12-30T12:00:00Z')
+			// A moment, shown on the reader's own clock: noon there, whatever the zone of the run.
+			addedAt: new Date(2025, 11, 30, 12)
 		}))
 	},
 	receiptMaxBytes: 10_000_000

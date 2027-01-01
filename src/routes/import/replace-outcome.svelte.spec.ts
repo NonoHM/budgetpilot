@@ -241,7 +241,8 @@ describe('the withholding that reports a wrong file, at both widths', () => {
 		await page.viewport(390, 844);
 		await mountOtherPeriod();
 
-		await expect.element(periodNotices().last()).toMatchTextContent('juillet 2026');
+		await expect.element(periodNotices().last()).toMatchTextContent('1 juillet 2026');
+		await expect.element(periodNotices().last()).toMatchTextContent('31 juillet 2026');
 	});
 
 	it('does not report it as a row shortfall', async () => {

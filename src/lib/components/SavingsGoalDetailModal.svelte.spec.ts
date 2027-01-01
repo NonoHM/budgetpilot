@@ -42,6 +42,34 @@ describe('SavingsGoalDetailModal', () => {
 		expect(target.top >= current.bottom - 4 ? 2 : 1).toBe(lines);
 	});
 
+	// #2025: stored at noon UTC, 31 December read 1 January in Auckland.
+	it.each(['00:00:00.000', '12:00:00.000', '23:59:59.999'])(
+		'names the day of the deadline wherever it is read (%s)',
+		async (time) => {
+			const noop = () => {};
+			await render(SavingsGoalDetailModal, {
+				goal: {
+					name: 'Voyage',
+					currentAmountCents: 90_000,
+					targetAmountCents: 500_000,
+					currency: 'EUR',
+					exponent: 2,
+					targetDate: `2099-12-31T${time}Z`,
+					progressPercent: 18,
+					status: 'in_progress',
+					linkedAccount: null,
+					linkStale: false,
+					retypedAccountName: null,
+					history: []
+				},
+				onClose: noop,
+				onEdit: noop,
+				onDelete: noop
+			});
+			expect(document.body.textContent).toContain('31 décembre 2099');
+		}
+	);
+
 	// #1836: the account is still there, so the notice names it instead of calling it removed.
 	it.each([
 		['Livret', 'Livret a changé de type ; montant figé à sa dernière valeur connue.'],

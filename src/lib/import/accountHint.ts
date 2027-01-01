@@ -1,3 +1,4 @@
+import { formatDayAndMonth } from '$lib/domain/dateFormat';
 import * as m from '$lib/paraglide/messages';
 import type { AccountResolution } from '$lib/server/import/sourceSignature';
 
@@ -50,9 +51,7 @@ export function accountMemoryLabel(
 	if (memory === null) return null;
 	return {
 		useCount: memory.useCount,
-		rememberedLabel: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(
-			new Date(memory.rememberedAt)
-		)
+		rememberedLabel: formatDayAndMonth(memory.rememberedAt, locale)
 	};
 }
 

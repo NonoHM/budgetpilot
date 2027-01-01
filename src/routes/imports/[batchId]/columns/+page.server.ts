@@ -101,7 +101,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			? {
 					// Rendered as the application renders dates everywhere else, not as ISO. The user is
 					// comparing this against their own statement, so it has to be a date they recognise.
-					date: sampleRow.date.toLocaleDateString(getLocale()),
+					date: sampleRow.date.toLocaleDateString(getLocale(), { timeZone: 'UTC' }),
 					label: sampleRow.label,
 					// SIGNED, unlike the transactions list, and the difference is the point of this
 					// screen. `amountCents` is stored as a magnitude with the direction in `type`, and

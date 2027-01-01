@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { returnToParent } from '$lib/navigation/origin';
+	import { formatDayAndMonth } from '$lib/domain/dateFormat';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
 	import ColumnDesignationScreen from '$lib/components/import/ColumnDesignationScreen.svelte';
@@ -25,11 +26,7 @@
 		return () => query.removeEventListener('change', update);
 	});
 
-	const memorisedOn = $derived(
-		new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'long' }).format(
-			new Date(data.memorisedAt)
-		)
-	);
+	const memorisedOn = $derived(formatDayAndMonth(data.memorisedAt, getLocale()));
 	const memorised = $derived(
 		data.useCount === 1
 			? m.import_columns_memorised_one({ date: memorisedOn, count: data.useCount })

@@ -34,6 +34,18 @@ export function formatMoment(at: Date | string, locale: string, part: 'time' | '
 		: `${day}, ${date.toLocaleTimeString(locale, { timeStyle: 'short' })}`;
 }
 
+/**
+ * The UTC day of a stored moment, without its year (« 15 août »), as the remembered lists of Settings
+ * write it: one memory, one date on every screen (#2025).
+ */
+export function formatDayAndMonth(at: string, locale: string): string {
+	return new Date(at).toLocaleDateString(locale, {
+		day: 'numeric',
+		month: 'long',
+		timeZone: 'UTC'
+	});
+}
+
 /** Two days as one short range (« 7–13 déc. »), by `formatShortDate`'s rules. */
 export function formatShortRange(from: string, to: string, locale: string): string {
 	const [start, end] = [from, to].map((iso) => new Date(`${iso}T00:00:00.000Z`));

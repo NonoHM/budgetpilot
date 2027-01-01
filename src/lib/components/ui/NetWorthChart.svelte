@@ -105,7 +105,9 @@
 		return new Date(capturedAt).toLocaleDateString(getLocale(), {
 			day: 'numeric',
 			month: 'short',
-			year: 'numeric'
+			year: 'numeric',
+			// The day the server filed the balance under (#2025).
+			timeZone: 'UTC'
 		});
 	}
 
