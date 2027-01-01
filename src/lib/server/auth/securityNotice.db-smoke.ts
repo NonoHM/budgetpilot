@@ -158,7 +158,7 @@ async function noMore(count: number) {
 	expect(smtp.messages).toHaveLength(count);
 }
 
-const WHEN = /\n(?:On|Le) \d{1,2} \S+ \d{4}|\n(?:On|Le) \S+ \d{1,2}, \d{4}/;
+const WHEN = /\n(?:When|Date ?): \d{1,2} \S+ \d{4}|\n(?:When|Date ?): \S+ \d{1,2}, \d{4}/;
 
 /** Each change of how an account signs in, made where the app makes it. */
 const CHANGES: Record<

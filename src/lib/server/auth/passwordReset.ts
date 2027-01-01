@@ -108,6 +108,7 @@ async function sendLink(email: string, locale: Locale, ip: string): Promise<void
 			to: account.email,
 			locale,
 			subject: m.reset_mail_subject({}, { locale }),
+			picture: 'key',
 			lines: [m.reset_mail_lasts({}, { locale })],
 			action: { label: m.reset_password_submit({}, { locale }), url: link },
 			aside: m.reset_mail_unasked({}, { locale })

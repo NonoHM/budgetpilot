@@ -128,6 +128,7 @@ export const actions: Actions = {
 				to: admin.email,
 				locale: getLocale(),
 				subject: m.admin_mail_subject(),
+				picture: 'mail',
 				lines: [m.admin_mail_line()],
 				aside: m.admin_mail_aside()
 			},

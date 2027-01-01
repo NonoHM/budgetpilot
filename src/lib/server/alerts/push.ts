@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import type { Alert } from '$lib/domain/alerts';
-import { pushBody } from '$lib/domain/alertText';
+import { alertFacts, pushBody } from '$lib/domain/alertText';
 import * as m from '$lib/paraglide/messages';
 import { isLocale, baseLocale, type Locale } from '$lib/paraglide/runtime';
 import type { TransactionClient } from '$lib/server/auth';
@@ -548,11 +548,10 @@ async function pushNewAlerts(row: PushRow, now: Date, send: SendOptions): Promis
 		body: pushBody(fresh, details, locale),
 		url: details && app ? `${app}/alerts` : null
 	};
-	const count = pushBody(fresh, false, locale);
 	const mailed = {
 		locale,
-		subject: count,
-		lines: message.body.split('\n').filter((line) => line !== count),
+		subject: pushBody(fresh, false, locale),
+		facts: details ? alertFacts(fresh, locale) : [],
 		...(message.url && {
 			action: { label: m.alert_mail_open({}, { locale }), url: message.url }
 		})

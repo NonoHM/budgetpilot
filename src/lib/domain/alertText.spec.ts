@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Alert } from './alerts';
-import { alertTitle, pushBody } from './alertText';
+import { alertFacts, alertTitle, pushBody } from './alertText';
 
 const EUR = { currency: 'EUR', exponent: 2 };
 const balance = (account: string): Alert => ({
@@ -90,5 +90,38 @@ describe('pushBody', () => {
 		expect(pushBody([balance('Joint\n5 new alerts')], true, 'en')).toBe(
 			'Low balance: Joint 5 new alerts'
 		);
+	});
+});
+
+describe('alertFacts', () => {
+	afterEach(() => void vi.useRealTimers());
+
+	it('sets what each alert is about apart, without an amount or a bank label', () => {
+		// A date of the current year is written without it.
+		vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T12:00:00Z') });
+		const deletions = { kind: 'deletions', key: 'f', token: 'Phone' } as Alert;
+		expect(alertFacts([...EVERY_KIND, deletions], 'en')).toEqual([
+			{ label: 'Bank access ends Dec 23', value: 'Probe Bank' },
+			{ label: 'Bank access ended', value: 'Bank' },
+			{ label: 'Low balance', value: 'Everyday' },
+			{ label: 'Over budget', value: 'Uncategorized' },
+			{ value: 'Large expense' },
+			{ label: 'Weekly summary', value: 'Dec 7 – 13' },
+			{ label: 'Deletions asked for by', value: 'Phone' }
+		]);
+	});
+
+	it('tells a budget spent to the last cent from one that is nearly so', () => {
+		const near = { ...EVERY_KIND[3], status: 'near_limit', limitCents: 98_766 } as Alert;
+		expect(
+			alertFacts([near, { ...near, limitCents: 98_765 } as Alert], 'en').map(({ label }) => label)
+		).toEqual(['Budget almost used up', 'Budget used up']);
+	});
+
+	it('stays short however many alerts there are and however long their names', () => {
+		const facts = alertFacts(Array(40).fill(balance('🏦'.repeat(900))), 'en');
+		expect(facts).toHaveLength(8);
+		expect(facts.at(-1)).toEqual({ value: '…' });
+		expect([...facts[0].value]).toHaveLength(120);
 	});
 });

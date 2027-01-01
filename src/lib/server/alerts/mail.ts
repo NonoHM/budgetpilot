@@ -108,6 +108,7 @@ export async function sendMailCode(
 			to: address,
 			locale,
 			subject: m.alert_mail_code_subject({}, { locale }),
+			picture: 'mail',
 			lines: [m.alert_mail_code_line({}, { locale })],
 			code,
 			aside: m.alert_mail_code_aside({}, { locale })
@@ -189,11 +190,11 @@ export async function pruneMailCodes(): Promise<void> {
 export function sendAlertMail(
 	server: MailServer,
 	to: string,
-	content: Omit<MailContent, 'footer'>,
+	content: Omit<MailContent, 'footer' | 'picture'>,
 	purpose: 'alert' | 'test'
 ): Promise<MailResult> {
 	const footer = m.alert_mail_footer({}, { locale: content.locale });
-	return sendMail(server, { to, ...content, footer }, purpose);
+	return sendMail(server, { to, picture: 'bell', ...content, footer }, purpose);
 }
 
 /** Counts how a message ended, on the address it went to and not on one given since. */

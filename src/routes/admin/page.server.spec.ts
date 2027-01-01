@@ -1297,6 +1297,7 @@ describe('/admin test mail (#1735)', () => {
 				to: ADMIN.email,
 				locale: 'fr',
 				subject: m.admin_mail_subject(),
+				picture: 'mail',
 				lines: [m.admin_mail_line()],
 				aside: m.admin_mail_aside()
 			},

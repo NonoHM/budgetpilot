@@ -8,7 +8,9 @@ const LINK = 'https://budget.example.test/login/mail#k-1.a_b~c';
 const FULL: MailContent = {
 	subject: 'Sign in',
 	locale: 'en',
+	picture: 'key',
 	lines: ['Works once.', 'For 10 minutes.'],
+	facts: [{ label: 'Device', value: 'Firefox on Linux' }, { value: 'Large expense' }],
 	action: { label: 'Open BudgetPilot', url: LINK },
 	code: '1234 5678',
 	aside: 'Not requested? Ignore this message.',
@@ -28,6 +30,7 @@ describe('the one look of every mail', () => {
 			[
 				'Sign in',
 				'Works once.\nFor 10 minutes.',
+				'Device: Firefox on Linux\nLarge expense',
 				`Open BudgetPilot\n${LINK}`,
 				'Or type this code:\n1234 5678',
 				'Not requested? Ignore this message.',
@@ -36,7 +39,11 @@ describe('the one look of every mail', () => {
 		);
 		expect(seen(html)).toEqual([
 			'BudgetPilot',
-			...text.split('\n').filter((line) => line && line !== '-- ' && line !== LINK)
+			...text
+				.split('\n')
+				.filter((line) => line && line !== '-- ' && line !== LINK)
+				// The label stands above its value.
+				.flatMap((line) => line.split(/(?<=^Device): /))
 		]);
 		// Before it, only the line a list of mails shows beside the subject.
 		expect(html).toMatch(
@@ -49,7 +56,7 @@ describe('the one look of every mail', () => {
 		const { text, html } = composeMail({ subject: '2 new alerts', locale: 'en' });
 		expect(text).toBe('2 new alerts\n');
 		expect(seen(html)).toEqual(['BudgetPilot', '2 new alerts']);
-		expect(html).not.toMatch(/undefined|<a\s|<hr|border-top/);
+		expect(html).not.toMatch(/undefined|<a\s|border-top|display:none|picture@/);
 	});
 
 	it('offers a code as the other way only beside a button', () => {
@@ -64,25 +71,32 @@ describe('the one look of every mail', () => {
 			subject: hostile,
 			locale: 'en',
 			lines: [hostile],
+			facts: [{ label: hostile, value: hostile }],
 			action: { label: hostile, url: `https://budget.example.test/"><script>` },
 			code: hostile,
 			aside: hostile,
 			footer: hostile
 		});
 		const shown = '&quot;&gt;&lt;img src=x onerror=&#39;a()&#39;&gt;&amp;amp;';
-		// Title, preview, heading, line, button, code, aside and footer.
-		expect(html.split(shown)).toHaveLength(9);
+		// Title, preview, heading, line, fact and its label, button, code, aside and footer.
+		expect(html.split(shown)).toHaveLength(11);
 		expect(html.match(/<img/g)).toHaveLength(1);
 		expect(html).not.toContain('<script');
 	});
 
 	it('fetches nothing when it is opened', () => {
 		const { html, attachments } = composeMail({ ...FULL, action: undefined });
-		const [, id] = /src="cid:([^"]+)"/.exec(html) ?? [];
-		expect(attachments.map(({ cid }) => cid)).toEqual([id]);
+		const ids = [...html.matchAll(/\bsrc="cid:([^"]+)"/g)].map(([, id]) => id);
+		expect(attachments.map(({ cid }) => cid)).toEqual(ids);
 		expect(attachments[0].content).toEqual(readFileSync('static/brand/icon-192.png'));
-		expect(html.match(/\bsrc=/g)).toHaveLength(1);
+		expect(attachments[1].content).toEqual(readFileSync('src/lib/server/mail/pictures/key.png'));
+		expect(html.match(/\bsrc=/g)).toHaveLength(2);
 		expect(html).not.toMatch(/https?:|url\(|@import|<link/);
+	});
+
+	it('shows the first fact beside the subject in a list of mails, when it has no sentence', () => {
+		const { html } = composeMail({ ...FULL, lines: undefined });
+		expect(html).toMatch(/<div style="display:none[^>]*>Device: Firefox on Linux · Large expense</);
 	});
 
 	it('is written in the language of the member', () => {
