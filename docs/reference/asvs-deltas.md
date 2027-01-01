@@ -25,6 +25,15 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, a deletion withdraws the bank consent
+
+Closes #832. The letters do not move.
+
+| Row             | Letter | Ground                                                                                                                                                                                                                                                                                         |
+| --------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-14.2.4` | `C`    | The data classification said a deleted account's bank consent is revoked at the bank, and nothing did it. Forgetting a connection, deleting an account or a member, and a restore now ask the provider. `withdrawnConsent.db-smoke.ts` counts the requests on each of the four, three engines. |
+| `v5.0.0-8.2.2`  | `C`    | The consents withdrawn are read by the member's own id, and the same suite leaves another member's connection alone.                                                                                                                                                                           |
+
 ## 2027-01-01, the administrator role is given and taken back
 
 Closes #438 and #1045. The letters do not move. Two rows are Level 3, above the level we are held to, and

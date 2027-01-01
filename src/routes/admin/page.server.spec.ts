@@ -28,6 +28,10 @@ const tx = vi.hoisted(() => ({
 	inferenceHalt: {
 		deleteMany: vi.fn(async () => ({ count: 1 }))
 	},
+	// The consents a deletion withdraws are `banking/sync/withdrawnConsent.db-smoke.ts`'s: none here.
+	bankConnection: {
+		findMany: vi.fn(async () => [])
+	},
 	instanceSetting: {
 		findUnique: vi.fn(async () => null),
 		updateMany: vi.fn(async () => ({ count: 0 })),

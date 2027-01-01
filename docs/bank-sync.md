@@ -476,6 +476,9 @@ records the real balance there as a snapshot.
   [When a sync stops after a renewal](#when-a-sync-stops-after-a-renewal).
 - **Deleting a connection keeps the transactions it already imported.** They're
   yours, and they stay.
+- **Deleting a connection withdraws your consent at the bank.** So do deleting
+  your account and restoring a backup, which replaces your connections. See
+  [When a consent is not withdrawn](#when-a-consent-is-not-withdrawn).
 - **Each bank account keeps one currency, set when you connect.** It's the
   currency your bank gives for the account. If the bank gives none, it's the one
   the account's balances use, otherwise your base currency. A code that ISO 4217
@@ -569,6 +572,25 @@ Because the window is computed in UTC, a bank that counts days in a time zone
 ahead of UTC may refuse a whole-window sync for up to about two hours after local
 midnight, and the sync can then show the message above. The next sync succeeds;
 change the setting only if the message comes back.
+
+### When a consent is not withdrawn
+
+To withdraw a consent, BudgetPilot asks Enable Banking to delete the session. Enable Banking then
+closes the consent at your bank "if possible", in the words of its
+[API reference](https://enablebanking.com/docs/api/reference/). BudgetPilot asks once and waits up to
+10 seconds.
+
+If Enable Banking doesn't confirm, the connection is deleted all the same and the screen says "bank
+consent not withdrawn". This is always the case when bank sync is turned off on the instance, because
+BudgetPilot then calls nobody. Nothing reads your accounts here any more, and the consent ends on its
+expiry date. To end it sooner, use your bank's website or Enable Banking's
+[data sharing consents](https://enablebanking.com/data-sharing-consents/) page.
+
+In three cases the consent is not withdrawn and no message says so:
+
+- The server stops between the deletion of an account, or a restore, and the answer.
+- The connection is renewed in another window during the deletion.
+- The connection was renewed earlier: only its latest consent is withdrawn.
 
 ## Renew the certificate before it expires
 

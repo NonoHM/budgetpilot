@@ -489,3 +489,12 @@ describe('the name a member gave (#1905)', () => {
 		expect(Math.abs(heights[0] - heights[1])).toBeLessThanOrEqual(1);
 	});
 });
+
+it('says after a deletion that the member’s bank consent was not withdrawn (#832)', async () => {
+	const form = { deleteSuccess: m.admin_delete_success(), consentKept: true };
+	await render(Page, { data: buildData(), form: form as never, params: {} });
+	await expect.element(page.getByText(m.admin_delete_success(), { exact: true })).toBeVisible();
+	await expect
+		.element(page.getByRole('alert').getByText(m.admin_delete_consent_kept(), { exact: true }))
+		.toBeVisible();
+});

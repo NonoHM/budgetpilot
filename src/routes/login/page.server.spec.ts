@@ -286,6 +286,12 @@ describe('/login load: the closed-registration notice', () => {
 		expect(result.notice).toBe('registration_closed');
 	});
 
+	it('surfaces the one a deleted account leaves when its bank consent was not withdrawn (#832)', async () => {
+		expect.assertions(1);
+		const result = await runLoad('http://localhost/login?notice=bank_consent_kept');
+		expect(result.notice).toBe('bank_consent_kept');
+	});
+
 	it('is null when there is no notice', async () => {
 		expect.assertions(1);
 		const result = await runLoad('http://localhost/login');

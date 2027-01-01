@@ -39,10 +39,12 @@ export interface EnableBankingHttpOptions {
 }
 
 export interface EnableBankingRequestInput {
-	method?: 'GET' | 'POST';
+	/** A DELETE answers null: its body says nothing the status does not. */
+	method?: 'GET' | 'POST' | 'DELETE';
 	path: string;
 	query?: Record<string, string | undefined>;
 	body?: unknown;
+	signal?: AbortSignal;
 }
 
 /** Performs one authenticated API request and returns the parsed JSON body. */
@@ -86,12 +88,15 @@ export async function enableBankingRequest(
 				...(input.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
 				Accept: 'application/json'
 			},
-			...(input.body !== undefined ? { body: JSON.stringify(input.body) } : {})
+			...(input.body !== undefined ? { body: JSON.stringify(input.body) } : {}),
+			signal: input.signal
 		},
 		{
 			fetchImpl,
 			upstream: 'bank_provider',
-			isRedirectTargetAllowed: (target) => getBankProviderBaseUrl(target.href, env) !== null
+			// A redirected DELETE can go on as a GET, whose 200 would read as « deleted » (#832).
+			isRedirectTargetAllowed: (target) =>
+				input.method !== 'DELETE' && getBankProviderBaseUrl(target.href, env) !== null
 		}
 	);
 
@@ -102,6 +107,8 @@ export async function enableBankingRequest(
 			`Enable Banking API error (status ${response.status})`
 		);
 	}
+
+	if (input.method === 'DELETE') return null;
 
 	try {
 		return await response.json();

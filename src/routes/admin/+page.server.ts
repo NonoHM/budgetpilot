@@ -1,3 +1,5 @@
+import { env } from '$env/dynamic/private';
+import { heldConsents, withdrawConsents } from '$lib/server/banking/sync/consent';
 import { fail, redirect, type Actions, type Cookies } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { commitWithRotatedToken, hashPassword, requireAdmin } from '$lib/server/auth';
@@ -138,16 +140,23 @@ export const actions: Actions = {
 			// the engine chooses, and TransactionSplit is RESTRICT on Category, so on PostgreSQL
 			// the delete fails outright for any user who has ever split a transaction.
 			const { count } = await tx.transaction.deleteMany({ where: { userId: target.id } });
+			const consents = await heldConsents(tx, target.id);
 			await tx.user.delete({ where: { id: target.id } });
-			return count;
+			return { count, consents };
 		});
 		// authz-exempt: as above, for an account deleted since
 		if (deleted === null) return fail(404, { deleteError: m.admin_error_user_not_found() });
 		await flushReceiptRemovals();
 		removeUpdateCopyWithAccount();
 		logAdminAction(admin.id, 'delete_user', target.id);
-		logSensitiveDelete(admin.id, deleted, 'delete_user', target.id);
-		return { deleteSuccess: m.admin_delete_success() };
+		logSensitiveDelete(admin.id, deleted.count, 'delete_user', target.id);
+		const consentsKept = await withdrawConsents(deleted.consents, env);
+		return {
+			deleteSuccess: m.admin_delete_success(),
+			// Not which bank: an administrator is never shown where a member banks. That there was one is
+			// said on purpose, since nobody else can tell the member.
+			...(consentsKept.length > 0 && { consentKept: true })
+		};
 	},
 	resetPassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const admin = requireAdmin(locals.user);
