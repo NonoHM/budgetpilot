@@ -14,14 +14,16 @@ const files = execFileSync('git', ['ls-files', 'src/*.svelte', 'src/*.ts'], { en
 
 /** Tailwind's own values for these steps, in its two palettes, and the old swipe colours. */
 const HEX =
-	/#(?:10b981|059669|047857|e11d48|be123c|00bc7d|009966|ff2056|ec003f|c70036)\b|rgba?\((?:16, 185, 129|244, 63, 94)/gi;
+	/#(?:10b981|059669|047857|e11d48|be123c|00bc7d|009966|ff2056|ec003f|c70036)\b|rgba?\((?:16, 185, 129|244, 63, 94)/;
 const STEP =
-	/(?<![\w:\]-])!?(?:class:)?(?:(?:text|bg|fill|stroke)-(?:emerald|green|rose|red)-[3-7]00)\b|var\(--color-(?:emerald|rose)-\d+\)/g;
+	/(?<![\w:\]-])!?(?:class:)?(?:(?:text|bg|fill|stroke)-(?:emerald|green|rose|red)-[3-7]00)\b|var\(--color-(?:emerald|rose)-\d+\)/;
 
-const strays = (source: string) => {
-	const code = source.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/g, '');
-	return [...(code.match(HEX) ?? []), ...(code.match(STEP) ?? [])];
-};
+/** A comment is read first and whole, so a colour named in one is not a find. */
+const COMMENT = /<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*/;
+const FIND = new RegExp(`${COMMENT.source}|(${HEX.source}|${STEP.source})`, 'gi');
+
+const strays = (source: string) =>
+	[...source.matchAll(FIND)].flatMap(([, stray]) => (stray ? [stray] : []));
 
 it('sees a colour written beside the theme, and leaves a tint, a hover and a comment alone', () => {
 	expect(strays(`<p class="text-sm text-rose-600">1</p>`)).toEqual(['text-rose-600']);
