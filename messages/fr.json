@@ -3114,5 +3114,17 @@
 	"select_kept_many": "{count} laissées telles quelles",
 	"select_done_close": "Masquer",
 	"tags_bulk_confirm_title_one": "Appliquer une étiquette à 1 transaction ?",
-	"tags_bulk_banner_applied_one": "Étiquette « {tag} » appliquée à 1 transaction."
+	"tags_bulk_banner_applied_one": "Étiquette « {tag} » appliquée à 1 transaction.",
+	"admin_role_grant": "Nommer administrateur",
+	"admin_role_revoke": "Retirer le rôle d'administrateur",
+	"admin_role_grant_title": "Nommer ce membre administrateur ?",
+	"admin_role_grant_description": "Ouvre l'administration : comptes, invitations et réglages de l'instance.",
+	"admin_role_grant_label": "Donner le rôle",
+	"admin_role_revoke_title": "Retirer le rôle d'administrateur ?",
+	"admin_role_revoke_description": "Ferme l'administration aussitôt. Le compte et ses données restent.",
+	"admin_role_revoke_label": "Retirer le rôle",
+	"admin_role_success": "Rôle modifié.",
+	"admin_error_self_role": "Seul un autre administrateur peut changer ce rôle.",
+	"settings_error_last_admin": "Seul administrateur de l'instance. En nommer un autre avant de supprimer ce compte.",
+	"settings_last_admin_action": "Ouvrir les membres"
 }

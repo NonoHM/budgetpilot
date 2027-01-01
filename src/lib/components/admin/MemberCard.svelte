@@ -1,13 +1,20 @@
+<script lang="ts" module>
+	import * as m from '$lib/paraglide/messages';
+	import type { MemberRow } from '$lib/server/auth/members';
+
+	/** What changing the role of this account is called, in its card and in its menu. */
+	export const roleChange = ({ role }: Pick<MemberRow, 'role'>) =>
+		role === 'ADMIN' ? m.admin_role_revoke() : m.admin_role_grant();
+</script>
+
 <script lang="ts">
 	import Modal from '$lib/components/Modal.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { personName } from '$lib/domain/personName';
-	import * as m from '$lib/paraglide/messages';
 	import { shownIdentity } from '$lib/shownIdentity';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import type { MemberRow } from '$lib/server/auth/members';
 
 	/**
 	 * All an administrator may know of one account (#1878). The list already read it with its fifty
@@ -18,6 +25,7 @@
 		member,
 		self,
 		onClose,
+		onRole,
 		onReset,
 		onDelete
 	}: {
@@ -25,6 +33,7 @@
 		/** The administrator's own account, which no action of this page touches. */
 		self: boolean;
 		onClose: () => void;
+		onRole: () => void;
 		onReset: () => void;
 		onDelete: () => void;
 	} = $props();
@@ -79,11 +88,16 @@
 	{onClose}
 >
 	{#if name}<p class="mb-3 text-sm wrap-anywhere text-zinc-600">{own(member.email)}</p>{/if}
-	<div class="flex flex-wrap items-center gap-1.5">
+	<div class="flex min-h-11 flex-wrap items-center gap-x-1.5">
 		<Badge tone="neutral" solid={member.role === 'ADMIN'} bordered={member.role !== 'ADMIN'}>
 			{member.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user()}
 		</Badge>
-		{#if self}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
+		{#if self}
+			<Badge tone="neutral">{m.admin_you()}</Badge>
+		{:else}
+			<!-- Beside the role it changes (#438): the two at the foot act on the account. -->
+			<TapLink class="ml-auto" onclick={onRole}>{roleChange(member)}</TapLink>
+		{/if}
 	</div>
 	<div class="divide-y divide-zinc-100">
 		{@render lines(account)}

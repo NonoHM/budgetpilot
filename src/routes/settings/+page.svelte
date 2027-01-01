@@ -1142,24 +1142,32 @@
 								{m.settings_delete_account_title()}
 							</div>
 							<div class="mt-0.5 text-xs text-rose-500/90">
-								{m.settings_delete_account_description()}
+								{data.lastAdministrator
+									? m.settings_error_last_admin()
+									: m.settings_delete_account_description()}
 							</div>
 						</div>
-						<button
-							type="button"
-							class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 lg:h-auto"
-							aria-expanded={dangerOpen}
-							onclick={() => (dangerOpen = !dangerOpen)}
-						>
-							{dangerOpen ? m.settings_toggle_hide() : m.settings_toggle_show()}
-							<Icon
-								name="chevron-down"
-								class="h-3.5 w-3.5 transition-transform {dangerOpen ? 'rotate-180' : ''}"
-							/>
-						</button>
+						{#if data.lastAdministrator}
+							<Button variant="secondary" href={resolve('/admin')} class="h-11 shrink-0 lg:h-auto">
+								{m.settings_last_admin_action()}
+							</Button>
+						{:else}
+							<button
+								type="button"
+								class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 lg:h-auto"
+								aria-expanded={dangerOpen}
+								onclick={() => (dangerOpen = !dangerOpen)}
+							>
+								{dangerOpen ? m.settings_toggle_hide() : m.settings_toggle_show()}
+								<Icon
+									name="chevron-down"
+									class="h-3.5 w-3.5 transition-transform {dangerOpen ? 'rotate-180' : ''}"
+								/>
+							</button>
+						{/if}
 					</div>
 
-					{#if dangerOpen}
+					{#if dangerOpen && !data.lastAdministrator}
 						<div class="border-t border-rose-100 px-5 py-4">
 							<form
 								method="POST"

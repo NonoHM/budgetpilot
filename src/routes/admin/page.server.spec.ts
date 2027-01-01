@@ -36,7 +36,9 @@ const tx = vi.hoisted(() => ({
 	},
 	user: {
 		delete: vi.fn(),
-		update: vi.fn()
+		update: vi.fn(),
+		// The role changed, and the lock before it: `auth/administrators.db-smoke.ts`'s, on an engine.
+		updateMany: vi.fn(async (_: { where: object; data: object }) => ({ count: 1 }))
 	}
 }));
 
@@ -192,7 +194,12 @@ const adminPasswordHash = await hashPassword(ADMIN_PASSWORD);
 function accountsAre(target: Record<string, unknown> | null) {
 	db.prisma.user.findUnique.mockImplementation((async ({ where }: { where: { id: string } }) =>
 		where.id === ADMIN.id
-			? { passwordHash: adminPasswordHash, totpEnabled: false, totpSecretEncrypted: null }
+			? {
+					id: ADMIN.id,
+					passwordHash: adminPasswordHash,
+					totpEnabled: false,
+					totpSecretEncrypted: null
+				}
 			: target) as never);
 }
 
@@ -294,10 +301,27 @@ describe('/admin action deleteUser', () => {
 	it("bloque l'auto-suppression avec un message explicite renvoyant vers Réglages, sans toucher la DB", async () => {
 		expect.assertions(3);
 
-		const result = await runDeleteUser({ targetUserId: ADMIN.id }, ADMIN);
+		const result = await runDeleteUser(
+			{ targetUserId: ADMIN.id, currentPassword: ADMIN_PASSWORD },
+			ADMIN
+		);
 
 		expect(result.status).toBe(400);
 		expect(result.data.deleteError).toMatch(/Réglages/);
+		expect(db.prisma.$transaction).not.toHaveBeenCalled();
+	});
+
+	// MySQL and MariaDB find a row whatever the capitals of its id: what is compared is the row (#1045).
+	it('refuses the own account under another spelling of its id', async () => {
+		accountsAre({ id: ADMIN.id });
+
+		const result = await runDeleteUser(
+			{ targetUserId: `${ADMIN.id.toUpperCase()} `, currentPassword: ADMIN_PASSWORD },
+			ADMIN
+		);
+
+		expect(result.status).toBe(400);
+		expect(result.data.deleteError).toBe(m.admin_error_self_delete());
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 
@@ -376,7 +400,10 @@ describe('/admin action resetPassword', () => {
 	it("bloque l'auto-réinitialisation avec un message explicite renvoyant vers Réglages, sans toucher la DB", async () => {
 		expect.assertions(3);
 
-		const result = await runResetPassword({ targetUserId: ADMIN.id }, ADMIN);
+		const result = await runResetPassword(
+			{ targetUserId: ADMIN.id, currentPassword: ADMIN_PASSWORD },
+			ADMIN
+		);
 
 		expect(result.status).toBe(400);
 		expect(result.data.resetError).toMatch(/Réglages/);
@@ -614,18 +641,20 @@ describe('/admin action revokeInvitation', () => {
  */
 describe('#229: the admin re-authenticates before acting on another account', () => {
 	type AdminReauthAction =
-		'deleteUser' | 'resetPassword' | 'liftInferenceHalt' | 'saveSecuritySetting';
+		'setRole' | 'deleteUser' | 'resetPassword' | 'liftInferenceHalt' | 'saveSecuritySetting';
 	const ACTIONS: AdminReauthAction[] = [
 		'deleteUser',
 		'resetPassword',
+		'setRole',
 		'liftInferenceHalt',
 		'saveSecuritySetting'
 	];
-	/** What the settings action needs beside the secrets; the others ignore it. */
-	const SETTING = { name: 'BP_PASSWORD_MIN_LENGTH', value: '15' };
+	/** What the settings and the role need beside the secrets; the others ignore it. */
+	const SETTING = { name: 'BP_PASSWORD_MIN_LENGTH', value: '15', role: 'ADMIN' };
 	const REASONS = ['wrong-password', 'missing-password', 'missing-totp', 'wrong-totp'] as const;
 	const ROWS = ACTIONS.flatMap((action) => REASONS.map((reason) => [action, reason]));
 	const ERROR_KEY = {
+		setRole: 'roleError',
 		deleteUser: 'deleteError',
 		resetPassword: 'resetError',
 		liftInferenceHalt: 'haltError',
@@ -663,6 +692,7 @@ describe('#229: the admin re-authenticates before acting on another account', ()
 		return [
 			tx.user.delete,
 			tx.user.update,
+			tx.user.updateMany,
 			tx.session.deleteMany,
 			tx.transaction.deleteMany,
 			tx.inferenceHalt.deleteMany,
@@ -852,6 +882,7 @@ async function invokeAction(
 	})) as {
 		status: number;
 		data: {
+			roleError?: string;
 			deleteError?: string;
 			resetError?: string;
 			inviteError?: string;

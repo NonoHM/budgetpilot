@@ -23,6 +23,13 @@ import {
 	passwordRefusalMessage,
 	refuseNewPassword
 } from '$lib/server/auth/passwordPolicy';
+import {
+	administratorIds,
+	endInvitations,
+	isLastAdministrator,
+	LastAdministrator,
+	prepareDeparture
+} from '$lib/server/auth/administrators';
 import { enrolTotp, offerTotp, replaceTotp } from '$lib/server/auth/totpEnrolment';
 import { isTwoFactorRequired } from '$lib/server/auth/twoFactorPolicy';
 import { clearTwoFactor } from '$lib/server/auth/twoFactorReset';
@@ -146,6 +153,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			lastName: profile.lastName ?? '',
 			birthDate: profile.birthDate?.toISOString().slice(0, 10) ?? ''
 		},
+		lastAdministrator:
+			view === 'account' && user.role === 'ADMIN' && (await isLastAdministrator(user.id)),
 		apiOn: isApiOn(),
 		passwordMinLength: newPasswordMinLength(),
 		// Recomputed per view, never stored (#904): `storedFactorState` says why. Shown, not judged, so
@@ -316,7 +325,10 @@ export const actions: Actions = {
 		// claim deletes nothing.
 		// The count is the committed attempt's own answer, returned from the callback: a commit retries
 		// whole, so a variable assigned inside an attempt could hold one that rolled back (L4b-2).
-		const deleted = await commitEndingSession(user, cookies, async (tx) => {
+		const administrators = await administratorIds();
+		const leaving = commitEndingSession(user, cookies, async (tx) => {
+			// #438: the members who stay would have nobody to invite, reset or configure anything.
+			const wasAlone = await prepareDeparture(tx, user.id, administrators);
 			await queueReceiptFiles(tx, user.id);
 			await tx.session.deleteMany({
 				where: { userId: user.id }
@@ -338,8 +350,16 @@ export const actions: Actions = {
 			await tx.user.delete({
 				where: { id: user.id }
 			});
+			if (wasAlone) await endInvitations(tx);
 			return count;
 		});
+		let deleted: number;
+		try {
+			deleted = await leaving;
+		} catch (caught) {
+			if (!(caught instanceof LastAdministrator)) throw caught;
+			return fail(400, { deleteError: m.settings_error_last_admin() });
+		}
 		await flushReceiptRemovals();
 		removeUpdateCopyWithAccount();
 		logSensitiveDelete(user.id, deleted, 'delete_account');

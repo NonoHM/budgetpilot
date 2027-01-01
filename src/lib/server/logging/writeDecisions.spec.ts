@@ -587,8 +587,15 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		sites: 4,
 		decisions: ['logged: sensitive_create', 'logged: sensitive_delete']
 	},
-	'src/routes/admin/+page.server.ts': {
+	'src/lib/server/auth/administrators.ts': {
 		sites: 3,
+		decisions: [
+			'exempt: the writes of the lock give a role to an account that has it',
+			'exempt: the open invitations end with the only account, whose deletion writes sensitive_delete'
+		]
+	},
+	'src/routes/admin/+page.server.ts': {
+		sites: 4,
 		decisions: ['logged: sensitive_delete', 'logged: authz_admin']
 	},
 	'src/routes/categories/+page.server.ts': {
@@ -687,7 +694,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(406);
+		).toBe(410);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -717,6 +724,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([90, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([91, []]);
 	});
 });

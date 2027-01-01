@@ -741,6 +741,12 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 	}
 
 	const ADMIN_SURFACES: AdminSurface[] = [
+		{
+			label: 'setRole',
+			method: 'POST',
+			path: '/admin?/setRole',
+			fields: { targetUserId: 'does-not-exist', role: 'ADMIN' }
+		},
 		{ label: 'load', method: 'GET', path: '/admin', fields: {} },
 		{ label: 'invitations load', method: 'GET', path: '/admin/invitations', fields: {} },
 		{ label: 'settings load', method: 'GET', path: '/admin/settings', fields: {} },

@@ -312,9 +312,9 @@ most: back at 180 days, the next sign-in deletes the older lines for good. An
 earlier version of the app ignores the page too: if you go back to one, its
 shorter default lifetimes also end older sign-ins for good.
 
-Use `BP_ADMIN_SETTINGS=off` too if the last administrator has left while
-account creation was open to everyone. Writing
-`REGISTRATION_MODE=admin_only` would not close it, because that is the default.
+An instance that has accounts but no administrator creates no other account,
+whatever these settings say. Since version 1.8, the last administrator can't
+leave the other accounts behind.
 
 Servers that share one database apply a change within a minute.
 
@@ -473,7 +473,7 @@ defaults apply to every account, with or without two-factor authentication,
 as ruled in [#919](https://github.com/NonoHM/budgetpilot/issues/919): the app
 initiates no payment; changing the password from Settings, turning two-factor
 authentication on or off, deleting the account, restoring a backup, and an
-administrator deleting a user or resetting a password each ask again for the
+administrator changing a role, deleting a user or resetting a password each ask again for the
 password, and for the code when two-factor authentication is on, every time;
 ending other sessions from Settings, or changing an everyday setting on the
 admin page, asks again for the password or a code, then not for 15 minutes by

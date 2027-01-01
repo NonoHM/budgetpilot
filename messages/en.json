@@ -3114,5 +3114,17 @@
 	"select_kept_many": "{count} left as they were",
 	"select_done_close": "Hide",
 	"tags_bulk_confirm_title_one": "Apply a tag to 1 transaction?",
-	"tags_bulk_banner_applied_one": "Tag “{tag}” applied to 1 transaction."
+	"tags_bulk_banner_applied_one": "Tag “{tag}” applied to 1 transaction.",
+	"admin_role_grant": "Make administrator",
+	"admin_role_revoke": "Remove administrator role",
+	"admin_role_grant_title": "Make this member an administrator?",
+	"admin_role_grant_description": "Opens the admin panel: accounts, invitations and the settings of the instance.",
+	"admin_role_grant_label": "Give the role",
+	"admin_role_revoke_title": "Remove the administrator role?",
+	"admin_role_revoke_description": "Closes the admin panel at once. The account and its data stay.",
+	"admin_role_revoke_label": "Remove the role",
+	"admin_role_success": "Role changed.",
+	"admin_error_self_role": "Another administrator has to change this role.",
+	"settings_error_last_admin": "This is the only administrator. Name another one before deleting this account.",
+	"settings_last_admin_action": "Open the members"
 }
