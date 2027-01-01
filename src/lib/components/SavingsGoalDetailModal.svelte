@@ -77,7 +77,8 @@
 	const WIDTH = 400;
 	const HEIGHT = 100;
 	const PADDING = 6;
-	const gradientId = `savings-goal-gradient-${crypto.randomUUID().slice(0, 8)}`;
+	const uid = $props.id();
+	const gradientId = `savings-goal-gradient-${uid}`;
 
 	const points = $derived.by(() => {
 		if (goal.history.length === 0) return [];
