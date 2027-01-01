@@ -96,6 +96,7 @@
 
 	let { data, form }: PageProps = $props();
 	let backupRefused = $derived(data.backupRefused);
+	let backupStarted = $state(false);
 	const view = $derived(data.view);
 	const views = $derived([
 		{ id: 'preferences', label: m.settings_view_preferences() },
@@ -971,7 +972,10 @@
 							method="GET"
 							action="/settings/export"
 							class="max-lg:w-full"
-							onsubmit={() => (backupRefused = false)}
+							onsubmit={() => {
+								backupRefused = false;
+								backupStarted = true;
+							}}
 						>
 							<Button
 								variant="secondary"
@@ -984,6 +988,9 @@
 							</Button>
 						</form>
 					</div>
+					<p class="text-sm text-zinc-600 not-empty:mt-3" role="status">
+						{backupStarted ? m.settings_backup_started() : ''}
+					</p>
 					{#if backupRefused}
 						<AlertBanner variant="error" size="sm" class="mt-3">
 							{m.export_error_rate()}

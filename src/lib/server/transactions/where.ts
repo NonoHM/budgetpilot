@@ -366,3 +366,17 @@ export function parseTransactionDateRange(
 		throw err;
 	}
 }
+
+/** How many rows wait in the pile of Transactions (`?type=classify`), by the filter it reads. */
+export async function countToClassify(userId: string): Promise<number> {
+	const uncategorizedCategoryId = await resolveUncategorizedCategoryId(userId);
+	return prisma.transaction.count({
+		where: buildTransactionWhere({
+			userId,
+			type: 'classify',
+			category: '',
+			importBatchId: '',
+			uncategorizedCategoryId
+		})
+	});
+}

@@ -50,6 +50,9 @@ export function jpeg({ orientation = 6, trailer = true, eoi = true } = {}) {
 	);
 }
 
+/** PDFs that differ from one another: a transaction takes the same file once. */
+export const pdfNumber = (n: number) => join(pdf(), ascii(`% ${n}\n%%EOF\n`));
+
 const pngChunk = (type: string, body: Uint8Array) =>
 	join(u32(body.length), ascii(type), body, [1, 2, 3, 4]);
 

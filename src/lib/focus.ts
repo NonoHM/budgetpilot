@@ -19,11 +19,16 @@ export function getFocusable(container: HTMLElement | null): HTMLElement[] {
 // Focus the first focusable descendant, falling back to the container itself
 // (both overlays render their panel with tabindex="-1" for exactly this case).
 // A descendant marked `data-autofocus` goes before it: the first field of a form, or the button the
-// dialog is open for, where the first in the DOM is the close control (#1523).
-export function focusFirst(container: HTMLElement | null): void {
+// dialog is open for, where the first in the DOM is the close control (#1523). What `last` holds comes
+// after everything else.
+export function focusFirst(container: HTMLElement | null, last?: HTMLElement | null): void {
 	const focusable = getFocusable(container);
 	if (focusable.length > 0) {
-		(focusable.find((el) => el.hasAttribute('data-autofocus')) ?? focusable[0]).focus();
+		(
+			focusable.find((el) => el.hasAttribute('data-autofocus')) ??
+			focusable.find((el) => !last?.contains(el)) ??
+			focusable[0]
+		).focus();
 	} else {
 		container?.focus();
 	}
