@@ -421,9 +421,6 @@ jobs:
         if: always() && steps.gate-arm64.outcome == 'failure'
         run: ./scripts/trivy-report.sh gate-arm64.json "arm64" >> "$GITHUB_STEP_SUMMARY"
 
-  # Combines the amd64 + arm64 digests into a single multi-arch manifest list
-  # under the real tags (version + latest) — `docker buildx imagetools create`
-  # is the standard way to do this without re-uploading any image data.
   # The image people are about to pull, started the ways the guide describes (#2019). Before `merge`, so
   # an image that one of them breaks never gets a version tag.
   installs:
@@ -435,6 +432,9 @@ jobs:
     with:
       image: ghcr.io/${{ needs.prepare.outputs.image }}
 
+  # Combines the amd64 + arm64 digests into a single multi-arch manifest list
+  # under the real tags (version + latest) — `docker buildx imagetools create`
+  # is the standard way to do this without re-uploading any image data.
   merge:
     needs: [prepare, build, scan, installs]
     runs-on: ubuntu-latest
