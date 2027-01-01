@@ -117,7 +117,7 @@ good model from a bad one. They do not separate two models that are one or two q
 2. The model names one or more tools. The app runs them, for the signed-in member, and **shows a card
    with the figures at once**. The card is the answer. It is correct for the period and the
    filter written on it, whatever the model writes next.
-3. The result goes back to the model, which writes up to three sentences under the card.
+3. The result goes back to the model, which writes one short sentence under the card.
 4. The app compares every amount in those sentences with the amounts the tools returned and
    those in the question. If one is missing, the sentences are not shown and the card stays.
 
