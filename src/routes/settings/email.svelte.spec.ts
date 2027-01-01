@@ -135,19 +135,15 @@ describe('the address waiting for its code', () => {
 		expect(posted).toEqual([{ action: 'confirmEmail', fields: { emailCode: '123456' } }]);
 	});
 
-	it('is confirmed at once by the link of the mail', async () => {
+	it('has its code filled in by the link of the mail, and waits for the button', async () => {
 		const posted = answer(success('[{"emailChanged":1},true]'));
 		const { onClose } = await open({ pending: NEW, linkCode: '123456' });
+		await expect.element(field(m.alert_mail_code)).toHaveValue('123456');
+		await expect.element(page.getByText(NEW)).toBeVisible();
+		expect(posted).toEqual([]);
+		await press(m.common_confirm);
 		await expect.poll(() => onClose).toHaveBeenCalled();
 		expect(posted).toEqual([{ action: 'confirmEmail', fields: { emailCode: '123456' } }]);
-	});
-
-	it('shows why the link of the mail was refused, and sends it once', async () => {
-		const posted = answer({ type: 'failure', status: 400, data: '[{"emailError":1},"Refusé"]' });
-		const { dialog } = await open({ pending: NEW, linkCode: '123456' });
-		await expect.element(dialog.getByRole('alert')).toHaveTextContent('Refusé');
-		await field(m.alert_mail_code).fill('654321');
-		expect(posted).toHaveLength(1);
 	});
 
 	it('gets another code with the field left empty', async () => {

@@ -24,7 +24,7 @@ import { recordSecurityEvent } from './securityEvents';
 /**
  * A MEMBER'S NEW ADDRESS (#2030): in force once the code sent to it came back.
  *
- * A code and not a link: whoever owns a mistyped address would open the link, and could then choose
+ * No link that confirms by itself: whoever owns a mistyped address would open it, and could then choose
  * the account's password by mail. The code is worth nothing outside the session that asked for it.
  *
  * NOTHING IS STORED. What waits for its code is encrypted in a cookie of that browser, where it is
@@ -85,8 +85,8 @@ export function clearPendingEmail(cookies: Cookies): void {
 }
 
 /**
- * With the address of the app known, a link too: it opens Settings with the code, which still works
- * only in the session that asked. After `#`, so it is never in a request's address.
+ * With the address of the app known, a link too: it opens Settings with the code filled in, which
+ * still works only in the session that asked, and waits for its button. After `#`, so it is never in a request's address.
  */
 function codeMail(code: string, locale: Locale): string {
 	const origin = configuredOrigin(process.env);

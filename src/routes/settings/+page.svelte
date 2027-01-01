@@ -86,7 +86,7 @@
 	/** The code of the mail's link, or whether this browser has nothing waiting for it. */
 	let emailCode = $state('');
 	let emailLinkElsewhere = $state(false);
-	afterNavigate(async () => {
+	async function readEmailLink(): Promise<void> {
 		const code = emailLinkCode(location.hash);
 		if (!code) return;
 		// Once the router has started, which the first call does not wait for.
@@ -96,7 +96,8 @@
 		if (emailLinkElsewhere) return;
 		emailCode = code;
 		emailOpen = true;
-	});
+	}
+	afterNavigate(readEmailLink);
 	let exportOpen = $state(false);
 	const exportFormatNames = new Intl.ListFormat(getLocale()).format(
 		EXPORT_FORMATS.map((id) => EXPORT_FORMAT_TEXT[id].label)
@@ -361,6 +362,8 @@
 	const card = `${cardBase} p-5`;
 </script>
 
+<!-- The link opened in a tab already on this page. -->
+<svelte:window onhashchange={readEmailLink} />
 <svelte:head>
 	<title>{m.settings_page_title()}</title>
 </svelte:head>

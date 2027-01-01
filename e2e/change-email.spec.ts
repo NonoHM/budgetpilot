@@ -85,14 +85,22 @@ test('a new address is used once its code came back', async ({ browser }) => {
 	});
 	const elsewhere = await other.newPage();
 	await elsewhere.goto(link);
-	await expect(elsewhere.getByText('No change of address to confirm')).toBeVisible();
+	await expect(elsewhere.getByText('Nothing to confirm here')).toBeVisible();
 	await expect(elsewhere.getByRole('dialog')).toBeHidden();
 	await other.close();
+	// In the tab already on that page, where only the hash changes.
+	await page.goto('/settings?view=account');
+	await page.waitForLoadState('networkidle');
+	await page.evaluate((hash) => (location.hash = hash), `#email-code-${sent}`);
+	await expect(code).toHaveValue(sent);
+	expect(page.url()).not.toContain(sent);
 	await page.goto('/');
 	await page.goto(link);
+	await expect(code).toHaveValue(sent);
+	expect(page.url()).not.toContain(sent);
+	await dialog.getByRole('button', { name: 'Confirm' }).click();
 	await expect(page.getByText('Email address changed.', { exact: true })).toBeVisible();
 	await expect(dialog).toBeHidden();
-	expect(page.url()).not.toContain(sent);
 	await expect(page.locator('main').getByText(NEW, { exact: true })).toBeVisible();
 	await expect.poll(() => sentTo(OLD).length).toBe(1);
 	expect(sentTo(OLD)[0]).not.toContain('http');

@@ -48,8 +48,9 @@ You sign in with this address, so BudgetPilot checks that the new one is yours b
    [two-factor authentication](./two-factor.md) is on, enter a code from your
    app too.
 3. Click **Get a code**. BudgetPilot sends an email to the new address.
-4. Open the link in that email, in the browser you asked from. Or enter the
-   6 digits it holds, then click **Confirm**.
+4. Open the link in that email, in the browser you asked from: it fills in the
+   code. Or enter the 6 digits yourself.
+5. Check the address, then click **Confirm**.
 
 Until then, you keep signing in with the old address. The link and the code work for
 10 minutes, as long as you stay signed in to the browser that asked for them. You can close the window to read your

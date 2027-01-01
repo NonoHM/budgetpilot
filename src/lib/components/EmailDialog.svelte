@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { createFlash } from '$lib/flash.svelte';
 	import { enhance } from '$lib/forms/enhance';
@@ -34,7 +34,7 @@
 		byCode: boolean;
 		pending: string | null;
 		asksCode: boolean;
-		/** The code of the mail's link, confirmed as soon as this opens. */
+		/** The code of the mail's link, there to confirm. */
 		linkCode?: string;
 		onClose: () => void;
 	} = $props();
@@ -54,10 +54,10 @@
 	const masked = (text: string) =>
 		waiting && pending ? text.replaceAll(pending, shownIdentity(pending)) : text;
 
+	// Filled in, not sent: whoever owns a mistyped address could have passed the link on, and the
+	// member sees the address beside the button. Any site can open such a link too.
 	$effect(() => {
-		if (!open || !linkCode || !untrack(() => waiting)) return;
-		code = linkCode;
-		void tick().then(() => form?.requestSubmit());
+		if (open && linkCode) code = linkCode;
 	});
 
 	function close(): void {

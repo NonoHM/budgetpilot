@@ -3085,7 +3085,7 @@
 	"email_change_mail_code": "Code à saisir dans BudgetPilot : {code}",
 	"email_change_mail_life": "Valable 10 minutes, dans le navigateur de la demande.",
 	"email_change_mail_aside": "Demande inconnue ? Ignorer ce message : rien ne changera.",
-	"email_change_link_elsewhere": "Aucun changement d'adresse à confirmer dans ce navigateur. Sur un autre appareil, saisir le code là où la demande a été faite.",
+	"email_change_link_elsewhere": "Rien à confirmer ici : changement déjà confirmé, expiré ou demandé dans un autre navigateur.",
 	"email_change_mail_taken": "Une demande a été faite pour utiliser cette adresse sur un autre compte BudgetPilot. Un compte l'utilise déjà : rien n'a changé.\n\nPour l'utiliser ailleurs, modifier d'abord l'adresse du compte qui l'a.\n",
 	"profile_birth_short": "Naissance",
 	"profile_description": "Facultatif. Visible par les administrateurs.",
