@@ -1,6 +1,7 @@
 import { parseSettingsView } from '$lib/domain/settingsView';
 import { megabytesDown } from '$lib/domain/megabytes';
 import { existsSync } from 'node:fs';
+import { cancelAssistant } from '$lib/server/assistant/answer';
 import { APP_VERSION } from '$lib/server/appVersion';
 import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
@@ -367,6 +368,7 @@ export const actions: Actions = {
 			if (!(caught instanceof LastAdministrator)) throw caught;
 			return fail(400, { deleteError: m.settings_error_last_admin() });
 		}
+		cancelAssistant(user.id);
 		await flushReceiptRemovals();
 		removeUpdateCopyWithAccount();
 		logSensitiveDelete(user.id, deleted, 'delete_account');

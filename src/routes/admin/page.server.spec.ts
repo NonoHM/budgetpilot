@@ -98,6 +98,8 @@ vi.mock('$lib/server/instance/settings', async (importOriginal) => ({
 }));
 
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+const { cancelAssistant } = vi.hoisted(() => ({ cancelAssistant: vi.fn() }));
+vi.mock('$lib/server/assistant/answer', () => ({ cancelAssistant }));
 vi.mock('$lib/server/receipts/removals', () => ({
 	queueReceiptFiles: vi.fn(),
 	flushReceiptRemovals: vi.fn()
@@ -1180,6 +1182,7 @@ describe('L4b-2: deleteUser writes sensitive_delete', () => {
 		tx.transaction.deleteMany.mockResolvedValue({ count: 3 });
 		tx.user.delete.mockResolvedValue({ id: 'user-b' });
 		await runDeleteUser({ targetUserId: 'user-b', currentPassword: ADMIN_PASSWORD }, ADMIN);
+		expect(cancelAssistant.mock.calls).toEqual([['user-b']]);
 		expect(deletes()).toEqual([
 			{
 				event: 'sensitive_delete',
@@ -1207,6 +1210,7 @@ describe('L4b-2: deleteUser writes sensitive_delete', () => {
 			runDeleteUser({ targetUserId: 'user-b', currentPassword: ADMIN_PASSWORD }, ADMIN)
 		).rejects.toThrow('rolled back');
 		expect(deletes()).toEqual([]);
+		expect(cancelAssistant).not.toHaveBeenCalled();
 	});
 
 	// Separates « the committed attempt's own answer » from « a count gathered across attempts »:

@@ -7,6 +7,7 @@ import { converseWithLocalModel, localLlmModel } from '$lib/server/insights/loca
 import { isLocalLlmEnabled, llmProvider } from '$lib/server/insights/modelHostConfig';
 import type { ModelMessage, ModelToolCall } from '$lib/server/insights/modelProtocol';
 import { logAssistantQuestion, type AssistantRun } from '$lib/server/logging/assistant';
+import { refusingParse } from '$lib/server/refusingParse';
 import { CardWriter, visible, type CardValue } from './card';
 import type { Chart } from './chart';
 import { instructions } from './prompt';
@@ -15,8 +16,8 @@ import { createReader, isToolName, runTool, TOOLS, toolsFor, type ToolName } fro
 
 /**
  * ONE QUESTION, ANSWERED WITH THE MEMBER'S OWN DATA (#1995, A2). The one file the model door
- * (`eslint.config.js`) lets call the model, and a library: no route reaches it until the window does
- * (A3), which also owns the member's switch and consent.
+ * (`eslint.config.js`) lets call the model. Its one caller is the route `/assistant`, which reads the
+ * member's switch and consent (`access.ts`) first.
  *
  * The model chooses tools; the app runs them on the data of `userId`, hands each card over as soon as
  * it is ready, and shows the model's sentence only once every figure in it is checked.
@@ -25,7 +26,7 @@ import { createReader, isToolName, runTool, TOOLS, toolsFor, type ToolName } fro
  * questions an hour for a member (`ai/admission.ts`), `MAX_GENERATIONS` generations and `MAX_CALLS`
  * tool calls a question, and twice `LLM_TIMEOUT_MS` for all of it, reads included. A read already begun
  * when a question stops finishes on its own, and its result is dropped. A question the model did no
- * work on is not charged, so the route has to bound how often a member may try.
+ * work on is not charged, so the route bounds how often a member may try.
  *
  * NOTHING IS STORED. Sent twice, a question is answered twice and charged twice; sent again while the
  * first runs, the newer one takes its place; cut halfway, it leaves nothing behind and frees its place.
@@ -113,8 +114,8 @@ export async function answerQuestion(
 	env: NodeJS.ProcessEnv = process.env
 ): Promise<AssistantAnswer> {
 	if (!isLocalLlmEnabled(env)) return { kind: 'disabled' };
-	const question = text.safeParse(asked.question);
-	const history = historySchema.safeParse(asked.history ?? []);
+	const question = refusingParse(text, asked.question);
+	const history = refusingParse(historySchema, asked.history ?? []);
 	if (!question.success || !history.success) return { kind: 'invalid' };
 
 	const ticket = await admitted().acquire(asked.userId, asked.signal, asked.epoch);
@@ -263,7 +264,7 @@ function remembered(
 ): ModelMessage[] {
 	const toolCalls = calls.flatMap(({ tool, arguments: given }, index): ModelToolCall[] => {
 		if (!isToolName(tool)) return [];
-		const checked = TOOLS[tool].arguments.safeParse(given);
+		const checked = refusingParse<Record<string, unknown>>(TOOLS[tool].arguments, given);
 		return checked.success
 			? [{ id: `earlier_${turn}_${index}`, name: tool, arguments: checked.data }]
 			: [];
