@@ -22,6 +22,7 @@ import {
 	type ModelTool,
 	type ModelToolCall,
 	type ModelTurn,
+	type ModelUsage,
 	type RawModelAnswer
 } from './modelProtocol';
 import {
@@ -564,16 +565,19 @@ export interface LocalConversation {
 	maxToolCalls: number;
 	/** The generation ceiling in tokens, and through it the bytes read. */
 	numPredict: number;
+	/** The context window the conversation needs, in tokens, where the protocol can ask for one. */
+	contextTokens?: number;
 }
 
 /** What the model answered: text to show as plain text, tools to run, or both. Never neither. */
 export interface LocalReply {
 	text: string;
 	toolCalls: ModelToolCall[];
+	usage: ModelUsage;
 }
 
 /**
- * THE CONVERSATION CALL (#1995, A1), with no caller yet: tools go out, text or tool calls come back,
+ * THE CONVERSATION CALL (#1995, A1), for the assistant (`assistant/answer.ts`): tools go out, text or tool calls come back,
  * on both protocols and through the same door as the call above. The app runs the tools. This only
  * says which ones were asked for, once each name is one the caller declared and each set of
  * arguments passed that tool's schema (AISVS 1.0 C7.1.1).
@@ -601,7 +605,8 @@ export async function converseWithLocalModel(
 			messages: conversation.messages,
 			tools: conversation.tools,
 			temperature: 0,
-			numPredict: conversation.numPredict
+			numPredict: conversation.numPredict,
+			contextTokens: conversation.contextTokens
 		});
 		if (!answer?.finished) return unreadable(answer?.truncated ?? false);
 		if (answer.toolCalls.length > conversation.maxToolCalls) return unreadable(false);
@@ -615,9 +620,15 @@ export async function converseWithLocalModel(
 		// Two calls under one id would let a result be read as the other's: a true figure, misplaced.
 		if (new Set(toolCalls.map(({ id }) => id)).size < toolCalls.length) return unreadable(false);
 		const text = answer.content.trim();
-		return text || toolCalls.length > 0 ? { value: { text, toolCalls } } : unreadable(false);
+		const usage = {
+			promptTokens: countOr0(answer.usage?.promptTokens),
+			outputTokens: countOr0(answer.usage?.outputTokens)
+		};
+		return text || toolCalls.length > 0 ? { value: { text, toolCalls, usage } } : unreadable(false);
 	});
 }
+
+const countOr0 = (value: unknown): number => (isCount(value) ? value : 0);
 
 const TOOL_CALL_ID_MAX_CHARS = 200;
 
@@ -717,7 +728,16 @@ async function askOllama(host: ModelHost, turn: ModelTurn): Promise<RawModelAnsw
 		// It does NOT replace the ceiling. A model that ignores `think` reasons anyway, and no
 		// model measured here ignores it, so that branch is untested rather than handled.
 		think: false,
-		options: { temperature: turn.temperature, num_predict: turn.numPredict }
+		options: {
+			temperature: turn.temperature,
+			num_predict: turn.numPredict,
+			...(turn.contextTokens !== undefined && { num_ctx: turn.contextTokens })
+		},
+		// A CONVERSATION TOO LONG IS REFUSED, NOT CUT. Without this Ollama drops the OLDEST messages
+		// until the rest fits and answers 200 (measured on 0.40.26: a secret given in the first turn was
+		// gone), so the question or a tool's figures could be missing from an answer that looks whole.
+		// With it: HTTP 400, `request_refused`. The server reads the field; the client's type lacks it.
+		...({ truncate: false } as object)
 	});
 	// `done_reason` has always been on this response and nothing read it. It is the one field that
 	// separates "the ceiling cut the answer off" from "the model produced something unreadable",
@@ -736,7 +756,8 @@ async function askOllama(host: ModelHost, turn: ModelTurn): Promise<RawModelAnsw
 				}))
 			: [],
 		truncated: response?.done_reason === 'length',
-		finished: response?.done_reason === 'stop'
+		finished: response?.done_reason === 'stop',
+		usage: { promptTokens: response?.prompt_eval_count, outputTokens: response?.eval_count }
 	};
 }
 
