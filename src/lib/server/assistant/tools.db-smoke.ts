@@ -1,4 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CARD_LIST } from '$lib/assistant/limits';
+import { readVisual, type VisualKind } from '$lib/assistant/visual';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
 import { readBudgets, readForecast, readNetWorth, readReport } from '$lib/server/api/readers';
@@ -17,6 +19,24 @@ import { answerQuestion, assistantEpoch } from './answer';
 import { CardWriter, type Amount } from './card';
 import type { Chart } from './chart';
 import { createReader, runTool, TOOLS, toolsFor, type ToolName } from './tools';
+
+// What the screen formats an amount with, less the discreet mode, which needs a page.
+vi.mock('$lib/money/display', async () => {
+	const { formatBudgetDelta, formatCents } = await import('$lib/domain/budget');
+	const { formatMoney, money } = await import('$lib/domain/money');
+	return {
+		formatBudgetDelta,
+		formatCents: (
+			cents: number,
+			locale: 'en' | 'fr',
+			{ currency, exponent } = DEFAULT_DENOMINATION,
+			signDisplay: Intl.NumberFormatOptions['signDisplay'] = 'auto'
+		) =>
+			signDisplay === 'auto'
+				? formatCents(cents, locale, { currency, exponent })
+				: formatMoney(money(cents, currency, exponent), { locale, signDisplay })
+	};
+});
 
 /**
  * The eight tools (#1995, A2) on a real engine: each reads the member it is given and nobody else,
@@ -1075,4 +1095,126 @@ it('carries a question from the model to the rows and back, with one member in i
 	});
 	const sent = JSON.stringify(host.requests);
 	expect(sent).not.toMatch(/Oak|toys and cake/);
+});
+
+/** The window reads `data` by its keys, which no type holds: a key renamed here turns this red. */
+describe('the visual of each card', () => {
+	const DRAWN: [ToolName, Record<string, unknown>, VisualKind][] = [
+		['get_totals', { period: '2026-12' }, 'cash'],
+		['get_totals', { period: '2026-12', kind: 'expense' }, 'split'],
+		['get_totals', { period: '2026-12', category: 'gifts' }, 'figure'],
+		['get_totals', { period: '2026-09..2026-12', category: 'gifts' }, 'months'],
+		['compare_periods', ASKED.compare_periods, 'compare'],
+		['find_transactions', ASKED.find_transactions, 'list'],
+		['get_budgets', {}, 'budgets'],
+		['get_budgets', { category: 'food' }, 'budget'],
+		['get_recurring_payments', {}, 'bills'],
+		['get_forecast', {}, 'forecast'],
+		['get_net_worth', {}, 'networth'],
+		['get_goals', {}, 'goal']
+	];
+
+	it.each(DRAWN)('%s %o is drawn as %s', async (tool, asked, kind) => {
+		const card = { tool, ...(await run(tool, fir, ownOf(fir, asked))) };
+		const visual = readVisual(card, { today: '2027-01-15' });
+		expect(visual.kind).toBe(kind);
+		expect(visual.drawing === undefined).toBe(kind === 'figure');
+		const said = JSON.stringify(visual);
+		expect(said).not.toMatch(/undefined|NaN|null|Invalid/);
+		expect(said).not.toContain('""');
+	});
+
+	it('draws the net worth over a year as a curve, once it moves', async () => {
+		const own = { userId: fir.id, account: { name: `${fir.mark} current` } };
+		const drawn = async () =>
+			readVisual(
+				{ tool: 'get_net_worth', ...(await run('get_net_worth', fir, { period: '2026' })) },
+				{ today: '2027-01-15' }
+			);
+		expect((await drawn()).drawing).toBeUndefined();
+		const { accountId } = await prisma.netWorthSnapshot.findFirstOrThrow({ where: own });
+		const { id } = await prisma.netWorthSnapshot.create({
+			data: {
+				...DEFAULT_DENOMINATION,
+				userId: fir.id,
+				accountId,
+				type: 'checking',
+				balanceCents: 100_000n,
+				capturedAt: day('2026-08-01')
+			}
+		});
+		try {
+			expect(await drawn()).toMatchObject({ kind: 'networth', drawing: { kind: 'curve' } });
+		} finally {
+			await prisma.netWorthSnapshot.delete({ where: { id } });
+		}
+	});
+
+	it('draws what the payments of the month cost in a year', async () => {
+		const card = {
+			tool: 'get_recurring_payments' as const,
+			...(await run('get_recurring_payments', fir))
+		};
+		const visual = readVisual(card, { today: '2027-01-15', yearly: true });
+		expect(visual).toMatchObject({ kind: 'subs', drawing: { kind: 'bars' } });
+	});
+});
+
+it('a list too long for a card keeps what needs attention', async () => {
+	const many = Array.from({ length: CARD_LIST }, (_, index) => `${fir.mark} a${10 + index}`);
+	const own = { ...DEFAULT_DENOMINATION, userId: fir.id };
+	const last = `${fir.mark} z`;
+	await withRows([{ date: '2027-01-02', label: `${fir.mark} ring`, cents: 9000n }], async () => {
+		await prisma.monthlyBudget.createMany({
+			data: [...many, `${fir.mark} gifts`].map((name) => ({
+				...own,
+				categoryName: name,
+				categoryNameKey: computeNameKey(name),
+				amountCents: 1000n
+			}))
+		});
+		await prisma.savingsGoal.createMany({
+			data: [...many, last].map((name) => ({
+				...own,
+				name,
+				targetAmountCents: 100_000n,
+				createdAt: day('2026-01-01'),
+				...(name === last && { targetDate: day('2026-06-01') })
+			}))
+		});
+		try {
+			const { data: budgets } = await run('get_budgets', fir, {});
+			const { data: goals } = await run('get_goals', fir, {});
+			// One more of each is the fixture's own.
+			expect(budgets).toMatchObject({ budgets_in_all: CARD_LIST + 2 });
+			expect(goals).toMatchObject({ goals_in_all: CARD_LIST + 2 });
+			const first = readVisual(
+				{ tool: 'get_budgets', data: budgets, href: '/budgets' },
+				{ today: '2027-01-15' }
+			);
+			expect(first).toMatchObject({
+				figure: '1 over',
+				beside: `of ${CARD_LIST + 2}`,
+				drawing: { rows: [{ label: `${fir.mark} gifts`, over: true }, {}, {}] }
+			});
+			const asked = await run('get_goals', fir, {}, 'Where is a24?');
+			expect(asked.data).toMatchObject({
+				goals: [
+					{ goal: { name: `${fir.mark} a24` }, asked_about: true },
+					{ goal: { name: last } },
+					...Array(13).fill({})
+				]
+			});
+			expect(goals).toMatchObject({
+				goals: [{ goal: { name: last }, status: 'behind schedule' }, ...Array(14).fill({})]
+			});
+		} finally {
+			await prisma.savingsGoal.deleteMany({
+				where: { userId: fir.id, name: { in: [...many, last] } }
+			});
+			await prisma.monthlyBudget.deleteMany({
+				where: { userId: fir.id, NOT: { categoryName: `${fir.mark} food` } }
+			});
+		}
+	});
 });

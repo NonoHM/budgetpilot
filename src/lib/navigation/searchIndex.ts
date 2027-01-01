@@ -20,7 +20,7 @@ export interface SearchEntry {
 	/** Everyday words that also find it, separated by spaces, in the reader's language. */
 	words: () => string;
 	/** Left out for whoever cannot open it. */
-	needs?: 'admin' | 'api';
+	needs?: 'admin' | 'api' | 'assistant';
 }
 
 /** In the menu's own order. */
@@ -177,6 +177,14 @@ export const SEARCH_SETTINGS: readonly SearchEntry[] = [
 		PREFERENCES,
 		m.nav_alerts,
 		m.search_words_alert_settings
+	),
+	setting(
+		'assistant',
+		'/settings#assistant',
+		PREFERENCES,
+		m.assistant_title,
+		m.search_words_assistant,
+		'assistant'
 	),
 	setting(
 		'receipt-photos',

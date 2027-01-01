@@ -218,6 +218,18 @@ describe('trapTabKey', () => {
 		expect(document.activeElement).toBe(last);
 	});
 
+	it('wraps Shift+Tab from the container itself, which has the focus as it opens', () => {
+		const el = mount('<button type="button">First</button><button type="button">Last</button>');
+		el.tabIndex = -1;
+		el.focus();
+		const event = tabEvent(true);
+
+		trapTabKey(event, el);
+
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(el.querySelectorAll('button')[1]);
+	});
+
 	it('does not intercept Shift+Tab when focus is not on the first element', () => {
 		const el = mount(`
 			<button type="button">First</button>

@@ -18,7 +18,8 @@
 		folded,
 		onfold,
 		onsearch,
-		alertCount = 0
+		alertCount = 0,
+		bubble = false
 	}: {
 		active: NavSection | null;
 		userEmail: string;
@@ -30,6 +31,7 @@
 		onfold: (group: NavGroup) => void;
 		onsearch: () => void;
 		alertCount?: number;
+		bubble?: boolean;
 	} = $props();
 </script>
 
@@ -59,4 +61,5 @@
 	{onfold}
 	{onsearch}
 	{alertCount}
+	{bubble}
 />

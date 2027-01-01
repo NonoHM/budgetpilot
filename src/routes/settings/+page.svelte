@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { SubmitFunction } from '$app/forms';
+	import { getAssistantOpener, keepChoice } from '$lib/assistant/access';
 	import { enhance } from '$lib/forms/enhance';
 	import { tick } from 'svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -132,6 +133,15 @@
 	let themeForm = $state<HTMLFormElement | null>(null);
 	let chosenTheme = $derived(data.theme);
 	let lighterPhotos = $derived(data.lighterPhotos);
+
+	const openAssistant = getAssistantOpener();
+	let assistantUnsaved = $state(false);
+	async function chooseAssistant(on: boolean): Promise<void> {
+		const host = data.assistant!.host;
+		// An AI that runs elsewhere is agreed to where it says what it receives.
+		if (on && host !== null) return openAssistant?.();
+		assistantUnsaved = !(await keepChoice(on ? 'on' : 'off', host));
+	}
 
 	const shown = (count: number) => shownCount(pageOf(count, null), getLocale());
 	const listRows = (counts: NonNullable<PageProps['data']['lists']>) => {
@@ -616,6 +626,22 @@
 							}}
 						/>
 					</div>
+					{#if data.assistant}
+						<div class="border-t border-zinc-100">
+							<SwitchSetting
+								id="assistant"
+								label={m.assistant_title()}
+								info={data.assistant.host === null
+									? m.assistant_setting_info()
+									: m.assistant_setting_info_remote({ host: data.assistant.host })}
+								checked={data.assistant.state === 'on'}
+								onchange={chooseAssistant}
+							/>
+							{#if assistantUnsaved}
+								<p role="alert" class="pb-3 text-xs text-rose-600">{m.assistant_choice_failed()}</p>
+							{/if}
+						</div>
+					{/if}
 				</div>
 
 				<!-- APPEARANCE (#1237, #1462): the theme and the look of the primary action, per browser. One
@@ -649,15 +675,15 @@
 								await update({ reset: false });
 							}}
 					>
-						<fieldset aria-describedby="appearance-scope">
+						<fieldset class="@container" aria-describedby="appearance-scope">
 							<legend class="mb-1.5 text-sm font-medium text-zinc-600">
 								{m.settings_theme_label()}
 							</legend>
 							<div class="grid grid-cols-3 gap-2 lg:max-w-md" data-testid="theme">
 								{#each THEMES as theme (theme)}
-									<!-- At 390 three tiles leave no room for a sample and a name side by side: stack them. -->
+									<!-- On a phone, or beside the assistant, three tiles leave no room for a sample and a name side by side: stack them. -->
 									<label
-										class="{choiceTile} min-w-0 max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:py-2"
+										class="{choiceTile} min-w-0 @max-sm:h-auto @max-sm:flex-col @max-sm:gap-1 @max-sm:py-2"
 									>
 										<input
 											type="radio"

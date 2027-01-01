@@ -307,6 +307,7 @@ export default defineConfig(
 		files: ['src/**/*.svelte'],
 		ignores: [
 			'src/lib/components/SavingsGoalDetailModal.svelte',
+			'src/lib/components/assistant/AssistantCurve.svelte',
 			'src/lib/components/pdf/PdfMotif.svelte',
 			'src/lib/components/pdf/PdfPreview.svelte',
 			'src/lib/components/pdf/PdfStyleEditor.svelte',

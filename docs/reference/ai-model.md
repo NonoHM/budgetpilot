@@ -1,11 +1,12 @@
 # The local model connection
 
 For operators and security reviewers. Members have nothing to set up: see
-[your account and settings](../using/account.md).
+[asking a question about your accounts](../using/ask-the-assistant.md).
 
 One thing calls a model: the assistant, when a member asks it a question
 ([#1995](https://github.com/NonoHM/budgetpilot/issues/1995)). It is off until an operator sets
-`LLM_ENABLED=true`, and **no screen offers it yet**. The dashboard's AI advice was removed in 1.3
+`LLM_ENABLED=true`. Then the pages show its button, except the first steps of an import, which use the whole
+screen. The dashboard's AI advice was removed in 1.3
 ([#1010](https://github.com/NonoHM/budgetpilot/issues/1010)), for the reasons the decision record
 gives ([#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). The rule-based
 Insights card on the dashboard never used a model and is unchanged.
@@ -19,7 +20,7 @@ repository still holds.
 The code that answers a member's question is in `src/lib/server/assistant/`, the one module allowed to
 use the connection. The route `/assistant` reaches it, for a signed-in member. An access token does
 not open that route. What it holds and what it does not is in the
-[AISVS map](./aisvs-map.md#the-assistant-before-its-screen).
+[AISVS map](./aisvs-map.md#the-assistant).
 
 ## What an operator sees
 
@@ -28,7 +29,8 @@ not open that route. What it holds and what it does not is in the
   They decide how the assistant reaches its model. The
   [configuration reference](../configuration-reference.md#ai-connection) lists
   them.
-- **Settings page.** The AI switches and the « Local AI » status are gone.
+- **Settings page.** One switch, **AI assistant**, for each member. It is there only when the
+  connection is on.
 - **Database.** The two columns that held each member's AI switches stayed in
   1.3, read by nothing. 1.4 stopped writing them
   ([#1011](https://github.com/NonoHM/budgetpilot/issues/1011)), and 1.5 drops
@@ -37,8 +39,7 @@ not open that route. What it holds and what it does not is in the
   [rolling back a bad release](../operations.md#rolling-back-a-bad-release)
   describes.
 - **Compose overlay.** `docker-compose.ai.yml` still starts an Ollama service
-  and turns the connection on. Until a screen offers the assistant, there is
-  no reason to add the overlay.
+  and turns the connection on.
 
 ## Who decides what reaches the model
 

@@ -458,7 +458,7 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   on the right (Too short, Weak, Fair, Strong) and one hint on the left, never a list of rules. The
   word carries the level, the colour repeats it. Bars fill in 180 ms, only
   when the level changes. It advises and never blocks.
-- **Motion answers an action, once.** Nothing moves for a key press repeated in series, on arrival (the sign-in
+- **Motion answers an action, once** (one exception, the assistant's wait). Nothing moves for a key press repeated in series, on arrival (the sign-in
   ribbon aside) or for decoration, and every icon not named here stays still. No animation library.
   - _A result worked out as it is typed_ (`RepaymentFields`, `PlanFields`): the block fades in once, when it first has
     something to say, and its figures then change in place. Digits roll and bars move only after a
@@ -499,6 +499,23 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   zero or through values in between: they are sums that do not exist. Nothing moves on arrival, only
   after the member changed something. It is for the headline totals of a screen (dashboard, reports, budgets, transactions), never in
   a list, and never where a pointer changes the figure as it moves (the net worth chart).
+
+- **The assistant** (`src/lib/components/assistant/`, owner 2027-01-01, #1575): a bubble opens a
+  column of 360 px beside the page on a computer, which stays usable, and a screen of its own on a phone. The
+  search hands it a question too. The navigation column folds while it is open.
+  - _The wide breakpoints move with it_: `xl:` and `2xl:` mean the room the page has, so they wait for 360 px
+    more while the column is open (`layout.css`). A page needs nothing of its own. A list must keep its amounts
+    at 1280 with the column open.
+  - _One answer is one drawing_: a caption, one figure, at most one chart or three rows, a link to the page, then
+    one sentence. The kind follows the question (`visual.ts`). No card around it: the column is the card.
+  - _What it says of itself_ is behind one info icon beside its title. Never a line on where the answers are
+    kept: it is known on a local server, and false on a remote one.
+  - _The button that sends_ is round, 36 px drawn in 44, and becomes the one that stops.
+  - _Waiting_ is a light that crosses two words while they are true. It is the one loop of the app beside the
+    spinner, for a wait of several seconds that has no progress to show. An answer already there never moves again.
+  - _Accept and Decline look the same_, when the AI runs elsewhere: refusing is as easy.
+  - On the phone's bottom bar the bubble takes the end, and the five tabs take the width of their words. Under
+    390 px it floats above.
 
 ## 7. Do's and Don'ts
 

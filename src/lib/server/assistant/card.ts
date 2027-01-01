@@ -27,6 +27,8 @@ export interface Outside extends Linked {
 }
 export interface Named extends Linked {
 	name: string;
+	/** A category's colour on every screen, for the window alone. */
+	color?: string;
 }
 export interface Percent {
 	percent: number;
@@ -53,7 +55,11 @@ export const outside = (text: string, href?: string): Outside => ({
 	outside: text,
 	...(href && { href })
 });
-export const named = (name: string, href?: string): Named => ({ name, ...(href && { href }) });
+export const named = (name: string, href?: string, color?: string): Named => ({
+	name,
+	...(href && { href }),
+	...(color && { color })
+});
 
 /** What nobody sees: joiners, direction overrides, tag letters, controls. `src/mcp/text.ts` shows
  *  them to a person; here a model reads, so they go. */
@@ -189,6 +195,7 @@ const has = (value: object, key: string) => Object.hasOwn(value, key);
 const isList = (value: CardValue): value is readonly CardValue[] => Array.isArray(value);
 const isAmount = (value: object): value is Amount => has(value, 'cents') && has(value, 'exponent');
 const isOutside = (value: object): value is Outside => has(value, 'outside');
+const NAMED_KEYS = ['name', 'href', 'color'];
 const isNamed = (value: object): value is Named =>
-	has(value, 'name') && Object.keys(value).every((key) => key === 'name' || key === 'href');
+	has(value, 'name') && Object.keys(value).every((key) => NAMED_KEYS.includes(key));
 const isPercent = (value: object): value is Percent => has(value, 'percent');

@@ -115,7 +115,10 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent): void {
-		if (event.key === 'Escape') close();
+		if (event.key !== 'Escape') return;
+		// An explanation was opened on purpose: Escape closes it alone, not the window under it too.
+		if (sentence) event.stopPropagation();
+		close();
 	}
 </script>
 
@@ -123,7 +126,7 @@
      closing here would hide the name from the keyboard. -->
 <svelte:window
 	onscrollcapture={visible ? place : undefined}
-	onkeydown={visible ? handleKeydown : undefined}
+	onkeydowncapture={visible ? handleKeydown : undefined}
 	onpointerdown={visible ? pressElsewhere : undefined}
 />
 
