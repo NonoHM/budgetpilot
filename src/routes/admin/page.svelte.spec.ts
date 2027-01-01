@@ -339,7 +339,7 @@ describe('the card of a member (#1878)', () => {
 	it.each([
 		['USER', 'Nommer administrateur', 'Nommer ce membre administrateur ?', 'ADMIN'],
 		['ADMIN', "Retirer le rôle d'administrateur", "Retirer le rôle d'administrateur ?", 'USER']
-	] as const)('changes the role of a %s, beside that role', async (role, action, title, asked) => {
+	] as const)('changes the role of a %s from its card', async (role, action, title, asked) => {
 		const data = buildData();
 		data.members[1].role = role;
 		await open(1280, null, data);
@@ -354,6 +354,31 @@ describe('the card of a member (#1878)', () => {
 			targetUserId: 'member-1',
 			role: asked
 		});
+	});
+
+	// Owner 2027-01-01: the three actions are one list, each with its icon, not words set here and there.
+	it.each([
+		['USER', 'administrator'],
+		['ADMIN', 'administrator-off']
+	] as const)('lists the actions on a %s one a line, each with its icon', async (role, icon) => {
+		const data = buildData();
+		data.members[1].role = role;
+		await open(390, null, data);
+		await page
+			.getByRole('listitem')
+			.getByRole('button', { name: /^member@example\.test/ })
+			.click();
+		const buttons = card().getByRole('listitem').getByRole('button').elements();
+		expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('data-icon'))).toEqual([
+			icon,
+			'key',
+			'delete'
+		]);
+		const boxes = buttons.map((b) => b.getBoundingClientRect());
+		expect(new Set(boxes.map(({ left }) => left)).size).toBe(1);
+		expect(Math.min(...boxes.map(({ height }) => height))).toBeGreaterThanOrEqual(44);
+		expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
+		expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[1].bottom);
 	});
 
 	it('offers no change of role on the own account', async () => {

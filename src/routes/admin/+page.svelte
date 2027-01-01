@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import AdminHeader from '$lib/components/admin/AdminHeader.svelte';
-	import MemberCard, { roleChange } from '$lib/components/admin/MemberCard.svelte';
+	import MemberCard from '$lib/components/admin/MemberCard.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -14,7 +14,7 @@
 	import LongList from '$lib/components/ui/LongList.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
 	import ReauthFields from '$lib/components/ui/ReauthFields.svelte';
-	import RowMenu from '$lib/components/ui/RowMenu.svelte';
+	import RowMenu, { type RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
 	import { formatShortDate } from '$lib/domain/dateFormat';
 	import { personName } from '$lib/domain/personName';
 	import { WORTH_SEARCHING } from '$lib/domain/paging';
@@ -136,11 +136,20 @@
 		() => 'resetError',
 		() => (resetTarget = null)
 	);
-	const menuOf = (member: Member) => [
-		{ label: m.admin_member_open(), onSelect: () => (opened = member) },
-		{ label: roleChange(member), onSelect: () => askRole(member) },
-		{ label: m.admin_reset_password(), onSelect: () => askReset(member) },
-		{ label: m.common_delete(), danger: true, onSelect: () => askDelete(member) }
+	const actionsOn = (member: Member): RowMenuItem[] => [
+		member.role === 'ADMIN'
+			? {
+					label: m.admin_role_revoke(),
+					icon: 'administrator-off',
+					onSelect: () => askRole(member)
+				}
+			: { label: m.admin_role_grant(), icon: 'administrator', onSelect: () => askRole(member) },
+		{ label: m.admin_reset_password(), icon: 'key', onSelect: () => askReset(member) },
+		{ label: m.common_delete(), icon: 'delete', danger: true, onSelect: () => askDelete(member) }
+	];
+	const menuOf = (member: Member): RowMenuItem[] => [
+		{ label: m.admin_member_open(), icon: 'user', onSelect: () => (opened = member) },
+		...actionsOn(member)
 	];
 	/** The mouse opens the card from anywhere on the row; the keyboard has the button on the name. */
 	const openFromRow = (member: Member) => (event: MouseEvent) => {
@@ -273,10 +282,8 @@
 	<MemberCard
 		{member}
 		self={isSelf(member)}
+		actions={isSelf(member) ? [] : actionsOn(member)}
 		onClose={() => (opened = null)}
-		onRole={() => askRole(member)}
-		onReset={() => askReset(member)}
-		onDelete={() => askDelete(member)}
 	/>
 {/if}
 
@@ -294,7 +301,7 @@
 		title={revoking ? m.admin_role_revoke_title() : m.admin_role_grant_title()}
 		description={revoking ? m.admin_role_revoke_description() : m.admin_role_grant_description()}
 		confirmLabel={revoking ? m.admin_role_revoke_label() : m.admin_role_grant_label()}
-		icon={revoking ? undefined : 'user'}
+		icon={revoking ? undefined : 'administrator'}
 		phase={roleDialog.phase}
 		error={roleDialog.error}
 		onClose={roleDialog.close}

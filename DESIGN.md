@@ -525,7 +525,7 @@ decide, and say why: a choice the owner questions is argued, not conceded.
 « ⋮ » (`RowMenu`), because a phone card has no room for a row of icons. At most two icons on a row (the
 frequent edit and the delete); a third action, and any rarer one, goes into a « ⋮ » after them, so
 the column never grows and the commonest actions stay one click away. **Three rare actions or more** and none of them frequent:
-the « ⋮ » alone, with no icon beside it (the members of `/admin`: open, reset the password, delete). The same threshold as
+the « ⋮ » alone, with no icon beside it (the members of `/admin`: open, change the role, reset the password, delete). The same threshold as
 [Carbon's data table](https://v10.carbondesignsystem.com/components/data-table/usage/) (fewer than
 three actions: inline icons) and
 [PatternFly's overflow menu](https://www.patternfly.org/components/overflow-menu/design-guidelines)
@@ -537,8 +537,9 @@ A row's menu is « ⋮ » at every width, and an empty page wears its own naviga
 reuses it, `IconButton`, `ListCard` and the other bricks in `src/lib/components/ui/` before drawing anything.
 
 **A row that opens its card** (owner, 2026-12-30, the members of `/admin`). A click anywhere on the
-row opens a `Modal` with all there is to know of that line, then its actions; the list behind keeps
-its page, its search and its scroll. It opens at once, on what the list has already read, so nothing
+row opens a `Modal` with all there is to know of that line, then its actions, one a line, icon then words
+(`ActionRows`, owner 2027-01-01: set left, right and beside a badge, three of them read as loose text), the
+same items and icons as the row's « ⋮ »; the list behind keeps its page, its search and its scroll. It opens at once, on what the list has already read, so nothing
 loads inside it. The click on the row is for the mouse only: the row's name is a real button for the
 keyboard and screen readers, and the « ⋮ » starts with the same « View account ». An action asked
 from the card or the menu is sent without a reload, and its error shows in the dialog that asked.
