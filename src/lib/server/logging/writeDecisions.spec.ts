@@ -737,7 +737,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(426);
+		).toBe(432);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -767,6 +767,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([98, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([100, []]);
 	});
 });
