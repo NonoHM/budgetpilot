@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import AuthCard from '$lib/components/ui/AuthCard.svelte';
 	import PasswordInput from '$lib/components/ui/PasswordInput.svelte';
+	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import { inputBase } from '$lib/styles';
@@ -27,6 +28,10 @@
 		<AlertBanner variant="info" class="mb-4">{m.register_notice_closed()}</AlertBanner>
 	{/if}
 
+	{#if data.notice === 'password_reset'}
+		<AlertBanner variant="info" class="mb-4">{m.login_notice_password_reset()}</AlertBanner>
+	{/if}
+
 	<form class="grid gap-4" method="POST">
 		<label class="grid gap-1 text-sm font-medium">
 			{m.login_email_label()}
@@ -44,8 +49,11 @@
 		<Button type="submit" class="w-full justify-center !rounded-xl">{m.login_submit()}</Button>
 	</form>
 
+	<div class="mt-2">
+		<TapLink href={resolve('/forgot-password')}>{m.login_forgot()}</TapLink>
+	</div>
 	{#if data.canRegister}
-		<p class="mt-4 text-sm text-zinc-600">
+		<p class="mt-1 text-sm text-zinc-600">
 			{m.login_no_account()}
 			<a class="font-medium text-zinc-950 underline" href={resolve('/register')}>
 				{m.login_register_link()}

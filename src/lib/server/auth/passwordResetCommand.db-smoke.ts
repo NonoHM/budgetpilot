@@ -328,7 +328,12 @@ describe('the server log', () => {
 	it('gets nothing for a reset an administrator makes, which has its own line', async () => {
 		const target = await seedAccount();
 		await prisma.$transaction((tx) =>
-			setTemporaryPassword(tx, target.id, 'not-a-hash', 'password_reset_by_admin')
+			setTemporaryPassword(
+				tx,
+				target.id,
+				{ passwordHash: 'not-a-hash', expiresAt: new Date() },
+				'password_reset_by_admin'
+			)
 		);
 		await logServerResets();
 		expect(written.events).toEqual([]);

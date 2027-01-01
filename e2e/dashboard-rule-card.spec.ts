@@ -7,6 +7,7 @@ import {
 	registerOwner,
 	type OwnInstance
 } from './support/ownInstance';
+import { openSqlite } from './support/sqlite';
 
 /**
  * THE RULE CARD, PINNED AS A JOURNEY (#1010). The dashboard's « Insights » card has a rule part
@@ -24,8 +25,8 @@ import {
  * - Leisure Probe spends 20.00 in each of the three previous months (the median needs all three,
  *   #1021) and 60.00 this month: +200%,
  *   the one unusual line. Groceries has no history, so it cannot be unusual.
- * - One 5.00 row in a category whose nature is « to classify »: the one row to classify, below the
- *   unusual line's 20.00 floor.
+ * - One 5.00 row whose category is deleted: the one row to classify, below the unusual line's 20.00
+ *   floor.
  */
 
 // Not serial: each test separates its own two states, so one red must not hide the others'.
@@ -67,11 +68,14 @@ test.beforeAll(async () => {
 		form: { category: 'Groceries Probe', amount: '100' }
 	});
 	await expectAction(budget, 'success', 'the Groceries Probe budget');
-	// A row is « to classify » when its category's nature is uncategorized: set the way a member does.
-	const nature = await client.post('/categories?/updateNature', {
-		form: { categoryName: 'Unsorted Probe', nature: 'uncategorized', mappingId: '' }
-	});
-	await expectAction(nature, 'success', 'Unsorted Probe marked as to classify');
+	// A row is « to classify » when it has no category left: here, once its own is deleted.
+	const db = openSqlite(`e2e/.data/${NAME}/own.sqlite`, { readOnly: true });
+	const { id } = db.prepare('SELECT id FROM Category WHERE name = ?').get('Unsorted Probe') as {
+		id: string;
+	};
+	db.close();
+	const removed = await client.post('/categories?/deleteCategory', { form: { id } });
+	await expectAction(removed, 'success', 'Unsorted Probe deleted');
 	console.log(`rule-card: seeded ${rows.length} rows; current month ${today.slice(0, 7)}`);
 });
 

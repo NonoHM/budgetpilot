@@ -100,8 +100,8 @@ with.
      "event_name": "sys_startup",
      "service.name": "budgetpilot",
      "service.version": "1.2.0",
-     "budgetpilot.config.public_instance": "secure",
-     "budgetpilot.config.cookies_secure": true,
+     "budgetpilot.config.public_instance": "local",
+     "budgetpilot.config.cookies_secure": false,
      "budgetpilot.config.database_provider": "sqlite",
      "budgetpilot.config.trusted_proxy_ranges": 0,
      "budgetpilot.config.origin_set": true,
@@ -117,24 +117,24 @@ with.
 
 1. Read it field by field.
 
-   | Field                                     | What it tells you                                                                                                            |
-   | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-   | `severity_text`, `severity_number`        | How important the line is. `WARN` is 13. The startup line is always `WARN` or higher, so no setting can hide it.             |
-   | `timestamp`                               | When the line was written, in UTC (the `Z` at the end).                                                                      |
-   | `event_name`                              | What happened. The [event list](./logging.md#every-event) names every one.                                                   |
-   | `service.name`, `service.version`         | Which program, and which version of it, wrote the line.                                                                      |
-   | `budgetpilot.config.public_instance`      | `secure` when the instance expects HTTPS (`PUBLIC_INSTANCE=true`), `lan` when it runs over plain http on a trusted network.  |
-   | `budgetpilot.config.cookies_secure`       | Whether sign-in cookies are marked to travel only over HTTPS.                                                                |
-   | `budgetpilot.config.database_provider`    | The database in use: `sqlite`, `postgresql` or `mysql`.                                                                      |
-   | `budgetpilot.config.trusted_proxy_ranges` | How many reverse-proxy address ranges you declared in `TRUSTED_PROXIES`. `0` means none.                                     |
-   | `budgetpilot.config.origin_set`           | Whether `ORIGIN`, the address people type in the browser, is set.                                                            |
-   | `budgetpilot.config.security_log`         | `on` or `off`, from `BP_SECURITY_LOG`.                                                                                       |
-   | `budgetpilot.config.log_level`            | The lowest severity written, from `BP_LOG_LEVEL`.                                                                            |
-   | `budgetpilot.log.schema`                  | The version of these field names. It is `1`.                                                                                 |
-   | `budgetpilot.log.boot_id`                 | A random identifier for this start of the server. A restart gives a new one.                                                 |
-   | `budgetpilot.log.seq`                     | The line's number within this start: `1` for the first, then one more for each line.                                         |
-   | `budgetpilot.log.prev`                    | A fingerprint (a SHA-256 hash) of the line before this one. On the first line there is nothing before it, so it is 64 zeros. |
-   | `body`                                    | One fixed English sentence for the event.                                                                                    |
+   | Field                                     | What it tells you                                                                                                                                       |
+   | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `severity_text`, `severity_number`        | How important the line is. `WARN` is 13. The startup line is always `WARN` or higher, so no setting can hide it.                                        |
+   | `timestamp`                               | When the line was written, in UTC (the `Z` at the end).                                                                                                 |
+   | `event_name`                              | What happened. The [event list](./logging.md#every-event) names every one.                                                                              |
+   | `service.name`, `service.version`         | Which program, and which version of it, wrote the line.                                                                                                 |
+   | `budgetpilot.config.public_instance`      | `secure` when the instance expects HTTPS, `lan` when it runs over plain http on a trusted network, `local` when `ORIGIN` is http on the machine itself. |
+   | `budgetpilot.config.cookies_secure`       | Whether sign-in cookies are marked to travel only over HTTPS.                                                                                           |
+   | `budgetpilot.config.database_provider`    | The database in use: `sqlite`, `postgresql` or `mysql`.                                                                                                 |
+   | `budgetpilot.config.trusted_proxy_ranges` | How many reverse-proxy address ranges you declared in `TRUSTED_PROXIES`. `0` means none.                                                                |
+   | `budgetpilot.config.origin_set`           | Whether `ORIGIN`, the address people type in the browser, is set.                                                                                       |
+   | `budgetpilot.config.security_log`         | `on` or `off`, from `BP_SECURITY_LOG`.                                                                                                                  |
+   | `budgetpilot.config.log_level`            | The lowest severity written, from `BP_LOG_LEVEL`.                                                                                                       |
+   | `budgetpilot.log.schema`                  | The version of these field names. It is `1`.                                                                                                            |
+   | `budgetpilot.log.boot_id`                 | A random identifier for this start of the server. A restart gives a new one.                                                                            |
+   | `budgetpilot.log.seq`                     | The line's number within this start: `1` for the first, then one more for each line.                                                                    |
+   | `budgetpilot.log.prev`                    | A fingerprint (a SHA-256 hash) of the line before this one. On the first line there is nothing before it, so it is 64 zeros.                            |
+   | `body`                                    | One fixed English sentence for the event.                                                                                                               |
 
    The fields `boot_id`, `seq` and `prev` chain the lines together. You use them in
    [Seal the log](./logging-howto.md#seal-the-log).

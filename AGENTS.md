@@ -73,6 +73,8 @@ required to touch records nothing, and the cost is only knowable by whoever just
   `docs/reference/design-referential.md` maps each referential brick to its file, records what
   each wave added, and names the gaps a plate flagged and did not fill.
 - `src/routes/` thin: parse, authorize, delegate. Logic that can be a pure function is one.
+- `src/lib/server/access/table.ts` who may open each page, action and endpoint. One without a line
+  is refused to everybody, and `table.spec.ts` fails.
 - `e2e/` Playwright. Shares one database, `workers: 1`, declaration order matters.
 - `prisma/migrations/<provider>/` one history per engine; the same change is different SQL.
 - `scripts/synthetic/` the generators for bank-statement fixtures. Their OUTPUT belongs under

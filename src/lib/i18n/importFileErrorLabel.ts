@@ -1,5 +1,17 @@
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
 import type { ImportFileError } from '$lib/server/import/file';
+import { fileSizeText } from './fileSize';
+
+/** The size is rounded up and the limit down, so a file just over never reads as equal to it. */
+export function statementTooLarge(size: number, max: number): string {
+	const step = max < 1_000_000 ? 1000 : 100_000;
+	const text = (bytes: number) => fileSizeText(bytes * step, getLocale());
+	return m.import_error_too_large({
+		size: text(Math.ceil(size / step)),
+		max: text(Math.floor(max / step))
+	});
+}
 
 /**
  * The only place a refused upload becomes language, for BOTH import routes.
@@ -14,7 +26,7 @@ import type { ImportFileError } from '$lib/server/import/file';
 export function importFileErrorLabel(err: ImportFileError): string {
 	switch (err.code) {
 		case 'too_large':
-			return m.import_error_too_large({ size: err.params?.size ?? 0, max: err.params?.max ?? 0 });
+			return statementTooLarge(err.params?.size ?? 0, err.params?.max ?? 0);
 		case 'expands_too_far':
 			// Megabytes rather than bytes: the figures here are in the millions, and the number the
 			// user can act on is "how much bigger than allowed", not the exact byte count.

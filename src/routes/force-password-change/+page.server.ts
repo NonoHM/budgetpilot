@@ -32,9 +32,18 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		email: user.email,
 		passwordMinLength: newPasswordMinLength(),
-		alertAddressErased: await erasedByLastReset(user.id)
+		alertAddressErased: await erasedByLastReset(user.id),
+		reset: await lastReset(user.id)
 	};
 };
+
+/** Who reset the password and when (#836): null once the activity's retention dropped it. */
+const lastReset = (userId: string) =>
+	prisma.securityEvent.findFirst({
+		where: { userId, kind: { in: ['password_reset_by_admin', 'password_reset_on_server'] } },
+		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+		select: { kind: true, occurredAt: true }
+	});
 
 /**
  * Only a reset keeps no origin. Choosing a password, or setting alerts up again, answers it: what is
@@ -46,7 +55,7 @@ async function erasedByLastReset(userId: string): Promise<boolean> {
 			userId,
 			OR: [
 				{ kind: 'alert_address_erased', originVaries: null },
-				{ kind: { in: ['password_changed', 'alert_push_enabled'] } }
+				{ kind: { in: ['password_changed', 'password_reset_by_mail', 'alert_push_enabled'] } }
 			]
 		},
 		orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
@@ -98,7 +107,8 @@ export const actions: Actions = {
 				where: { id: user.id },
 				data: {
 					passwordHash: newPasswordHash,
-					forcePasswordChange: false
+					forcePasswordChange: false,
+					temporaryPasswordExpiresAt: null
 				}
 			});
 

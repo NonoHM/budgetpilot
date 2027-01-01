@@ -23,6 +23,7 @@ import {
 	assertAdminSettingsConfigured,
 	assertBankSyncLookbackConfigured,
 	assertInvitationLifetimeConfigured,
+	assertTemporaryPasswordLifetimeConfigured,
 	assertSmtpPortConfigured,
 	assertLlmConnectTimeoutConfigured,
 	assertLlmQueueDepthConfigured,
@@ -67,6 +68,7 @@ import {
 } from '$lib/server/prices/sources';
 import { assertAlertChannelsConfigured } from '$lib/server/alerts/channels';
 import { assertAlertMailConfigured } from '$lib/server/alerts/mail';
+import { assertPasswordResetMailConfigured } from '$lib/server/auth/passwordReset';
 import { assertMailServerConfigured } from '$lib/server/mail/server';
 import { assertAlertPushOriginsConfigured } from '$lib/server/alerts/pushTarget';
 import {
@@ -192,6 +194,8 @@ export const ENVIRONMENT_CHECKS: Check[] = [
 	['BP_UPDATE_COPY_DAYS', assertUpdateCopyDaysConfigured],
 	['BP_RATE_LIMIT_IPV6_PREFIX', assertRateLimitIpv6PrefixConfigured],
 	['INVITATION_TTL_HOURS', assertInvitationLifetimeConfigured],
+	['BP_TEMPORARY_PASSWORD_HOURS', assertTemporaryPasswordLifetimeConfigured],
+	['BP_PASSWORD_RESET_MAIL', assertPasswordResetMailConfigured],
 	['BANK_SYNC_FIRST_LOOKBACK_DAYS', assertBankSyncLookbackConfigured],
 	['LLM_TIMEOUT_MS', assertLlmTimeoutConfigured],
 	['LLM_CONNECT_TIMEOUT_MS', assertLlmConnectTimeoutConfigured],

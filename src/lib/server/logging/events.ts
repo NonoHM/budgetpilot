@@ -1,6 +1,7 @@
 import { ATTRIBUTE as A, EVENT as E, type EventName } from './names.ts';
 import type { IntegerSettingName } from '../env/settings.ts';
 import type { ReauthAction } from '../auth/reauth.ts';
+import type { LocalLlmFailureCode } from '../../domain/failureCodes.ts';
 import type { LogPseudonym, LogSubnetPseudonym, LogUserPseudonym } from './pseudonym.ts';
 
 /**
@@ -92,7 +93,7 @@ export interface UserFields {
 
 /** The limiter kinds that are authentication (R1): the only ones whose refusal carries the client. */
 export type AuthAttemptKind =
-	'LOGIN' | 'MFA' | 'REGISTER' | 'INVITE' | 'REAUTH' | 'PASSWORD_CHANGE';
+	'LOGIN' | 'MFA' | 'REGISTER' | 'INVITE' | 'REAUTH' | 'PASSWORD_CHANGE' | 'PASSWORD_RESET';
 
 /**
  * The refusals that bound a member's expensive work (L4b): their line names the user, never the
@@ -122,7 +123,7 @@ export type RedirectUpstream =
 export type AlertPushOutcome = 'sent' | 'network' | 'status' | 'redirect' | 'gone';
 
 /** What a mail was for (#1735). */
-export type MailPurpose = 'test' | 'code' | 'alert';
+export type MailPurpose = 'test' | 'code' | 'alert' | 'reset_link' | 'reset_notice';
 
 /** How handing one mail to the operator's server ended (#1735). */
 export type MailOutcome =
@@ -139,6 +140,9 @@ export type MailOutcome =
 /** How asking the price source for what was due ended (#1955). */
 export type PricesFetchOutcome = 'done' | 'network' | 'status' | 'limit' | 'refused' | 'unreadable';
 
+/** How a question to the assistant ended (#1995): `withheld` is a sentence the app refused to show. */
+export type AssistantOutcome = 'answered' | 'withheld' | 'failed' | 'cancelled' | 'error';
+
 /** How one ECB reference-rate request ended (#1452). */
 export type RatesFetchOutcome =
 	'stored' | 'network' | 'status' | 'too_large' | 'refused_file' | 'not_stored';
@@ -148,7 +152,10 @@ export type RateLimitCounter = 'address' | 'subject' | 'both';
 
 export type LoginFailure =
 	| { [A.authnStep]: 'password'; [A.authnReason]: 'unknown_account' }
-	| ({ [A.authnStep]: 'password'; [A.authnReason]: 'wrong_password' | 'superseded' } & UserFields)
+	| ({
+			[A.authnStep]: 'password';
+			[A.authnReason]: 'wrong_password' | 'superseded' | 'temporary_password_ended';
+	  } & UserFields)
 	| ({
 			[A.authnStep]: 'second_factor';
 			[A.authnReason]:
@@ -157,7 +164,8 @@ export type LoginFailure =
 				| 'wrong_recovery_code'
 				| 'unrecognised_code'
 				| 'unreadable_secret'
-				| 'superseded';
+				| 'superseded'
+				| 'temporary_password_ended';
 	  } & UserFields);
 
 export type SignInFactor = 'password' | 'totp' | 'recovery_code';
@@ -178,8 +186,9 @@ export type DeadSessionReason = 'unknown' | 'revoked' | 'expired' | 'idle';
 export type TokenRefusal =
 	'malformed' | 'unknown' | 'expired' | 'password_change_required' | 'two_factor_required';
 /** What ended access tokens: the member on their page, or a change that ends the other sessions. */
-export type TokenRevocation = 'member' | 'other_sessions_ended' | 'password_reset_by_admin';
-/** Where a member changed their password (#938): in the settings, or in place of a temporary one. */
+export type TokenRevocation =
+	'member' | 'other_sessions_ended' | 'password_reset_by_admin' | 'password_reset_by_mail';
+/** Where a member changed their password (#938): in the settings, or in place of a temporary one. By mail, it is `reset_by_mail` (#2029). */
 export type PasswordChange = 'settings' | 'temporary_password';
 export type SecondFactorChange = 'enabled' | 'replaced' | 'disabled';
 /** Who holds the token, as the `User-Agent` says (#1951): declared, never proven. */
@@ -428,7 +437,7 @@ export type LogEvent =
 			event: typeof E.sysStartup;
 			attributes: {
 				[A.serviceVersion]: string;
-				[A.configPublicInstance]: 'secure' | 'lan';
+				[A.configPublicInstance]: 'secure' | 'lan' | 'local';
 				[A.configCookiesSecure]: boolean;
 				[A.configDatabaseProvider]: 'sqlite' | 'postgresql' | 'mysql';
 				[A.configTrustedProxyRanges]: number;
@@ -635,6 +644,7 @@ export type LogEvent =
 				[A.suppressedStatus]?: number;
 				[A.suppressedRoute]?: string;
 				[A.suppressedErrorType]?: string;
+				[A.assistantOutcome]?: AssistantOutcome;
 				// The summarised event's own `floodBy` values, so a summary still says which kind it counted.
 				[A.rateLimitKind]?: AuthAttemptKind | WorkAttemptKind;
 				[A.rateLimitCounter]?: RateLimitCounter;
@@ -726,7 +736,11 @@ export type LogEvent =
 	  }
 	| {
 			event: typeof E.authnMainFactorChange;
-			attributes: UserFields & NoClientFields & { [A.authnChange]: PasswordChange };
+			attributes: UserFields &
+				(
+					| (NoClientFields & { [A.authnChange]: PasswordChange })
+					| (ClientFields & { [A.authnChange]: 'reset_by_mail' })
+				);
 	  }
 	| {
 			event: typeof E.authnSecondFactorChange;
@@ -802,6 +816,19 @@ export type LogEvent =
 				[A.pricesOutcome]: PricesFetchOutcome;
 				[A.pricesTaken]: number;
 				[A.pricesRefused]: number;
+			};
+	  }
+	| {
+			event: typeof E.assistantQuestion;
+			attributes: NoClientFields & {
+				[A.assistantOutcome]: AssistantOutcome;
+				[A.assistantFailure]?: LocalLlmFailureCode;
+				[A.assistantProvider]: 'ollama' | 'openai-compatible';
+				[A.assistantModel]: string;
+				[A.assistantGenerations]: number;
+				[A.assistantTools]: string;
+				[A.assistantPromptTokens]: number;
+				[A.assistantOutputTokens]: number;
 			};
 	  }
 	| {
@@ -1184,10 +1211,14 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	},
 	[E.authnMainFactorChange]: {
 		severity: 'INFO',
-		body: 'A member changed their password. The field says whether in the settings or in place of a temporary one.',
+		body: 'A member changed their password. The field says whether in the settings, in place of a temporary one or with a link sent by email.',
 		flood: false,
 		security: true,
-		attributes: { [A.userPseudonym]: 'Pseudonymous', [A.authnChange]: 'Operational' }
+		attributes: {
+			[A.clientPseudonym]: 'Pseudonymous',
+			[A.userPseudonym]: 'Pseudonymous',
+			[A.authnChange]: 'Operational'
+		}
 	},
 	[E.authnSecondFactorChange]: {
 		severity: 'WARN',
@@ -1388,6 +1419,24 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.pricesOutcome]: 'Operational',
 			[A.pricesTaken]: 'Operational',
 			[A.pricesRefused]: 'Operational'
+		}
+	},
+	// A question the model did no work on is not charged, so the hourly quota does not bound the lines.
+	[E.assistantQuestion]: {
+		severity: 'INFO',
+		body: 'The assistant was asked a question. The line says how it ended, which tools ran and what it cost the model, never the question, a figure or the answer.',
+		flood: true,
+		floodBy: [A.assistantOutcome],
+		security: false,
+		attributes: {
+			[A.assistantOutcome]: 'Operational',
+			[A.assistantFailure]: 'Operational',
+			[A.assistantProvider]: 'Operational',
+			[A.assistantModel]: 'Operational',
+			[A.assistantGenerations]: 'Operational',
+			[A.assistantTools]: 'Operational',
+			[A.assistantPromptTokens]: 'Operational',
+			[A.assistantOutputTokens]: 'Operational'
 		}
 	},
 	// Summarised: a full or unmounted disk fails every upload the same way.
@@ -1769,6 +1818,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.suppressedStatus]: 'Operational',
 			[A.suppressedRoute]: 'Operational',
 			[A.suppressedErrorType]: 'Operational',
+			[A.assistantOutcome]: 'Operational',
 			[A.rateLimitKind]: 'Operational',
 			[A.rateLimitCounter]: 'Operational',
 			[A.authnReason]: 'Operational',

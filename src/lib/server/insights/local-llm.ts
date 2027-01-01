@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Ollama } from 'ollama';
 import { z, type ZodType } from 'zod';
 import { LOCAL_LLM_FALLBACK_CODE } from '$lib/domain/failureCodes';
+import { refusingParse } from '$lib/server/refusingParse';
 import { failureCode, isTimeoutError } from '$lib/server/errors';
 import { fetchWithRedirectGuard, SsrfRedirectError } from '$lib/server/net/redirectGuard';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
@@ -22,6 +23,7 @@ import {
 	type ModelTool,
 	type ModelToolCall,
 	type ModelTurn,
+	type ModelUsage,
 	type RawModelAnswer
 } from './modelProtocol';
 import {
@@ -564,16 +566,19 @@ export interface LocalConversation {
 	maxToolCalls: number;
 	/** The generation ceiling in tokens, and through it the bytes read. */
 	numPredict: number;
+	/** The context window the conversation needs, in tokens, where the protocol can ask for one. */
+	contextTokens?: number;
 }
 
 /** What the model answered: text to show as plain text, tools to run, or both. Never neither. */
 export interface LocalReply {
 	text: string;
 	toolCalls: ModelToolCall[];
+	usage: ModelUsage;
 }
 
 /**
- * THE CONVERSATION CALL (#1995, A1), with no caller yet: tools go out, text or tool calls come back,
+ * THE CONVERSATION CALL (#1995, A1), for the assistant (`assistant/answer.ts`): tools go out, text or tool calls come back,
  * on both protocols and through the same door as the call above. The app runs the tools. This only
  * says which ones were asked for, once each name is one the caller declared and each set of
  * arguments passed that tool's schema (AISVS 1.0 C7.1.1).
@@ -601,7 +606,8 @@ export async function converseWithLocalModel(
 			messages: conversation.messages,
 			tools: conversation.tools,
 			temperature: 0,
-			numPredict: conversation.numPredict
+			numPredict: conversation.numPredict,
+			contextTokens: conversation.contextTokens
 		});
 		if (!answer?.finished) return unreadable(answer?.truncated ?? false);
 		if (answer.toolCalls.length > conversation.maxToolCalls) return unreadable(false);
@@ -615,9 +621,15 @@ export async function converseWithLocalModel(
 		// Two calls under one id would let a result be read as the other's: a true figure, misplaced.
 		if (new Set(toolCalls.map(({ id }) => id)).size < toolCalls.length) return unreadable(false);
 		const text = answer.content.trim();
-		return text || toolCalls.length > 0 ? { value: { text, toolCalls } } : unreadable(false);
+		const usage = {
+			promptTokens: countOr0(answer.usage?.promptTokens),
+			outputTokens: countOr0(answer.usage?.outputTokens)
+		};
+		return text || toolCalls.length > 0 ? { value: { text, toolCalls, usage } } : unreadable(false);
 	});
 }
+
+const countOr0 = (value: unknown): number => (isCount(value) ? value : 0);
 
 const TOOL_CALL_ID_MAX_CHARS = 200;
 
@@ -637,7 +649,7 @@ function readToolCall(
 			return null;
 		}
 	}
-	const parsed = readAnswer(tool.schema, given);
+	const parsed = refusingParse(tool.schema, given);
 	if (!parsed.success) return null;
 	const named =
 		typeof raw.id === 'string' && raw.id.length > 0 && raw.id.length <= TOOL_CALL_ID_MAX_CHARS;
@@ -717,7 +729,16 @@ async function askOllama(host: ModelHost, turn: ModelTurn): Promise<RawModelAnsw
 		// It does NOT replace the ceiling. A model that ignores `think` reasons anyway, and no
 		// model measured here ignores it, so that branch is untested rather than handled.
 		think: false,
-		options: { temperature: turn.temperature, num_predict: turn.numPredict }
+		options: {
+			temperature: turn.temperature,
+			num_predict: turn.numPredict,
+			...(turn.contextTokens !== undefined && { num_ctx: turn.contextTokens })
+		},
+		// A CONVERSATION TOO LONG IS REFUSED, NOT CUT. Without this Ollama drops the OLDEST messages
+		// until the rest fits and answers 200 (measured on 0.40.26: a secret given in the first turn was
+		// gone), so the question or a tool's figures could be missing from an answer that looks whole.
+		// With it: HTTP 400, `request_refused`. The server reads the field; the client's type lacks it.
+		...({ truncate: false } as object)
 	});
 	// `done_reason` has always been on this response and nothing read it. It is the one field that
 	// separates "the ceiling cut the answer off" from "the model produced something unreadable",
@@ -736,7 +757,8 @@ async function askOllama(host: ModelHost, turn: ModelTurn): Promise<RawModelAnsw
 				}))
 			: [],
 		truncated: response?.done_reason === 'length',
-		finished: response?.done_reason === 'stop'
+		finished: response?.done_reason === 'stop',
+		usage: { promptTokens: response?.prompt_eval_count, outputTokens: response?.eval_count }
 	};
 }
 
@@ -822,7 +844,7 @@ export async function embedLocalModel(
 				truncate: false
 			});
 			// `?.`: a JSON `null` envelope is an unusable answer, not a dropped connection (#1610).
-			const parsed = readAnswer(answer, response?.embeddings);
+			const parsed = refusingParse(answer, response?.embeddings);
 			return parsed.success ? { value: parsed.data } : unavailable('response_unusable');
 		}
 	);
@@ -983,31 +1005,6 @@ function unreadable(truncated: boolean): LocalLlmResult<never> {
 	return unavailable(truncated ? 'response_truncated' : 'response_unusable');
 }
 
-/**
- * The two answer readers' one call into their schema: `safeParse`, but it REFUSES where Zod raises
- * (#1610). Zod 4's length checks (`.min`, `.max`, `.length`) run even after the type check
- * failed when the value has a `length`, so `{"length":{"toString":1,"valueOf":1}}`, which `JSON.parse`
- * builds, raises `Cannot convert object to primitive value` out of `safeParse` (#1608). Uncaught, the
- * raise reached `throughModelHost`'s catch and came out as `unreachable`, whose advice is false: the
- * host answered. A raise is an answer that could not be read, so it is a failed parse like any other.
- *
- * `readModelIdentity` keeps its own `try`, which already names a raise `model_unidentified`. The
- * catch is whole on purpose: a raise from a caller's own refinement, or an async refinement in this
- * sync parse, is read as an unusable answer too. Rethrowing it would not surface it either, since
- * `throughModelHost`'s catch would name it `unreachable`. Nothing is logged, so the host's answer
- * never reaches a log from here.
- */
-function readAnswer<T>(
-	schema: ZodType<T>,
-	value: unknown
-): { success: true; data: T } | { success: false } {
-	try {
-		return schema.safeParse(value);
-	} catch {
-		return { success: false };
-	}
-}
-
 function parseLocalLlmContent<T>(
 	content: string,
 	schema: ZodType<T>,
@@ -1022,7 +1019,7 @@ function parseLocalLlmContent<T>(
 		return unreadable(truncated);
 	}
 
-	const parsed = readAnswer(schema, parsedJson);
+	const parsed = refusingParse(schema, parsedJson);
 	if (!parsed.success) return unreadable(truncated);
 
 	// Half 2 of the rule stated beside `unreadable`: a schema-valid answer is kept whatever stopped

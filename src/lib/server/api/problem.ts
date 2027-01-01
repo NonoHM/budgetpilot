@@ -31,8 +31,8 @@ export function problem(
 	);
 }
 
-/** An unexpected failure: its cause goes to the log, and none of it to the caller. */
-export function serverError(caught: unknown): Response {
+/** An unexpected failure, caught before it reaches SvelteKit: its cause goes to the log alone. */
+export function logServerError(caught: unknown): void {
 	log({
 		event: E.requestFailed,
 		attributes: {
@@ -41,6 +41,10 @@ export function serverError(caught: unknown): Response {
 			[A.errorId]: requestErrorId() ?? crypto.randomUUID()
 		}
 	});
+}
+
+export function serverError(caught: unknown): Response {
+	logServerError(caught);
 	return problem(500, 'The server could not answer. Its log says why.');
 }
 

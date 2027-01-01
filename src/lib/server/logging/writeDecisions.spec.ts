@@ -136,15 +136,11 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
 	},
 	'src/lib/server/api/writers.ts': {
-		sites: 10,
-		decisions: [
-			'logged: sensitive_create',
-			'logged: sensitive_update',
-			'exempt: the key of what a request added, written with it, deleted with the member or, a month old, once that is gone'
-		]
+		sites: 8,
+		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
 	},
 	'src/lib/server/auth.ts': {
-		sites: 11,
+		sites: 12,
 		decisions: [
 			'logged: authn_login_success',
 			'logged: user_created',
@@ -155,7 +151,8 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a session end moved forward or its token rotated grants nothing new, and a cookie that stopped working writes budgetpilot.session.invalid',
 			'exempt: the boot step that caps an access confirmation only ever shortens it',
 			'exempt: signInFactorsStillCurrent writes back the hash it read, a guard that changes nothing',
-			'exempt: commitWithLiveSession writes back the revokedAt it matched, a lock that changes nothing'
+			'exempt: commitWithLiveSession writes back the revokedAt it matched, a lock that changes nothing',
+			'exempt: a temporary password signing in again ends the session its first use opened, and that sign-in is logged'
 		]
 	},
 	'src/lib/server/auth/accessTokens.ts': {
@@ -195,11 +192,16 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: expired or spent second-factor challenges, sign-in material recorded by the sign-in events'
 		]
 	},
+	'src/lib/server/auth/passwordReset.ts': {
+		sites: 1,
+		decisions: ['logged: authn_password_change']
+	},
 	'src/lib/server/auth/rateLimit.ts': {
-		sites: 5,
+		sites: 6,
 		decisions: [
 			"exempt: the limiter's own record of an attempt and its expiry; a refused attempt writes excess_rate_limit_exceeded",
-			'exempt: a sign-in attempt claims its row before the credential is checked and withdraws it when refused or settled right; the request is logged as the sign-in or the refusal it was'
+			'exempt: a sign-in attempt claims its row before the credential is checked and withdraws it when refused or settled right; the request is logged as the sign-in or the refusal it was',
+			'exempt: the wrong passwords typed before a reset by mail, forgotten with the change, which is logged'
 		]
 	},
 	'src/lib/server/auth/recoveryCodes.ts': {
@@ -226,8 +228,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
-		sites: 3,
-		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
+		sites: 6,
+		decisions: [
+			'logged: authz_admin',
+			'logged: budgetpilot.authn.password_reset_on_server',
+			'exempt: useTemporaryPassword only ever shortens its life, and the sign-in using it is logged'
+		]
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
 		sites: 1,
@@ -337,6 +343,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: [
 			'logged: sensitive_create',
 			'exempt: a text the member asked /rules to stop suggesting; it hides a suggestion and changes no figure'
+		]
+	},
+	'src/lib/server/database/idempotency.ts': {
+		sites: 2,
+		decisions: [
+			'exempt: the key of what a request or a form added, written with it, deleted with the member or, a month old, once that is gone'
 		]
 	},
 	'src/lib/server/database/advisoryLock.ts': {
@@ -500,6 +512,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/alerts/settings.ts': {
 		sites: 1,
 		decisions: ['covered: #1080, the alerts a member chose (#1458)']
+	},
+	'src/lib/server/assistant/access.ts': {
+		sites: 1,
+		decisions: ['covered: #1080, whether a member uses the assistant (#1995)']
 	},
 	'src/lib/server/dashboard/layout.ts': {
 		sites: 1,
@@ -704,7 +720,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(413);
+		).toBe(420);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -734,6 +750,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([93, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([96, []]);
 	});
 });

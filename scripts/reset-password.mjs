@@ -17,45 +17,61 @@ import process from 'node:process';
 import bcrypt from 'bcrypt';
 import {
 	generateTemporaryPassword,
-	setTemporaryPassword
+	setTemporaryPassword,
+	temporaryPasswordEndsAt
 } from '../src/lib/server/auth/temporaryPassword.ts';
 import {
 	isTransientWriteConflict,
 	withConcurrentWriteRetry
 } from '../src/lib/server/database/upsert.ts';
+import { holdStoredSettings, inForce } from '../src/lib/server/env/instanceSettings.ts';
 import { SETTINGS } from '../src/lib/server/env/settings.ts';
 import { Refusal, runOnAccount, say } from './server-account.mjs';
 
-/** The cost the server hashes with. The server refuses to start on a value outside the range. */
-function passwordCost() {
-	const { min, max, default: fallback } = SETTINGS.PASSWORD_HASH_COST;
-	const written = process.env.PASSWORD_HASH_COST?.trim();
+/**
+ * A setting as the server reads it, which refuses to start on a value outside the range.
+ * @param {'PASSWORD_HASH_COST' | 'BP_TEMPORARY_PASSWORD_HOURS'} name
+ * @param {string | undefined} [value]
+ */
+function wholeNumber(name, value = process.env[name]) {
+	const { min, max, default: fallback } = SETTINGS[name];
+	const written = value?.trim();
 	if (!written) return fallback;
-	const cost = /^[0-9]+$/.test(written) ? Number(written) : NaN;
-	if (cost >= min && cost <= max) return cost;
-	throw new Refusal(`PASSWORD_HASH_COST must be a whole number between ${min} and ${max}.`);
+	const number = /^[0-9]+$/.test(written) ? Number(written) : NaN;
+	if (number >= min && number <= max) return number;
+	throw new Refusal(`${name} must be a whole number between ${min} and ${max}.`);
 }
+
+const LIFE = 'BP_TEMPORARY_PASSWORD_HOURS';
 
 await runOnAccount(
 	'scripts/reset-password.mjs',
 	async (prisma, user, cost) => {
 		const password = generateTemporaryPassword();
 		const passwordHash = await bcrypt.hash(password, cost);
+		// An administrator may have stored another duration than `.env` holds (#1737).
+		holdStoredSettings(await prisma.instanceSetting.findMany());
+		const hours = wholeNumber(LIFE, inForce(LIFE, process.env[LIFE]));
+		const expiresAt = temporaryPasswordEndsAt(hours);
 		// The server's hourly alert run takes the same rows: an engine that aborts this side kept nothing.
 		await withConcurrentWriteRetry(
 			() =>
 				prisma.$transaction((tx) =>
-					setTemporaryPassword(tx, user.id, passwordHash, 'password_reset_on_server')
+					setTemporaryPassword(tx, user.id, { passwordHash, expiresAt }, 'password_reset_on_server')
 				),
 			isTransientWriteConflict
 		);
 
 		say(`Temporary password for ${user.email}:`);
 		process.stdout.write(`${password}\n`);
+		say(`It works once, within ${hours} ${hours === 1 ? 'hour' : 'hours'}.`);
 		say('Sign in with it, then choose a new one. Every device and access token was signed out.');
 		say('Alerts to another app or email address were stopped.');
 		say('If sign-in answers that there were too many attempts, wait 15 minutes.');
 		if (user.totpEnabled) say('The account still asks for its two-factor code.');
 	},
-	passwordCost
+	() => {
+		wholeNumber(LIFE);
+		return wholeNumber('PASSWORD_HASH_COST');
+	}
 );

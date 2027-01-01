@@ -123,6 +123,8 @@ const rateLimit = vi.hoisted(() => ({
 
 vi.mock('node:fs', () => fs);
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+const { cancelAssistant } = vi.hoisted(() => ({ cancelAssistant: vi.fn() }));
+vi.mock('$lib/server/assistant/answer', () => ({ cancelAssistant }));
 vi.mock('$lib/server/receipts/removals', () => ({
 	queueReceiptFiles: vi.fn(),
 	flushReceiptRemovals: vi.fn(),
@@ -643,7 +645,7 @@ describe('/settings', () => {
 			expect(tx.transaction.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
 				tx.user.delete.mock.invocationCallOrder[0]
 			);
-			expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, { path: '/' });
+			expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, { path: '/', secure: true });
 			expect(setHeaders).toHaveBeenCalledWith({ 'Clear-Site-Data': '"cache", "storage"' });
 			expect(JSON.stringify(tx.user.delete.mock.calls[0][0])).not.toContain('user-b');
 			// A correct secret is never recorded, so legitimate use cannot trip the limiter.
@@ -2216,6 +2218,7 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 		tx.transaction.deleteMany.mockResolvedValue({ count: 37 });
 		tx.user.delete.mockResolvedValue({ id: 'user-a' });
 		await expect(deleteAccount('SUPPRIMER')).rejects.toMatchObject({ status: 303 });
+		expect(cancelAssistant.mock.calls).toEqual([['user-a']]);
 		expect(dataLines()).toEqual([
 			{
 				event: 'sensitive_delete',
@@ -2239,6 +2242,7 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 		});
 		await expect(deleteAccount('SUPPRIMER')).rejects.toThrow('rolled back');
 		expect(dataLines()).toEqual([]);
+		expect(cancelAssistant).not.toHaveBeenCalled();
 	});
 
 	// Separates « the committed attempt's own answer » from « a count gathered across attempts »:
