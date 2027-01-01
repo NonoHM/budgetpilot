@@ -261,14 +261,14 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/banking/sync/service.ts': {
-		sites: 14,
+		sites: 15,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_update',
 			'logged: sensitive_delete',
 			'exempt: the balance the bank last sent, kept to prefill a form and cleared with the connection (#187)',
 			'exempt: a bank authorization that has not completed grants no access (docs/logging.md, « What is not logged »)',
-			'exempt: the bookkeeping of a sync: its start time, the expired status and the point the next sync fetches from'
+			'exempt: the bookkeeping of a sync: its start time, the expired or error status and the point the next sync fetches from'
 		]
 	},
 	'src/lib/server/budget/dashboard.ts': {
@@ -694,7 +694,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(410);
+		).toBe(411);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

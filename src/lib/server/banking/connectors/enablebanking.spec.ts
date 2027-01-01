@@ -427,6 +427,19 @@ describe('EnableBankingConnector — listAccounts', () => {
 		]);
 	});
 
+	it('throws when the session carries no account list, never an empty consent (#1438)', async () => {
+		const { connector } = makeConnector({
+			fetchImpl: vi.fn().mockResolvedValue(jsonResponse({ status: 'AUTHORIZED' }))
+		});
+		await expect(
+			connector.listAccounts({
+				providerSessionId: 'sess-123',
+				credentialsEncrypted: null,
+				consentExpiresAt: null
+			})
+		).rejects.toThrow('Enable Banking session without an account list');
+	});
+
 	it('rejette sans providerSessionId, sans appeler fetch', async () => {
 		const { connector, fetchImpl } = makeConnector({});
 		await expect(

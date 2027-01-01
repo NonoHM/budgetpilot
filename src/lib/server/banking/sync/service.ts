@@ -43,6 +43,8 @@ import { logSensitiveCreate, logSensitiveUpdate } from '$lib/server/logging/data
  * - redirectUrl is validated against BANK_SYNC_REDIRECT_ALLOWED_ORIGINS server-side
  *   (getBankSyncRedirectUrl), never trusted from provider-side registration alone;
  * - the bank (ASPSP) is validated against the provider-supplied list, never free-text;
+ * - a sync reads only the accounts of its connection's own consent
+ *   (requireConsentedAccounts): a stored providerAccountId is a claim, a restore writes it;
  * - callback params (code/state) are never logged and never interpolated into errors;
  * - lastSyncError only ever stores a sanitized machine summary (HTTP status + provider
  *   code), never a raw provider message/body, and is never returned to callers.
@@ -607,6 +609,7 @@ export async function syncBankConnection(
 			string,
 			OtherCurrencyRows & { account: string; accountName: string }
 		>();
+		await requireConsentedAccounts(connector, context, input.userId, buckets);
 		for (const bucket of buckets) {
 			const fetched = await fetchWithinBankHistory(
 				connector,
@@ -751,16 +754,75 @@ export async function syncBankConnection(
 			data: {
 				lastSyncAt: currentTime,
 				lastSyncStatus: 'error',
-				lastSyncError: toSafeSyncErrorSummary(caught),
-				// 401/403 = the provider no longer honors this session: surface as error
-				// (a re-authorization is required); anything else stays a transient failure.
-				...(isAuthRejection(caught) ? { status: 'error' as const } : {})
+				lastSyncError: toSafeSyncErrorSummary(caught)
 			}
 		});
+		// The provider no longer honors this session: surface as error (a re-authorization is
+		// required); anything else stays a transient failure. Only for the session this sync used:
+		// one renewed meanwhile is not the one that was refused.
+		if (needsRenewal(caught)) {
+			await prisma.bankConnection.updateMany({
+				where: {
+					id: connection.id,
+					userId: input.userId,
+					providerSessionId: connection.providerSessionId
+				},
+				data: { status: 'error' }
+			});
+		}
 		// The one failure the operator can fix and the user cannot: the bank refuses even the
 		// default window, so the setting has to be lowered. Said as such rather than « try again »,
 		// which would never work.
 		return isHistoryRefusal(caught) ? { outcome: 'window_refused' } : { outcome: 'error' };
+	}
+}
+
+/** An account of the connection is not one the member consented to (#1438). */
+class AccountOutsideConsentError extends Error {
+	constructor(readonly coversNone: boolean) {
+		super('Account outside the consent');
+		this.name = 'AccountOutsideConsentError';
+	}
+}
+
+/**
+ * Refuses the sync, before anything is fetched, unless the connection's own session covers every
+ * account about to be read (#1438).
+ *
+ * A bucket's `providerAccountId` is a claim: a member writes it through the backup they restore.
+ * The provider's account endpoints are signed for the instance, not the member, so the session is
+ * the only thing that says whose account it is.
+ *
+ * The WHOLE sync, never the covered accounts alone. Enable Banking documents an
+ * account id as tied to one session, so a renewal can leave the old bucket beside a new one for the
+ * same account, and filling the new one would store its transactions twice. Matching the two: #1996.
+ */
+async function requireConsentedAccounts(
+	connector: BankConnector,
+	context: ConnectionContext,
+	userId: string,
+	buckets: { providerAccountId: string | null }[]
+): Promise<void> {
+	if (buckets.length === 0) return;
+	const consented = await consentedAccountIds(connector, context);
+	const covered = buckets.filter(
+		({ providerAccountId }) => providerAccountId !== null && consented.has(providerAccountId)
+	);
+	if (covered.length === buckets.length) return;
+	logReferenceRefused(userId, 'account');
+	throw new AccountOutsideConsentError(covered.length === 0);
+}
+
+/** The accounts the session covers. One the provider no longer knows covers none. */
+async function consentedAccountIds(
+	connector: BankConnector,
+	context: ConnectionContext
+): Promise<Set<string>> {
+	try {
+		return new Set((await connector.listAccounts(context)).map((account) => account.id));
+	} catch (caught) {
+		if (caught instanceof EnableBankingApiError && caught.status === 404) return new Set();
+		throw caught;
 	}
 }
 
@@ -888,7 +950,9 @@ async function keepBookedBalance(
 	});
 }
 
-function isAuthRejection(caught: unknown): boolean {
+/** This session is of no more use: the provider rejects it, or it covers no account here. */
+function needsRenewal(caught: unknown): boolean {
+	if (caught instanceof AccountOutsideConsentError) return caught.coversNone;
 	return (
 		caught instanceof EnableBankingApiError && (caught.status === 401 || caught.status === 403)
 	);
@@ -925,5 +989,6 @@ function toSafeSyncErrorSummary(caught: unknown): string {
 		const code = caught.providerCode ? `:${caught.providerCode}` : '';
 		return `http_${caught.status}${code}`.slice(0, LAST_SYNC_ERROR_MAX_LENGTH);
 	}
+	if (caught instanceof AccountOutsideConsentError) return 'account_outside_consent';
 	return 'sync_failed';
 }

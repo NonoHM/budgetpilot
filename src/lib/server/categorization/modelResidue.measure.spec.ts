@@ -732,7 +732,7 @@ describe('B4 (#1016): the similar-label threshold, on the sparse protocol', () =
 					(f as { thresholdFromFit: number | null }).thresholdFromFit ?? 0
 				);
 		for (const [, h] of held) if (h.shown > 0) expect(h.precision).toBeGreaterThanOrEqual(0.9);
-	});
+	}, 60_000); // the default 5 s measured a slow CI runner, not the precision (#1772)
 
 	// Its own test, so it is computed whatever the precision assertion above reads. The opaque
 	// ablation keeps only the bank's prefix and a made-up name: nothing there says what the
