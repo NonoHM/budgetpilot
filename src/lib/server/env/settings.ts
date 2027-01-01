@@ -768,6 +768,17 @@ export const SETTINGS = {
 			'The proxies whose X-Forwarded-For header is believed. Unset, the connecting address is the client.',
 		page: 'reverse-proxy.md'
 	},
+	BP_PROXY_IPV6: {
+		kind: 'text',
+		tier: 'advanced',
+		group: 'Reverse proxy',
+		readBy: 'compose',
+		format: 'true, or false on a host whose kernel has IPv6 off',
+		default: 'true',
+		summary:
+			'Whether the network of the bundled Caddy overlay carries IPv6, so that each IPv6 visitor reaches the app with their own address.',
+		page: 'reverse-proxy.md#visitors-who-share-one-address'
+	},
 	ADDRESS_HEADER: {
 		kind: 'text',
 		tier: 'advanced',

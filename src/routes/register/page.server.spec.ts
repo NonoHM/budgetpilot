@@ -68,6 +68,17 @@ vi.mock('$lib/server/auth/rateLimit', async (importOriginal) => ({
 	...rateLimit
 }));
 vi.mock('$lib/server/auth/invitations', () => invitations);
+// Whether an administrator is left while another sign-up or a departure runs is
+// `administrators.db-smoke.ts`'s, on an engine. Here one is there.
+const administrators = vi.hoisted(() => ({
+	judgeAdministratorSession: vi.fn(async () => {}),
+	administratorIds: vi.fn(async () => ['admin-a']),
+	isOneLeft: vi.fn(async () => true)
+}));
+vi.mock('$lib/server/auth/administrators', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/auth/administrators')>()),
+	...administrators
+}));
 
 // Every line the route writes, through the one writer (`log`), captured instead of printed.
 const logged = vi.hoisted(() => [] as unknown[]);
@@ -95,6 +106,23 @@ describe('/register action', () => {
 		privateEnv.env.BOOTSTRAP_TOKEN = 'bootstrap-secret';
 		privateEnv.env.REGISTRATION_MODE = undefined;
 		vi.clearAllMocks();
+	});
+
+	it('answers in words when the accounts changed since they were counted', async () => {
+		db.prisma.user.count.mockResolvedValueOnce(0).mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+		db.prisma.user.findUnique.mockResolvedValue(null);
+
+		const answer = await runRegister(
+			{ get: vi.fn(), set: vi.fn() },
+			{
+				email: 'a@example.test',
+				password: 'mot-de-passe-long',
+				bootstrapToken: 'bootstrap-secret'
+			}
+		);
+
+		expect(answer).toMatchObject({ status: 409, data: { error: m.register_error_unavailable() } });
+		expect(db.prisma.user.create).not.toHaveBeenCalled();
 	});
 
 	it('creates the first admin user with a bcrypt passwordHash without exposing the hash', async () => {

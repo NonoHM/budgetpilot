@@ -242,12 +242,13 @@ export type AuthzFailure =
 	| { [A.authzReason]: 'scope_missing'; [A.tokenId]: string };
 
 /** The admin actions that name an account as their target. */
-export type TargetedAdminAction = 'delete_user' | 'reset_password' | 'create_account';
+export type TargetedAdminAction =
+	'delete_user' | 'reset_password' | 'create_account' | 'grant_admin' | 'revoke_admin';
 /** The admin actions that name no account. */
 export type UntargetedAdminAction = 'create_invitation' | 'revoke_invitation' | 'change_pdf_style';
 export type AdminAction = TargetedAdminAction | UntargetedAdminAction;
 
-/** The target's pseudonym on the three actions that have one, and on no other (same shape as above). */
+/** The target's pseudonym on the actions that have one, and on no other (same shape as above). */
 export type AdminActionFields =
 	| { [A.adminAction]: TargetedAdminAction; [A.targetUserPseudonym]: LogUserPseudonym }
 	| { [A.adminAction]: UntargetedAdminAction };
@@ -452,6 +453,7 @@ export type LogEvent =
 	| { event: typeof E.configOriginSet; attributes: { [A.configOrigin]: string } }
 	| { event: typeof E.configOriginUnset; attributes: Record<never, never> }
 	| { event: typeof E.configTrustedProxiesUnset; attributes: Record<never, never> }
+	| { event: typeof E.configClientAddressHidden; attributes: Record<never, never> }
 	| { event: typeof E.configInsecureCookies; attributes: Record<never, never> }
 	| { event: typeof E.configBootstrapTokenEmpty; attributes: Record<never, never> }
 	| {
@@ -986,6 +988,13 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 	[E.configTrustedProxiesUnset]: {
 		severity: 'WARN',
 		body: 'TRUSTED_PROXIES is unset, so X-Forwarded-For is not trusted and rate limiting keys on the socket peer. Behind a reverse proxy, set it, or every visitor shares the proxy address (docs/reverse-proxy.md).',
+		flood: false,
+		security: false,
+		attributes: {}
+	},
+	[E.configClientAddressHidden]: {
+		severity: 'WARN',
+		body: 'A sign-in reached the app under an address that TRUSTED_PROXIES names as a proxy, so visitors who come the same way cannot be told apart: password and authenticator-code attempts are limited per account only. docs/reverse-proxy.md, « Visitors who share one address », says how to fix it.',
 		flood: false,
 		security: false,
 		attributes: {}

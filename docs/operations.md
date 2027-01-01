@@ -506,6 +506,31 @@ If you cannot tell what state the database is in,
 [roll back](#rolling-back-a-bad-release) the same way and ask on the issue
 tracker before trying again. A restore you understand beats a migration you don't.
 
+### Before you upgrade to 1.8.0 (Caddy overlay only)
+
+**If you use `docker-compose.proxy.yml`, take the new file and recreate the
+stack once.** Its network now carries IPv6. Before, every IPv6 visitor arrived
+under one address, and one stranger's wrong passwords could stop all of them
+from signing in.
+
+After you replace the file, run:
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+Don't add `-v` to the first command: it deletes your data. Without
+`docker compose down`, some versions of Docker Compose leave Caddy stopped with
+`network ... not found`. These two commands also fix that.
+
+If the second command answers `Cannot read IPv6 setup for bridge`, IPv6 is off in
+the host's kernel: set `BP_PROXY_IPV6=false` in `.env` and run it again.
+[Visitors who share one address](reverse-proxy.md#visitors-who-share-one-address)
+says what you lose.
+
+To go back, put the former file back and run the same two commands.
+
 ### Before you upgrade to 1.7.0
 
 **With Docker, nothing to change in `.env`, nor in the Compose files unless you use
@@ -832,7 +857,7 @@ What to change if you run behind a reverse proxy:
   the network's subnet). If the proxy is a separate host, use that host's LAN
   address. If you use the bundled Caddy overlay
   (`docker-compose.proxy.yml`), this is already done for you: the overlay pins
-  the network to `172.28.5.0/24` and sets `TRUSTED_PROXIES` to it, so just drop
+  the network's ranges and sets `TRUSTED_PROXIES` to them, so just drop
   any `ADDRESS_HEADER`/`XFF_DEPTH` you added by hand.
 
 If you do **not** use a reverse proxy, there is nothing to do: leave
