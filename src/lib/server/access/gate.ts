@@ -49,16 +49,16 @@ const allows = (user: AuthUser | null, access: Access): boolean =>
  * THE ONE CHECK OF WHO MAY DO WHAT (#2010), before any action, endpoint or data of a page
  * (`ASVS v5.0.0-8.2.1`, `v5.0.0-8.3.1`). The role was read with the session of this request.
  *
- * THE ONE EXCEPTION: a page refused to somebody signed in is still loaded, for its own refusal to be
- * drawn inside the application. Nothing of it is sent but a 403.
+ * THE ONE EXCEPTION: a page refused to somebody signed in is still loaded, since only the page
+ * can draw its refusal inside the application. Its answer is sent only if it is a 403.
  *
  * NOT ENOUGH ALONE for a write: the headers arrive first, and the body can follow minutes later. Each
  * change made for a permission judges the role again in its own transaction (`auth/administrators.ts`).
  */
 export const handleAccess: Handle = async ({ event, resolve }) => {
-	if (isApiRequest(event)) return resolve(event);
 	// The application has none, and nothing here could say what one needs.
 	if (event.isRemoteRequest) return notListed(event, 404);
+	if (isApiRequest(event)) return resolve(event);
 	// No route: SvelteKit's own 404 page.
 	if (event.route.id === null) return resolve(event);
 

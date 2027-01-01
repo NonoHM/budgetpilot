@@ -53,7 +53,9 @@ const doorsInTable = Object.entries(ACCESS)
 describe('the table of permissions', () => {
 	it('has one line for each page, action and endpoint, and none for nothing', async () => {
 		const onDisk = await doorsOnDisk();
-		// Calibration: a spread action, one from a shared file, a page with no server file's load.
+		// Every page has a server file today, which would hide this list reading nothing.
+		expect(pages).toContain('/src/routes/import/columns/+page.svelte');
+		// Calibration: a spread action, one from a shared file, an endpoint.
 		expect(onDisk).toEqual(
 			expect.arrayContaining([
 				'/transactions ?/linkTransferPairs',
@@ -81,7 +83,9 @@ describe('the table of permissions', () => {
 				.map(routeOf)
 				.filter((route) => pageRoutes.has(route))
 		).toEqual([]);
-		expect(Object.keys(import.meta.glob('/src/**/*.remote.{ts,js}'))).toEqual([]);
+		expect(Object.keys(import.meta.glob('/src/**/*.remote.{ts,js}', { exhaustive: true }))).toEqual(
+			[]
+		);
 	});
 
 	it('opens these routes to a visitor, and no other', () => {

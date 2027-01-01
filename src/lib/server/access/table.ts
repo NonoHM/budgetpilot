@@ -5,8 +5,8 @@ import type { Permission } from '$lib/domain/permissions';
  * `handleAccess` reads it first, and what has no line is refused to everybody.
  * `table.spec.ts` compares it with the code, so a route or an action added without one fails there.
  *
- * A line names what an action is for, as the scopes of the API do: a rule that names a new tag creates
- * it with `rules:write` alone.
+ * A line names what an action is for, as the scopes of the API do: a rule creates the
+ * tag it names and sets the nature it gives, with no permission more.
  *
  * The API is not here: `api/contract.ts` is its own table, read by `api/gate.ts`.
  */
@@ -154,8 +154,7 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 			undoAcceptedProposals: ['transactions:write', 'transaction-details:write'],
 			deleteTransaction: ['transactions:delete'],
 			createRuleFromCorrection: ['rules:write'],
-			// It also sets the nature of the transaction it starts from.
-			createRule: [...APPLY_RULES, 'transaction-details:write'],
+			createRule: APPLY_RULES,
 			applyRuleToPast: APPLY_RULES,
 			attachReceipt: ['receipts:write'],
 			linkReceipts: ['receipts:write'],
