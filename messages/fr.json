@@ -89,7 +89,7 @@
 	"security_notice_forgotten": "Changement inconnu ? Choisir un autre mot de passe : « Mot de passe oublié ? » sur la page de connexion.",
 	"security_notice_ask_reset": "Changement inconnu ? Demander à un administrateur, ou à la personne qui gère le serveur, de réinitialiser le mot de passe.",
 	"security_notice_mailbox": "Changement inconnu ? Protéger d'abord cette boîte mail, puis choisir un autre mot de passe : « Mot de passe oublié ? » sur la page de connexion.",
-	"security_notice_change_password": "Inattendu ? Changer le mot de passe dans Réglages > Compte et sécurité : tous les autres appareils sont déconnectés. Si la connexion n'est plus possible, demander à un administrateur ou à la personne qui gère le serveur.",
+	"security_notice_change_password": "Inattendu ? Changer le mot de passe dans Paramètres > Compte et sécurité : tous les autres appareils sont déconnectés. Si la connexion n'est plus possible, demander à un administrateur ou à la personne qui gère le serveur.",
 	"security_notice_two_factor": "Changement inconnu ? Choisir d'abord un autre mot de passe : « Mot de passe oublié ? » sur la page de connexion. Demander ensuite à la personne qui gère le serveur de retirer l'authentification à deux facteurs.",
 	"security_notice_two_factor_ask": "Changement inconnu ? Demander à la personne qui gère le serveur de réinitialiser d'abord le mot de passe, puis de retirer l'authentification à deux facteurs.",
 	"security_notice_ask_admin": "Changement inconnu ? Demander à un administrateur.",
