@@ -581,6 +581,13 @@ shares one IPv4 address. A person who fails to sign in five times locks the sign
 address limit for the others in the block for up to 15 minutes; the limit on
 each account is separate and still applies.
 
+Behind a proxy you trust, a visitor's own address can fail to reach the app, and
+every such visitor then arrives under the proxy's. Passwords and authenticator
+codes are then limited per account only, because one stranger could otherwise
+block everyone's sign-in. The other limits still count the shared address.
+[Visitors who share one address](reverse-proxy.md#visitors-who-share-one-address)
+says when it happens and how to fix it.
+
 - Lower it to `48` if your users connect from businesses, which may hold a
   whole /48: at 56, each /56 inside a /48 is a separate client.
 - Raise it to `64` if many of your users connect from phones and you would
