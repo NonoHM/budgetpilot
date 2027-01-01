@@ -1023,7 +1023,7 @@ the opposite of what you want and is no longer ignored. If you set it
 because you're on a plain-HTTP LAN, it now works as documented and login
 stops bouncing you back to the login page.
 
-**Since 1.3, nothing calls the model** (decision record
+**From 1.3 to 1.7, nothing calls the model** (decision record
 [#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). To stop running
 Ollama, follow « To stop using it » under
 [Before you upgrade to 1.3.0](#before-you-upgrade-to-130): taking the AI

@@ -126,8 +126,8 @@ Rules, limits and exact values, in [reference](./reference/README.md):
   lifetime, and where the language, currency and theme choices are stored.
 - [API](./reference/api.md): the routes, their parameters and fields, the
   limits, and the rules of an access token.
-- [The local model connection](./reference/ai-model.md): what 1.3 keeps of
-  the connection to a model server with no feature calling it, what it asks of a
+- [The local model connection](./reference/ai-model.md): the
+  assistant's connection to a model server, who decides what reaches it, what it asks of a
   model, and the pinned default.
 - [AISVS map of the AI path](./reference/aisvs-map.md): every OWASP AISVS 1.0
   Level 1 and 2 requirement with its verdict, evidence and issue.

@@ -19,7 +19,7 @@ export interface PageAccess {
 	view: Access;
 	actions?: Readonly<Record<string, Access>>;
 }
-export type EndpointAccess = Readonly<Partial<Record<'GET' | 'POST', Access>>>;
+export type EndpointAccess = Readonly<Partial<Record<'GET' | 'POST' | 'PUT', Access>>>;
 
 const READ = ['space:read'] as const;
 const ADMINISTRATOR = ['administrator'] as const;
@@ -134,6 +134,8 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 	'/alerts': { view: READ, actions: { seen: ['alerts:write'] } },
 	'/search': { GET: READ },
 	'/search/transactions': { GET: READ },
+	// The question reads the accounts and changes nothing; the choice to use it is the member's own.
+	'/assistant': { POST: READ, PUT: 'member' },
 	'/reports': { view: READ },
 	'/transactions': {
 		view: READ,
