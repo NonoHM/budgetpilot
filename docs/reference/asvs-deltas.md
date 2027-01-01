@@ -25,6 +25,14 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, a renewed consent keeps the same accounts
+
+Closes #1996. The letters do not move.
+
+| Row            | Letter | Ground                                                                                                                                                                                                                                                                                                                 |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-8.2.2` | `C`    | A sync still reads only the accounts the connection's own session lists. It now skips an account the member left out of the consent and reads the others, and reads nothing when it cannot tell which account one is. `renewedConsent.db-smoke.ts` covers both, and a second member whose accounts carry the same ids. |
+
 ## 2027-01-01, a bank sync checks the consent
 
 Closes #1438. The letters do not move.
