@@ -1,0 +1,185 @@
+import * as m from '$lib/paraglide/messages';
+import { baseLocale, isLocale, type Locale } from '$lib/paraglide/runtime';
+import { sessionDeviceLabel } from '$lib/i18n/sessionDeviceLabel';
+import { prisma } from '$lib/server/db';
+import { readChoiceSetting } from '$lib/server/env/readSetting';
+import { errorFields, log, requestErrorId } from '$lib/server/logging';
+import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
+import { sendMail } from '$lib/server/mail/send';
+import { readMailServer, type MailServer } from '$lib/server/mail/server';
+import { resetMail } from './passwordReset';
+import { claimSecurityMail } from './rateLimit';
+import type { RequestOrigin } from './requestOrigin';
+import type { SecurityEventKind } from './securityEvents';
+
+/**
+ * THE MAIL THAT SAYS A WAY TO SIGN IN CHANGED (#2031, ASVS v5.0.0-6.3.7), to the account's address.
+ * What changed, when, from which kind of browser, and what to do if it was somebody else. No link:
+ * a mail that never holds one is harder to imitate. No network, no figure, no name.
+ *
+ * Sent after the change is committed, never awaited, and never thrown from: the change stands, and is
+ * answered, whatever the mail server does. A mail lost to it or to a stop is not sent again, and the
+ * account's security activity still has the line.
+ */
+
+type MessageOptions = { locale: Locale };
+interface Notice {
+	what: (inputs: object, options: MessageOptions) => string;
+	/** What to do about it, by what whoever did it can no longer be stopped with. */
+	ifUnexpected: (options: MessageOptions) => string;
+}
+
+/** The password is not the owner's any more: they get back in without it, or not at all. */
+const askForAnother = (options: MessageOptions) =>
+	resetMail() ? m.security_notice_forgotten({}, options) : m.security_notice_ask_reset({}, options);
+const changePassword = (options: MessageOptions) => m.security_notice_change_password({}, options);
+/**
+ * Whoever set up their own two-factor knows the password. That goes first: it ends their session,
+ * and with two-factor off it alone would open the account to them again.
+ */
+const lockOut = (options: MessageOptions) =>
+	resetMail()
+		? m.security_notice_two_factor({}, options)
+		: m.security_notice_two_factor_ask({}, options);
+const askAdministrator = (options: MessageOptions) => m.security_notice_ask_admin({}, options);
+const askOperator = (options: MessageOptions) => m.security_notice_ask_operator({}, options);
+
+const NOTICES = {
+	password_changed: { what: m.settings_activity_password_changed, ifUnexpected: askForAnother },
+	password_reset_by_mail: {
+		what: m.settings_activity_password_reset_by_mail,
+		ifUnexpected: (options) => m.security_notice_mailbox({}, options)
+	},
+	password_reset_by_admin: {
+		what: m.settings_activity_password_reset_by_admin,
+		ifUnexpected: askAdministrator
+	},
+	password_reset_on_server: {
+		what: m.settings_activity_password_reset_on_server,
+		ifUnexpected: askOperator
+	},
+	two_factor_enabled: {
+		what: m.settings_activity_two_factor_enabled,
+		ifUnexpected: lockOut
+	},
+	two_factor_replaced: {
+		what: m.settings_activity_two_factor_replaced,
+		ifUnexpected: lockOut
+	},
+	two_factor_disabled: {
+		what: m.settings_activity_two_factor_disabled,
+		ifUnexpected: changePassword
+	},
+	two_factor_reset_on_server: {
+		what: m.settings_activity_two_factor_reset_on_server,
+		ifUnexpected: askOperator
+	},
+	sign_in: { what: m.security_notice_sign_in, ifUnexpected: changePassword }
+} satisfies Partial<Record<SecurityEventKind, Notice>>;
+
+export type SecurityNoticeKind = keyof typeof NOTICES;
+
+export interface SecurityNotice {
+	/** The account's address, or the one it had before the change. */
+	to: string;
+	kind: SecurityNoticeKind;
+	locale: Locale;
+	/** Null when somebody else made the change: their device is not the member's to read. */
+	origin: RequestOrigin | null;
+	at?: Date;
+}
+
+/** Boot check: a value that is neither `on` nor `off` stops the start. */
+export function assertSecurityMailConfigured(): void {
+	readChoiceSetting('BP_SECURITY_MAIL');
+}
+
+/** The server these mails leave through, null when there is none or they are turned off. */
+export const securityMailServer = (): MailServer | null =>
+	readChoiceSetting('BP_SECURITY_MAIL') === 'on' ? readMailServer() : null;
+
+/** Call it once the change is committed. Returns at once. */
+export function sendSecurityNotice(notice: SecurityNotice): void {
+	void deliver(notice).catch(reportFailure);
+}
+
+/**
+ * For a change somebody else made, in no browser of the member's: in the language their alerts are
+ * in, when they have some, else in `locale`.
+ */
+export function sendSecurityNoticeTo(
+	userId: string,
+	kind: SecurityNoticeKind,
+	{ locale = baseLocale, at = new Date() }: { locale?: Locale; at?: Date } = {}
+): void {
+	void (async () => {
+		if (!securityMailServer()) return;
+		const member = await prisma.user.findUnique({
+			where: { id: userId },
+			select: { email: true, alertPush: { select: { locale: true } } }
+		});
+		if (!member) return;
+		const chosen = member.alertPush?.locale;
+		await deliver({
+			to: member.email,
+			kind,
+			locale: isLocale(chosen) ? chosen : locale,
+			origin: null,
+			at
+		});
+	})().catch(reportFailure);
+}
+
+async function deliver({ to, kind, locale, origin, at = new Date() }: SecurityNotice) {
+	const server = securityMailServer();
+	if (!server) return;
+	// What somebody else did is not the member's to repeat, so it is always told.
+	if (origin && !(await claimSecurityMail(to, kind === 'sign_in' ? 'sign_in' : 'change'))) {
+		log({
+			event: E.mailSend,
+			attributes: { [A.mailPurpose]: 'security_notice', [A.mailOutcome]: 'limited' }
+		});
+		return;
+	}
+	const options = { locale };
+	const notice: Notice = NOTICES[kind];
+	const what = notice.what({}, options);
+	const when = formatUtc(at, locale);
+	const text = [
+		`${what}.`,
+		origin
+			? m.security_notice_when_from({ when, device: sessionDeviceLabel(origin, options) }, options)
+			: m.security_notice_when({ when }, options),
+		'',
+		notice.ifUnexpected(options),
+		''
+	].join('\n');
+	await sendMail(
+		server,
+		{ to, subject: m.security_notice_subject({ what }, options), text },
+		'security_notice'
+	);
+}
+
+/** In UTC, and saying so: the server does not know the member's time zone (#2025). */
+const formatUtc = (at: Date, locale: Locale): string =>
+	new Intl.DateTimeFormat(locale, {
+		day: 'numeric',
+		month: 'long',
+		year: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23',
+		timeZone: 'UTC',
+		timeZoneName: 'short'
+	}).format(at);
+
+const reportFailure = (caught: unknown) =>
+	log({
+		event: E.requestFailed,
+		attributes: {
+			...errorFields(caught),
+			[A.httpStatus]: 500,
+			[A.errorId]: requestErrorId() ?? crypto.randomUUID()
+		}
+	});

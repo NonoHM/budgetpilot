@@ -74,7 +74,7 @@ const CLEANUP = {
 	where: {
 		OR: [
 			{
-				kind: { notIn: ['MAIL_CODE', 'RESET_MAIL'] },
+				kind: { notIn: ['MAIL_CODE', 'RESET_MAIL', 'SECURITY_MAIL'] },
 				createdAt: { lt: new Date('2026-07-02T11:00:00.000Z') }
 			},
 			{ createdAt: { lt: new Date('2026-07-01T12:00:00.000Z') } }

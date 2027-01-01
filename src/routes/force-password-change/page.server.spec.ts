@@ -57,6 +57,7 @@ vi.mock('$lib/server/logging/authn', async (importOriginal) => ({
 vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
 	recordSecurityEvent: vi.fn(async () => {}),
+	isNewBrowser: vi.fn(async () => false),
 	noteFailedSignIn: vi.fn(),
 	pruneSecurityEvents: vi.fn(async () => {}),
 	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))

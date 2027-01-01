@@ -113,21 +113,6 @@ async function sendLink(email: string, locale: Locale, ip: string): Promise<void
 	);
 }
 
-/** Tells the account's address (ASVS v5.0.0-6.3.7), with no link. Not awaited, and never throws. */
-export function sendResetNotice(to: string, locale: Locale): void {
-	const mail = resetMail();
-	if (!mail) return;
-	void sendMail(
-		mail.server,
-		{
-			to,
-			subject: m.reset_notice_subject({}, { locale }),
-			text: m.reset_notice_text({}, { locale })
-		},
-		'reset_notice'
-	);
-}
-
 /**
  * Puts the new password in force and ends every way in the account had. Written only over the
  * password the link was signed with, so a form sent twice changes it once. Answers how many access

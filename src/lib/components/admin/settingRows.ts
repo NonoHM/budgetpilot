@@ -91,6 +91,13 @@ export const SETTING_ROWS: Record<InstanceSettingName, SettingRowText> = {
 		toggle: ['on', 'off'],
 		noServer: { says: m.admin_mail_off, info: m.admin_settings_reset_mail_off_info }
 	},
+	BP_SECURITY_MAIL: {
+		label: m.admin_settings_security_mail,
+		info: m.admin_settings_security_mail_info,
+		show: onOff,
+		toggle: ['on', 'off'],
+		noServer: { says: m.admin_mail_off, info: m.admin_mail_off_info }
+	},
 	BP_SECURITY_EVENTS_RETENTION_DAYS: {
 		label: m.admin_settings_activity,
 		show: days

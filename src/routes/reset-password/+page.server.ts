@@ -2,7 +2,7 @@ import { fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { hashPassword, verifyPassword } from '$lib/server/auth';
-import { readResetLink, resetPassword, sendResetNotice } from '$lib/server/auth/passwordReset';
+import { readResetLink, resetPassword } from '$lib/server/auth/passwordReset';
 import {
 	newPasswordMinLength,
 	passwordRefusalMessage,
@@ -10,6 +10,7 @@ import {
 } from '$lib/server/auth/passwordPolicy';
 import { claimPasswordChange, forgetFailedSignIns } from '$lib/server/auth/rateLimit';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 import { isTransientWriteConflict, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { prisma } from '$lib/server/db';
 import {
@@ -66,7 +67,12 @@ export const actions: Actions = {
 		if (tokens === null) return ended();
 		logPasswordResetByMail(ip, account.id);
 		logAccessTokensRevoked(account.id, 'password_reset_by_mail', tokens);
-		sendResetNotice(account.email, getLocale());
+		sendSecurityNotice({
+			to: account.email,
+			kind: 'password_reset_by_mail',
+			locale: getLocale(),
+			origin
+		});
 		await forgetFailedSignIns(account.email);
 
 		// Signing in is a step of its own, which asks for the second factor where there is one.

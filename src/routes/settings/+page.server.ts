@@ -5,6 +5,7 @@ import { cancelAssistant } from '$lib/server/assistant/answer';
 import { APP_VERSION } from '$lib/server/appVersion';
 import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 import { getLocale } from '$lib/paraglide/runtime';
 import { isUploadedFile } from '$lib/server/uploadedFile';
 import {
@@ -294,6 +295,12 @@ export const actions: Actions = {
 			}
 		);
 		logPasswordChanged(user.id, 'settings');
+		sendSecurityNotice({
+			to: user.email,
+			kind: 'password_changed',
+			locale: getLocale(),
+			origin
+		});
 		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
@@ -546,6 +553,12 @@ export const actions: Actions = {
 			}
 		);
 		logSecondFactorChanged(user.id, 'disabled');
+		sendSecurityNotice({
+			to: user.email,
+			kind: 'two_factor_disabled',
+			locale: getLocale(),
+			origin
+		});
 		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 

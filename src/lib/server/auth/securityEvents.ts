@@ -105,6 +105,32 @@ export async function recordSecurityEvent(
 	});
 }
 
+/**
+ * Whether this account has no sign-in from such a browser on such a system in its activity (#2031).
+ * Judged on what the activity already keeps, before the sign-in's own row is written. The network is
+ * left out: a phone changes it several times a day, and a mail at each sign-in is one nobody reads.
+ * So a stranger with the member's own browser and system is not told apart.
+ */
+export async function isNewBrowser(
+	tx: TransactionClient,
+	userId: string,
+	{ browser, os }: RequestOrigin
+): Promise<boolean> {
+	const seen = await tx.securityEvent.findFirst({
+		where: {
+			userId,
+			kind: 'sign_in',
+			browser,
+			os,
+			// Null on a row from before the two names were kept: it says nothing of them.
+			originVaries: { not: null },
+			occurredAt: { gte: retentionCutoff(new Date()) }
+		},
+		select: { id: true }
+	});
+	return seen === null;
+}
+
 /** What a row keeps of the origin that opened it. `originVaries` null means that none was kept. */
 const firstOrigin = (origin: RequestOrigin) => ({ ...origin, originVaries: false });
 

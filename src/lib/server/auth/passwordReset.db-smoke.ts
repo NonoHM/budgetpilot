@@ -62,6 +62,8 @@ beforeEach(() => {
 	vi.stubEnv('BP_SMTP_PORT', String(smtp.port));
 	vi.stubEnv('BP_SMTP_SECURITY', 'off');
 	vi.stubEnv('BP_SMTP_FROM', 'budget@budgetpilot.invalid');
+	// The mail of a sign-in would land in the count of a later test (`securityNotice.db-smoke.ts`).
+	vi.stubEnv('BP_SECURITY_MAIL', 'off');
 	smtp.messages.length = 0;
 });
 afterEach(() => {
@@ -169,6 +171,7 @@ async function linkFor(email: string): Promise<string> {
 describe('a forgotten password', () => {
 	it('is chosen again from the link, which then ends every other way in', async () => {
 		const user = await seed();
+		vi.stubEnv('BP_SECURITY_MAIL', 'on');
 		const session = jar();
 		await createSession(user.id, session.cookies, null);
 		const token = await linkFor(user.email);
