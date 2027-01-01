@@ -152,7 +152,12 @@ describe('GET /transactions/export', () => {
 		const callArgs = db.prisma.transaction.findMany.mock.calls[0][0];
 		expect(callArgs.where.userId).toBe('user-a');
 		// The category sub-filter stays nested under the requester's userId, not an arbitrary userId.
-		expect(callArgs.where.OR[1].AND[1].category.is.userId).toBe('user-a');
+		const [money, filed] = callArgs.where.AND;
+		expect([
+			filed.OR[1].AND[1].category.is.userId,
+			filed.OR[2].splits.some.category.is.userId,
+			money.OR[1].splits.some.category.is.userId
+		]).toEqual(['user-a', 'user-a', 'user-a']);
 	});
 
 	// The export MUST honour ?ids=. It is a download of "what I'm looking at" with no visible

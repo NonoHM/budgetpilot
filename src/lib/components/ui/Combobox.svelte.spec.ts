@@ -1,7 +1,8 @@
 import { page, userEvent } from 'vitest/browser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import Combobox from './Combobox.svelte';
+import * as m from '$lib/paraglide/messages';
 import ComboboxInForm from './__fixtures__/ComboboxInForm.svelte';
 import '../../../routes/layout.css';
 
@@ -165,41 +166,42 @@ describe('Combobox.svelte — softDisabled (1j, 1q)', () => {
 
 /**
  * `required` used to be forwarded to `Combobox.Root`, which hands it to bits-ui's hidden mirror
- * input. That input carries `srOnlyStyles` (`transform: translateX(-100%)`, 1x1px, clipped),
- * `aria-hidden="true"` and `tabindex="-1"`, so Chrome finds it invalid, CANNOT FOCUS IT TO REPORT,
- * and aborts the submit with nothing on screen and nothing in the accessibility tree — only
- * `An invalid form control with name='category' is not focusable` on the console, which no user
- * reads. Measured on three pages, one of them the manual-add modal that is the app's only
- * hand-entry path and the first thing a new user touches.
- *
- * The fix is not a wider client-side guard. The server already refuses every one of these actions
- * with a localised message and a `fail(400)` — every call site renders it — so the defect was that
- * the server was NEVER ASKED. `required` now expresses the semantic (`aria-required`, which a
- * screen reader announces) without installing an unreportable native constraint, and the refusal
- * arrives from the one place that is authoritative about it.
+ * input. Chrome finds that input invalid, cannot focus it to report, and aborts the submit with
+ * nothing on screen. The refusal is now on the field that is seen (#1990): the browser moves there
+ * and says what is missing, as it does for the other fields of the same form.
  */
-describe('Combobox.svelte — required does not silently abort a submit', () => {
+describe('Combobox.svelte — required refuses an empty choice where it can be seen', () => {
 	const options = [
 		{ value: 'alimentation', label: 'Alimentation' },
 		{ value: 'maison', label: 'Maison' }
 	];
+	const save = page.getByRole('button', { name: 'Enregistrer' });
+	const field = page.getByRole('combobox', { name: 'Catégorie' });
+	const said = () => (field.element() as HTMLInputElement).validationMessage;
 
-	it('submits an empty required combobox so the server can refuse it', async () => {
-		expect.assertions(2);
+	it('moves to the field and says what is missing, then lets a choice through', async () => {
+		const onsubmitted = vi.fn();
+		await render(ComboboxInForm, { options, required: true, onsubmitted });
+		await userEvent.click(save);
+		expect(onsubmitted).not.toHaveBeenCalled();
+		await expect.element(field).toHaveFocus();
+		expect(said()).toBe(m.common_combobox_required());
 
-		let submitted = 0;
+		// A search that was typed is not a choice.
+		await userEvent.click(field);
+		await userEvent.keyboard('Mai');
+		expect(said()).toBe(m.common_combobox_required());
+		await userEvent.click(page.getByRole('option', { name: 'Maison' }));
+		await vi.waitFor(() => expect(said()).toBe(''));
+		await userEvent.click(save);
+		expect(onsubmitted).toHaveBeenCalledOnce();
+	});
 
-		// Calibration FIRST: the identical form with `required` unset submits, so the assertion that
-		// follows is evidence about `required` and not about the harness. Ordered this way on
-		// purpose — a calibration that only runs when the real assertion already passed calibrates
-		// nothing (CLAUDE.md: prove the detector can detect).
-		await render(ComboboxInForm, { options, required: false, onsubmitted: () => (submitted += 1) });
-		await userEvent.click(page.getByRole('button', { name: 'Enregistrer' }));
-		expect(submitted).toBe(1);
-
-		await render(ComboboxInForm, { options, required: true, onsubmitted: () => (submitted += 1) });
-		await userEvent.click(page.getByRole('button', { name: 'Enregistrer' }).last());
-		expect(submitted).toBe(2);
+	it('sends an empty choice where none is required', async () => {
+		const onsubmitted = vi.fn();
+		await render(ComboboxInForm, { options, required: false, onsubmitted });
+		await userEvent.click(save);
+		expect(onsubmitted).toHaveBeenCalledOnce();
 	});
 
 	it('still tells assistive technology the field is required', async () => {
@@ -213,5 +215,63 @@ describe('Combobox.svelte — required does not silently abort a submit', () => 
 		expect(
 			page.getByRole('combobox', { name: 'Montant' }).element().getAttribute('aria-required')
 		).toBeNull();
+	});
+});
+
+describe('Combobox.svelte — its list', () => {
+	const options = [
+		{ value: 'a', label: 'Alpha' },
+		{ value: 'b', label: 'Beta' }
+	];
+	const field = page.getByRole('combobox', { name: 'Choix' });
+	const list = page.getByRole('listbox');
+
+	it('opens under a press on the field, not on the arrow alone (#1789)', async () => {
+		await render(Combobox, { options, value: 'a', ariaLabel: 'Choix' });
+		await userEvent.click(field);
+		await expect.element(list).toBeVisible();
+		await expect.element(page.getByRole('option')).toHaveLength(2);
+		// A second press, to place the cursor, keeps it.
+		await userEvent.click(field);
+		await expect.element(list).toBeVisible();
+		await userEvent.click(page.getByRole('option', { name: 'Beta' }));
+		await expect.element(list).not.toBeInTheDocument();
+		await expect.element(field).toHaveValue('Beta');
+	});
+
+	// The dialog, the sheet or the panel around it listens on the window, and closes on Escape.
+	it('keeps an Escape for itself while it is open, and leaves the next one (#1819)', async () => {
+		const around = vi.fn((event: KeyboardEvent) => event.key);
+		await render(Combobox, { options, value: 'a', ariaLabel: 'Choix' });
+		window.addEventListener('keydown', around);
+		try {
+			await userEvent.click(field);
+			await expect.element(list).toBeVisible();
+			await userEvent.keyboard('{Escape}');
+			await expect.element(list).not.toBeInTheDocument();
+			expect(around).not.toHaveBeenCalled();
+			await expect.element(field).toHaveFocus();
+			await expect.element(field).toHaveValue('Alpha');
+			await userEvent.keyboard('{Escape}');
+			expect(around).toHaveReturnedWith('Escape');
+		} finally {
+			window.removeEventListener('keydown', around);
+		}
+	});
+
+	it('gives a finger 44 px for each choice, and a mouse a shorter row (#1819)', async () => {
+		const height = () =>
+			(page.getByRole('option', { name: 'Beta' }).element() as HTMLElement).offsetHeight;
+		await page.viewport(390, 844);
+		try {
+			await render(Combobox, { options, value: 'a', ariaLabel: 'Choix' });
+			await userEvent.click(field);
+			await expect.element(list).toBeVisible();
+			expect(height()).toBeGreaterThanOrEqual(44);
+			await page.viewport(1280, 800);
+			expect(height()).toBeLessThan(44);
+		} finally {
+			await page.viewport(1280, 800);
+		}
 	});
 });

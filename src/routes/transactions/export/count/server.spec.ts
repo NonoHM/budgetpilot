@@ -28,6 +28,7 @@ describe('GET /transactions/export/count', () => {
 		const response = await read('?from=2026-01-01&to=2026-12-31&account=account-1');
 		expect(await response.json()).toEqual({
 			count: 42,
+			elsewhere: 0,
 			receipts: { count: 0, photos: 0, heic: 0, bytes: 0 }
 		});
 		const { where } = db.prisma.transaction.count.mock.calls[0][0];
@@ -38,6 +39,7 @@ describe('GET /transactions/export/count', () => {
 		const response = await read('?q=epicerie&qMode=regex');
 		expect(await response.json()).toEqual({
 			count: null,
+			elsewhere: 0,
 			receipts: { count: 0, photos: 0, heic: 0, bytes: 0 }
 		});
 		expect(db.prisma.transaction.count).not.toHaveBeenCalled();

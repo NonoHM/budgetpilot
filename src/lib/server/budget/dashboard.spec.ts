@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as m from '$lib/paraglide/messages';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { DEFAULT_DENOMINATION } from '$lib/domain/money';
+import { getLocale, overwriteGetLocale } from '$lib/paraglide/runtime';
 
 const db = vi.hoisted(() => ({
 	prisma: {
@@ -414,17 +415,28 @@ describe('écritures dashboard', () => {
 		expect(db.prisma.transaction.create).not.toHaveBeenCalled();
 	});
 
-	/**
-	 * `validateTransaction` now reports CODES, and the dashboard's `LEGACY_FR` shim maps them
-	 * back to today's exact French sentences so this route's HTTP 400 body is byte identical
-	 * to what it was before the refusal contract landed. This is the ONLY test that ever
-	 * exercised that 400: dashboard.spec.ts's other three 400 assertions belong to
-	 * saveBudget/updateBudget/deleteBudget and check the status only, with no message, and
-	 * the "uncategorized" test above throws from the reserved-name guard, before
-	 * validateTransaction is ever reached. So this is the measurement that backs the "no
-	 * behaviour change" claim, not a re-run of an existing guard.
-	 */
-	it('rejette une transaction manuelle avec un libellé trop long, message legacy inchangé', async () => {
+	/** #1990, #299: the sentence follows the language of the member, like the other refusals. */
+	it.each([
+		['fr', 'Libellé trop long, catégorie requise'],
+		['en', 'Label too long, category required']
+	] as const)('refuses an entry in the language of the page (%s)', async (locale, message) => {
+		const pinned = getLocale();
+		overwriteGetLocale(() => locale);
+		try {
+			await expect(
+				createManualTransaction(userId, {
+					date: '2026-06-25',
+					label: 'a'.repeat(500),
+					amount: '-42,10',
+					category: ''
+				})
+			).rejects.toMatchObject({ status: 400, body: { message } });
+		} finally {
+			overwriteGetLocale(() => pinned);
+		}
+	});
+
+	it('rejette une transaction manuelle avec un libellé trop long', async () => {
 		expect.assertions(3);
 
 		await expect(
@@ -434,7 +446,7 @@ describe('écritures dashboard', () => {
 				amount: '-42,10',
 				category: 'Alimentation'
 			})
-		).rejects.toMatchObject({ status: 400, body: { message: 'libellé trop long' } });
+		).rejects.toMatchObject({ status: 400, body: { message: 'Libellé trop long' } });
 		expect(db.prisma.category.upsert).not.toHaveBeenCalled();
 		expect(db.prisma.transaction.create).not.toHaveBeenCalled();
 	});
@@ -456,7 +468,7 @@ describe('écritures dashboard', () => {
 			})
 		).rejects.toMatchObject({
 			status: 400,
-			body: { message: 'année hors plage (de 1000 à 9999)' }
+			body: { message: 'Année hors plage (de 1000 à 9999)' }
 		});
 		expect(db.prisma.transaction.create).not.toHaveBeenCalled();
 	});
@@ -497,7 +509,7 @@ describe('écritures dashboard', () => {
 			})
 		).rejects.toMatchObject({
 			status: 400,
-			body: { message: 'libellé trop long, catégorie requise' }
+			body: { message: 'Libellé trop long, catégorie requise' }
 		});
 		expect(db.prisma.category.upsert).not.toHaveBeenCalled();
 		expect(db.prisma.transaction.create).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Select } from 'bits-ui';
 	import * as m from '$lib/paraglide/messages';
-	import { popoverMotion, transitionHover } from '$lib/styles';
+	import { listOption, popoverMotion, transitionHover } from '$lib/styles';
 	import Icon from './Icon.svelte';
 
 	/** `hint` shows in the list only, beside the label: what the option is, not its value. */
@@ -88,13 +88,11 @@
 			sideOffset={4}
 			collisionPadding={8}
 		>
-			<Select.Viewport class="p-1">
+			<Select.Viewport
+				class="max-h-[min(20rem,var(--bits-select-content-available-height))] overflow-y-auto p-1"
+			>
 				{#each options as option (option.value)}
-					<Select.Item
-						value={option.value}
-						label={option.label}
-						class="relative flex cursor-pointer items-center justify-between gap-2 rounded px-3 py-1.5 text-sm text-zinc-700 outline-none select-none data-[highlighted]:bg-zinc-100 data-[highlighted]:text-zinc-900 data-[selected]:font-medium data-[selected]:text-zinc-900"
-					>
+					<Select.Item value={option.value} label={option.label} class={listOption}>
 						{#snippet children({ selected })}
 							<span class="min-w-0 wrap-anywhere">
 								{option.label}{#if option.hint}<span class="font-normal text-zinc-500">

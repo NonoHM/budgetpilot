@@ -131,14 +131,17 @@
 	/** What the server finds under this choice. A figure it could not read leaves the export possible. */
 	interface Found {
 		count: number | null;
+		/** Rows of the list that the file leaves out: filed under its category, their money elsewhere. */
+		elsewhere: number;
 		/** `photos`: those a browser can turn into another format, which a HEIC is not. */
 		receipts: { count: number; photos: number; heic: number; bytes: number };
 	}
 	// Undefined until this choice is counted.
 	let counted = $state<Found & { query: string }>();
 	const count = $derived.by(() => {
-		if (source.kind === 'list') return source.count;
-		return counted?.query === query ? counted?.count : undefined;
+		const found = counted?.query === query ? counted : undefined;
+		if (source.kind === 'list') return source.count - (found?.elsewhere ?? 0);
+		return found?.count;
 	});
 	/** Null when no row has a receipt: a member without any never meets the box. */
 	const receipts = $derived(
@@ -208,9 +211,15 @@
 		fetch(`${resolve('/transactions/export/count')}?${asked}`, { signal: asking.signal })
 			.then(async (response) => (await response.json()) as Partial<Found>)
 			.catch((): Partial<Found> => ({}))
-			.then(({ count = null, receipts = { count: 0, photos: 0, heic: 0, bytes: 0 } }) => {
-				if (!asking.signal.aborted) counted = { query: asked, count, receipts };
-			});
+			.then(
+				({
+					count = null,
+					elsewhere = 0,
+					receipts = { count: 0, photos: 0, heic: 0, bytes: 0 }
+				}) => {
+					if (!asking.signal.aborted) counted = { query: asked, count, elsewhere, receipts };
+				}
+			);
 		return () => asking.abort();
 	});
 
