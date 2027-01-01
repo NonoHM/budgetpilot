@@ -216,11 +216,17 @@ without a card around them. If several tools ran, the last one that returned dat
 - With nothing to draw (one month, one category, no row), the visual is `figure`, or text if there is no
   figure.
 - Charts go through `ChartReader`, as on the other pages: pointer, finger and arrow keys.
+- Hover, tap or arrow keys say what the drawing does not: for `months` the amount, the gap with the budget
+  and the number of transactions; for `forecast` the balance and what is planned that day; for `networth`
+  the value and its change over the month. That card never hides the sentence of the answer.
+- Where the figures are already written there is no card. A row of `split`, `compare`, `budgets` or `subs`
+  takes a ground and opens its transactions. In `bills`, a dot and its row light each other.
 - Two follow-up questions stand under the answer. They come from a fixed list in the app, without the
   ones already asked. The model does not write them.
 - Still missing from the tools: the monthly series of `get_totals`, which is a new choice for the model and
   has to be measured, the daily points of `get_forecast`, the monthly points of `get_net_worth`, the total of
-  the period before, and the 3 largest rows of a budget. Series go to the app only, outside what the model
+  the period before, the 3 largest rows of a budget, the number of transactions per month, and the payments
+  and income planned on each day of the forecast. Series go to the app only, outside what the model
   reads.
 
 **Why this shape** (READ, outside pages to verify). The guides for apps inside
