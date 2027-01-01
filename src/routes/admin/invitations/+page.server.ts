@@ -1,6 +1,7 @@
 import { fail, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { isNonAsciiEmail, requireAdmin, validateNewEmail } from '$lib/server/auth';
+import { asAdministrator } from '$lib/server/auth/administrators';
 import {
 	createInvitation,
 	listPendingInvitations,
@@ -42,7 +43,7 @@ export const actions: Actions = {
 		const origin = configuredOrigin(env);
 		if (!origin) return fail(503, { inviteError: m.admin_error_invite_origin_unset() });
 
-		const invitation = await createInvitation(admin.id, email);
+		const invitation = await asAdministrator(admin, (tx) => createInvitation(admin.id, email, tx));
 		logAdminAction(admin.id, 'create_invitation');
 		const inviteUrl = new URL(`/register?invite=${invitation.token}`, origin).toString();
 
@@ -59,7 +60,7 @@ export const actions: Actions = {
 		if (!invitationId)
 			return fail(400, { revokeInviteError: m.admin_error_invitation_not_found() });
 
-		const revoked = await revokeInvitation(invitationId);
+		const revoked = await asAdministrator(admin, (tx) => revokeInvitation(invitationId, tx));
 		// authz-exempt: admin power is unscoped by design, so a missing invitation is not an authorization failure (L4a)
 		if (!revoked) return fail(404, { revokeInviteError: m.admin_error_invitation_not_found() });
 		logAdminAction(admin.id, 'revoke_invitation');
