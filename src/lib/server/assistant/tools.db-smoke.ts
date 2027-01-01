@@ -493,10 +493,14 @@ describe('what the filters keep', () => {
 
 	it('marks the account the question names, without giving its name', async () => {
 		const { data } = await run('get_net_worth', fir, {}, 'How much is left on my loan?');
-		expect((data as { accounts: unknown[] }).accounts).toMatchObject([
-			{ type: 'checking', asked_about: undefined },
-			{ type: 'loan or debt', asked_about: true }
-		]);
+		const { accounts } = data as { accounts: { type: string; asked_about?: true }[] };
+		// Created in the same millisecond, they come in either order.
+		expect(new Map(accounts.map((each) => [each.type, each.asked_about]))).toEqual(
+			new Map([
+				['checking', undefined],
+				['loan or debt', true]
+			])
+		);
 	});
 
 	it('sorts the bills by what is left to do, and says which ones the total leaves out', async () => {
