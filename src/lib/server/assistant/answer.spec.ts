@@ -198,6 +198,33 @@ describe('a question answered', () => {
 	});
 });
 
+describe('what two members ask the same model', () => {
+	const opening = (host: FakeHost) =>
+		bodies(host).map(({ messages }) => messages[0].content.split('\n')[0] as string);
+
+	it('opens with a line of their own, the same from one question to the next', async () => {
+		const host = await model({ content: 'Hello.' });
+		await ask(host, { userId: 'alice' });
+		await ask(host, { userId: 'alice' });
+		await ask(host, { userId: 'bruno' });
+		const [alice, again, bruno] = opening(host);
+		expect(again).toBe(alice);
+		// Before anything they share, so the model server keeps nothing in common for the two.
+		expect(bruno).not.toBe(alice);
+		// No figure and no word, which an answer could repeat, and nothing of the account.
+		expect(alice).toMatch(/^\[[a-p]{16}\]$/);
+	});
+
+	it('cannot be worked out from the id, and changes when the app starts again', async () => {
+		const host = await model({ content: 'Hello.' });
+		await ask(host, { userId: 'alice' });
+		vi.resetModules();
+		await ask(host, { userId: 'alice' });
+		const [before, after] = opening(host);
+		expect(after).not.toBe(before);
+	});
+});
+
 describe('the bounds of one question', () => {
 	it('stops after four calls and five generations, whatever the model wants', async () => {
 		let period = 0;

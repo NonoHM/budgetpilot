@@ -10,7 +10,7 @@ import { logAssistantQuestion, type AssistantRun } from '$lib/server/logging/ass
 import { refusingParse } from '$lib/server/refusingParse';
 import { CardWriter, visible, type CardValue } from './card';
 import type { Chart } from './chart';
-import { instructions } from './prompt';
+import { instructions, memberLine } from './prompt';
 import { checkSentence, type Segment } from './sentence';
 import { createReader, isToolName, runTool, TOOLS, toolsFor, type ToolName } from './tools';
 
@@ -175,7 +175,10 @@ async function converse(
 	const tools = toolsFor(reader);
 	const writer = new CardWriter(reader.today);
 	const messages: ModelMessage[] = [
-		{ role: 'system', content: instructions(reader.today, reader.base, asked.locale) },
+		{
+			role: 'system',
+			content: `${memberLine(asked.userId)}\n${instructions(reader.today, reader.base, asked.locale)}`
+		},
 		...asked.history.flatMap((turn, index) => remembered(turn, index)),
 		{ role: 'user', content: asked.question }
 	];
