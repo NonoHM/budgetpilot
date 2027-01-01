@@ -273,6 +273,10 @@ BudgetPilot counts. Both cases were measured.
 - **An IPv6 visitor can change address on every attempt.** A home connection usually gets a whole
   block of addresses, so a ban on one address does not stop the next. BudgetPilot's own limit still
   holds, because it counts the block (`BP_RATE_LIMIT_IPV6_PREFIX`).
+- **Check that Caddy sees your IPv6 visitors' own addresses first.** If the app logs
+  `budgetpilot.config.client_address_hidden`, they all arrive under one address. BudgetPilot then
+  doesn't limit that address, and a ban on it blocks all of them. See
+  [Visitors who share one address](./reverse-proxy.md#visitors-who-share-one-address).
 - **A shared address bans everyone behind it**, such as an office or a mobile carrier. Add
   addresses you trust to fail2ban's `ignoreip`, or to a CrowdSec allowlist, and keep the ban short.
 - **Some doors are not marked**: confirming your password in Settings, registration, and invitation
