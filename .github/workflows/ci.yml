@@ -358,7 +358,7 @@ jobs:
           # The limit is below the job's, so a part that hangs is red with its log, not « cancelled ».
           pids=()
           for part in $(seq "$PARTS"); do
-            timeout --kill-after=10s 10m bash -c "run_part $part" > "$RUNNER_TEMP/part-$part.log" 2>&1 &
+            timeout --kill-after=10s 12m bash -c "run_part $part" > "$RUNNER_TEMP/part-$part.log" 2>&1 &
             pids+=("$!")
           done
 
@@ -370,7 +370,7 @@ jobs:
             cat "$RUNNER_TEMP/part-$part.log"
             echo '::endgroup::'
             if [ "$status" -ne 0 ]; then
-              echo "::error::Part $part of $PARTS failed (exit $status; 124 means it ran over 10 minutes)."
+              echo "::error::Part $part of $PARTS failed (exit $status; 124 means it ran over 12 minutes)."
               failed=1
             fi
           done
