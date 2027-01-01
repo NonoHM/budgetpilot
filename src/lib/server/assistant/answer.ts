@@ -8,6 +8,7 @@ import { isLocalLlmEnabled, llmProvider } from '$lib/server/insights/modelHostCo
 import type { ModelMessage, ModelToolCall } from '$lib/server/insights/modelProtocol';
 import { logAssistantQuestion, type AssistantRun } from '$lib/server/logging/assistant';
 import { CardWriter, visible, type CardValue } from './card';
+import type { Chart } from './chart';
 import { instructions } from './prompt';
 import { checkSentence, type Segment } from './sentence';
 import { createReader, isToolName, runTool, TOOLS, toolsFor, type ToolName } from './tools';
@@ -35,7 +36,7 @@ export const HISTORY_MAX_TURNS = 3;
 export const MAX_CALLS = 4;
 /** One for each call at worst, and one to write. */
 const MAX_GENERATIONS = MAX_CALLS + 1;
-/** Three sentences, or four tool calls. */
+/** One sentence, or four tool calls. */
 const ANSWER_TOKENS = 400;
 /** What the instructions, the tools, four results and the answer fit in, and what was measured. */
 const CONTEXT_TOKENS = 8192;
@@ -78,6 +79,8 @@ export interface AssistantCard {
 	tool: ToolName;
 	arguments: Record<string, unknown>;
 	data: CardValue;
+	/** What only the app draws. Never in a message to the model: see `chart.ts`. */
+	chart?: Chart;
 	/** The page to look further on. It counts as it always does: Transactions adds own transfers up. */
 	href: string;
 }
@@ -163,7 +166,10 @@ async function converse(
 				? { kind: 'failed', code: 'cold_start' }
 				: null;
 
-	const reader = await orStopped(createReader(asked.userId, asked.question, asked.locale), signal);
+	const reader = await orStopped(
+		createReader(asked.userId, asked.question, asked.locale, { signal }),
+		signal
+	);
 	if (!reader) return stopped()!;
 	const tools = toolsFor(reader);
 	const writer = new CardWriter(reader.today);
@@ -246,8 +252,8 @@ async function answerCall(
 	if (!isToolName(call.name)) return { error: 'no such tool' };
 	const answer = await runTool(call.name, call.arguments, reader);
 	if ('error' in answer) return { error: answer.error };
-	const { data, href, arguments: given = {} } = answer;
-	return { card: { tool: call.name, arguments: given, data, href } };
+	const { data, href, chart, arguments: given = {} } = answer;
+	return { card: { tool: call.name, arguments: given, data, href, ...(chart && { chart }) } };
 }
 
 /** A question before this one, and what was looked up for it, without what was found. */

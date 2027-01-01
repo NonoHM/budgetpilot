@@ -132,6 +132,10 @@ it. What it holds, and what it does not, is the next section.
 calls it, so a member cannot use it and the rows below keep their `n/a`. The pull request that gives
 it a screen re-resolves them. This is what that reviewer will find.
 
+What the screen draws beside the sentence goes to the screen only: the series of a chart and the link
+of each row (`chart.ts`, `card.ts`). The model reads neither, so the sentence may not state a figure
+that only a chart holds.
+
 | Rows                   | What the code holds                                                                                                                                                                                                                                                                                      | What is missing                                                                                                                                                                                         |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | C2.1.1, C2.1.2         | The question is normalised (NFC) and loses its control and invisible characters. A stored name reaches the model only if it is short and made of letters, a few signs and at most one short number; anything else becomes a reference such as « REF1 », and the app puts the real name back (`card.ts`). | A short name made of ordinary words still reaches the model, including one created from a bank file.                                                                                                    |
