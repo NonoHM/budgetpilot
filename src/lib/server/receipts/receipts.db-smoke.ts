@@ -918,6 +918,9 @@ describe('the transactions proposed for a receipt that waits', () => {
 			['of 12.05'],
 			['on 12 May']
 		]);
+		await dated('over a thousand', { amountCents: -123456, date: day('02') });
+		for (const text of ['1,234.56', '1.234,56', '1 234,56 €', '$1234.56'])
+			expect([text, await proposed(id, text)]).toEqual([text, ['over a thousand']]);
 		// Neither a pattern for the database, nor a day that is none, nor the figures of a name.
 		for (const text of ['%', '_', '31/02/2026', '55'])
 			expect([text, await proposed(id, text)]).toEqual([text, []]);

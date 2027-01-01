@@ -140,7 +140,14 @@ async function anySignAndCurrency(
 	const held = await prisma.transaction.groupBy({ by: ['exponent'], where: { userId } });
 	const exponents =
 		held.length > 0 ? held.map((row) => row.exponent) : [DEFAULT_DENOMINATION.exponent];
-	const unsigned = text.replace(/^-/, '');
+	// As a receipt prints it: « 1,234.56 », « 12,50 € ».
+	const unsigned = text
+		.replace(/^-|[€$£]/g, '')
+		.trim()
+		.replace(
+			/^(\d{1,3}(?:[.,]\d{3})+)([.,]\d{1,2})$/,
+			(_, whole, rest) => whole.replace(/[.,]/g, '') + rest
+		);
 	return exponents.flatMap((exponent) => {
 		const cents = parseManualAmountCents(unsigned, { currency: 'XXX', exponent });
 		return cents === null ? [] : [{ exponent, amountCents: { in: [cents, -cents] } }];
