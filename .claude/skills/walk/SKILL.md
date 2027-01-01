@@ -41,6 +41,8 @@ journey, and every count it reads carries the byte length of the page it read it
 6. **Ask the 30-second question on each screen met for the first time**, before acting: what is this
    screen for, and what do you do first? Then record whether the first action was the right one. A
    screen misread is a finding even when the journey succeeds.
+   Then read every sentence on it: one the reader does not need is a finding, cut it or put it behind
+   the info icon (`DESIGN.md` section 8).
 7. **Be the clumsy user** where the change touched the flow (list in
    [references/clumsy-user.md](references/clumsy-user.md)). The oracle for each case: the sentence
    shown, the rows written (counts only), and whether the reader can tell what to do next.
