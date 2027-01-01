@@ -10,7 +10,7 @@ import { logAssistantQuestion, type AssistantRun } from '$lib/server/logging/ass
 import { refusingParse } from '$lib/server/refusingParse';
 import { CardWriter, visible, type CardValue } from './card';
 import type { Chart } from './chart';
-import { instructions } from './prompt';
+import { instructions, memberLine } from './prompt';
 import { checkSentence, type Segment } from './sentence';
 import { createReader, isToolName, runTool, TOOLS, toolsFor, type ToolName } from './tools';
 
@@ -172,10 +172,17 @@ async function converse(
 		signal
 	);
 	if (!reader) return stopped()!;
-	const tools = toolsFor(reader);
+	const line = memberLine(asked.userId);
+	// Twice: the model's own template decides which it reads first, the instructions or the tools.
+	const tools = toolsFor(reader).map((tool, index) =>
+		index === 0 ? { ...tool, description: `${line} ${tool.description}` } : tool
+	);
 	const writer = new CardWriter(reader.today);
 	const messages: ModelMessage[] = [
-		{ role: 'system', content: instructions(reader.today, reader.base, asked.locale) },
+		{
+			role: 'system',
+			content: `${line}\n${instructions(reader.today, reader.base, asked.locale)}`
+		},
 		...asked.history.flatMap((turn, index) => remembered(turn, index)),
 		{ role: 'user', content: asked.question }
 	];

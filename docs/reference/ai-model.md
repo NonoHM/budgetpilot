@@ -415,9 +415,9 @@ switch off.
   the process that received the halt. The app runs as one process, so that is
   every call; a second process would refuse its next call and not abort its
   running one.
-- **No measurement that Ollama stops generating on an abort.** The connection
-  closes its request, which a test server sees. Whether Ollama then stops the
-  generation on its side was not measured.
+- **An abort was measured to stop the generation on Ollama alone.** The
+  connection closes its request, and Ollama 0.40.26 then cancels the task in its
+  runner (`cancel task` in its log). vLLM and llama.cpp were not measured.
 - **No warning for a machine named without a dot, and no agreement asked.** A host listed in
   `LLM_HTTP_PERMITTED_HOSTS` with a single-label name is taken to be a container
   on this machine.

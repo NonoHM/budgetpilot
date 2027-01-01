@@ -1,7 +1,24 @@
+import { createHmac, randomBytes } from 'node:crypto';
 import type { Denomination } from '$lib/domain/money';
 import type { Locale } from '$lib/paraglide/runtime';
 
 const LANGUAGE: Record<Locale, string> = { en: 'English', fr: 'French' };
+
+/** Of this process alone: nobody can work a member's line out, and nothing of it is stored. */
+const KEY = randomBytes(32);
+
+/**
+ * What a member's instructions and tools both open with, and only theirs. A model server keeps the
+ * beginning it has just read and answers faster when the next request starts alike, so two members
+ * must share no beginning (AISVS 1.0 C5.3.1; vLLM's `cache_salt` does the same where it exists). The
+ * same member keeps the same line, and the speed with it. Letters alone, a to p: a figure could be
+ * repeated in an answer.
+ */
+export function memberLine(userId: string): string {
+	const digest = createHmac('sha256', KEY).update(userId).digest().subarray(0, 8);
+	const letters = [...digest].flatMap((byte) => [byte >> 4, byte & 15]);
+	return `[${String.fromCharCode(...letters.map((value) => 97 + value))}]`;
+}
 
 /**
  * What the model is told before the question. Measured with the tools on Gemma 4 E4B
