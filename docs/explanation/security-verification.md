@@ -16,7 +16,8 @@ this page. Where a claim is made, it names who made it and what it was
 checked against.
 
 The checks and passes of one release, with the date of the last run, are in
-[how each release is tested](./release-testing.md).
+[how each release is tested](./release-testing.md). How the project itself is run is in the
+[OSPS Baseline self-assessment](../reference/osps-baseline.md).
 
 ## The short version
 
@@ -25,7 +26,7 @@ The checks and passes of one release, with the date of the last run, are in
 | Penetration test              | By the maintainer, on a local instance. Coverage of the application's actions is complete |
 | OWASP ASVS 5.0.0 Level 2      | Self-assessed: 122 of 253 in-scope requirements met, 80 not applicable, 51 exceptions     |
 | Asserted on every CI run      | 46 of those 253 requirements, by tests that run on every push                             |
-| Static analysis               | CodeQL, every commit and pull request                                                     |
+| Static analysis               | CodeQL, on `main` and on pull requests that do not come from a fork                       |
 | Dependency and image scanning | Dependabot, Trivy per pull request and daily against the published image                  |
 | Supply chain                  | Signed images and SBOMs (cosign keyless), pinned actions, SBOM per release                |
 | Database engines              | Tests on SQLite, plus a shared database suite on PostgreSQL and MariaDB                   |
@@ -111,7 +112,8 @@ suite's own cleanup did.
 
 ### Automated scanning
 
-- **CodeQL** on every commit and pull request.
+- **CodeQL** on `main` and on pull requests from branches of this repository. A pull
+  request from a fork is read only once merged.
 - **Trivy** against the built image on every pull request, and against the
   published image daily.
 - **A publish gate** that refuses to release an image carrying a fixable

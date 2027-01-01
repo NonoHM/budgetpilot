@@ -4,6 +4,34 @@ BudgetPilot is a solo-maintained, local-first personal budgeting app.
 Contributions (bug reports, small fixes, focused features) are welcome.
 Please keep changes focused and discuss larger ones in an issue first.
 
+## Who runs the project
+
+One person, [@NonoHM](https://github.com/NonoHM), maintains BudgetPilot and is the only one who can
+change the repository, its settings and its secrets, publish a release, or read a private
+vulnerability report. The maintainer also reviews contributions, sorts issues and decides what goes
+into a release.
+
+Some changes reach `main` or a release through automation:
+
+- AI coding agents work with the maintainer's account, under the maintainer's direction. They can merge
+  without a person approving each change ([why](./docs/explanation/confidentiality-guards.md#no-human-approval-before-the-assistant-publishes-or-merges)).
+- Dependabot proposes dependency updates. Minor and patch updates merge by themselves once the
+  required checks pass, except updates of GitHub Actions and of the lint and formatting tools.
+- release-please prepares each release, and the release workflow builds and signs it.
+
+Nobody gets write access before the maintainer has reviewed their earlier contributions and checked
+that their account uses two-factor authentication. They then get the lowest level of access that the
+work needs.
+
+## Reporting a bug
+
+Search the [open issues](https://github.com/NonoHM/budgetpilot/issues) first. If the bug is not there,
+[open an issue](https://github.com/NonoHM/budgetpilot/issues/new/choose) with the bug report template.
+Give the version, the steps, what you expected and what happened. Never paste real financial data,
+tokens or secrets.
+
+For a vulnerability, follow [SECURITY.md](./SECURITY.md) instead.
+
 ## Setup
 
 Prerequisites: Node 26.15.1 and a C++ toolchain (bcrypt and better-sqlite3
@@ -81,7 +109,8 @@ npm run test:e2e        # self-contained, uses its own throwaway DB
 ```
 
 The same commands run in CI (`.github/workflows/ci.yml`) on every push and
-PR, and a red CI run blocks merge.
+PR. [How each release is tested](./docs/explanation/release-testing.md#on-every-pull-request)
+says which checks block the merge.
 
 If you changed `prisma/schema.prisma`, generate a migration and refresh the
 other providers' schemas:
@@ -103,6 +132,37 @@ Each provider keeps its own migration history under
 matching `DATABASE_PROVIDER`, which is SQLite unless you set it.
 
 Never run `prisma migrate reset` against a database you care about.
+
+## Tests
+
+A change in what the app does comes with a test that fails without it, in the same pull request. A
+bug fix starts with a test that reproduces the bug.
+
+- Unit and component tests sit next to the code, in `*.spec.ts` files.
+- Tests against a real database are the `*.db-smoke.ts` files.
+- Browser tests are in `e2e/`.
+
+[How each release is tested](./docs/explanation/release-testing.md) lists the checks on every pull
+request and what each one proves.
+
+## Dependencies
+
+**Choosing.** Use what the repository already has before you add a package. For a new dependency, open
+an issue first that says what it does, why existing code can't do it, and its license.
+
+**Getting.** npm packages come from the npm registry at the exact versions in `package-lock.json`.
+CI and the Docker image install them with `npm ci`. Base images are pinned by digest, and GitHub
+Actions by commit.
+
+**Updating.** Dependabot checks npm packages and GitHub Actions every week, base images every weekday, and
+the packages of the documentation site every month.
+It waits until an npm release or an action is 7 days old, or 14 days for a major version of a package.
+Security updates don't wait.
+
+**Known vulnerabilities.** A critical or high vulnerability in the Docker image that already has a fix
+stops every pull request from merging, and stops a release image from getting its version tag. When
+the fix can't be installed yet, the maintainer can accept it for at most 14 days, with a written reason
+in [`.trivy-waivers.yaml`](./.trivy-waivers.yaml). The published image is scanned again every day.
 
 ## Code conventions
 
@@ -131,6 +191,12 @@ Never run `prisma migrate reset` against a database you care about.
   end-to-end specs (`npm run test:e2e`) are the source of truth for UI
   behavior; a UI change should come with a targeted e2e or component test
   where it makes sense, not a full VRT snapshot suite.
+
+## The right to contribute
+
+Contribute only what you have the right to share under the [Apache License 2.0](./LICENSE). By opening
+a pull request, you state that you do. If the code belongs to an employer or to another project, say
+so in the pull request.
 
 ## Commit messages: Conventional Commits (required)
 
