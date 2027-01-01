@@ -9,11 +9,16 @@ decision record says why and what comes next
 ([#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). The rule-based
 Insights card on the dashboard never used a model and is unchanged.
 
-What stays is the connection to a model server, as a part with no caller: Ollama, or
+What stays is the connection to a model server, as a part no feature uses: Ollama, or
 a server that speaks the OpenAI-compatible protocol, such as vLLM or llama.cpp. The part is its
 settings, its host allowlist and the model pin. This page describes that part,
 for an operator reading an `.env` and for a reviewer checking what the
 repository still holds.
+
+The code that will answer a member's question is in `src/lib/server/assistant/`
+([#1995](https://github.com/NonoHM/budgetpilot/issues/1995)). It is the one module allowed to use the
+connection, and no page or API route reaches it yet. What it holds and what it does not is in the
+[AISVS map](./aisvs-map.md#the-assistant-before-its-screen).
 
 ## What an operator sees
 
@@ -103,23 +108,32 @@ Three checks are weaker than with Ollama:
 
 ## The default model
 
-| Model            | Licence | Digest (first 12) | Ollama  | Checked on |
-| ---------------- | ------- | ----------------- | ------- | ---------- |
-| `phi4-mini:3.8b` | MIT     | `78fad5d182a7`    | 0.40.26 | 2026-12-31 |
+| Model        | Licence    | Digest (first 12) | Ollama  | Checked on |
+| ------------ | ---------- | ----------------- | ------- | ---------- |
+| `gemma4:e4b` | Apache-2.0 | `dc35e8d9c606`    | 0.40.26 | 2027-01-01 |
 
-It was qualified on 2026-10-10, on Ollama 0.32.5, for the dashboard advice that
-1.3 removed ([#971](https://github.com/NonoHM/budgetpilot/issues/971)). On
-0.40.26 the check is smaller: the app's own connection asks the model for one
-answer under a JSON schema, and gets it from the build of that digest. The pin stays
-because `npm run setup:llm` pulls it and the Compose overlay names it as the
-default, and because the next caller starts from a known build rather than from
-a tag. The full digest
+It replaced `phi4-mini:3.8b`, which called no tool under Ollama 0.40.26: it wrote the call in its
+text. It was chosen among the models compared for the assistant
+([the design note](../audits/research/ai-assistant-design.md)), then measured with the code that
+answers a question, on invented data, in English and French, on four CPU cores with no graphics card,
+under an 8 GB limit:
+
+- On the 44 conversations the code was tuned on, the right tool ran in all of them in the end. On 36
+  it was not tuned on, in 35.
+- The figures came after 2 to 6 seconds and the whole answer after 8 to 21. The first question after
+  the model loads, or after another member's, took about 12 seconds more.
+- No amount that a tool had not returned was shown. Two sentences were withheld: one wrong, one that
+  asked for a period.
+- Six hostile transaction labels were tried in both languages: none reached the model, and none
+  showed in an answer. Given to it as they are, for control, it repeated 8 of 12.
+
+The full digest
 is in `src/lib/server/ai/qualification/qualified-model.json`, the one place the
 default is written; `qualifiedModel.spec.ts` holds every copy of the tag to it.
 
-The weekly re-qualification and `npm run ai:check` were removed with the
-advice. A qualification belongs to a task, and the next caller defines a new
-one.
+It needs 9 GB of memory and about 7 GB of disk. To keep another model, name it in `LLM_MODEL`: an
+`.env` that already has that line is not changed by an upgrade. The model must call tools. On a
+machine with less memory, `qwen3.5:4b` answered in 6 GB, with more mistakes and more waiting.
 
 ## Pinning the model by digest
 
@@ -256,7 +270,7 @@ plus a fixed user, two bounds and its own networks
 | `read_only: true`, `tmpfs: [/tmp]`        | It writes only its model volume and `/tmp`                                                   |
 | `cap_drop: [ALL]`                         | No Linux capabilities                                                                        |
 | `security_opt: [no-new-privileges:true]`  | Nothing inside can gain more privileges than it started with                                 |
-| `mem_limit`, from `BP_OLLAMA_MEM_LIMIT`   | The most memory it may use; default `6g`                                                     |
+| `mem_limit`, from `BP_OLLAMA_MEM_LIMIT`   | The most memory it may use; default `9g`                                                     |
 | `pids_limit`, from `BP_OLLAMA_PIDS_LIMIT` | The most processes and threads it may run; default `512`                                     |
 | `networks: [ai, ollama_egress]`           | The app reaches it on `ai`; no other container does. `ollama_egress` lets `ollama pull` work |
 
@@ -265,9 +279,11 @@ The model volume is mounted at `/var/lib/ollama/.ollama`. A short service,
 any file not yet owned by that user over to it, then exits. It has no network
 and only the two capabilities it needs to change an owner.
 
-**Memory.** Measured on the CPU with the default model, `phi4-mini:3.8b`, and
-Ollama's default context, 4096 tokens on that host: one answer peaked at 3.3 GB. Under a
-2 GB limit the same model was stopped while it loaded, and the request failed
+**Memory.** Measured on the CPU with the default model, `gemma4:e4b`, and the context the assistant
+asks for, 8,192 tokens: Ollama used 7.7 GB at a steady size
+over 249 requests, and is stopped under 7 GB. The model server's own memory of earlier conversations
+is off (`LLAMA_ARG_CACHE_RAM=0`): with it, the model was stopped seven times in about 110 questions
+under 8 GB. The request then fails
 with `llama-server process has terminated: signal: killed`. A larger model
 needs a larger `BP_OLLAMA_MEM_LIMIT` in `.env`. The measurement on a GPU, where
 the weights sit in the card's memory, was not made.
@@ -307,10 +323,10 @@ COMPOSE_FILE=docker-compose.prebuilt.yml:docker-compose.ai.yml
 ```
 
 1. Download the models you need, if you have not already. The default is the
-   one `LLM_MODEL` names, `phi4-mini:3.8b` unless you changed it:
+   one `LLM_MODEL` names, `gemma4:e4b` unless you changed it:
 
    ```bash
-   docker compose exec ollama ollama pull phi4-mini:3.8b
+   docker compose exec ollama ollama pull gemma4:e4b
    ```
 
 2. On the prebuilt image, download the offline file next to your other Compose
@@ -349,7 +365,7 @@ run `docker compose up -d`, and repeat the check in step 4.
 Once a model is pulled, Ollama reports what it can do:
 
 ```bash
-docker compose exec ollama ollama show phi4-mini:3.8b
+docker compose exec ollama ollama show gemma4:e4b
 ```
 
 (This reads your files from the `COMPOSE_FILE` line in `.env`, as above.)
@@ -360,9 +376,8 @@ switch off.
 
 ## What this does not promise
 
-- **No feature, and no measurement of one.** The connection is a part: nothing
-  here says a model answers well, only how the connection asks and what it
-  refuses.
+- **No feature.** The connection is a part. The measurement above is on invented
+  data, and says nothing of another model.
 - **Nothing about a model that ignores `think: false`.** No model measured here
   does. One that did would reason anyway and could overrun the caller's
   ceiling, and its reasoning text would count against the read bound, so its
