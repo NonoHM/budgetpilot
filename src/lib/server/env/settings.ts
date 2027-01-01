@@ -130,7 +130,7 @@ export const SETTINGS = {
 		default: 'true',
 		otherwise: 'treated as true',
 		summary:
-			'Whether session cookies are sent only over HTTPS. Set false only for a local network served over plain http.',
+			'Whether session cookies are sent only over HTTPS. Set false only for a local network served over plain http. An ORIGIN on http://localhost needs no change.',
 		page: 'configuration.md#public_instance-and-the-session-cookie'
 	},
 	REGISTRATION_MODE: {

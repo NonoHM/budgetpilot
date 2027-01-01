@@ -157,8 +157,8 @@ Each statement was read in the file named.
   document says that the other columns are stored in clear or that protecting the volume is the
   operator's job. That absence is a gap, filed as #850 in the table below.
 - Transport: the session cookie is `httpOnly` and `sameSite: lax` (`auth.ts`), Secure unless
-  `PUBLIC_INSTANCE=false`, and `Strict-Transport-Security` is sent with that same condition
-  (`src/hooks.server.ts`). A remote database connects in clear unless the URL carries a TLS
+  `PUBLIC_INSTANCE=false` or `ORIGIN` is http on this machine (`cookieTransport.ts`), and
+  `Strict-Transport-Security` is sent with that same condition (`src/hooks.server.ts`). A remote database connects in clear unless the URL carries a TLS
   parameter, and `docs/database-providers.md` tells the operator to add one (#251).
 - Amounts are integer minor units with a stored currency and exponent per row
   (`prisma/schema.prisma`, model comments on `Transaction`).

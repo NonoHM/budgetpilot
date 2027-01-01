@@ -7,7 +7,7 @@ import {
 	type PrimaryLook,
 	type Theme
 } from '$lib/domain/appearance';
-import { areSecureCookiesEnabled } from '$lib/server/auth';
+import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 
 /**
  * Where the appearance lives (#1237, #1462): a cookie per browser, the way the language rides on

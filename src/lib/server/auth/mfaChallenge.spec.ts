@@ -111,6 +111,6 @@ describe('consumeMfaChallenge', () => {
 		expect(db.prisma.pendingMfaChallenge.deleteMany).toHaveBeenCalledWith({
 			where: { id: 'challenge-1' }
 		});
-		expect(cookies.delete).toHaveBeenCalledWith(MFA_PENDING_COOKIE, { path: '/' });
+		expect(cookies.delete).toHaveBeenCalledWith(MFA_PENDING_COOKIE, { path: '/', secure: true });
 	});
 });

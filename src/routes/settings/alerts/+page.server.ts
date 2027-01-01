@@ -53,7 +53,6 @@ import {
 } from '$lib/server/alerts/settings';
 import { browserAlertsOn, parseSubscription } from '$lib/server/alerts/webPush';
 import {
-	areSecureCookiesEnabled,
 	commitWithLiveSession,
 	commitWithRotatedToken,
 	hashSessionToken,
@@ -290,7 +289,7 @@ export const actions: Actions = {
 			(change) => commitWithLiveSession(user, event.cookies, change)
 		);
 		if ('refused' in done) return fail(400, { deviceError: deviceError(done) });
-		setDeviceCookie(event.cookies, done.id, areSecureCookiesEnabled());
+		setDeviceCookie(event.cookies, done.id);
 		return { deviceOn: true };
 	},
 

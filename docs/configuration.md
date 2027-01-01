@@ -215,15 +215,17 @@ listens on 3000 internally, that never changes.
 
 ### `PUBLIC_INSTANCE` and the session cookie
 
-`PUBLIC_INSTANCE` is the single switch governing the `Secure` flag on the
-session cookie, and it is fail-secure: unset, empty, `true` or a typo all
-mean `Secure`. Only the literal value `false` turns it off. `NODE_ENV` plays
-no part in the decision.
+`PUBLIC_INSTANCE` is the switch for the `Secure` flag on the session cookie,
+and it is fail-secure: unset, empty, `true` or a typo all mean `Secure`. Only
+the literal value `false` turns it off. `NODE_ENV` plays no part in the
+decision.
 
-That matters because browsers only accept a `Secure` cookie over HTTPS, plus
-the two plain-HTTP origins they consider trustworthy anyway: `localhost` and
-`127.0.0.1`. They refuse it over `http://192.168.1.42:3000` or
-`http://budget.lan`. On those, login appears to work and then bounces you
+One address never gets the flag, whatever the switch says: an `ORIGIN` that
+is `http://` on `localhost`, `127.0.0.1` or `[::1]`. The cookie stays on that
+machine, and Safari before version 27 refuses a `Secure` cookie there.
+
+Anywhere else, browsers accept a `Secure` cookie only over HTTPS. They
+refuse it over `http://192.168.1.42:3000` or `http://budget.lan`. On those, login appears to work and then bounces you
 straight back to the login page, forever, because the cookie was never
 stored.
 
@@ -256,8 +258,8 @@ internet-reachable instance. The app logs a warning at startup while this is
 active, on purpose.
 
 **Localhost only**, the default: change nothing. `ORIGIN` stays
-`http://localhost:3000` and `PUBLIC_INSTANCE` stays `true`, since browsers
-accept the `Secure` cookie there regardless.
+`http://localhost:3000` and `PUBLIC_INSTANCE` stays `true`. The `sys_startup`
+line reads `"budgetpilot.config.public_instance":"local"`, with no warning.
 
 **Or a tunnel**, so the browser still talks to localhost. A Tailscale
 tailnet with its HTTPS certificates, or plain SSH port forwarding:
