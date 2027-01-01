@@ -9,7 +9,8 @@ decision record says why and what comes next
 ([#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). The rule-based
 Insights card on the dashboard never used a model and is unchanged.
 
-What stays is the connection to a local Ollama, as a part with no caller: its
+What stays is the connection to a model server, as a part with no caller: Ollama, or
+a server that speaks the OpenAI-compatible protocol, such as vLLM or llama.cpp. The part is its
 settings, its host allowlist and the model pin. This page describes that part,
 for an operator reading an `.env` and for a reviewer checking what the
 repository still holds.
@@ -38,14 +39,15 @@ repository still holds.
 The requirements a caller inherits. Each is a property of the code in
 `src/lib/server/insights/local-llm.ts`, not of a model.
 
-| Requirement                              | What the connection does about it                                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Answers over `/api/chat` on Ollama       | `LLM_PROVIDER` accepts `ollama` and nothing else.                                                                   |
-| Honours a JSON schema passed as `format` | The caller's schema is sent on every request, and the answer is validated against it; anything else is refused.     |
-| Fits its answer in the caller's ceiling  | Sent as `num_predict`. The caller derives it from the largest answer its schema admits, never from a chosen number. |
-| Suppresses reasoning when told to        | `think: false` is sent on every request, to every model.                                                            |
-| Lists the model on `/api/tags`, locally  | Read before and after every generation, for the model's digest and format. See « Refusals before a generation ».    |
-| Answers within a byte bound              | The connection stops reading at a bound derived from the caller's schema. See « How much the connection reads ».    |
+| Requirement                                                        | What the connection does about it                                                                                                                                 |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Answers over `/api/chat` on Ollama, or over `/v1/chat/completions` | `LLM_PROVIDER` is `ollama` or `openai-compatible`. See « Other model servers ».                                                                                   |
+| Honours a JSON schema, for a call that gives one                   | The schema is sent with the request, and the answer is validated against it; anything else is refused.                                                            |
+| Asks for a tool in the protocol's own field, for a conversation    | A tool nobody declared, arguments outside the tool's schema or more calls than allowed refuse the whole answer.                                                   |
+| Fits its answer in the caller's ceiling                            | Sent as `num_predict` (`max_tokens` on the other protocol). The caller derives it from the largest answer its schema admits, never from a chosen number.          |
+| Suppresses reasoning when told to                                  | `think: false` (`reasoning_effort: none` on the other protocol) is sent on every request, to every model.                                                         |
+| Lists the model on `/api/tags`, locally                            | Read before and after every generation, for the model's digest and format. `/v1/models` on the other protocol, read before. See « Refusals before a generation ». |
+| Answers within a byte bound                                        | The connection stops reading at a bound derived from the caller's schema or ceiling. See « How much the connection reads ».                                       |
 
 The ceiling is the caller's because a fixed number outlives the schema it was
 sized for: a literal 512 cut every complete answer short until it was replaced
@@ -57,6 +59,47 @@ the same token budget as the answer. Measured on `qwen3.5:4b-q8_0` under Ollama
 `think: false`, and finished in 282 tokens with it
 ([#527](https://github.com/NonoHM/budgetpilot/issues/527)). An Ollama too old
 to know the field ignores it without an error.
+
+## Other model servers
+
+`LLM_PROVIDER=openai-compatible` speaks the OpenAI-compatible protocol instead of
+Ollama's own. It was checked on 2027-01-01 with vLLM 0.29.0 and llama.cpp b13880, each
+with one small model: an answer under a schema, a tool call, the answer after the
+tool's result, a wrong key and a wrong model name. Another server that speaks this protocol
+may work, but was not tried.
+
+For a vLLM server on the same machine as the app, set these in `.env`:
+
+```dotenv
+LLM_ENABLED=true
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=http://127.0.0.1:8000
+LLM_MODEL=the-name-the-server-lists
+```
+
+- **Address.** `LLM_BASE_URL` may end with `/v1` or not.
+- **Hosts.** The allowlist applies as it does for Ollama. A server in another container needs its
+  name in `LLM_ALLOWED_HOSTS`, and in `LLM_HTTP_PERMITTED_HOSTS` if it has no TLS.
+- **Key.** If the server was started with a key, set `BP_LLM_API_KEY`, or
+  `BP_LLM_API_KEY_FILE` with the path of a [file](../configuration.md#secrets-in-files). The
+  key goes to the host in `LLM_BASE_URL` and to no other, and is not sent with `LLM_PROVIDER=ollama`. If that
+  host is on another machine, its address must be `https`, or the app refuses to start.
+- **Tools on vLLM.** Start it with `--enable-auto-tool-choice` and the
+  `--tool-call-parser` of your model.
+- **Model name.** It must be exactly one that `/v1/models` lists. llama.cpp answers
+  under any name with the model it loaded, so the connection checks the list first.
+
+Do not add `docker-compose.ai.yml`: that overlay runs Ollama and always connects to it.
+
+Three checks are weaker than with Ollama:
+
+- **No digest.** The list names models and nothing that identifies their weights. The app
+  refuses to start with `BP_LLM_MODEL_DIGEST` and this protocol together. Pin the
+  model where the server starts, for example with vLLM's `--revision`.
+- **No sign of a forwarded model.** Ollama marks a model that runs on ollama.com, and the
+  connection refuses it. This protocol has no such mark. For an Ollama server, keep
+  `LLM_PROVIDER=ollama`.
+- **No embeddings.** They need a digest, so they are refused.
 
 ## The default model
 
@@ -131,7 +174,19 @@ is refused before the model is asked anything:
 | `model_unidentified` | The list cannot be read: larger than 1 MiB, not JSON, or a digest that is not 64 hexadecimal characters.                              |
 | `model_mismatch`     | `BP_LLM_MODEL_DIGEST` is set and the listed digest differs.                                                                           |
 
-The list is read again after the answer. If the digest changed while the model
+With `openai-compatible`, the same codes apply to `/v1/models`, except `model_remote` and
+`model_mismatch`. Two more are possible there:
+
+| Code          | When                                                                      |
+| ------------- | ------------------------------------------------------------------------- |
+| `key_refused` | The server wants a key and got none, or refused `BP_LLM_API_KEY`.         |
+| `cold_start`  | The server answers that it is still loading the model, as llama.cpp does. |
+
+On either protocol, a server that refuses the generation itself (HTTP 400 or 422) is
+reported as `request_refused`: the model has no tool support, the server was not started
+with it, or the question does not fit the model's context.
+
+With Ollama, the list is read again after the answer. If the digest changed while the model
 was generating, the answer is refused as `model_mismatch`.
 
 ## Halting every model call
@@ -172,9 +227,10 @@ more. Before [#967](https://github.com/NonoHM/budgetpilot/issues/967), a test
 server's 64 MiB answer was read to its last byte. The bound allows for the
 longest answer the schema admits, for the whitespace the model's grammar lets it
 add, and for the server's escaping of every character, so an honest answer is
-never cut. The model list is bounded at 1 MiB: one entry measured 410 bytes on
-Ollama 0.32.5, so about 2500 models fit. The probe on `/api/version` that opens
-each generation reads no body.
+never cut. With `openai-compatible`, and for a conversation on either protocol, the bound follows the
+caller's ceiling in tokens instead, at 128 characters a token: the longest entry of the
+vocabulary measured (Qwen3). The model list is bounded at 1 MiB: one entry measured 410 bytes on
+Ollama 0.32.5, so about 2500 models fit. The probe that opens each generation (`/api/version`, or `/v1/models`) reads no body.
 
 ## A model server on another machine
 

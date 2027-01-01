@@ -44,7 +44,9 @@ services:
       - ai
     environment:
       LLM_ENABLED: 'true'
-      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      # Fixed, like the address below: this overlay runs Ollama, and the key and the address of
+      # another server in .env must not meet here (#1995).
+      LLM_PROVIDER: ollama
       LLM_BASE_URL: http://ollama:11434
       # Defaults mirror .env.example so this overlay also works with the
       # minimal .env of the prebuilt-image setup, where these are absent.
