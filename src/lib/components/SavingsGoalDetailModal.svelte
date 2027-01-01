@@ -5,6 +5,9 @@
 		type SavingsGoalStatus
 	} from '$lib/domain/savingsGoal';
 	import { fitFontSize } from '$lib/domain/textFit';
+	import { formatShortDate } from '$lib/domain/dateFormat';
+	import { lastOfEachDay } from '$lib/domain/netWorth';
+	import ChartReader from '$lib/components/ui/ChartReader.svelte';
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import Modal from './Modal.svelte';
 	import Badge from './ui/Badge.svelte';
@@ -72,43 +75,62 @@
 		return date.toLocaleDateString(getLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 	}
 
-	// Same technique as NetWorthChart (time-proportional x, value-normalized y, viewBox + w-full
-	// for responsive scaling), simplified: no interactive hover points, just the line + gradient.
-	const WIDTH = 400;
-	const HEIGHT = 100;
+	// Drawn at the box's own size, which CSS sets: a fixed 400 x 100 shrank on a phone, line and all.
+	const HEIGHT = 160;
 	const PADDING = 6;
+	let chartWidth = $state(0);
+	const WIDTH = $derived(chartWidth || 400);
 	const uid = $props.id();
 	const gradientId = `savings-goal-gradient-${uid}`;
 
+	/** From zero to the target, so the height of the curve says how far it is. */
 	const points = $derived.by(() => {
-		if (goal.history.length === 0) return [];
-		const values = goal.history.map((point) => point.balanceCents);
+		const history = lastOfEachDay(goal.history);
+		const values = history.map((point) => point.balanceCents);
 		const min = Math.min(...values, 0);
 		const max = Math.max(...values, goal.targetAmountCents);
-		const span = max - min || 1;
+		const times = history.map((point) => new Date(point.capturedAt).getTime());
+		const first = times[0];
+		const timeSpan = times[times.length - 1] - first;
 
-		const timestamps = goal.history.map((point) => new Date(point.capturedAt).getTime());
-		const minTs = Math.min(...timestamps);
-		const maxTs = Math.max(...timestamps);
-		const tsSpan = maxTs - minTs || 1;
-
-		return goal.history.map((point, index) => {
-			const x =
-				goal.history.length === 1
-					? WIDTH / 2
-					: PADDING + ((timestamps[index] - minTs) / tsSpan) * (WIDTH - PADDING * 2);
-			const y = HEIGHT - PADDING - ((point.balanceCents - min) / span) * (HEIGHT - PADDING * 2);
-			return { x, y };
+		return history.map(({ capturedAt, balanceCents }, index) => {
+			// By time, not by rank: two days and six months do not take the same room.
+			const x = timeSpan
+				? PADDING + ((times[index] - first) / timeSpan) * (WIDTH - PADDING * 2)
+				: WIDTH / 2;
+			const y =
+				HEIGHT - PADDING - ((balanceCents - min) / (max - min || 1)) * (HEIGHT - PADDING * 2);
+			const day = formatShortDate(capturedAt.slice(0, 10), getLocale());
+			const before = history[index - 1];
+			const delta = before ? balanceCents - before.balanceCents : 0;
+			const change = before
+				? m.net_worth_chart_change_since({
+						change: formatCents(delta, getLocale(), goal, 'exceptZero'),
+						date: formatShortDate(before.capturedAt.slice(0, 10), getLocale())
+					})
+				: null;
+			const amount = formatCents(balanceCents, getLocale(), goal);
+			return {
+				x,
+				y,
+				key: capturedAt,
+				at: x / WIDTH,
+				top: (y / HEIGHT) * 100,
+				label: [amount, day, change].filter(Boolean).join(' · '),
+				amount,
+				day,
+				delta,
+				change
+			};
 		});
 	});
+	const latest = $derived(points[points.length - 1]);
 
 	const linePath = $derived(
 		points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`).join(' ')
 	);
 	const areaPath = $derived(
-		points.length < 2
-			? ''
-			: `${linePath} L${points[points.length - 1].x},${HEIGHT} L${points[0].x},${HEIGHT} Z`
+		points.length < 2 ? '' : `${linePath} L${latest.x},${HEIGHT} L${points[0].x},${HEIGHT} Z`
 	);
 </script>
 
@@ -195,21 +217,61 @@
 		<div>
 			<div class="text-xs font-medium text-zinc-600">{m.savings_goal_history_title()}</div>
 			{#if points.length > 0}
-				<svg
-					class="mt-2 w-full text-zinc-500"
-					viewBox="0 0 {WIDTH} {HEIGHT}"
-					role="img"
-					aria-label={m.savings_goal_history_title()}
-				>
-					<defs>
-						<linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0%" stop-color="currentColor" stop-opacity="0.2" />
-							<stop offset="100%" stop-color="currentColor" stop-opacity="0" />
-						</linearGradient>
-					</defs>
-					<path d={areaPath} fill="url(#{gradientId})" stroke="none" />
-					<path d={linePath} fill="none" stroke="currentColor" stroke-width="1.5" />
-				</svg>
+				<div class="mt-2">
+					<ChartReader label={m.savings_goal_history_title()} marks={points}>
+						{#snippet drawing(read)}
+							{@const marked = read ?? latest}
+							<div
+								bind:clientWidth={chartWidth}
+								style:height="{HEIGHT}px"
+								class="overflow-hidden text-zinc-500"
+							>
+								<svg width={WIDTH} height={HEIGHT}>
+									<defs>
+										<linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+											<stop offset="0%" stop-color="currentColor" stop-opacity="0.2" />
+											<stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+										</linearGradient>
+									</defs>
+									<path d={areaPath} fill="url(#{gradientId})" stroke="none" />
+									{#if read}
+										<line x1={read.x} x2={read.x} y1="0" y2={HEIGHT} class="stroke-zinc-300" />
+									{/if}
+									<path
+										d={linePath}
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linejoin="round"
+									/>
+									<circle
+										cx={marked.x}
+										cy={marked.y}
+										r="5"
+										fill="currentColor"
+										stroke="var(--color-white)"
+										stroke-width="2"
+									/>
+								</svg>
+							</div>
+						{/snippet}
+						{#snippet card({ amount, day, change, delta })}
+							<div class="font-semibold text-zinc-900 tabular-nums">{amount}</div>
+							<div class="mt-0.5 text-zinc-500">{day}</div>
+							{#if change}
+								<div
+									class="mt-0.5 tabular-nums {delta > 0
+										? 'text-emerald-600'
+										: delta < 0
+											? 'text-rose-600'
+											: 'text-zinc-500'}"
+								>
+									{change}
+								</div>
+							{/if}
+						{/snippet}
+					</ChartReader>
+				</div>
 			{:else}
 				<p class="mt-2 text-xs text-zinc-400">{m.savings_goal_history_unavailable()}</p>
 			{/if}
