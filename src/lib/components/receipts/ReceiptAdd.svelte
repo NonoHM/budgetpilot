@@ -12,7 +12,7 @@
 	import { postReceipt } from '$lib/receipts/post';
 	import Icon from '../ui/Icon.svelte';
 	import Spinner from '../ui/Spinner.svelte';
-	import RefusedFiles from './RefusedFiles.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import { receiptButton, receiptPress } from './receiptStyles';
 
 	/**
@@ -151,7 +151,7 @@
 	{/if}
 </div>
 
-<RefusedFiles bind:lines={refusals} size="sm" class="mt-2" />
+<BannerLines bind:lines={refusals} size="sm" class="mt-2" />
 
 {#if !full}
 	<label

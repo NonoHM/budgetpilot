@@ -347,6 +347,9 @@ Nine readings the table needs.
 - **`BankConnection.providerSessionId` is Personal, like `providerAccountId`.** It is an identifier
   the bank issued for this person's consent, and it grants nothing without the application's own
   private key.
+- **`Account.providerAccountId` can outlive a consent.** It is either the ID of one consent or a
+  digest of the identifier the bank keeps from one consent to the next, which stays the same for as
+  long as the account does.
 - **`ImportBatch` row counts and period are Financial.** A count unusual enough to fingerprint a
   file identifies the statement it came from (AGENTS.md, "Never publish anything derived from a
   real statement").
