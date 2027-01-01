@@ -10,12 +10,14 @@ import { prisma } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
 import {
 	generateTemporaryPassword,
-	setTemporaryPassword
+	setTemporaryPassword,
+	temporaryPasswordEndsAt
 } from '$lib/server/auth/temporaryPassword';
 import { logAccessTokensRevoked } from '$lib/server/logging/authn';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { isMissingRecord } from '$lib/server/database/upsert';
 import { removeUpdateCopyWithAccount } from '$lib/server/database/updateCopyRetention';
 
@@ -34,6 +36,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		currentUserId: admin.id,
 		reauthAsksCode: adminAccount?.totpEnabled === true,
+		temporaryPasswordHours: readIntegerSetting('BP_TEMPORARY_PASSWORD_HOURS'),
 		members,
 		paging
 	};
@@ -172,9 +175,10 @@ export const actions: Actions = {
 
 		const temporaryPassword = generateTemporaryPassword();
 		const passwordHash = await hashPassword(temporaryPassword);
+		const expiresAt = temporaryPasswordEndsAt(readIntegerSetting('BP_TEMPORARY_PASSWORD_HOURS'));
 
 		const tokens = await changeAccount(admin, cookies, (tx) =>
-			setTemporaryPassword(tx, target.id, passwordHash, 'password_reset_by_admin')
+			setTemporaryPassword(tx, target.id, { passwordHash, expiresAt }, 'password_reset_by_admin')
 		);
 		// authz-exempt: as above, for an account deleted since
 		if (tokens === null) return fail(404, { resetError: m.admin_error_user_not_found() });
@@ -184,7 +188,8 @@ export const actions: Actions = {
 		return {
 			resetTargetUserId: target.id,
 			resetTargetEmail: target.email,
-			temporaryPassword
+			temporaryPassword,
+			temporaryPasswordExpiresAt: expiresAt
 		};
 	}
 };

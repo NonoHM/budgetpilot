@@ -17,7 +17,8 @@ it, go to [getting started](../getting-started.md) first.
 ![The sign-up form an invitation opens, with a line saying that you are signing up via an invitation](../screenshots/admin/join-desktop.png)
 
 If you received a temporary password instead, sign in with it. The app asks for
-a new one at once.
+a new one at once. A temporary password works once, and expires after 24 hours
+unless your administrator changed that: ask them for another if it is refused.
 
 ## Day to day
 

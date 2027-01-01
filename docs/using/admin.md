@@ -87,6 +87,16 @@ details of the account. Each one asks for your password first.
 **Reset password** shows the temporary password once, in a window, for you to
 pass to the person yourself. It is never emailed. They are asked to choose a new one when they next sign in.
 
+The temporary password works once, within 24 hours. The window and the details
+of the account show until when. If that time has passed, reset the password
+again. If sign-ins kept answering « Too many attempts » until then, somebody may be
+[guessing passwords](../ban-failed-sign-ins.md): block them first. To change the 24 hours, use **Settings** > **Temporary password**.
+
+Until the person has chosen a password, you can sign in as them, unless they use
+two-factor authentication: the page then asks for their code. The window says
+so before you confirm. The person sees that an administrator reset their
+password, and when, as they choose the new one.
+
 It does **not** get somebody past two-factor authentication. If that is what
 they are stuck on, read
 [what happens when you lose access](./two-factor.md#if-you-lose-access):
@@ -137,16 +147,16 @@ lasts, whether exchange rates are downloaded, which services members may use
 for their alerts, whether they and their AI assistants can reach their account through the API, and how
 much room their receipts take. The settings are in categories. Each one has a page of its own:
 
-| Category                 | What you decide there                                                                                                             |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| **Sign-up**              | who can create an account, how long an invitation is valid, the currency of a new member, the shortest password                   |
-| **Sign-in**              | two-factor authentication, how long a session lasts, how long a confirmed password counts, how long the security activity is kept |
-| **Alerts and email**     | which services members may send their alerts to, and the test of the mail server                                                  |
-| **API access**           | access by token, AI assistants, how long a token lives, how many a member may have, and the limits                                |
-| **Imports and backups**  | how large a statement or a backup can be, and how many days can separate the two sides of a transfer                              |
-| **Receipts and exports** | the size of a receipt, the room of each member, the exports per 15 minutes, and the PDF style                                     |
-| **Rates and prices**     | exchange rates from the European Central Bank, and [prices of investments](#turning-on-the-prices-of-investments)                 |
-| **AI**                   | whether the AI features can run                                                                                                   |
+| Category                 | What you decide there                                                                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Sign-up**              | who can create an account, how long an invitation is valid, the currency of a new member, the shortest password                                                              |
+| **Sign-in**              | two-factor authentication, how long a session lasts, how long a confirmed password counts, how long a temporary password can be used, how long the security activity is kept |
+| **Alerts and email**     | which services members may send their alerts to, and the test of the mail server                                                                                             |
+| **API access**           | access by token, AI assistants, how long a token lives, how many a member may have, and the limits                                                                           |
+| **Imports and backups**  | how large a statement or a backup can be, and how many days can separate the two sides of a transfer                                                                         |
+| **Receipts and exports** | the size of a receipt, the room of each member, the exports per 15 minutes, and the PDF style                                                                                |
+| **Rates and prices**     | exchange rates from the European Central Bank, and [prices of investments](#turning-on-the-prices-of-investments)                                                            |
+| **AI**                   | whether the AI features can run                                                                                                                                              |
 
 [The configuration page](../configuration.md#settings-on-the-admin-page) gives the variable behind each.
 

@@ -125,7 +125,8 @@ describe('/force-password-change load', () => {
 		expect(result).toEqual({
 			email: 'user-a@example.test',
 			passwordMinLength: 12,
-			alertAddressErased: false
+			alertAddressErased: false,
+			reset: null
 		});
 	});
 });

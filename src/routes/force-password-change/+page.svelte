@@ -5,11 +5,22 @@
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
+	import { formatMoment } from '$lib/domain/dateFormat';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
 	import type { PageProps } from './$types';
 	import Icon from '$lib/components/ui/Icon.svelte';
 
 	let { data, form }: PageProps = $props();
+
+	const resetLine = $derived.by(() => {
+		if (!data.reset) return null;
+		const at = formatMoment(data.reset.occurredAt, getLocale());
+		return data.reset.kind === 'password_reset_on_server'
+			? m.force_password_reset_on_server({ at })
+			: m.force_password_reset_by_admin({ at });
+	});
 </script>
 
 <svelte:head>
@@ -25,9 +36,10 @@
 			{m.force_password_verified_notice()}
 		</p>
 		<h1 class="text-xl font-bold">{m.force_password_heading()}</h1>
-		<p class="mt-1 text-sm text-zinc-600">
-			{m.force_password_description()}
-		</p>
+		<div class="mt-1 flex items-center text-sm text-zinc-600">
+			<p>{resetLine ?? m.force_password_description()}</p>
+			<InfoTip text={m.two_factor_against_reset()} />
+		</div>
 		{#if data.alertAddressErased}
 			<p class="mt-2 text-sm text-zinc-600">{m.alert_address_erased_where_again()}</p>
 		{/if}

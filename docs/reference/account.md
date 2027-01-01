@@ -42,6 +42,17 @@ the browser and only advises: the rules above decide.
 
 On the page that replaces a temporary password, the temporary one is refused.
 
+**Temporary password.**
+
+|             |                                                                          |
+| ----------- | ------------------------------------------------------------------------ |
+| Lifetime    | **24 hours** from the reset, `BP_TEMPORARY_PASSWORD_HOURS`               |
+| Uses        | one: refused two minutes after its first sign-in                         |
+| Its session | ends after one hour, and ends the one a repeated sign-in opened before   |
+| Ends        | when a new password is chosen, or at the next reset                      |
+| Two-factor  | still asked for                                                          |
+| Before 1.8  | one issued by an older version no longer works: reset the password again |
+
 A refused new password says which rule it broke. A wrong current password has its
 own message.
 
