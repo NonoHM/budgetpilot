@@ -1,7 +1,15 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '$lib/server/db';
+import { computeNameKey } from '$lib/server/naming/nameKey';
+import { foldForSearch } from '$lib/server/transactions/searchText';
 import { requestEvent } from '$lib/testing/requestEvent';
+import { readSheet } from 'read-excel-file/node';
+import { env } from '$env/dynamic/private';
+import { GET as EXPORT } from '../+server';
 import { GET } from './+server';
+
+// db-smoke's `$env` is an empty stub: the limiter's keys need this secret.
+env.RATE_LIMIT_HASH_SECRET ??= 'f6'.repeat(32);
 
 /** The count the dialog shows before an export: this member's rows, whatever the address asks. */
 
@@ -64,5 +72,86 @@ describe('GET /transactions/export/count', () => {
 			await count(`?account=${mine.account}`),
 			await count(`?account=${theirs.account}`)
 		]).toEqual([3, 3, 0]);
+	});
+});
+
+describe('the count and the file under a category filter (#1816)', () => {
+	const ask = (handler: typeof GET | typeof EXPORT, userId: string, search: string) =>
+		(handler as (event: never) => Promise<Response>)(
+			requestEvent({
+				locals: { user: { id: userId } },
+				url: new URL(`http://localhost/transactions/export${search}`)
+			}) as never
+		);
+
+	it('leave out a transaction filed there whose whole money is elsewhere', async () => {
+		const { user, account } = await memberWithRows('count-split', []);
+		const category = (name: string) =>
+			prisma.category.create({ data: { userId: user, name, nameKey: computeNameKey(name) } });
+		const [income, salary, savings] = [
+			await category('Income'),
+			await category('Salary'),
+			await category('Savings')
+		];
+		const row = (label: string, parts: [string, bigint][]) =>
+			prisma.transaction.create({
+				data: {
+					userId: user,
+					accountId: account,
+					categoryId: income.id,
+					date: new Date('2026-07-01T00:00:00.000Z'),
+					label,
+					labelFolded: foldForSearch(label),
+					amountCents: 3000n,
+					currency: 'EUR',
+					exponent: 2,
+					type: 'income',
+					source: 'csv',
+					splits: {
+						create: parts.map(([categoryId, amountCents], position) => ({
+							categoryId,
+							amountCents,
+							position
+						}))
+					}
+				}
+			});
+		await row('pay elsewhere', [
+			[salary.id, 1000n],
+			[savings.id, 2000n]
+		]);
+		const held = async (search: string) => {
+			const { count, elsewhere } = await (await ask(GET, user, search)).json();
+			const csv = (await (await ask(EXPORT, user, `${search}&format=csv`)).text()).split('\r\n');
+			const sheet = await readSheet(
+				Buffer.from(await (await ask(EXPORT, user, `${search}&format=xlsx`)).arrayBuffer())
+			);
+			const labels = (rows: unknown[]) =>
+				['pay elsewhere', 'pay half', 'pay whole'].filter((label) =>
+					rows.some((cells) => JSON.stringify(cells).includes(label))
+				);
+			return { count, elsewhere, csv: labels(csv), xlsx: labels(sheet) };
+		};
+		expect(await held('?category=Income')).toEqual({ count: 0, elsewhere: 1, csv: [], xlsx: [] });
+
+		await row('pay half', [
+			[income.id, 1000n],
+			[savings.id, 2000n]
+		]);
+		await row('pay whole', []);
+		const both = ['pay half', 'pay whole'];
+		expect([
+			await held('?category=Income'),
+			await held('?category=Income&q=pay'),
+			await held('?category=Income&q=pay&qMode=regex'),
+			await held('?category=Savings'),
+			await held('?q=pay')
+		]).toEqual([
+			{ count: 2, elsewhere: 1, csv: both, xlsx: both },
+			{ count: 2, elsewhere: 1, csv: both, xlsx: both },
+			{ count: null, elsewhere: 1, csv: both, xlsx: both },
+			{ count: 2, elsewhere: 0, csv: ['pay elsewhere', 'pay half'], xlsx: ['pay elsewhere', 'pay half'] }, // prettier-ignore
+			{ count: 3, elsewhere: 0, csv: ['pay elsewhere', ...both], xlsx: ['pay elsewhere', ...both] } // prettier-ignore
+		]);
 	});
 });

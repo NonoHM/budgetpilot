@@ -4,6 +4,7 @@ import { render } from 'vitest-browser-svelte';
 import { zipSync } from 'fflate';
 import '../../../routes/layout.css';
 import { overwriteGetLocale } from '$lib/paraglide/runtime';
+import * as m from '$lib/paraglide/messages';
 import type { ExportFormat } from '$lib/domain/exportFormats';
 import { EXPORT_FORMAT_TEXT } from './formatText';
 import ExportDialog, { type ExportSource } from './ExportDialog.svelte';
@@ -105,6 +106,15 @@ describe('opened from the list', () => {
 			.element(page.getByText('Dépenses · 1 oct. – 27 déc. 2026 · Alimentation · Compte joint'))
 			.toBeVisible();
 		expect(exports()).toEqual([]);
+	});
+
+	it('leaves out of its count what the file leaves out (#1816)', async () => {
+		answerCount = () => Response.json({ count: null, elsewhere: 1 });
+		const { screen } = await show(list({ count: 3 }));
+		await expect.element(page.getByText('2 transactions', { exact: true })).toBeVisible();
+		await screen.unmount();
+		await show(list({ count: 1 }));
+		await expect.element(page.getByText(m.export_empty())).toBeVisible();
 	});
 
 	it('is singular for one', async () => {

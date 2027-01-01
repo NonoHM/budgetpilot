@@ -39,8 +39,7 @@ export const PDF_MAX_LINES = 10_000;
 
 /** For printing and sending: the totals of the screen, where they went, then the lines. */
 export const writePdf: ExportWriter['write'] = async (userId, scope) => {
-	// Before the read where the database can count: past the bound in transactions is past it in lines,
-	// but for a category filter that also matches a split whose parts are elsewhere.
+	// Before the read where the database can count: past the bound in transactions is past it in lines.
 	if (scope.kind === 'sql') refusePast(await prisma.transaction.count({ where: scope.where }));
 	return oneAtATime(userId, async () => {
 		const [{ natures, transactions }, accounts, tag, currency, { look }] = await Promise.all([

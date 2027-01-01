@@ -2275,7 +2275,7 @@ const GROUPS = {
 			before: async (page) => {
 				await page.getByRole('button', { name: 'Link sports-shop.png' }).click();
 				const dialog = page.getByRole('dialog');
-				await dialog.getByRole('textbox', { name: 'Amount on the receipt' }).fill('55.00');
+				await dialog.getByRole('searchbox', { name: 'Amount, name or date' }).fill('55.00');
 				await dialog.getByText('Transactions of this amount').waitFor();
 				await page.mouse.move(5, 5);
 				await page.waitForTimeout(600);

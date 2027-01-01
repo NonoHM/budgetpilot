@@ -35,7 +35,11 @@ for (const viewport of [
 
 			await page.goto('/admin');
 			await page.getByRole('link', { name: m.admin_view_settings(), exact: true }).click();
+			// One title is read out, though the page holds another for the other width (#1990).
+			const titles = page.getByRole('heading', { level: 1 });
+			await expect(titles).toHaveCount(1);
 			await open(page, m.admin_settings_group_alerts());
+			await expect(titles).toHaveCount(1);
 			const ntfy = page.getByRole('switch', { name: 'ntfy', exact: true });
 			await expect(ntfy).toBeVisible();
 			await page.waitForLoadState('networkidle');

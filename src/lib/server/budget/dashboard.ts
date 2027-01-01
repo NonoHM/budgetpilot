@@ -19,11 +19,11 @@ import {
 	isStorableMonth,
 	isTooFarAhead,
 	MAX_YEARS_AHEAD,
-	STORABLE_YEARS,
 	validateTransaction
 } from '$lib/domain/transaction';
 import { MAX_NOTE_LENGTH, normalizeNote } from '$lib/domain/transactionNote';
 import { leftOutOf } from '$lib/domain/leftOut';
+import { violationLabel } from '$lib/i18n/refusalLabel';
 import { parseManualAmountCents, type Denomination } from '$lib/domain/money';
 import type { DateRange } from '$lib/server/date-range';
 import type { TransactionClient } from '$lib/server/auth';
@@ -51,29 +51,6 @@ import { logReferenceRefused } from '$lib/server/logging/authz';
 
 const MONTH_PATTERN = /^\d{4}-\d{2}$/;
 const MAX_BUDGET_CATEGORY_LENGTH = 80;
-
-/**
- * Byte identical to the message this route threw before the refusal contract landed.
- * Temporary, and deliberately not improved here: fixing it is a behaviour change on a
- * journey this chantier is not about, and it must not ride inside a mechanical diff.
- * Replaced by #299, which decides whether the route maps the code or the page renders it.
- */
-const LEGACY_FR: Record<TransactionValidationCode, string> = {
-	'id-required': 'id requis',
-	'invalid-iso-date': 'date ISO invalide',
-	// #758, added after the shim froze: a new code needs a sentence here or the type fails. Built
-	// from the one definition so it cannot name a range the check does not apply.
-	'date-out-of-range': `année hors plage (de ${STORABLE_YEARS.first} à ${STORABLE_YEARS.last})`,
-	'amount-cents-required': 'montant en centimes requis',
-	'zero-amount': 'montant nul interdit',
-	'amount-too-large': 'montant trop élevé',
-	'invalid-type': 'type invalide',
-	'label-required': 'libellé requis',
-	'label-too-long': 'libellé trop long',
-	'category-required': 'catégorie requise',
-	'category-too-long': 'catégorie trop longue',
-	'invalid-nature': 'nature invalide'
-};
 
 /** Re-exported for callers/tests that historically imported it from here (dashboard.ts). The
  *  actual implementation lives in domain/money.ts, per the architecture posture (pure logic
@@ -578,7 +555,8 @@ export async function createManualTransaction(
 	if ('refused' in entry) {
 		if (entry.refused === 'amount') throw error(400, m.dashboard_error_invalid_amount());
 		if (entry.refused === 'fields') {
-			throw error(400, entry.violations.map((code) => LEGACY_FR[code]).join(', '));
+			const sentence = entry.violations.map(violationLabel).join(', ');
+			throw error(400, sentence.charAt(0).toUpperCase() + sentence.slice(1));
 		}
 		throw error(400, m.dashboard_error_date_too_far_ahead({ years: MAX_YEARS_AHEAD.transaction }));
 	}
