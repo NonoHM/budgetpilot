@@ -43,6 +43,8 @@ import {
 	requestErrorId,
 	type LogEvent
 } from '$lib/server/logging';
+import { handleAccess } from '$lib/server/access/gate';
+import { isOpenRoute } from '$lib/server/access/table';
 import { handleApi, isApiRequest, isApiUpload } from '$lib/server/api/gate';
 import { logDeadSession } from '$lib/server/logging/authn';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
@@ -122,18 +124,6 @@ export const init: ServerInit = async () => {
 	// Not awaited: what access tokens asked to delete, once its day has come (#1804).
 	startApiDeletions();
 };
-
-// /setup/origin-mismatch is public because the operator it exists for has no account yet: an auth
-// redirect would send them to /login, which is the screen the misconfiguration has them stuck on.
-// It carries nothing but the origin of the page it is being served from and static instructions.
-const PUBLIC_ROUTES = new Set([
-	'/login',
-	'/register',
-	'/login/verify-totp',
-	// Signed out by expiry, « Log out » still has the browser's notifications to stop (#1734).
-	'/logout',
-	'/setup/origin-mismatch'
-]);
 
 // Defense in depth: the real mechanism is cookieTransport() (ORIGIN and PUBLIC_INSTANCE), but the
 // startup line makes the security state visible on every start instead of relying on an operator
@@ -335,7 +325,7 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 	// lost the new cookie. `/logout` and account deletion still clear the cookie they end.
 
 	const routeId = event.route.id;
-	if (routeId && !PUBLIC_ROUTES.has(routeId) && !user) {
+	if (routeId && !isOpenRoute(routeId) && !user) {
 		throw redirect(303, signInUrl(event.url));
 	}
 
@@ -494,5 +484,6 @@ export const handle: Handle = sequence(
 	handleAuth,
 	handleSecurityHeaders,
 	handleDoubleSlash,
+	handleAccess,
 	handleApi
 );
