@@ -103,6 +103,11 @@ This browser keeps your choice, so another computer can have its own. Good to kn
   details, under **Bank details**.
 - The columns change neither the search nor the export.
 
+## Add a transaction by hand
+
+For a payment in cash, select **Add** at the top of the screen. The window is the one of
+[the dashboard](./dashboard.md#add-or-import-from-here).
+
 ## Show more transactions per page
 
 Under the list, open the menu that says **25 per page**, and then select 25, 50, or 100.

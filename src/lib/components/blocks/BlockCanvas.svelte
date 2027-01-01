@@ -11,7 +11,7 @@
 		type PlacedTile
 	} from '$lib/domain/blockLayout';
 	import { dragHandle } from '$lib/dragHandle';
-	import { MOTION, motionDuration } from '$lib/motion';
+	import { EASE_OUT, MOTION, motionDuration } from '$lib/motion';
 	import * as m from '$lib/paraglide/messages';
 	import BlockCatalogue, { type BlockDescriptions } from './BlockCatalogue.svelte';
 	import BlockSettings from './BlockSettings.svelte';
@@ -120,7 +120,6 @@
 		scrollNearEdges();
 	}
 
-	const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 	const slides = new WeakMap<HTMLElement, Animation>();
 	/**
 	 * The tiles that a change moves slide to their new place, from wherever they are seen: under a
@@ -356,7 +355,7 @@
 </script>
 
 <div
-	class="@container/blocks mt-6 transition-[zoom] duration-[180ms] ease-out motion-reduce:transition-none lg:mt-2"
+	class="@container/blocks mt-6 transition-[zoom] duration-[250ms] ease-out motion-reduce:transition-none lg:mt-2"
 	style:zoom
 	style:width="{full}px"
 >

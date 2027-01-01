@@ -1386,3 +1386,99 @@ describe('#1568: a provider amount cannot stall the event loop', () => {
 		expect(performance.now() - started).toBeLessThan(200);
 	});
 });
+
+describe('EnableBankingConnector, withdrawConsent (#832)', () => {
+	const held = {
+		providerSessionId: 'session/1',
+		credentialsEncrypted: null,
+		consentExpiresAt: null
+	};
+	const refusal = (status: number, error?: string) =>
+		vi
+			.fn()
+			.mockResolvedValue(jsonResponse({ code: status, message: 'provider text', error }, status));
+
+	it('deletes the session, its id escaped, in a signed request', async () => {
+		const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ message: 'OK' }));
+		const { connector } = makeConnector({ fetchImpl });
+
+		await expect(connector.withdrawConsent(held)).resolves.toBeUndefined();
+
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+		const [url, init] = fetchImpl.mock.calls[0];
+		expect(url).toBe('https://api.enablebanking.com/sessions/session%2F1');
+		expect(init.method).toBe('DELETE');
+		expect(init.headers.Authorization).toMatch(/^Bearer /);
+	});
+
+	it('reads an accepted answer with no body as withdrawn', async () => {
+		const fetchImpl = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+		await expect(
+			makeConnector({ fetchImpl }).connector.withdrawConsent(held)
+		).resolves.toBeUndefined();
+	});
+
+	it.each([
+		[401, 'EXPIRED_SESSION'],
+		[401, 'CLOSED_SESSION'],
+		[403, 'REVOKED_SESSION'],
+		[404, 'SESSION_DOES_NOT_EXIST']
+	])('reads %i %s as already over', async (status, error) => {
+		const { connector } = makeConnector({ fetchImpl: refusal(status, error) });
+		await expect(connector.withdrawConsent(held)).resolves.toBeUndefined();
+	});
+
+	// The same statuses without a code that says the session is over: the consent may be live.
+	it.each([
+		[401, 'UNAUTHORIZED_ACCESS'],
+		[404, undefined],
+		[422, 'WRONG_SESSION_STATUS'],
+		[500, undefined]
+	])('reads %i %s as not confirmed', async (status, error) => {
+		const { connector } = makeConnector({ fetchImpl: refusal(status, error) });
+		await expect(connector.withdrawConsent(held)).rejects.toMatchObject({
+			name: 'EnableBankingApiError',
+			status
+		});
+	});
+
+	it('never follows a redirect, which would go on as a GET and answer 200', async () => {
+		const fetchImpl = vi
+			.fn()
+			.mockResolvedValueOnce(
+				new Response(null, {
+					status: 302,
+					headers: { location: 'https://api.enablebanking.com/elsewhere' }
+				})
+			)
+			.mockResolvedValue(jsonResponse({ message: 'OK' }));
+		const { connector } = makeConnector({ fetchImpl });
+		await expect(connector.withdrawConsent(held)).rejects.toThrow('not allowlisted');
+		expect(fetchImpl).toHaveBeenCalledTimes(1);
+	});
+
+	it('gives up on a provider that never answers', async () => {
+		const limit = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+		const fetchImpl = vi.fn(
+			(_url: string, init: RequestInit) =>
+				new Promise((_resolve, reject) =>
+					init.signal!.addEventListener('abort', () => reject(init.signal!.reason))
+				)
+		);
+		const { connector } = makeConnector({ fetchImpl });
+		const withdrawal = connector.withdrawConsent(held);
+		const refused = expect(withdrawal).rejects.toThrow('too long');
+		await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled());
+		limit.abort(new Error('too long'));
+		await refused;
+		expect(timeout).toHaveBeenCalledWith(10_000);
+		timeout.mockRestore();
+	});
+
+	it('calls nobody when bank sync is off', async () => {
+		const { connector, fetchImpl } = makeConnector({ env: { BANK_SYNC_ENABLED: 'false' } });
+		await expect(connector.withdrawConsent(held)).rejects.toThrow('Bank sync is disabled');
+		expect(fetchImpl).not.toHaveBeenCalled();
+	});
+});

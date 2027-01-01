@@ -38,7 +38,13 @@ const MAX_ATTEMPTS = 5;
  * twenty requests: a fixed cap that low would hold back the paid ones, so the documentation says it. */
 const PRICE_LOOKUPS = 40;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Of codes, and of the reset links one visitor sends to one address (#2029). */
 const MAIL_CODES_PER_DAY = 10;
+const RESET_MAILS_PER_DAY = 30;
+/** Mails that say what an account did (#2031), to one address: of changes, and of sign-ins apart. */
+const SECURITY_MAILS_PER_DAY = 20;
+/** Kinds counted over a day, so their rows are kept that long. */
+const DAILY_KINDS: AttemptKind[] = ['MAIL_CODE', 'RESET_MAIL', 'SECURITY_MAIL'];
 /**
  * Every new password judged counts, refused ones included, so five would stop somebody whose first
  * choices are too common, on a forced change that has no other way in. Twenty is about a second of
@@ -168,6 +174,9 @@ type AttemptKind =
 	| 'BANK_SYNC_START'
 	| 'REAUTH'
 	| 'PASSWORD_CHANGE'
+	| 'PASSWORD_RESET'
+	| 'RESET_MAIL'
+	| 'SECURITY_MAIL'
 	| 'IMPORT'
 	| 'ALERT_PUSH'
 	| 'MAIL_TEST'
@@ -176,7 +185,7 @@ type AttemptKind =
 	| 'EXPORT';
 
 function windowMsForKind(kind: AttemptKind): number {
-	if (kind === 'MAIL_CODE') return DAY_MS;
+	if (DAILY_KINDS.includes(kind)) return DAY_MS;
 	return kind === 'REAUTH' ? REAUTH_WINDOW_MS : WINDOW_MS;
 }
 
@@ -184,6 +193,8 @@ function maxAttemptsForKind(kind: AttemptKind): number {
 	if (kind === 'IMPORT') return resolveImportMaxAttempts();
 	if (kind === 'EXPORT') return readIntegerSetting('BP_EXPORTS_PER_15_MINUTES');
 	if (kind === 'MAIL_CODE') return MAIL_CODES_PER_DAY;
+	if (kind === 'RESET_MAIL') return RESET_MAILS_PER_DAY;
+	if (kind === 'SECURITY_MAIL') return SECURITY_MAILS_PER_DAY;
 	if (kind === 'PRICE_LOOKUP') return PRICE_LOOKUPS;
 	return kind === 'PASSWORD_CHANGE' ? PASSWORD_CHANGE_MAX_ATTEMPTS : MAX_ATTEMPTS;
 }
@@ -263,7 +274,7 @@ function deleteExpiredAttempts() {
 	return prisma.loginAttempt.deleteMany({
 		where: {
 			OR: [
-				{ kind: { not: 'MAIL_CODE' }, createdAt: before(WINDOW_MS * 4) },
+				{ kind: { notIn: DAILY_KINDS }, createdAt: before(WINDOW_MS * 4) },
 				{ createdAt: before(DAY_MS) }
 			]
 		}
@@ -473,6 +484,66 @@ export async function claimMailCode(
 		if ('trip' in claimed) return { ...claimed.trip, daily: true };
 	}
 	return null;
+}
+
+/** Asks a second from visitors whose address is hidden: an invented email has a fresh counter each time. */
+const HIDDEN_RESETS_PER_SECOND = 10;
+let hiddenResets = 0;
+
+/**
+ * A reset link asked for (#2029), by somebody not signed in. Counted per visitor, and not per email,
+ * which any stranger could then fill to keep its owner out (ASVS v5.0.0-6.1.1). A visitor whose
+ * address does not arrive is counted per email, as at sign-in (`signInCounters`). Never looks the
+ * account up, so a refusal says nothing about it.
+ */
+export async function claimPasswordReset(email: string, ip: string): Promise<RateLimitTrip | null> {
+	const keys = { ip, subject: email };
+	const visible = signInCounters(keys) === keys;
+	if (!visible) {
+		if (hiddenResets >= HIDDEN_RESETS_PER_SECOND) return { counter: 'address' };
+		hiddenResets += 1;
+		setTimeout(() => (hiddenResets -= 1), 1000).unref();
+	}
+	const claimed = await claimAttempt('PASSWORD_RESET', keys, visible ? { ip } : { subject: email });
+	if ('trip' in claimed) return claimed.trip;
+	await deleteExpiredAttempts();
+	return null;
+}
+
+/**
+ * A reset link about to leave for an account: a day's worth for the visitor who asked, then a larger
+ * one for the mailbox, so nobody fills it and one stranger alone cannot use up its owner's share.
+ * Claimed after the answer, which would otherwise tell an address with an account.
+ */
+export async function claimResetMail(email: string, ip: string): Promise<RateLimitTrip | null> {
+	const visitor = `reset:${email}:${hashAddress(ip)}`;
+	const own = await claimAttempt('MAIL_CODE', { ip, subject: visitor }, { subject: visitor });
+	if ('trip' in own) return own.trip;
+	const all = await claimAttempt('RESET_MAIL', { ip, subject: email }, { subject: email });
+	return 'trip' in all ? all.trip : null;
+}
+
+/**
+ * A mail about to say what an account did (#2031). An account can be opened at a stranger's address,
+ * and then sign in and change its password all day. Counted on the address, which deleting the account
+ * does not clear, and never on the request's, which is not kept. Sign-ins apart, so that none of them
+ * can use up the mail of a change. One at a time: a burst counted at once is refused whole
+ * (`claimAttempt`), and forty sign-ins sent together would then be told by no mail at all.
+ */
+let securityMails: Promise<unknown> = Promise.resolve();
+export async function claimSecurityMail(to: string, about: 'sign_in' | 'change') {
+	const subject = `${about}:${to}`;
+	const claim = () => claimAttempt('SECURITY_MAIL', { ip: '', subject }, { subject });
+	const mine = securityMails.then(claim, claim);
+	securityMails = mine;
+	return !('trip' in (await mine));
+}
+
+/** Once the password was chosen again by mail: the wrong ones typed before must not keep its owner out. */
+export async function forgetFailedSignIns(email: string): Promise<void> {
+	await prisma.loginAttempt.deleteMany({
+		where: { kind: 'LOGIN', emailHash: hashRateLimitKey(email) }
+	});
 }
 
 /** A code looked for in a price source (#1955): it is asked from the server, for every member. */

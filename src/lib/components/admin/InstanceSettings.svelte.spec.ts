@@ -26,6 +26,9 @@ const DEFAULTS: Record<string, string> = {
 	BP_SESSION_IDLE_TIMEOUT_HOURS: '168',
 	BP_ACCESS_CONFIRMATION_MINUTES: '15',
 	BP_SECURITY_EVENTS_RETENTION_DAYS: '180',
+	BP_TEMPORARY_PASSWORD_HOURS: '24',
+	BP_PASSWORD_RESET_MAIL: 'on',
+	BP_SECURITY_MAIL: 'on',
 	BP_EXCHANGE_RATES: 'ecb',
 	BP_SECURITY_PRICES: 'off',
 	BP_CRYPTO_PRICES: 'off',
@@ -425,6 +428,15 @@ describe('what cannot be changed here', () => {
 
 		await expect.element(page.getByText(m.admin_settings_no_server())).toBeVisible();
 		expect(page.getByRole('switch', { name: 'Gotify' }).elements()).toEqual([]);
+	});
+
+	it('sends a forgotten password by email to the mail server it lacks', async () => {
+		await show({ category: 'sign-in', changed: { BP_PASSWORD_RESET_MAIL: { noServer: true } } });
+
+		await expect.element(page.getByText(m.admin_mail_off())).toBeVisible();
+		expect(page.getByRole('switch', { name: m.admin_settings_reset_mail() }).elements()).toEqual(
+			[]
+		);
 	});
 
 	it('is said once when everything is, with no lock on each row', async () => {

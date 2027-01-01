@@ -80,7 +80,11 @@ export function logSecondFactorRequired(ip: string, userId: string): void {
 /** Why a sign-in failed. `unknown_account` alone has no user: there is none to name. */
 export type SignInFailure =
 	| { step: 'password'; reason: 'unknown_account' }
-	| { step: 'password'; reason: 'wrong_password' | 'superseded'; userId: string }
+	| {
+			step: 'password';
+			reason: 'wrong_password' | 'superseded' | 'temporary_password_ended';
+			userId: string;
+	  }
 	| {
 			step: 'second_factor';
 			reason:
@@ -89,7 +93,8 @@ export type SignInFailure =
 				| 'wrong_recovery_code'
 				| 'unrecognised_code'
 				| 'unreadable_secret'
-				| 'superseded';
+				| 'superseded'
+				| 'temporary_password_ended';
 			userId: string;
 	  };
 
@@ -223,6 +228,14 @@ export function logPasswordChanged(userId: string, change: PasswordChange): void
 	log({
 		event: E.authnMainFactorChange,
 		attributes: { ...user(userId), [A.authnChange]: change }
+	});
+}
+
+/** The same, by the link sent to the account's address (#2029): no line before it has the client. */
+export function logPasswordResetByMail(ip: string, userId: string): void {
+	log({
+		event: E.authnMainFactorChange,
+		attributes: { ...client(ip), ...user(userId), [A.authnChange]: 'reset_by_mail' }
 	});
 }
 

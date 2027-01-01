@@ -26,6 +26,7 @@ import { readDevice } from '$lib/domain/sessionDevice';
  * - `password_reset_by_admin` / `password_reset_on_server`: `setTemporaryPassword`, with the reset;
  *   the second is stored with a count of 0 until `serverResets.ts` has put it in the log (#1792).
  * - `two_factor_reset_on_server`: `resetTwoFactor` (#155), stored and logged the same way.
+ * - `password_reset_by_mail`: `resetPassword`, by the link sent to the account's address (#2029).
  * - the rest: the settings and forced-change actions, inside the change's transaction, and
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
@@ -46,6 +47,7 @@ export const SECURITY_EVENT_KINDS = [
 	'password_changed',
 	'password_reset_by_admin',
 	'password_reset_on_server',
+	'password_reset_by_mail',
 	'two_factor_reset_on_server',
 	'session_ended',
 	'other_sessions_ended',
@@ -101,6 +103,32 @@ export async function recordSecurityEvent(
 	await tx.securityEvent.create({
 		data: { userId, kind, occurredAt: new Date(), ...(origin && firstOrigin(origin)) }
 	});
+}
+
+/**
+ * Whether this account has no sign-in from such a browser on such a system in its activity (#2031).
+ * Judged on what the activity already keeps, before the sign-in's own row is written. The network is
+ * left out: a phone changes it several times a day, and a mail at each sign-in is one nobody reads.
+ * So a stranger with the member's own browser and system is not told apart.
+ */
+export async function isNewBrowser(
+	tx: TransactionClient,
+	userId: string,
+	{ browser, os }: RequestOrigin
+): Promise<boolean> {
+	const seen = await tx.securityEvent.findFirst({
+		where: {
+			userId,
+			kind: 'sign_in',
+			browser,
+			os,
+			// Null on a row from before the two names were kept: it says nothing of them.
+			originVaries: { not: null },
+			occurredAt: { gte: retentionCutoff(new Date()) }
+		},
+		select: { id: true }
+	});
+	return seen === null;
 }
 
 /** What a row keeps of the origin that opened it. `originVaries` null means that none was kept. */

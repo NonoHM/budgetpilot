@@ -56,6 +56,7 @@
 	import Collapsible from '$lib/components/ui/Collapsible.svelte';
 	import SegmentedControl from '$lib/components/ui/SegmentedControl.svelte';
 	import PeriodFilter from '$lib/components/ui/PeriodFilter.svelte';
+	import AddTransactionDialog from '$lib/components/AddTransactionDialog.svelte';
 	import ExportDialog from '$lib/components/export/ExportDialog.svelte';
 	import { listFilterTexts } from '$lib/export/listFilters';
 	import ManageTagsFooter from '$lib/components/ui/ManageTagsFooter.svelte';
@@ -1925,6 +1926,7 @@
 	const buildExportHref = () => buildTransactionsExportHref(data.filters);
 
 	let exportOpen = $state(false);
+	let addOpen = $state(false);
 	const exportSource = $derived({
 		kind: 'list' as const,
 		count: data.pagination.totalTransactions,
@@ -2697,6 +2699,13 @@
 					{m.dashboard_import()}
 				</Button>
 				<Button
+					variant="secondary"
+					class="h-11 flex-1 !border-zinc-200 lg:h-auto lg:flex-none lg:!border-zinc-300"
+					onclick={() => (addOpen = true)}
+				>
+					{m.dashboard_manual_entry()}
+				</Button>
+				<Button
 					href={buildExportHref()}
 					onclick={(event: MouseEvent) => {
 						event.preventDefault();
@@ -2862,7 +2871,7 @@
 								? 'inline-flex items-center gap-1.5'
 								: ''} relative rounded-md px-3 py-1 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-1 focus-visible:outline-none {data
 								.filters.type === tab.t
-								? 'text-on-inverse duration-200 ease-[cubic-bezier(0.77,0,0.175,1)]'
+								? 'text-on-inverse duration-[250ms] ease-[cubic-bezier(0.77,0,0.175,1)]'
 								: 'text-zinc-600 hover:bg-zinc-100'}"
 						>
 							{#if data.filters.type === tab.t}
@@ -5200,6 +5209,13 @@
 	source={exportSource}
 />
 
+<AddTransactionDialog
+	bind:open={addOpen}
+	categories={data.categoryOptions}
+	currency={data.manualEntryCurrency}
+	result={form}
+/>
+
 <svelte:window onkeydown={handleSelectionKeydown} />
 
 {#if selection.on}
@@ -5264,20 +5280,21 @@
 	{#snippet header()}
 		{#if data.selectedTransaction}
 			<div class="flex flex-col gap-1.5">
-				<div class="flex items-center justify-between">
+				<div class="flex min-h-6 items-center justify-between">
 					<span class="text-[12.5px] font-medium text-zinc-400">
 						{formatDate(data.selectedTransaction.date)}
 					</span>
-					<button
-						type="button"
-						class="flex min-h-[44px] items-center border-0 bg-transparent p-0 text-[13px] font-semibold text-rose-600"
+					<IconButton
+						tone="danger"
+						class="-my-2.5"
+						label={m.common_delete()}
 						onclick={() => {
 							openDeleteConfirm(data.selectedTransaction!);
 							closeMobileSheet();
 						}}
 					>
-						{m.common_delete()}
-					</button>
+						<Icon name="delete" class="h-5 w-5" />
+					</IconButton>
 				</div>
 				<p class="text-[17px] font-bold tracking-tight text-zinc-900">
 					{selectedPayee}

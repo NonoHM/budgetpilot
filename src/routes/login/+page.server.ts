@@ -1,5 +1,7 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 import {
 	createSession,
 	signInFactorsStillCurrent,
@@ -15,6 +17,10 @@ import { createMfaChallenge } from '$lib/server/auth/mfaChallenge';
 import { isSelfRegistrationOpen } from '$lib/server/auth/registration';
 import { claimLoginAttempt, settleAttempt } from '$lib/server/auth/rateLimit';
 import { refuseSignIn } from '$lib/server/auth/signInRefusal';
+import {
+	isTemporaryPasswordEnded,
+	TemporaryPasswordEnded
+} from '$lib/server/auth/temporaryPassword';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
 import { requestOrigin } from '$lib/server/auth/requestOrigin';
 import {
@@ -34,7 +40,7 @@ import type { PageServerLoad } from './$types';
  * "it is only ever set by our own redirect" is a fact about our links, not about the ones a
  * visitor clicks.
  */
-const NOTICES = ['registration_closed'] as const;
+const NOTICES = ['registration_closed', 'bank_consent_kept', 'password_reset'] as const;
 type Notice = (typeof NOTICES)[number];
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
@@ -79,7 +85,9 @@ export const actions: Actions = {
 					id: true,
 					email: true,
 					passwordHash: true,
-					totpEnabled: true
+					totpEnabled: true,
+					forcePasswordChange: true,
+					temporaryPasswordExpiresAt: true
 				}
 			});
 			// The counter above is keyed on the posted bytes, and MySQL's `utf8mb4_unicode_ci` also
@@ -103,10 +111,22 @@ export const actions: Actions = {
 				return invalid();
 			}
 
+			// Said only to whoever typed the right one. No guess, so the limiter does not count it.
+			const ended = () => {
+				refuseSignIn(setHeaders, ip, origin, {
+					step: 'password',
+					reason: 'temporary_password_ended',
+					userId: user.id
+				});
+				return fail(400, { error: m.login_error_temporary_password_ended() });
+			};
+			if (isTemporaryPasswordEnded(user)) return ended();
+
 			// What the comparison proved is written only while it still holds (#923, #949): a password
 			// changed while bcrypt ran is the old password, refused as any wrong one is, and two-factor
 			// turned on or off meanwhile means this step is no longer the one the account asks for.
 			const read = { passwordHash: user.passwordHash, totpEnabled: user.totpEnabled };
+			let newBrowser: boolean;
 			try {
 				if (read.totpEnabled) {
 					await createMfaChallenge(user.id, read, cookies);
@@ -116,10 +136,11 @@ export const actions: Actions = {
 
 				await ensureDefaultCategoriesSeeded(user.id);
 				await ensureDefaultRulesSeeded(user.id);
-				await createSession(user.id, cookies, origin, (tx) =>
+				({ newBrowser } = await createSession(user.id, cookies, origin, (tx) =>
 					signInFactorsStillCurrent(tx, user.id, read)
-				);
+				));
 			} catch (caught) {
+				if (caught instanceof TemporaryPasswordEnded) return ended();
 				if (!(caught instanceof SignInSuperseded)) throw caught;
 				passwordWrong = true;
 				refuseSignIn(setHeaders, ip, origin, {
@@ -130,6 +151,9 @@ export const actions: Actions = {
 				return invalid();
 			}
 			logSignInSucceeded(ip, user.id, 'password');
+			if (newBrowser) {
+				sendSecurityNotice({ to: user.email, kind: 'sign_in', locale: getLocale(), origin });
+			}
 			redirectAfterSignIn(url);
 		} finally {
 			await settleAttempt(attempt.claim, passwordWrong);

@@ -50,7 +50,7 @@ const MODEL_CLIENT = {
 const MODEL_DOOR_DYNAMIC = [
 	{
 		selector: 'ImportExpression[source.value=/local-llm|^ollama(\\/|$)/]',
-		message: 'Nothing reaches the model in 1.3 (#1009), and not through import().'
+		message: 'Only assistant/answer.ts reaches the model (#1995), and not through import().'
 	},
 	{
 		selector: "ImportExpression[source.type='TemplateLiteral']",
@@ -66,7 +66,7 @@ const MODEL_DOOR = {
 		'$lib/server/insights/local-llm'
 	],
 	message:
-		'Nothing calls the model in 1.3 (#1009): no file imports insights/local-llm. A caller is added to eslint.config.js by name, with its admission (#535).'
+		'Only $lib/server/assistant/answer.ts calls the model (#1995). A caller is added to eslint.config.js by name, with its admission (#535).'
 };
 
 /**
@@ -114,6 +114,18 @@ const AMOUNT_DOOR = {
 const AMOUNT_BY_HAND = {
 	selector: "Property[key.name='style'] > Literal[value='currency']",
 	message: AMOUNT_MESSAGE
+};
+
+/**
+ * THE APP RUNS OVER PLAIN HTTP ON A HOME NETWORK (#2014), where browsers leave `crypto.randomUUID`
+ * out: a component that calls it turns its page into an error, and localhost never shows it.
+ * `plainHttpDoor.spec.ts` lints planted calls against this config.
+ */
+const HTTPS_ONLY_UUID = {
+	selector:
+		":matches(MemberExpression[property.name='randomUUID'], MemberExpression[property.value='randomUUID'], ObjectPattern > Property[key.name='randomUUID'])",
+	message:
+		'Browsers have no randomUUID over plain HTTP: use $props.id() for an id of the page, crypto.getRandomValues for a key (#2014).'
 };
 
 export default defineConfig(
@@ -229,6 +241,19 @@ export default defineConfig(
 		}
 	},
 	{
+		// The one caller, by name (#1995): it takes a ticket from `ai/admission.ts` before each question.
+		files: ['src/lib/server/assistant/answer.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: LOGGING_IMPORT_RESTRICTION.paths,
+					patterns: [...LOGGING_IMPORT_RESTRICTION.patterns, MODEL_CLIENT]
+				}
+			]
+		}
+	},
+	{
 		// The model door outside src/lib/server too (#535, narrow pass F5): a module under src/lib
 		// that a route imports is as close to the model as the route itself. Route components and the
 		// universal and client hooks too (#1010): `ollama/browser` would call the model from the
@@ -245,7 +270,7 @@ export default defineConfig(
 				'error',
 				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR] }
 			],
-			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH]
+			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH, HTTPS_ONLY_UUID]
 		}
 	},
 	{
@@ -258,7 +283,13 @@ export default defineConfig(
 				'error',
 				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR, AMOUNT_DOOR] }
 			],
-			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH, AMOUNT_BY_HAND]
+			'no-restricted-syntax': [
+				'error',
+				...MODEL_DOOR_DYNAMIC,
+				TYPED_GLYPH,
+				AMOUNT_BY_HAND,
+				HTTPS_ONLY_UUID
+			]
 		}
 	},
 	{

@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { formatBalanceRange, formatCents } from '$lib/money/display';
 	import { formatShortDate } from '$lib/domain/dateFormat';
+	import {
+		betweenCurves,
+		floorUnder,
+		heightAt,
+		pathOf,
+		redrawn,
+		type Point
+	} from '$lib/redraw.svelte';
 	import ChartReader from './ChartReader.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
@@ -54,8 +62,9 @@
 
 	// Unique per chart instance so several charts on the same page (e.g. dashboard + reports) never
 	// collide on the same SVG def id — same pattern as NetWorthChart's gradientId.
-	const areaGradientId = `cash-flow-forecast-area-${crypto.randomUUID().slice(0, 8)}`;
-	const projectedFadeMaskId = `cash-flow-forecast-projected-fade-${crypto.randomUUID().slice(0, 8)}`;
+	const uid = $props.id();
+	const areaGradientId = `cash-flow-forecast-area-${uid}`;
+	const projectedFadeMaskId = `cash-flow-forecast-projected-fade-${uid}`;
 
 	function formatFullDate(date: string): string {
 		return formatShortDate(date, getLocale());
@@ -128,30 +137,24 @@
 		return [...indexes].filter((index) => index >= 0).sort((a, b) => a - b);
 	});
 
-	function buildPath(pts: { x: number; y: number }[]): string {
-		return pts.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`).join(' ');
-	}
-	function buildArea(pts: { x: number; y: number }[]): string {
-		if (pts.length < 2) return '';
-		return `${buildPath(pts)} L${pts[pts.length - 1].x},${HEIGHT} L${pts[0].x},${HEIGHT} Z`;
-	}
-
 	// Solid for the realized portion (up to and including "today"), dashed for the projected
 	// portion (from "today" onward) — sharing the today point between both slices keeps the two
 	// strokes visually joined, with no gap at the boundary.
 	const realizedPoints = $derived(points.slice(0, clampedTodayIndex + 1));
 	const projectedPoints = $derived(points.slice(clampedTodayIndex));
 
-	const realizedLinePath = $derived(buildPath(realizedPoints));
-	const projectedLinePath = $derived(buildPath(projectedPoints));
-	const realizedAreaPath = $derived(buildArea(realizedPoints));
-	const projectedAreaPath = $derived(buildArea(projectedPoints));
-	const rangePath = $derived.by(() => {
-		if (!range) return '';
-		const upper = projectedPoints.map(({ x, y, bounds }) => ({ x, y: bounds?.highY ?? y }));
-		const lower = projectedPoints.map(({ x, y, bounds }) => ({ x, y: bounds?.lowY ?? y }));
-		return `${buildPath([...upper, ...lower.reverse()])} Z`;
-	});
+	const period = () => `${days[0]?.date}/${days.length}`;
+	const drawn = (curve: () => Point[]) => redrawn<readonly Point[]>(period, curve, betweenCurves);
+	const realized = drawn(() => realizedPoints);
+	const projected = drawn(() => projectedPoints);
+	const high = drawn(() =>
+		projectedPoints.map(({ x, y, bounds }) => ({ x, y: bounds?.highY ?? y }))
+	);
+	const low = drawn(() => projectedPoints.map(({ x, y, bounds }) => ({ x, y: bounds?.lowY ?? y })));
+	/** A dot rides the line while it moves. */
+	const lineAt = (index: number) =>
+		heightAt((index < clampedTodayIndex ? realized : projected).current, points[index].x);
+	const areaOf = (curve: readonly Point[]) => pathOf(curve, floorUnder(curve, HEIGHT));
 	const rangeText = (bounds: { lowCents: number; highCents: number }) =>
 		m.bills_amount_range(
 			formatBalanceRange(bounds.lowCents, bounds.highCents, getLocale(), baseUnit)
@@ -229,12 +232,17 @@
 							<rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="url(#{projectedFadeMaskId})" />
 						</mask>
 					</defs>
-					<path d={realizedAreaPath} fill="url(#{areaGradientId})" stroke="none" />
+					<path d={areaOf(realized.current)} fill="url(#{areaGradientId})" stroke="none" />
 					{#if range}
-						<path d={rangePath} data-forecast-range fill={REALIZED_COLOR} fill-opacity="0.14" />
+						<path
+							d={pathOf(high.current, low.current)}
+							data-forecast-range
+							fill={REALIZED_COLOR}
+							fill-opacity="0.14"
+						/>
 					{:else}
 						<path
-							d={projectedAreaPath}
+							d={areaOf(projected.current)}
 							fill="url(#{areaGradientId})"
 							stroke="none"
 							mask="url(#{projectedFadeMaskId}-mask)"
@@ -258,9 +266,9 @@
 							stroke={TODAY_LINE_COLOR}
 						/>
 					{/if}
-					<path d={realizedLinePath} fill="none" stroke={REALIZED_COLOR} stroke-width="2" />
+					<path d={pathOf(realized.current)} fill="none" stroke={REALIZED_COLOR} stroke-width="2" />
 					<path
-						d={projectedLinePath}
+						d={pathOf(projected.current)}
 						fill="none"
 						stroke={REALIZED_COLOR}
 						stroke-opacity="0.55"
@@ -271,7 +279,7 @@
 						{@const isBoundaryMarker = index === clampedTodayIndex || index === points.length - 1}
 						<circle
 							cx={points[index].x}
-							cy={points[index].y}
+							cy={lineAt(index)}
 							r={read?.index === index ? 5 : isBoundaryMarker ? 4.5 : 3.5}
 							fill={isBoundaryMarker ? REALIZED_COLOR : 'var(--color-white)'}
 							stroke={isBoundaryMarker ? REALIZED_COLOR : PROJECTED_MARKER_STROKE}
@@ -279,7 +287,7 @@
 						/>
 					{/each}
 					{#if read && !markerIndexes.includes(read.index)}
-						<circle cx={read.x} cy={read.y} r="5" fill={REALIZED_COLOR} />
+						<circle cx={read.x} cy={lineAt(read.index)} r="5" fill={REALIZED_COLOR} />
 					{/if}
 				</svg>
 				<div

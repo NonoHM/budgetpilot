@@ -1,5 +1,6 @@
 import { env } from '$env/dynamic/private';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { prisma } from '$lib/server/db';
 import {
 	createImportBatch,
@@ -23,9 +24,8 @@ import { deleteImportBatch } from './deleteBatch';
  * (one duplicate would otherwise abort a PostgreSQL import), so rows commit one by one. The
  * batch's `importedRows` used to be an accumulator written once after the loop, and a throw
  * skipped the write: the history said « Importé 0 » over rows sitting in the ledger. The throw
- * used here is a répartition `replaceSplits` refuses, chosen because it fires on all three engines
- * and fires AFTER its parent row committed, which is the one place an accumulator and the ledger
- * disagree by a row: the accumulator never counts the parent, the ledger holds it.
+ * used here is a répartition `replaceSplits` refuses, chosen because it fires on all three engines.
+ * It takes its parent row with it (#1751).
  *
  * #596, ownership. Both references this function is handed, `accountId` and `importBatchId`, are
  * resolved with `userId` in the same where clause, so a foreign reference writes nothing and is
@@ -63,7 +63,7 @@ function row(id: string, label: string, amountCents = -1000): ImportedTransactio
 	};
 }
 
-/** A répartition of ONE part, which `replaceSplits` refuses on count, after the parent landed. */
+/** A répartition of ONE part, which `replaceSplits` refuses on count: the row does not land. */
 function rowWithRefusedSplit(id: string, label: string): ImportedTransaction {
 	return { ...row(id, label), splitParts: [{ category: 'Loisirs', amountCents: -1000 }] };
 }
@@ -111,7 +111,7 @@ async function attempt(input: Parameters<typeof persistImportedTransactions>[0])
 env.RATE_LIMIT_HASH_SECRET = 'e5'.repeat(32);
 
 describe('#660: the batch count is what the ledger holds, whatever threw', () => {
-	it('records 3 on the batch when the third row throws after its parent committed', async () => {
+	it('records on the batch the 3 rows it holds when the third of the file throws', async () => {
 		expect.assertions(3);
 		const accountId = await bucketOf(userA, 'd3-count');
 		const importBatchId = await createImportBatch({
@@ -123,6 +123,23 @@ describe('#660: the batch count is what the ledger holds, whatever threw', () =>
 			rowCount: 4,
 			invalidRows: 0,
 			period: { from: null, to: null }
+		});
+
+		// One the loop did not write, as a commit whose answer was lost: what an accumulator misses.
+		await prisma.transaction.create({
+			data: {
+				userId: userA,
+				accountId,
+				importBatchId,
+				categoryId: (await resolveCategoryByName(userA, 'Alimentation')).id,
+				date: new Date('2026-08-01'),
+				label: 'SUPERETTE FICTIVE 0',
+				currency: 'EUR',
+				exponent: 2,
+				amountCents: 1000,
+				type: 'expense',
+				source: 'csv'
+			}
 		});
 
 		const caught = await attempt({
@@ -138,17 +155,17 @@ describe('#660: the batch count is what the ledger holds, whatever threw', () =>
 			]
 		});
 
-		// CALIBRATION: the fixture throws, and three rows are in the ledger (two plain rows and the
-		// parent of the refused répartition). Without both, the figure below is about the fixture.
+		// CALIBRATION: the fixture throws, and three rows are in the ledger (the one above and the two
+		// plain ones). Without both, the figure below is about the fixture.
 		expect(caught).not.toBeNull();
 		expect(await prisma.transaction.count({ where: { userId: userA, importBatchId } })).toBe(3);
 		// THE figure: 0 before D3 (the accumulator's write was skipped), 2 with an accumulator
-		// written in a `finally` (it never counted the parent), 3 only when it is read from the ledger.
+		// written in a `finally` (it never counted the first), 3 only when it is read from the ledger.
 		const batch = await prisma.importBatch.findUniqueOrThrow({ where: { id: importBatchId } });
 		expect(batch.importedRows).toBe(3);
 	});
 
-	it('throws an ImportWriteError naming the 3 rows that landed, not the raw cause', async () => {
+	it('throws an ImportWriteError naming the 2 rows that landed, not the raw cause', async () => {
 		expect.assertions(2);
 		const accountId = await bucketOf(userA, 'd3-throw');
 		const importBatchId = await createImportBatch({
@@ -176,7 +193,7 @@ describe('#660: the batch count is what the ledger holds, whatever threw', () =>
 		});
 
 		expect(caught?.name).toBe('ImportWriteError');
-		expect(caught?.failure).toEqual({ kind: 'failed', landedRows: 3 });
+		expect(caught?.failure).toEqual({ kind: 'failed', landedRows: 2 });
 	});
 });
 
@@ -315,7 +332,7 @@ describe('#596, one reference over: the correspondance a batch links to is the u
 	});
 });
 
-/** The four rows every #662 test below writes, the third one a répartition refused after its parent landed. */
+/** The four rows every #662 test below writes, the third one refused with its répartition. */
 function statementWithRefusedSplit(prefix: string): ImportedTransaction[] {
 	return [
 		row(`${prefix}1`, `${prefix} FICTIF 1`),
@@ -349,10 +366,10 @@ describe('#662: what the partial-import sentence tells the user to do', () => {
 			transactions: statementWithRefusedSplit('MARCHE'),
 			parseDuplicateRows: 0
 		});
-		// The sentence's own premise: three rows landed, and the screen is told so.
+		// The sentence's own premise: two rows landed, and the screen is told so.
 		expect(failed).toEqual({
 			ok: false,
-			failure: { kind: 'partly-saved', landedRows: 3, createdAt: expect.any(String) }
+			failure: { kind: 'partly-saved', landedRows: 2, createdAt: expect.any(String) }
 		});
 
 		// « À supprimer dans Imports »: the delete `/imports` performs, on the import the sentence
@@ -364,8 +381,8 @@ describe('#662: what the partial-import sentence tells the user to do', () => {
 		expect(failed.ok ? null : failed.failure).toMatchObject({
 			createdAt: partial.createdAt.toISOString()
 		});
-		// The three rows that landed, as the engine counts them (L4b-2).
-		expect(await deleteImportBatch(userA, partial.id)).toBe(3);
+		// The two rows that landed, as the engine counts them (L4b-2).
+		expect(await deleteImportBatch(userA, partial.id)).toBe(2);
 
 		// A file whose cause is FIXED lands every row, none miscounted as a duplicate of a row the
 		// delete removed. This measures a corrected file, not the literal retry: see the next test.
@@ -386,11 +403,11 @@ describe('#662: what the partial-import sentence tells the user to do', () => {
 	/**
 	 * THE LITERAL INSTRUCTION, recorded rather than assumed. « À supprimer dans Imports, puis
 	 * réessayez » with the SAME file, when the cause is in the file (here a répartition the write
-	 * refuses): the retry stops at the same row with the same 3 landed. The sentence repairs a
+	 * refuses): the retry stops at the same row with the same 2 landed. The sentence repairs a
 	 * transient cause, a lost connection; a cause in the file needs the file changed, and the
 	 * sentence cannot know which it was.
 	 */
-	it('the SAME file, retried after the delete, stops again after the same 3 rows', async () => {
+	it('the SAME file, retried after the delete, stops again after the same 2 rows', async () => {
 		expect.assertions(3);
 		const accountId = await bucketOf(userA, 'd3-literal');
 		const fileName = `literal-${Date.now()}.csv`;
@@ -411,10 +428,10 @@ describe('#662: what the partial-import sentence tells the user to do', () => {
 			parseDuplicateRows: 0
 		});
 
-		const partialFailure = { kind: 'partly-saved', landedRows: 3, createdAt: expect.any(String) };
+		const partialFailure = { kind: 'partly-saved', landedRows: 2, createdAt: expect.any(String) };
 		expect(first).toEqual({ ok: false, failure: partialFailure });
 		expect(retried).toEqual({ ok: false, failure: partialFailure });
-		expect(await prisma.transaction.count({ where: { userId: userA, accountId } })).toBe(3);
+		expect(await prisma.transaction.count({ where: { userId: userA, accountId } })).toBe(2);
 	});
 });
 
@@ -508,7 +525,7 @@ describe('#662: a write that saves nothing leaves no batch in the history', () =
 		// CALIBRATION: the same call does remove an empty batch.
 		expect(await deleteEmptyImportBatch(userA, empty)).toBe(true);
 		expect(await deleteEmptyImportBatch(userA, held.id)).toBe(false);
-		expect(await prisma.transaction.count({ where: { importBatchId: held.id } })).toBe(3);
+		expect(await prisma.transaction.count({ where: { importBatchId: held.id } })).toBe(2);
 	});
 
 	it('CALIBRATION: keeps the batch when rows did land', async () => {

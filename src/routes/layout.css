@@ -46,6 +46,10 @@
 	--font-heading:
 		'Bricolage Grotesque', 'Bricolage Grotesque Fallback', ui-sans-serif, system-ui, sans-serif;
 }
+/* `EASE_OUT` of `src/lib/motion.ts`, for what arrives or settles. `static`: components read it too. */
+@theme static {
+	--ease-settle: cubic-bezier(0.23, 1, 0.32, 1);
+}
 @layer base {
 	/* A heading set as a small label takes `font-sans` back. */
 	h1,
@@ -152,6 +156,14 @@
 }
 [data-theme='dark'] {
 	color-scheme: dark;
+}
+
+/* What takes the focus stops above the phone's floating navigation, which would hide it
+ * (WCAG 2.4.11). Its height, its margin and a little air. */
+@media (width < 64rem) {
+	:root {
+		scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 6.5rem);
+	}
 }
 
 body {

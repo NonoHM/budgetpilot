@@ -184,6 +184,9 @@ in [`.trivy-waivers.yaml`](./.trivy-waivers.yaml). The published image is scanne
 - Keep `src/lib/domain/` free of infrastructure imports (no Prisma, no
   `$app/*`, no `src/lib/server/`). It must stay pure, framework-agnostic
   logic that's testable without mounting a route.
+- A new page, form action or endpoint needs a line in
+  `src/lib/server/access/table.ts`, which says who may use it. Without one it
+  is refused to everybody, and a unit test fails.
 - No visual regression tooling is used in this project: Playwright
   end-to-end specs (`npm run test:e2e`) are the source of truth for UI
   behavior; a UI change should come with a targeted e2e or component test

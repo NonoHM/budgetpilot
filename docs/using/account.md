@@ -143,6 +143,9 @@ passwords are refused, and the bars under the field show how hard yours is to gu
 
 Saving it signs you out everywhere else and keeps you signed in where you are.
 
+If you forgot the current one, log out and select **Forgot password?** on the
+sign-in page ([details](../troubleshooting.md#i-forgot-my-password)).
+
 ## What a new password or two-factor change ends
 
 If you think somebody else can get into your account, change your password: that
@@ -163,10 +166,21 @@ The window says so before you confirm. If alerts were stopped, the app tells
 you afterwards where to set them up again, and your
 [security activity](#check-your-recent-security-activity) keeps a line about it.
 
-A password reset, by an administrator or on the server, signs you out of every
+A password reset, by email, by an administrator or on the server, signs you out of every
 session, this one included, and ends the rest of the list. So does two-factor
 removed on the server: only your security activity then says that alerts were
 stopped.
+
+## Get an email when your access changes
+
+If the person who runs the instance has set up a mail server, you get an email
+when your password or your two-factor authentication changes, and when somebody
+signs in to your account from a browser you have not used lately. There is
+nothing to turn on.
+
+The email has no link. If you do not recognise what it describes, do what its
+last line says. [What the email says](../reference/account.md#emails-about-access)
+has the details.
 
 ## See where you are signed in
 
@@ -384,7 +398,7 @@ Deleting takes two things, and they answer two different questions.
 
 So a session someone left open cannot delete the account on its own: it also
 needs the password, and the code if you have one. If you have lost your
-password, have it [reset](../troubleshooting.md#i-forgot-my-password) first:
+password, [reset it](../troubleshooting.md#i-forgot-my-password) first:
 there is no way to delete without it.
 
 Only your own account goes. Other accounts on the same instance are

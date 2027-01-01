@@ -30,7 +30,14 @@ beforeEach(() => {
 });
 
 describe('how an account signs in (#938, #1082)', () => {
-	it('a password change says where it was made, and no address', () => {
+	it('a password change says where it was made, and the address only by mail, where no line before has it', () => {
+		authn.logPasswordResetByMail(IP, MEMBER);
+		expect(logged.splice(0)).toEqual([
+			{
+				event: 'authn_password_change',
+				attributes: { ...client, ...user, 'budgetpilot.authn.change': 'reset_by_mail' }
+			}
+		]);
 		authn.logPasswordChanged(MEMBER, 'settings');
 		authn.logPasswordChanged(MEMBER, 'temporary_password');
 		expect(logged).toEqual(

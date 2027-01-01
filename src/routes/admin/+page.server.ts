@@ -1,5 +1,10 @@
+import { env } from '$env/dynamic/private';
+import { heldConsents, withdrawConsents } from '$lib/server/banking/sync/consent';
 import { fail, redirect, type Actions, type Cookies } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { sendSecurityNoticeTo } from '$lib/server/auth/securityNotice';
+import { cancelAssistant } from '$lib/server/assistant/answer';
 import { commitWithRotatedToken, hashPassword, requireAdmin } from '$lib/server/auth';
 import { judgeAdministrator } from '$lib/server/auth/administrators';
 import { listMembers, readMemberFilter } from '$lib/server/auth/members';
@@ -10,12 +15,14 @@ import { prisma } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
 import {
 	generateTemporaryPassword,
-	setTemporaryPassword
+	setTemporaryPassword,
+	temporaryPasswordEndsAt
 } from '$lib/server/auth/temporaryPassword';
 import { logAccessTokensRevoked } from '$lib/server/logging/authn';
 import { logAdminAction } from '$lib/server/logging/authz';
 import { logSensitiveDelete } from '$lib/server/logging/data';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { isMissingRecord } from '$lib/server/database/upsert';
 import { removeUpdateCopyWithAccount } from '$lib/server/database/updateCopyRetention';
 
@@ -34,6 +41,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	return {
 		currentUserId: admin.id,
 		reauthAsksCode: adminAccount?.totpEnabled === true,
+		temporaryPasswordHours: readIntegerSetting('BP_TEMPORARY_PASSWORD_HOURS'),
 		members,
 		paging
 	};
@@ -138,16 +146,24 @@ export const actions: Actions = {
 			// the engine chooses, and TransactionSplit is RESTRICT on Category, so on PostgreSQL
 			// the delete fails outright for any user who has ever split a transaction.
 			const { count } = await tx.transaction.deleteMany({ where: { userId: target.id } });
+			const consents = await heldConsents(tx, target.id);
 			await tx.user.delete({ where: { id: target.id } });
-			return count;
+			return { count, consents };
 		});
 		// authz-exempt: as above, for an account deleted since
 		if (deleted === null) return fail(404, { deleteError: m.admin_error_user_not_found() });
+		cancelAssistant(target.id);
 		await flushReceiptRemovals();
 		removeUpdateCopyWithAccount();
 		logAdminAction(admin.id, 'delete_user', target.id);
-		logSensitiveDelete(admin.id, deleted, 'delete_user', target.id);
-		return { deleteSuccess: m.admin_delete_success() };
+		logSensitiveDelete(admin.id, deleted.count, 'delete_user', target.id);
+		const consentsKept = await withdrawConsents(deleted.consents, env);
+		return {
+			deleteSuccess: m.admin_delete_success(),
+			// Not which bank: an administrator is never shown where a member banks. That there was one is
+			// said on purpose, since nobody else can tell the member.
+			...(consentsKept.length > 0 && { consentKept: true })
+		};
 	},
 	resetPassword: async ({ cookies, getClientAddress, locals, request }) => {
 		const admin = requireAdmin(locals.user);
@@ -172,19 +188,22 @@ export const actions: Actions = {
 
 		const temporaryPassword = generateTemporaryPassword();
 		const passwordHash = await hashPassword(temporaryPassword);
+		const expiresAt = temporaryPasswordEndsAt(readIntegerSetting('BP_TEMPORARY_PASSWORD_HOURS'));
 
 		const tokens = await changeAccount(admin, cookies, (tx) =>
-			setTemporaryPassword(tx, target.id, passwordHash, 'password_reset_by_admin')
+			setTemporaryPassword(tx, target.id, { passwordHash, expiresAt }, 'password_reset_by_admin')
 		);
 		// authz-exempt: as above, for an account deleted since
 		if (tokens === null) return fail(404, { resetError: m.admin_error_user_not_found() });
 		logAdminAction(admin.id, 'reset_password', target.id);
+		sendSecurityNoticeTo(target.id, 'password_reset_by_admin', { locale: getLocale() });
 		logAccessTokensRevoked(target.id, 'password_reset_by_admin', tokens);
 
 		return {
 			resetTargetUserId: target.id,
 			resetTargetEmail: target.email,
-			temporaryPassword
+			temporaryPassword,
+			temporaryPasswordExpiresAt: expiresAt
 		};
 	}
 };

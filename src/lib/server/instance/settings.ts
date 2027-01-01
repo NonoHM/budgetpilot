@@ -24,6 +24,7 @@ import { SETTINGS } from '$lib/server/env/settings';
 import { log } from '$lib/server/logging';
 import { ATTRIBUTE as A, EVENT as E } from '$lib/server/logging/names';
 import { readMailServer } from '$lib/server/mail/server';
+import { configuredOrigin } from '$lib/server/origin';
 import { requestReferenceRefresh } from '$lib/server/money/referenceRates';
 import { eodhdKey } from '$lib/server/prices/sources';
 
@@ -181,7 +182,13 @@ export function readPanelSettings(): Record<InstanceSettingName, PanelSetting> {
 					fallback: String(SETTINGS[name].default),
 					fixed: isFixedInEnv(name),
 					noServer:
-						name === 'BP_ALERT_MAIL' ? !readMailServer() : service && !hasServerFor(service),
+						name === 'BP_ALERT_MAIL' ||
+						name === 'BP_SECURITY_MAIL' ||
+						name === 'BP_PASSWORD_RESET_MAIL'
+							? !readMailServer() ||
+								// A link is built on the app's own address.
+								(name === 'BP_PASSWORD_RESET_MAIL' && !configuredOrigin(process.env))
+							: service && !hasServerFor(service),
 					...(name === 'BP_SECURITY_PRICES' && !eodhdKey() && { missingKey: 'eodhd' }),
 					...(name === 'BP_BACKUP_MAX_MB' && backupSizeShown(value))
 				}

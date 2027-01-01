@@ -368,7 +368,7 @@ describe('/net-worth createSavingsGoal action', () => {
 	});
 
 	it('transmet les champs du formulaire au service, scopé par userId', async () => {
-		savingsGoalsService.createSavingsGoal.mockResolvedValue({ id: 'goal-new' });
+		savingsGoalsService.createSavingsGoal.mockResolvedValue({ id: 'goal-new', added: true });
 
 		await actions.createSavingsGoal(
 			buildEvent({
@@ -376,18 +376,23 @@ describe('/net-worth createSavingsGoal action', () => {
 				targetAmount: '1000',
 				trackingMode: 'manual',
 				currentAmount: '250',
-				targetDate: '2027-01-01'
+				targetDate: '2027-01-01',
+				formKey: 'key-of-the-form'
 			}) as never
 		);
 
-		expect(savingsGoalsService.createSavingsGoal).toHaveBeenCalledWith(testUser.id, {
-			name: 'Vacances',
-			targetAmount: '1000',
-			trackingMode: 'manual',
-			netWorthAccountId: undefined,
-			currentAmount: '250',
-			targetDate: '2027-01-01'
-		});
+		expect(savingsGoalsService.createSavingsGoal).toHaveBeenCalledWith(
+			testUser.id,
+			{
+				name: 'Vacances',
+				targetAmount: '1000',
+				trackingMode: 'manual',
+				netWorthAccountId: undefined,
+				currentAmount: '250',
+				targetDate: '2027-01-01'
+			},
+			'key-of-the-form'
+		);
 	});
 
 	it('traduit une erreur du service en réponse fail()', async () => {
@@ -753,11 +758,21 @@ describe('#1087: create and createSavingsGoal write sensitive_create', () => {
 
 	// Separates "the route logs a created goal" from "the route writes nothing on createSavingsGoal".
 	it('createSavingsGoal: one line, operation create_savings_goal', async () => {
-		savingsGoalsService.createSavingsGoal.mockResolvedValue({ id: 'goal-new' });
+		savingsGoalsService.createSavingsGoal.mockResolvedValue({ id: 'goal-new', added: true });
 		await actions.createSavingsGoal(
 			buildEvent({ name: 'Vacances', targetAmount: '1000', trackingMode: 'manual' }) as never
 		);
 		expect(creates()).toEqual([line('create_savings_goal', 'savings_goal')]);
+	});
+
+	// #1750: the goal was stored, and logged, the first time.
+	it('createSavingsGoal sent again is saved all the same, and writes none', async () => {
+		savingsGoalsService.createSavingsGoal.mockResolvedValue({ id: 'goal-new', added: false });
+		const result = await actions.createSavingsGoal(
+			buildEvent({ name: 'Vacances', targetAmount: '1000', trackingMode: 'manual' }) as never
+		);
+		expect(result).toHaveProperty('success');
+		expect(creates()).toEqual([]);
 	});
 
 	// Green today; separates "line after the create returned" from "line before the call".

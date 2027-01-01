@@ -26,6 +26,7 @@ function buildData(counted = 2): PageData {
 	return {
 		currentUserId: 'admin-1',
 		reauthAsksCode: false,
+		temporaryPasswordHours: 24,
 		members: [
 			{
 				id: 'admin-1',
@@ -322,13 +323,27 @@ describe('the card of a member (#1878)', () => {
 		expect(named.map(({ value }) => value)).toEqual(['', 'member-1', '']);
 	});
 
+	it.each([
+		['until when it works', 60_000, /^Temporaire, avant le /],
+		['that it no longer works', -60_000, /^Temporaire, plus valable$/],
+		['the same of one from before the upgrade', null, /^Temporaire, plus valable$/]
+	])('says of a temporary password %s (#1429)', async (_what, left, said) => {
+		const data = buildData();
+		data.members[1].mustChangePassword = true;
+		data.members[1].temporaryPasswordExpiresAt = left === null ? null : new Date(Date.now() + left);
+		await open(1280, null, data);
+		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
+		await expect.element(card()).toBeVisible();
+		expect(lines()).toContainEqual(['Mot de passe', expect.stringMatching(said)]);
+	});
+
 	it('says when the password is a temporary one, and offers no action on the own account', async () => {
 		const data = buildData();
 		data.members[0].mustChangePassword = true;
 		await open(1280, null, data);
 		document.querySelectorAll<HTMLElement>('tbody tr')[0].click();
 		await expect.element(card('admin@example.test')).toBeVisible();
-		expect(lines()).toContainEqual(['Mot de passe', 'Temporaire']);
+		expect(lines()).toContainEqual(['Mot de passe', 'Temporaire, plus valable']);
 		expect(lines()).toContainEqual(['Dernière activité', 'Inconnue']);
 		expect(
 			card('admin@example.test').getByRole('button', { name: 'Supprimer' }).query()
@@ -394,11 +409,32 @@ describe('the card of a member (#1878)', () => {
 		await expect.element(page.getByText('Rôle modifié.')).toBeVisible();
 	});
 
+	// #836: whoever holds the password shown next signs in as the member, unless a code is asked.
+	it.each([
+		['the code still asked', true, 'Toujours demandée', m.admin_reset_opens_account],
+		['that it opens the account', false, m.admin_reset_opens_account(), m.admin_reset_code_asked]
+	])('says before a reset %s', async (_what, twoFactor, said, unsaid) => {
+		const data = buildData();
+		data.members[1].twoFactor = twoFactor;
+		await open(1280, null, data);
+		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
+		await card().getByRole('button', { name: m.admin_reset_password() }).click();
+		const question = page.getByRole('dialog', { name: m.admin_reset_confirm_title() });
+		await expect.element(question).toMatchTextContent('Une connexion, sous 1 jour');
+		await expect.element(question).toMatchTextContent(said);
+		await expect.element(question).not.toMatchTextContent(unsaid());
+	});
+
 	it('shows a temporary password until its own button closes it', async () => {
-		await open(1280, { temporaryPassword: 'Lantern-42', resetTargetEmail: 'member@example.test' });
+		await open(1280, {
+			temporaryPassword: 'Lantern-42',
+			temporaryPasswordExpiresAt: new Date('2027-01-02T10:00:00.000Z'),
+			resetTargetEmail: 'member@example.test'
+		});
 		const shown = page.getByRole('dialog', { name: m.admin_temp_password_title() });
 		await expect.element(shown).toMatchTextContent('Lantern-42');
 		await expect.element(shown).toMatchTextContent('member@example.test');
+		await expect.element(shown).toMatchTextContent(/Une seule connexion, avant le 2 janv/);
 		await userEvent.keyboard('{Escape}');
 		await expect.element(shown).toBeVisible();
 		await shown.getByRole('button', { name: m.api_done() }).click();
@@ -488,4 +524,13 @@ describe('the name a member gave (#1905)', () => {
 		);
 		expect(Math.abs(heights[0] - heights[1])).toBeLessThanOrEqual(1);
 	});
+});
+
+it('says after a deletion that the member’s bank consent was not withdrawn (#832)', async () => {
+	const form = { deleteSuccess: m.admin_delete_success(), consentKept: true };
+	await render(Page, { data: buildData(), form: form as never, params: {} });
+	await expect.element(page.getByText(m.admin_delete_success(), { exact: true })).toBeVisible();
+	await expect
+		.element(page.getByRole('alert').getByText(m.admin_delete_consent_kept(), { exact: true }))
+		.toBeVisible();
 });

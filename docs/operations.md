@@ -799,8 +799,8 @@ calls no model.
 
 2. If you use a model larger than the default, raise the memory limit first,
    or Ollama is stopped while it loads the model. Add a line to `.env`, for
-   example `BP_OLLAMA_MEM_LIMIT=10g`. The default, `6g`, fits the default
-   model, which peaked at 3.3 GB.
+   example `BP_OLLAMA_MEM_LIMIT=10g`. The default, `9g` (`6g` before 1.8), fits the
+   default model.
 
 3. Upgrade as above: `docker compose pull`, then `docker compose up -d` (on a
    source checkout, `docker compose up -d --build`). The first `up` hands the
@@ -1023,7 +1023,7 @@ the opposite of what you want and is no longer ignored. If you set it
 because you're on a plain-HTTP LAN, it now works as documented and login
 stops bouncing you back to the login page.
 
-**Since 1.3, nothing calls the model** (decision record
+**From 1.3 to 1.7, nothing calls the model** (decision record
 [#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). To stop running
 Ollama, follow « To stop using it » under
 [Before you upgrade to 1.3.0](#before-you-upgrade-to-130): taking the AI

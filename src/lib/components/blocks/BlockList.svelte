@@ -3,7 +3,7 @@
 	import { flip } from 'svelte/animate';
 	import type { Arrangeable, BlockLayout } from '$lib/domain/blockLayout';
 	import { dragHandle } from '$lib/dragHandle';
-	import { MOTION, motionDuration } from '$lib/motion';
+	import { EASE_OUT, MOTION, motionDuration } from '$lib/motion';
 	import * as m from '$lib/paraglide/messages';
 	import { cardBase, sectionTitle } from '$lib/styles';
 	import type { BlockDescriptions } from './BlockCatalogue.svelte';
@@ -116,7 +116,7 @@
 		if (settle)
 			rowOf(block)?.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], {
 				duration: settle,
-				easing: 'cubic-bezier(0.23, 1, 0.32, 1)'
+				easing: EASE_OUT
 			});
 	}
 </script>

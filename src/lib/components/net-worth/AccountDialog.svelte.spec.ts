@@ -64,6 +64,33 @@ describe('AccountDialog, how a debt is repaid', () => {
 		expect(page.getByRole('combobox', { name: m.plan_kind_label() }).elements()).toHaveLength(0);
 	});
 
+	it('calls a loan not tracked only while it is folded', async () => {
+		await open({ account: { ...loan, debt: { ...loan.debt, terms: null } } });
+		await expect.element(section()).toHaveTextContent(m.loan_none());
+		await section().click();
+		await expect.element(section()).not.toHaveTextContent(m.loan_none());
+	});
+
+	it('explains behind the info icon that positions come after, for a new investment account alone', async () => {
+		await open({ account: null });
+		const help = page.getByRole('button', { name: m.net_worth_positions_after() });
+		expect(help.elements()).toHaveLength(0);
+		await pickType(m.net_worth_type_investment());
+		await expect.element(help).toBeVisible();
+	});
+
+	// Owner 2027-01-01: what only some need is help, not text on the screen.
+	it('keeps its explanations behind info icons', async () => {
+		await open({ account: null });
+		for (const text of [
+			m.net_worth_field_as_of_date_hint(),
+			m.net_worth_field_connect_description()
+		]) {
+			await expect.element(page.getByRole('button', { name: text })).toBeVisible();
+			expect(page.getByText(text, { exact: true }).elements()).toHaveLength(0);
+		}
+	});
+
 	it('says nothing of the terms while the section stays closed', async () => {
 		await open();
 		expect(posted()).toMatchObject({ id: 'loan-1', shownOn: TODAY });
@@ -276,11 +303,10 @@ describe('AccountDialog, how a card or an overdraft is repaid', () => {
 describe('AccountDialog, an account with positions', () => {
 	const held = { ...loan, type: 'investment', hasPositions: true, debt: null };
 
-	it('does not say its balance is entered by hand, nor asks for it', async () => {
+	it('says where its balance comes from, and does not ask for it', async () => {
 		await open({ account: held });
 		const dialog = page.getByRole('dialog');
 		await expect.element(dialog).toMatchTextContent(m.positions_account_description());
-		await expect.element(dialog).not.toMatchTextContent(m.net_worth_modal_description());
 		expect(page.getByRole('combobox', { name: 'Type' }).elements()).toHaveLength(0);
 		expect(posted()).toMatchObject({ type: 'investment', balance: held.balanceEuros });
 		expect(posted()).not.toHaveProperty('asOfDate');

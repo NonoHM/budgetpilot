@@ -164,6 +164,15 @@ export const ATTRIBUTE = {
 	pricesOutcome: 'budgetpilot.prices.outcome',
 	pricesTaken: 'budgetpilot.prices.taken',
 	pricesRefused: 'budgetpilot.prices.refused',
+	// One question put to the assistant (#1995). Never the question, a label, an amount or the answer.
+	assistantOutcome: 'budgetpilot.assistant.outcome',
+	assistantFailure: 'budgetpilot.assistant.failure',
+	assistantProvider: 'budgetpilot.assistant.provider',
+	assistantModel: 'budgetpilot.assistant.model',
+	assistantGenerations: 'budgetpilot.assistant.generations',
+	assistantTools: 'budgetpilot.assistant.tools',
+	assistantPromptTokens: 'budgetpilot.assistant.prompt_tokens',
+	assistantOutputTokens: 'budgetpilot.assistant.output_tokens',
 	// One message sent outside the app (#1458): which kind of service and how it ended. Never its
 	// address or host, which the member chose, nor what it said.
 	alertPushService: 'budgetpilot.alerts.push_service',
@@ -275,6 +284,8 @@ export const EVENT = {
 	// A run of the ECB reference-rate fetch that made a request (#1452).
 	ratesFetch: 'budgetpilot.rates.fetch',
 	pricesFetch: 'budgetpilot.prices.fetch',
+	// One question put to the assistant (#1995): how it ended and what it cost, never what was asked.
+	assistantQuestion: 'budgetpilot.assistant.question',
 	alertPush: 'budgetpilot.alerts.push',
 	mailSend: 'budgetpilot.mail.send',
 
@@ -322,6 +333,7 @@ export const EVENT = {
 	databaseOverprivileged: 'budgetpilot.database.overprivileged',
 
 	bankBalanceFetchFailed: 'budgetpilot.bank.balance_fetch_failed',
+	bankConsentWithdrawalFailed: 'budgetpilot.bank.consent_withdrawal_failed',
 	rulesCatalogEntrySkipped: 'budgetpilot.rules.catalog_entry_skipped',
 	importWriteFailed: 'budgetpilot.import.write_failed',
 	importAccountNotRemembered: 'budgetpilot.import.account_not_remembered',

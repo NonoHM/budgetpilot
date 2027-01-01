@@ -23,7 +23,14 @@ import { digestWeek } from '$lib/domain/alerts';
 import { markAlertsSeen, readInbox } from '$lib/server/alerts/inbox';
 import { load as reportsLoad } from '../../../routes/reports/+page.server';
 import { readBillsMonth } from '$lib/server/upcoming-bills/service';
-import { join as bytesOf, ascii, jpeg, pdf, PLANTED } from '$lib/domain/receipts/fixtures.testing';
+import {
+	join as bytesOf,
+	ascii,
+	jpeg,
+	pdf,
+	pdfNumber,
+	PLANTED
+} from '$lib/domain/receipts/fixtures.testing';
 import { attachReceipt, keepReceipt, readReceipt } from '$lib/server/receipts/service';
 import { lockMember } from '$lib/server/receipts/removals';
 import { MAX_RECEIPTS_PER_TRANSACTION } from '$lib/domain/receipts/limits';
@@ -4660,8 +4667,8 @@ describe('writing', () => {
 					where: { id: kept.body.data.id },
 					data: { sizeBytes: 50_000_000 - pdf().length + 1 }
 				});
-				expect((await attach(e.token, e.ids[2], pdf())).status).toBe(409);
-				const file = { name: 'a.pdf', bytes: pdf() };
+				expect((await attach(e.token, e.ids[2], pdfNumber(1))).status).toBe(409);
+				const file = { name: 'a.pdf', bytes: pdfNumber(1) };
 				expect(await attachReceipt(e.id, e.ids[2], file)).toMatchObject({ ok: true });
 			} finally {
 				delete process.env.BP_RECEIPTS_MEMBER_QUOTA_MB;
@@ -4736,9 +4743,11 @@ describe('writing', () => {
 			expect(await uncounted(e.id)).toBe(before);
 
 			for (let more = 1; more < MAX_RECEIPTS_PER_TRANSACTION; more += 1) {
-				expect((await attach(e.token, id, pdf())).status).toBe(201);
+				expect((await attach(e.token, id, pdfNumber(more))).status).toBe(201);
 			}
-			expect((await attach(e.token, id, pdf())).status).toBe(409);
+			expect((await attach(e.token, id, pdfNumber(0))).status).toBe(409);
+			const same = await attach(e.token, id, pdfNumber(1));
+			expect([same.status, same.text]).toEqual([409, expect.stringContaining('this very file')]);
 			expect(folder()).toBe(files + MAX_RECEIPTS_PER_TRANSACTION - 1);
 		});
 

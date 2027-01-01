@@ -243,7 +243,7 @@ itself, not JSON and not a form.
 The answer is `201`, with the `id` of the receipt. The checks are the ones of the app: the format is
 read from the file, the data hidden in a picture is removed, and the same limits apply. A file that is no
 receipt answers `415`, a damaged one `400`, one that is too large `413`, and a transaction or an
-account with no room left `409`. Once the receipts of the
+account with no room left `409`. So does a file that the transaction has already. Once the receipts of the
 member, however they were added, fill half of their room, a token adds no more: the rest is for the app. They are stored one at a time.
 
 ## Recording a statement balance

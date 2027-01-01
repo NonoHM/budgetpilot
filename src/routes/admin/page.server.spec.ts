@@ -28,6 +28,10 @@ const tx = vi.hoisted(() => ({
 	inferenceHalt: {
 		deleteMany: vi.fn(async () => ({ count: 1 }))
 	},
+	// The consents a deletion withdraws are `banking/sync/withdrawnConsent.db-smoke.ts`'s: none here.
+	bankConnection: {
+		findMany: vi.fn(async () => [])
+	},
 	instanceSetting: {
 		findUnique: vi.fn(async () => null),
 		updateMany: vi.fn(async () => ({ count: 0 })),
@@ -98,6 +102,8 @@ vi.mock('$lib/server/instance/settings', async (importOriginal) => ({
 }));
 
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+const { cancelAssistant } = vi.hoisted(() => ({ cancelAssistant: vi.fn() }));
+vi.mock('$lib/server/assistant/answer', () => ({ cancelAssistant }));
 vi.mock('$lib/server/receipts/removals', () => ({
 	queueReceiptFiles: vi.fn(),
 	flushReceiptRemovals: vi.fn()
@@ -120,6 +126,7 @@ vi.mock('$lib/server/database/lockMember', () => ({ lockMember: async () => true
 vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
 	recordSecurityEvent: vi.fn(async () => {}),
+	isNewBrowser: vi.fn(async () => false),
 	noteFailedSignIn: vi.fn(),
 	pruneSecurityEvents: vi.fn(async () => {}),
 	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
@@ -257,7 +264,12 @@ describe('/admin load', () => {
 		const url = new URL('http://localhost/admin?q=paul&page=3');
 		const result = await load({ locals: { user: ADMIN }, url } as never);
 
-		expect(result).toEqual({ currentUserId: 'admin-a', reauthAsksCode: false, ...listed });
+		expect(result).toEqual({
+			currentUserId: 'admin-a',
+			reauthAsksCode: false,
+			temporaryPasswordHours: 24,
+			...listed
+		});
 		expect(members.readMemberFilter).toHaveBeenCalledWith(url.searchParams);
 		expect(members.listMembers).toHaveBeenCalledWith('the filter', '3');
 	});
@@ -300,7 +312,7 @@ describe('/admin action deleteUser', () => {
 		});
 	});
 
-	it("bloque l'auto-suppression avec un message explicite renvoyant vers Réglages, sans toucher la DB", async () => {
+	it("bloque l'auto-suppression avec un message explicite renvoyant vers Paramètres, sans toucher la DB", async () => {
 		expect.assertions(3);
 
 		const result = await runDeleteUser(
@@ -309,7 +321,7 @@ describe('/admin action deleteUser', () => {
 		);
 
 		expect(result.status).toBe(400);
-		expect(result.data.deleteError).toMatch(/Réglages/);
+		expect(result.data.deleteError).toMatch(/Paramètres/);
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 
@@ -399,7 +411,7 @@ describe('/admin action resetPassword', () => {
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 
-	it("bloque l'auto-réinitialisation avec un message explicite renvoyant vers Réglages, sans toucher la DB", async () => {
+	it("bloque l'auto-réinitialisation avec un message explicite renvoyant vers Paramètres, sans toucher la DB", async () => {
 		expect.assertions(3);
 
 		const result = await runResetPassword(
@@ -408,7 +420,7 @@ describe('/admin action resetPassword', () => {
 		);
 
 		expect(result.status).toBe(400);
-		expect(result.data.resetError).toMatch(/Réglages/);
+		expect(result.data.resetError).toMatch(/Paramètres/);
 		expect(db.prisma.$transaction).not.toHaveBeenCalled();
 	});
 
@@ -1174,6 +1186,7 @@ describe('L4b-2: deleteUser writes sensitive_delete', () => {
 		tx.transaction.deleteMany.mockResolvedValue({ count: 3 });
 		tx.user.delete.mockResolvedValue({ id: 'user-b' });
 		await runDeleteUser({ targetUserId: 'user-b', currentPassword: ADMIN_PASSWORD }, ADMIN);
+		expect(cancelAssistant.mock.calls).toEqual([['user-b']]);
 		expect(deletes()).toEqual([
 			{
 				event: 'sensitive_delete',
@@ -1201,6 +1214,7 @@ describe('L4b-2: deleteUser writes sensitive_delete', () => {
 			runDeleteUser({ targetUserId: 'user-b', currentPassword: ADMIN_PASSWORD }, ADMIN)
 		).rejects.toThrow('rolled back');
 		expect(deletes()).toEqual([]);
+		expect(cancelAssistant).not.toHaveBeenCalled();
 	});
 
 	// Separates « the committed attempt's own answer » from « a count gathered across attempts »:

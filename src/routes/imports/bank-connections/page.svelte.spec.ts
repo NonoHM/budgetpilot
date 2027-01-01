@@ -77,7 +77,7 @@ describe('a connection with many accounts', () => {
 
 describe('what a sync left out', () => {
 	const lines = named(5).map((name) => `${name} : non synchronisé`);
-	const synced = (notAdded: unknown[]) => ({ success: 'Fini', notAdded });
+	const synced = (warnings: unknown[]) => ({ success: 'Fini', warnings });
 
 	it('shows three lines and keeps what to do behind the info icon', async () => {
 		await show('active', 90, [], synced([{ lines, help: 'Renouveler la connexion.' }]));

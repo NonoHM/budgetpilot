@@ -59,7 +59,7 @@ describe('/logout', () => {
 
 		expect(auth.revokeSession).toHaveBeenCalledWith('session-a');
 		expect(auth.clearSessionCookie).toHaveBeenCalledWith(cookies);
-		expect(cookies.delete).toHaveBeenCalledWith('bp-alert-device', { path: '/' });
+		expect(cookies.delete).toHaveBeenCalledWith('bp-alert-device', { path: '/', secure: true });
 		expect(auth.clearSiteData).toHaveBeenCalledWith(setHeaders);
 	});
 });

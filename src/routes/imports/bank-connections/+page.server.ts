@@ -23,6 +23,7 @@ import {
 import { isBankSyncStartRateLimited, recordBankSyncStartAttempt } from '$lib/server/auth/rateLimit';
 import { logWorkRateLimited } from '$lib/server/logging/authn';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
+import { consentsKeptNotice } from '$lib/server/banking/sync/consentNotice';
 import { normalizeId } from '$lib/server/transactions/where';
 import type { PageServerLoad } from './$types';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -172,7 +173,7 @@ export const actions: Actions = {
 							imported: String(result.importedRows),
 							duplicates: String(result.duplicateRows)
 						}),
-						notAdded: leftOutOfSync(result)
+						warnings: leftOutOfSync(result)
 					};
 				case 'throttled':
 					// Informational for the member, and still a refused repeat, so logged like the
@@ -201,13 +202,18 @@ export const actions: Actions = {
 		const connectionId = normalizeId(getFormValue(formData, 'connectionId'));
 		if (!connectionId) return fail(400, { error: m.bank_connections_error_generic() });
 
-		const deleted = await deleteBankConnection(user.id, connectionId);
+		const deleted = await deleteBankConnection(user.id, connectionId, env);
 		if (!deleted) {
 			logReferenceRefused(user.id, 'bank_connection');
 			return fail(404, { error: m.bank_connections_error_generic() });
 		}
 		logSensitiveDelete(user.id, 'delete_bank_connection');
-		return { success: m.bank_connections_deleted_success() };
+		return {
+			success: m.bank_connections_deleted_success(),
+			...(deleted.consentsKept.length > 0 && {
+				warnings: [consentsKeptNotice(deleted.consentsKept)]
+			})
+		};
 	},
 
 	/**

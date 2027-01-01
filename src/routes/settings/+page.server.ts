@@ -1,9 +1,11 @@
 import { parseSettingsView } from '$lib/domain/settingsView';
 import { megabytesDown } from '$lib/domain/megabytes';
 import { existsSync } from 'node:fs';
+import { cancelAssistant } from '$lib/server/assistant/answer';
 import { APP_VERSION } from '$lib/server/appVersion';
 import { fail, isHttpError, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 import { getLocale } from '$lib/paraglide/runtime';
 import { isUploadedFile } from '$lib/server/uploadedFile';
 import {
@@ -62,6 +64,7 @@ import { countColumnMappings } from '$lib/server/import/mapping/store';
 import { countRememberedAccounts } from '$lib/server/import/accountMemory';
 import { COUNTED_ROWS } from '$lib/domain/paging';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
+import { env } from '$env/dynamic/private';
 import type { PageServerLoad } from './$types';
 import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
@@ -89,6 +92,8 @@ import { MAX_RECEIPT_BYTES } from '$lib/domain/receipts/limits';
 import { missingReceipts, returnReceiptFile } from '$lib/server/receipts/service';
 import { throughUploadGate } from '$lib/server/receipts/uploadGate';
 import { flushReceiptRemovals, queueReceiptFiles } from '$lib/server/receipts/removals';
+import { heldConsents, withdrawConsents } from '$lib/server/banking/sync/consent';
+import { consentsKeptNotice } from '$lib/server/banking/sync/consentNotice';
 import { removeUpdateCopyWithAccount } from '$lib/server/database/updateCopyRetention';
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {
@@ -293,6 +298,12 @@ export const actions: Actions = {
 			}
 		);
 		logPasswordChanged(user.id, 'settings');
+		sendSecurityNotice({
+			to: user.email,
+			kind: 'password_changed',
+			locale: getLocale(),
+			origin
+		});
 		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 
@@ -347,25 +358,28 @@ export const actions: Actions = {
 			// Without this line a PostgreSQL user who has ever split a transaction cannot delete
 			// their own account at all.
 			const { count } = await tx.transaction.deleteMany({ where: { userId: user.id } });
+			const consents = await heldConsents(tx, user.id);
 			await tx.user.delete({
 				where: { id: user.id }
 			});
 			if (wasAlone) await endInvitations(tx);
-			return count;
+			return { count, consents };
 		});
-		let deleted: number;
+		let deleted: Awaited<typeof leaving>;
 		try {
 			deleted = await leaving;
 		} catch (caught) {
 			if (!(caught instanceof LastAdministrator)) throw caught;
 			return fail(400, { deleteError: m.settings_error_last_admin() });
 		}
+		cancelAssistant(user.id);
 		await flushReceiptRemovals();
 		removeUpdateCopyWithAccount();
-		logSensitiveDelete(user.id, deleted, 'delete_account');
+		logSensitiveDelete(user.id, deleted.count, 'delete_account');
+		const consentsKept = await withdrawConsents(deleted.consents, env);
 		clearSessionCookie(cookies);
 		clearSiteData(setHeaders);
-		throw redirect(303, '/login');
+		throw redirect(303, consentsKept.length > 0 ? '/login?notice=bank_consent_kept' : '/login');
 	},
 	restoreData: async ({ cookies, getClientAddress, locals, request }) => {
 		const user = requireUser(locals.user);
@@ -465,9 +479,11 @@ export const actions: Actions = {
 		}
 		await flushReceiptRemovals();
 		logSensitiveDelete(user.id, counts.deleted, 'restore', counts.restored);
+		const consentsKept = await withdrawConsents(counts.consents, env);
 
 		return {
-			restoreSuccess: m.settings_success_restored()
+			restoreSuccess: m.settings_success_restored(),
+			...(consentsKept.length > 0 && { consentsKept: consentsKeptNotice(consentsKept) })
 		};
 	},
 	/** One receipt of a restored archive. It fills a row that waits for these bytes, or nothing. */
@@ -544,6 +560,12 @@ export const actions: Actions = {
 			}
 		);
 		logSecondFactorChanged(user.id, 'disabled');
+		sendSecurityNotice({
+			to: user.email,
+			kind: 'two_factor_disabled',
+			locale: getLocale(),
+			origin
+		});
 		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 

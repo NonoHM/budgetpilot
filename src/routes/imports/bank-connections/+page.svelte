@@ -380,9 +380,9 @@
 		{#if form?.warning}
 			<AlertBanner variant="warning">{form.warning}</AlertBanner>
 		{/if}
-		{#if form && 'notAdded' in form && form.notAdded}
+		{#if form && 'warnings' in form && form.warnings}
 			<!-- Keyed on the answer: a warning closed once comes back with the next sync. -->
-			{#each form.notAdded as group (group)}
+			{#each form.warnings as group (group)}
 				<BannerLines lines={group.lines} help={group.help} variant="warning" />
 			{/each}
 		{/if}

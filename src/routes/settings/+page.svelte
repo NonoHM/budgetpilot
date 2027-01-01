@@ -24,6 +24,7 @@
 	import { ReauthDialog } from '$lib/reauthDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import FileDropZone from '$lib/components/ui/FileDropZone.svelte';
 	import NewPasswordField from '$lib/components/ui/NewPasswordField.svelte';
@@ -96,6 +97,7 @@
 
 	let { data, form }: PageProps = $props();
 	let backupRefused = $derived(data.backupRefused);
+	let backupStarted = $state(false);
 	const view = $derived(data.view);
 	const views = $derived([
 		{ id: 'preferences', label: m.settings_view_preferences() },
@@ -752,9 +754,10 @@
 
 			<!-- MFA (TOTP) -->
 			<div id="two-factor" class={card}>
-				<h2 class="{sectionTitle} text-zinc-900">
-					{m.settings_mfa_heading()}
-				</h2>
+				<div class="-my-2 flex items-center">
+					<h2 class="{sectionTitle} text-zinc-900">{m.settings_mfa_heading()}</h2>
+					<InfoTip text={m.two_factor_against_reset()} />
+				</div>
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>
@@ -955,6 +958,9 @@
 				{#if form?.restoreSuccess}
 					<AlertBanner variant="success" class="mt-3">{form.restoreSuccess}</AlertBanner>
 				{/if}
+				{#if form?.consentsKept}
+					<BannerLines {...form.consentsKept} variant="warning" class="mt-3" />
+				{/if}
 				<ReceiptReturn
 					bind:this={receiptReturn}
 					missing={data.missingReceipts}
@@ -971,7 +977,10 @@
 							method="GET"
 							action="/settings/export"
 							class="max-lg:w-full"
-							onsubmit={() => (backupRefused = false)}
+							onsubmit={() => {
+								backupRefused = false;
+								backupStarted = true;
+							}}
 						>
 							<Button
 								variant="secondary"
@@ -984,6 +993,9 @@
 							</Button>
 						</form>
 					</div>
+					<p class="text-sm text-zinc-600 not-empty:mt-3" role="status">
+						{backupStarted ? m.settings_backup_started() : ''}
+					</p>
 					{#if backupRefused}
 						<AlertBanner variant="error" size="sm" class="mt-3">
 							{m.export_error_rate()}

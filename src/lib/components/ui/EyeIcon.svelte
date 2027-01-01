@@ -14,7 +14,7 @@
 	.stroke {
 		stroke-dasharray: 1 2;
 		stroke-dashoffset: 1.2;
-		transition: stroke-dashoffset 180ms cubic-bezier(0.23, 1, 0.32, 1);
+		transition: stroke-dashoffset 180ms var(--ease-settle);
 	}
 	.drawn {
 		stroke-dashoffset: 0;

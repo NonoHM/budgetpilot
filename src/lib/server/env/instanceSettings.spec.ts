@@ -5,8 +5,10 @@ import { browserAlertsOn } from '$lib/server/alerts/webPush';
 import { alertChannels } from '$lib/server/alerts/channels';
 import { alertMailServer } from '$lib/server/alerts/mail';
 import { tokenLife } from '$lib/server/auth/accessTokenPolicy';
+import { resetMail } from '$lib/server/auth/passwordReset';
 import { resolveImportMaxAttempts } from '$lib/server/auth/rateLimit';
 import { getRegistrationMode } from '$lib/server/auth/registration';
+import { securityMailServer } from '$lib/server/auth/securityNotice';
 import { backupMaxBytes } from '$lib/server/backup/parseBounds';
 import { resolveCsvMaxColumns } from '$lib/server/import/columnBounds';
 import { resolveImportMaxRows } from '$lib/server/import/resourceBounds';
@@ -29,6 +31,9 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	REGISTRATION_MODE: getRegistrationMode,
 	BP_DEFAULT_CURRENCY: newMemberCurrency,
 	INVITATION_TTL_HOURS: () => readIntegerSetting('INVITATION_TTL_HOURS'),
+	BP_TEMPORARY_PASSWORD_HOURS: () => readIntegerSetting('BP_TEMPORARY_PASSWORD_HOURS'),
+	BP_PASSWORD_RESET_MAIL: () => (resetMail() ? 'on' : 'off'),
+	BP_SECURITY_MAIL: () => (securityMailServer() ? 'on' : 'off'),
 	BP_PASSWORD_MIN_LENGTH: () => readIntegerSetting('BP_PASSWORD_MIN_LENGTH'),
 	SESSION_TTL_DAYS: () => readIntegerSetting('SESSION_TTL_DAYS'),
 	BP_SESSION_IDLE_TIMEOUT_HOURS: () => readIntegerSetting('BP_SESSION_IDLE_TIMEOUT_HOURS'),
@@ -67,8 +72,9 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 const other = (name: keyof typeof INSTANCE_SETTINGS) =>
 	INSTANCE_SETTINGS[name].find((value) => value !== String(SETTINGS[name].default))!;
 
-// Alerts leave by mail only with a server to send through.
+// Mail leaves only with a server to send through, and a reset link is built on the app's address.
 beforeEach(() => {
+	vi.stubEnv('ORIGIN', 'https://budget.example.com');
 	vi.stubEnv('BP_SMTP_HOST', 'smtp.example.com');
 	vi.stubEnv('BP_SMTP_FROM', 'budget@example.com');
 });

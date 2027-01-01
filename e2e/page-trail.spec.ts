@@ -17,6 +17,15 @@ async function customizeFrom(page: Page, address: string) {
 		.getByRole('link', { name: m.transactions_export_button() })
 		.filter({ visible: true })
 		.click();
+	// From Settings the window opens on this year, which holds no row unless another spec left one,
+	// and an empty period offers no format.
+	if (address !== LIST) {
+		await page
+			.getByRole('dialog')
+			.getByRole('combobox', { name: m.transactions_filter_dimension_period() })
+			.click();
+		await page.getByRole('option', { name: m.reports_period_all_time() }).click();
+	}
 	await page.getByRole('dialog').getByText('PDF', { exact: true }).click();
 	await page.getByRole('dialog').getByRole('link', { name: m.pdf_style_customize() }).click();
 	await expect(page).toHaveURL('/settings/pdf');

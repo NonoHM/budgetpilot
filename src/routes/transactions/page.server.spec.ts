@@ -629,6 +629,11 @@ const receiptService = vi.hoisted(() => ({
 	listWaitingReceipts: vi.fn(async () => ({ total: 0, receipts: [] }))
 }));
 vi.mock('$lib/server/receipts/service', () => receiptService);
+// Before its first entry, a member has no manual account.
+vi.mock('$lib/server/budget/dashboard', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/budget/dashboard')>()),
+	findManualAccount: vi.fn(async () => null)
+}));
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
 vi.mock('$lib/server/receipts/removals', () => ({
 	queueReceiptFiles: vi.fn(),
@@ -3189,7 +3194,8 @@ describe('receipts on /transactions', () => {
 		for (const [reason, status, logged] of [
 			['gone', 404, ['authz_fail', 'receipt']],
 			['transaction', 404, ['authz_fail', 'transaction']],
-			['too-many', 400, null]
+			['too-many', 400, null],
+			['duplicate', 400, null]
 		] as const) {
 			vi.clearAllMocks();
 			receiptService.linkReceipt

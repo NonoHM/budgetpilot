@@ -1,5 +1,10 @@
 import { endPendingSignIns, revokeAllAccessTokens } from '$lib/server/auth/endAccess';
-import { pruneSecurityEvents, recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import {
+	isNewBrowser,
+	pruneSecurityEvents,
+	recordSecurityEvent
+} from '$lib/server/auth/securityEvents';
+import { CHANGE_SESSION_MS, useTemporaryPassword } from '$lib/server/auth/temporaryPassword';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { error, redirect, type Cookies } from '@sveltejs/kit';
@@ -20,6 +25,7 @@ import {
 	setDeviceCookie
 } from '$lib/server/alerts/devices';
 import type { DeadSessionReason } from '$lib/server/logging/events';
+import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
 import { BACKFILL_USER_EMAIL, normalizeEmail, validateEmail } from '$lib/server/auth/emailAddress';
@@ -258,26 +264,6 @@ export async function applySessionSettings(now: Date): Promise<number> {
 	return shortened;
 }
 
-// PUBLIC_INSTANCE is the ONE switch governing the Secure cookie flag, and it is
-// fail-secure: anything other than an explicit "false" (unset, empty, "true", a typo)
-// yields Secure cookies. Only a deliberate PUBLIC_INSTANCE=false drops the flag, which
-// is what a LAN-only instance served over plain http:// needs — browsers reject a Secure
-// cookie on http://192.168.x.x, so forcing it there makes login structurally impossible.
-//
-// NODE_ENV is deliberately NOT consulted: every Docker install runs with
-// NODE_ENV=production, so keying off it forced Secure cookies on LAN deployments that
-// cannot use them, with no way to opt out. The security posture describes PUBLIC_INSTANCE
-// as the mechanism — this is that, and nothing else.
-//
-// process.env is read directly on purpose (rather than $env/dynamic/private, which would
-// force every caller and every test off process.env). `vite dev` doesn't populate
-// process.env from .env by itself, so vite.config.ts copies the loaded values across in
-// development — see the comment there. Without that, a .env-only PUBLIC_INSTANCE=false
-// was invisible in local dev while working under Docker.
-export function areSecureCookiesEnabled(): boolean {
-	return process.env.PUBLIC_INSTANCE !== 'false';
-}
-
 export function getSessionCookieOptions(expires: Date) {
 	return {
 		httpOnly: true,
@@ -293,14 +279,17 @@ export function getSessionCookieOptions(expires: Date) {
  * `SignInSuperseded` when what the sign-in proved no longer holds (#923): `signInFactorsStillCurrent`
  * at the password step, `claimMfaChallenge` at the code step. Retried whole when the engine aborts it,
  * so a deadlock against a concurrent password change ends as that change's answer, not as a 500.
+ * Every session starts here, so a temporary password is judged and used up here whatever the factor
+ * (#1429): throws `TemporaryPasswordEnded`. The session it opens lasts an hour at most.
  * The session keeps the device of `origin` and not its network (#1640); the member's row keeps both.
+ * Answers whether the account was never seen in such a browser, which the sign-in then tells (#2031).
  */
 export async function createSession(
 	userId: string,
 	cookies: Cookies,
 	origin: RequestOrigin | null,
 	stillProven?: (tx: TransactionClient) => Promise<void>
-): Promise<void> {
+): Promise<{ newBrowser: boolean }> {
 	// `v5.0.0-7.2.4`, « terminates the current session token », at sign-in (#249). `/login`'s load
 	// sends a signed-in visitor away, but its action never looks, so a POST from a browser that
 	// still holds a live cookie would otherwise leave that session live for every copy of it.
@@ -312,17 +301,27 @@ export async function createSession(
 	const now = new Date();
 	const device = cookies.get(ALERT_DEVICE_COOKIE);
 
-	const followed = await withConcurrentWriteRetry(
+	const { followed, newBrowser } = await withConcurrentWriteRetry(
 		() =>
 			prisma.$transaction(async (tx) => {
 				await stillProven?.(tx);
+				const temporary = await useTemporaryPassword(tx, userId, now);
+				// The reset ended every session, so what is left was opened by this same password.
+				if (temporary) {
+					await tx.session.updateMany({
+						where: { userId, revokedAt: null },
+						data: { revokedAt: now }
+					});
+				}
+				const ends = slidingExpiresAt(now, now);
+				const changeEnds = new Date(now.getTime() + CHANGE_SESSION_MS);
 				const session = await tx.session.create({
 					data: {
 						userId,
 						tokenHash: hashSessionToken(token),
 						createdAt: now,
 						lastSeenAt: now,
-						expiresAt: slidingExpiresAt(now, now),
+						expiresAt: temporary && changeEnds < ends ? changeEnds : ends,
 						browser: origin?.browser ?? null,
 						os: origin?.os ?? null
 					},
@@ -330,8 +329,9 @@ export async function createSession(
 				});
 				const followed = await moveDeviceToSession(tx, device, userId, session.id);
 				// #1192: the member's own row, committed with the session it records.
+				const newBrowser = origin !== null && (await isNewBrowser(tx, userId, origin));
 				await recordSecurityEvent(tx, userId, 'sign_in', origin);
-				return followed;
+				return { followed, newBrowser };
 			}),
 		isTransientWriteConflict
 	);
@@ -340,7 +340,7 @@ export async function createSession(
 	// still presents it, so the sign-in page can say why (`sessionEndedByInactivity`). It grants
 	// nothing once the session has stopped working.
 	cookies.set(SESSION_COOKIE, token, getSessionCookieOptions(lifetimeEndsAt(now)));
-	if (device && followed) setDeviceCookie(cookies, device, areSecureCookiesEnabled());
+	if (device && followed) setDeviceCookie(cookies, device);
 	// After the cookie, and never fatal (security review, #1192): a prune lost to a lock is retried
 	// by the next sign-in, and the read filters by the same cutoff meanwhile.
 	await pruneSecurityEvents(now).catch((caught: unknown) =>
@@ -353,6 +353,7 @@ export async function createSession(
 			}
 		})
 	);
+	return { newBrowser };
 }
 
 /**
@@ -489,7 +490,8 @@ export async function readSessionUser(token: string | undefined): Promise<AuthUs
 	if (!session) return null;
 	if (!safeEqual(tokenHash, session.tokenHash)) return null;
 
-	await recordUse(session, now);
+	// Opened by a temporary password, it ends on time however much it is used (#1429).
+	if (!session.user.forcePasswordChange) await recordUse(session, now);
 	const { firstName, lastName, ...account } = session.user;
 	const name = personName({ firstName, lastName });
 	return { ...account, ...(name && { name }), sessionId: session.id };
@@ -514,13 +516,21 @@ export async function deadSessionReason(
 	const [dead, exists] = await Promise.all([
 		prisma.session.findFirst({
 			where: { tokenHash, NOT: liveSessionWhere(now) },
-			select: { userId: true, revokedAt: true, createdAt: true, expiresAt: true }
+			select: {
+				userId: true,
+				revokedAt: true,
+				createdAt: true,
+				expiresAt: true,
+				user: { select: { forcePasswordChange: true } }
+			}
 		}),
 		prisma.session.count({ where: { tokenHash } })
 	]);
 	if (!dead) return exists === 0 ? { reason: 'unknown' } : null;
 	if (dead.revokedAt !== null) return { reason: 'revoked', userId: dead.userId };
-	const reason = dead.expiresAt < lifetimeEndsAt(dead.createdAt) ? 'idle' : 'expired';
+	// One opened by a temporary password ends at its hour, used or not (#1429).
+	const idle = !dead.user.forcePasswordChange && dead.expiresAt < lifetimeEndsAt(dead.createdAt);
+	const reason = idle ? 'idle' : 'expired';
 	return { reason, userId: dead.userId };
 }
 
@@ -901,7 +911,7 @@ export function liveSessionsPage(
 }
 
 export function clearSessionCookie(cookies: Cookies): void {
-	cookies.delete(SESSION_COOKIE, { path: '/' });
+	cookies.delete(SESSION_COOKIE, { path: '/', secure: areSecureCookiesEnabled() });
 }
 
 /**

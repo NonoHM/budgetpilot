@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { betweenCurves, floorUnder, heightAt, pathOf, redrawn } from '$lib/redraw.svelte';
 	import ChartPeriods from './ChartPeriods.svelte';
 	import { formatChange, formatCents } from '$lib/money/display';
 	import * as m from '$lib/paraglide/messages';
 	import { getLocale } from '$lib/paraglide/runtime';
-	import type { NetWorthTimelinePoint } from '$lib/domain/netWorth';
+	import { lastOfEachDay, type NetWorthTimelinePoint } from '$lib/domain/netWorth';
 	import type { Denomination } from '$lib/domain/money';
 	import { baseDenomination } from '$lib/money/baseDenomination';
 
@@ -30,15 +31,7 @@
 		{ months: 6, label: () => m.net_worth_chart_period_6m() },
 		{ months: 12, label: () => m.net_worth_chart_period_1y() }
 	];
-	// One point per day, the day's last snapshot: the chart's unit is the day (#204), and two
-	// snapshots on one day drew a vertical tail at the curve's end (#1295).
-	const daily = $derived(
-		series.filter(
-			(point, i) =>
-				i === series.length - 1 ||
-				series[i + 1].capturedAt.slice(0, 10) !== point.capturedAt.slice(0, 10)
-		)
-	);
+	const daily = $derived(lastOfEachDay(series));
 	const ALL = 0;
 	let periodMonths = $state(ALL);
 
@@ -80,8 +73,9 @@
 	const HEIGHT = 200;
 	const PADDING = 8;
 
-	// crypto.randomUUID() avoids gradient id collisions if several charts render at once.
-	const gradientId = `net-worth-gradient-${crypto.randomUUID().slice(0, 8)}`;
+	// Its own id per chart, so several on one page never share a gradient.
+	const uid = $props.id();
+	const gradientId = `net-worth-gradient-${uid}`;
 
 	/**
 	 * The DAY, never a time (#204). Used by all four readings of a point: the sr-only table, the
@@ -225,15 +219,13 @@
 				: 'text-zinc-500'
 	);
 
-	const linePath = $derived(
-		points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`).join(' ')
+	const curve = redrawn(
+		() => periodMonths,
+		() => points,
+		betweenCurves
 	);
-	// A single point has nothing to fill under (no line to close into an area).
-	const areaPath = $derived(
-		points.length < 2
-			? ''
-			: `${linePath} L${points[points.length - 1].x},${HEIGHT} L${points[0].x},${HEIGHT} Z`
-	);
+	const linePath = $derived(pathOf(curve.current));
+	const areaPath = $derived(pathOf(curve.current, floorUnder(curve.current, HEIGHT)));
 </script>
 
 <svelte:window onclick={handleWindowClick} />
@@ -281,6 +273,7 @@
 					<stop offset="100%" stop-color={toneColor} stop-opacity="0" />
 				</linearGradient>
 			</defs>
+			<!-- Only these two paths move with the period: the columns below read a point at any moment. -->
 			<path d={areaPath} fill="url(#{gradientId})" stroke="none" />
 			{#if activePoint}
 				<line
@@ -338,7 +331,7 @@
 			<div
 				class="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-current"
 				style:left="{(markedPoint.x / WIDTH) * 100}%"
-				style:top="{(markedPoint.y / HEIGHT) * 100}%"
+				style:top="{(heightAt(curve.current, markedPoint.x) / HEIGHT) * 100}%"
 			></div>
 		{/if}
 	</div>

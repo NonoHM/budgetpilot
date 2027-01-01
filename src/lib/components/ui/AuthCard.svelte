@@ -5,7 +5,7 @@
 	import TickField from './TickField.svelte';
 	import * as m from '$lib/paraglide/messages';
 
-	// Frame shared by login / register / verify-totp / force-password-change: the form alone on a
+	// Frame shared by every page before sign-in: the form alone on a
 	// phone, beside an ink panel from `lg`. `play` draws the panel's ribbon on arrival; leave it off
 	// on a page the reader is sent back to, a refused form included.
 	let {

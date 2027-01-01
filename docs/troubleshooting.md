@@ -81,9 +81,8 @@ default do it. Restart after editing.
 You're reaching the app over plain HTTP at something that isn't localhost:
 a LAN address like `http://192.168.1.42:3000`, or a bare hostname.
 
-The session cookie carries the `Secure` flag by default, and browsers refuse
-to store a `Secure` cookie on a plain-HTTP origin unless it's `localhost` or
-`127.0.0.1`. So the login itself works, the cookie is thrown away, and the
+Anywhere but on `http://localhost` or `http://127.0.0.1`, the session cookie carries the `Secure` flag by
+default, and browsers refuse to store a `Secure` cookie over plain HTTP. So the login itself works, the cookie is thrown away, and the
 next page load looks logged-out.
 
 Fix it by telling the app this is a LAN instance:
@@ -105,6 +104,10 @@ tunnel, so the browser still talks to localhost:
 ```bash
 ssh -L 3000:localhost:3000 you@your-server
 ```
+
+On `http://localhost`, BudgetPilot up to 1.7 does the same in Safari before
+version 27. Update BudgetPilot, or set `PUBLIC_INSTANCE=false` until you do if
+you only open the app on the computer that runs it.
 
 Full explanation in
 [configuration](./configuration.md#public_instance-and-the-session-cookie).
@@ -293,13 +296,26 @@ rate. See [exchange rates](./configuration.md#exchange-rates).
 
 ## I forgot my password
 
-Ask an administrator of your instance to
-[reset it](./using/admin.md#the-user-table). You get a temporary password, and
-choose a new one when you sign in. The app never emails a password, so the sign-in
-page has no « forgot password » link.
+On the sign-in page, select **Forgot password?**, type your email and open the
+link you receive. It works once, for one hour. You choose a new password, then
+sign in with it.
 
-If you are the administrator, reset it yourself on the server, where the app is
-running:
+If the page tells you to ask an administrator, your instance cannot send the link.
+They can [reset your password](./using/admin.md#the-user-table): you get a
+temporary one, and choose a new one when you sign in. It works once, within 24
+hours by default.
+
+If nothing arrives:
+
+- Look in the spam folder.
+- Check the address: the page gives the same answer when no account uses it.
+- Wait until the next day after many requests: an account receives 30 links a day at most.
+- Ask an administrator, who can [test the mail server](./configuration.md#if-the-test-fails).
+
+### Reset it on the server
+
+If you are the administrator and no mail can reach you, reset the password where
+the app is running:
 
 1. Run the command. With Docker, in the folder of your Compose file:
 
@@ -322,7 +338,7 @@ The command resets any account, and does what
 [**Reset password**](./using/admin.md#the-user-table) does: it signs the
 account out everywhere, revokes its access tokens and stops its alerts to
 another app or address. If you lose the
-temporary password, run it again.
+temporary password, or it has expired, run it again.
 
 - **Too many attempts.** Wrong passwords typed earlier still count. Wait 15
   minutes, then sign in.

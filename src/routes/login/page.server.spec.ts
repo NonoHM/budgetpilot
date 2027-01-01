@@ -80,6 +80,7 @@ vi.mock('$lib/server/db', () => ({ prisma: db.prisma }));
 vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
 	recordSecurityEvent: vi.fn(async () => {}),
+	isNewBrowser: vi.fn(async () => false),
 	noteFailedSignIn: vi.fn(),
 	pruneSecurityEvents: vi.fn(async () => {}),
 	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
@@ -94,6 +95,7 @@ vi.mock('$lib/server/auth/mfaChallenge', () => mfaChallenge);
 const { hashPassword } = await import('$lib/server/auth');
 const { actions, load } = await import('./+page.server');
 const pseudonym = await import('$lib/server/logging/pseudonym');
+const m = await import('$lib/paraglide/messages');
 
 describe('/login action', () => {
 	it('connecte avec un mot de passe valide sans retourner passwordHash', async () => {
@@ -119,7 +121,14 @@ describe('/login action', () => {
 
 		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
 			where: { email: 'a@example.test' },
-			select: { id: true, email: true, passwordHash: true, totpEnabled: true }
+			select: {
+				id: true,
+				email: true,
+				passwordHash: true,
+				totpEnabled: true,
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: true
+			}
 		});
 		expect(db.prisma.session.create.mock.calls[0][0].data).toMatchObject({
 			browser: 'firefox',
@@ -189,7 +198,14 @@ describe('/login action', () => {
 		expect(rateLimit.claimLoginAttempt).toHaveBeenCalledWith('a@example.test', expect.any(String));
 		expect(db.prisma.user.findUnique).toHaveBeenCalledWith({
 			where: { email: 'a@example.test' },
-			select: { id: true, email: true, passwordHash: true, totpEnabled: true }
+			select: {
+				id: true,
+				email: true,
+				passwordHash: true,
+				totpEnabled: true,
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: true
+			}
 		});
 	});
 
@@ -284,6 +300,12 @@ describe('/login load: the closed-registration notice', () => {
 		expect.assertions(1);
 		const result = await runLoad('http://localhost/login?notice=registration_closed');
 		expect(result.notice).toBe('registration_closed');
+	});
+
+	it('surfaces the one a deleted account leaves when its bank consent was not withdrawn (#832)', async () => {
+		expect.assertions(1);
+		const result = await runLoad('http://localhost/login?notice=bank_consent_kept');
+		expect(result.notice).toBe('bank_consent_kept');
 	});
 
 	it('is null when there is no notice', async () => {
@@ -485,6 +507,28 @@ describe('/login action: security events (L3)', () => {
 		expect({ status: result.status, events: captured.events }).toEqual({
 			status: 400,
 			events: [passwordStepFailure('superseded', 'user-a')]
+		});
+	});
+
+	// #1429: still good when it was read, ended when the session was written, by another sign-in.
+	it('a temporary password ended meanwhile opens nothing and is logged as such, unmarked', async () => {
+		db.prisma.user.findUnique.mockResolvedValue({
+			id: 'user-a',
+			email: 'a@example.test',
+			passwordHash,
+			forcePasswordChange: true,
+			temporaryPasswordExpiresAt: new Date(Date.now() + 60_000)
+		});
+		// The password still stands and is temporary; neither write finds it in its time.
+		db.prisma.user.updateMany.mockImplementation(async (args) => {
+			const waiting = args.where.forcePasswordChange && !args.where.temporaryPasswordExpiresAt;
+			return waiting ? { count: 1 } : answerUserUpdateMany(args);
+		});
+		const result = await signIn(PASSWORD);
+		expect({ result, events: captured.events, headers: captured.headers }).toEqual({
+			result: { status: 400, data: { error: m.login_error_temporary_password_ended() } },
+			events: [passwordStepFailure('temporary_password_ended', 'user-a')],
+			headers: {}
 		});
 	});
 

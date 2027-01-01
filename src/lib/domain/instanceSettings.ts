@@ -1,4 +1,4 @@
-import { CURRENCY_CODES } from './currencies';
+import { CURRENCY_CODES } from './currencies.ts';
 
 /**
  * The operator settings an administrator may change from /admin (#1737), and the only values the
@@ -22,6 +22,9 @@ export const INSTANCE_SETTINGS = {
 	SESSION_TTL_DAYS: ['1', '7', '30', '90'],
 	BP_SESSION_IDLE_TIMEOUT_HOURS: ['1', '12', '24', '168', '720'],
 	BP_ACCESS_CONFIRMATION_MINUTES: ['5', '15', '30', '60'],
+	BP_TEMPORARY_PASSWORD_HOURS: ['1', '24', '72', '168'],
+	BP_PASSWORD_RESET_MAIL: ['on', 'off'],
+	BP_SECURITY_MAIL: ['on', 'off'],
 	BP_SECURITY_EVENTS_RETENTION_DAYS: ['180', '365'],
 	BP_EXCHANGE_RATES: ['ecb', 'off'],
 	BP_SECURITY_PRICES: ['off', 'yahoo', 'eodhd'],
@@ -65,6 +68,9 @@ export const SECURITY_SETTINGS: readonly InstanceSettingName[] = [
 	'SESSION_TTL_DAYS',
 	'BP_SESSION_IDLE_TIMEOUT_HOURS',
 	'BP_ACCESS_CONFIRMATION_MINUTES',
+	'BP_TEMPORARY_PASSWORD_HOURS',
+	'BP_PASSWORD_RESET_MAIL',
+	'BP_SECURITY_MAIL',
 	'BP_SECURITY_EVENTS_RETENTION_DAYS',
 	'BP_API',
 	'BP_API_ASSISTANT',

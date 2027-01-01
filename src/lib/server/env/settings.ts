@@ -130,7 +130,7 @@ export const SETTINGS = {
 		default: 'true',
 		otherwise: 'treated as true',
 		summary:
-			'Whether session cookies are sent only over HTTPS. Set false only for a local network served over plain http.',
+			'Whether session cookies are sent only over HTTPS. Set false only for a local network served over plain http. An ORIGIN on http://localhost needs no change.',
 		page: 'configuration.md#public_instance-and-the-session-cookie'
 	},
 	REGISTRATION_MODE: {
@@ -670,6 +670,44 @@ export const SETTINGS = {
 		summary: 'How long an invitation link stays valid.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_TEMPORARY_PASSWORD_HOURS: {
+		kind: 'integer',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 24,
+		min: 1,
+		max: 168,
+		unit: 'hours',
+		ceiling:
+			'A temporary password opens the account to anyone who reads it where it was sent, and ASVS 5.0.0 (v5.0.0-6.4.1) asks for a short life. 168 hours is a week.',
+		summary: 'How long a temporary password can be used to sign in, after a reset.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
+	BP_PASSWORD_RESET_MAIL: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether a member can receive a link by email to choose a new password, once a mail server is set. off leaves the reset to an administrator.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
+	BP_SECURITY_MAIL: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether a member is told by email that their password or two-factor authentication changed, or that somebody signed in from a new browser, once a mail server is set.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
 	BP_RATE_LIMIT_IPV6_PREFIX: {
 		kind: 'integer',
 		tier: 'advanced',
@@ -1150,8 +1188,7 @@ export const SETTINGS = {
 		values: ['false', 'true'],
 		default: 'false',
 		otherwise: 'treated as false',
-		summary:
-			'Turns on the connection to a local model. No feature reads it (#1009); kept for a later one.',
+		summary: 'Turns on the connection to a local model.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_PROVIDER: {
@@ -1163,7 +1200,7 @@ export const SETTINGS = {
 		default: 'ollama',
 		otherwise: 'treated as the connection off',
 		summary:
-			'Which protocol the model server speaks: ollama, or openai-compatible for vLLM, llama.cpp and others. Any other value turns the connection off. No feature reads it (#1009); kept for a later one.',
+			'Which protocol the model server speaks: ollama, or openai-compatible for vLLM, llama.cpp and others. Any other value turns the connection off.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_API_KEY: {
@@ -1174,7 +1211,7 @@ export const SETTINGS = {
 		secret: true,
 		format: 'the key the model server was started with',
 		summary:
-			'Sent to the model server with every request, with LLM_PROVIDER=openai-compatible only. No feature reads it (#1009); kept for a later one.',
+			'Sent to the model server with every request, with LLM_PROVIDER=openai-compatible only.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_API_KEY_FILE: {
@@ -1194,7 +1231,7 @@ export const SETTINGS = {
 		readBy: 'app',
 		format: 'a URL whose host is in LLM_ALLOWED_HOSTS',
 		default: 'http://127.0.0.1:11434',
-		summary: 'Where the model server listens. No feature reads it (#1009); kept for a later one.',
+		summary: 'Where the model server listens.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_MODEL: {
@@ -1206,9 +1243,8 @@ export const SETTINGS = {
 		// A literal, not an import of `ai/qualification/qualified-model.json`: this module is a leaf the
 		// image copies on its own for `scripts/log-pseudonym.mjs`, and an import it does not carry
 		// stopped that tool (docker-smoke, #971). `qualifiedModel.spec.ts` holds it to the pin.
-		default: 'phi4-mini:3.8b',
-		summary:
-			'Which model the connection asks for. No feature reads it (#1009); kept for a later one.',
+		default: 'gemma4:e4b',
+		summary: 'Which model the connection asks for.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_TIMEOUT_MS: {
@@ -1222,8 +1258,7 @@ export const SETTINGS = {
 		unit: 'milliseconds',
 		ceiling:
 			'Ten minutes is longer than any proxy or browser keeps a request open, so a longer wait would never reach the reader.',
-		summary:
-			'How long to wait for the model once its server has answered, loading included. No feature reads it (#1009); kept for a later one.',
+		summary: 'How long to wait for the model once its server has answered, loading included.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_CONNECT_TIMEOUT_MS: {
@@ -1237,8 +1272,7 @@ export const SETTINGS = {
 		unit: 'milliseconds',
 		ceiling:
 			'A model server that has not answered the first probe in a minute is not coming, and the page waits for this probe.',
-		summary:
-			'How long to wait for the model server to answer at all, before giving up. No feature reads it (#1009); kept for a later one.',
+		summary: 'How long to wait for the model server to answer at all, before giving up.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_ALLOWED_HOSTS: {
@@ -1248,8 +1282,7 @@ export const SETTINGS = {
 		readBy: 'app',
 		format: 'comma-separated host names; a value replaces the default',
 		default: 'localhost,127.0.0.1,[::1]',
-		summary:
-			'The only hosts the model may be reached on. No feature reads it (#1009); kept for a later one.',
+		summary: 'The only hosts the model may be reached on.',
 		page: 'reference/ai-model.md'
 	},
 	LLM_HTTP_PERMITTED_HOSTS: {
@@ -1258,8 +1291,7 @@ export const SETTINGS = {
 		group: 'AI connection',
 		readBy: 'app',
 		format: 'comma-separated host names, added to the local ones',
-		summary:
-			'Hosts the model may be reached on over plain http rather than https. No feature reads it (#1009); kept for a later one.',
+		summary: 'Hosts the model may be reached on over plain http rather than https.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_QUEUE_DEPTH: {
@@ -1272,9 +1304,9 @@ export const SETTINGS = {
 		max: 8,
 		unit: 'requests',
 		ceiling:
-			'One analysis runs at a time, so eight waiting is already minutes of queue: anyone further back is better told now that the model is busy.',
+			'One question is answered at a time, so eight waiting is already minutes of queue: anyone further back is better told now that the model is busy.',
 		summary:
-			'How many analyses may wait while one is running, before the next is refused as busy. No feature reads it (#1009); kept for a later one.',
+			'How many questions to the assistant may wait while one is being answered, before the next is refused as busy.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_USER_HOURLY: {
@@ -1285,11 +1317,10 @@ export const SETTINGS = {
 		default: 20,
 		min: 1,
 		max: 120,
-		unit: 'analyses per hour',
+		unit: 'questions per hour',
 		ceiling:
-			'120 is one analysis every thirty seconds for an hour, already more than a person reading the card asks for.',
-		summary:
-			'How many analyses one account may start in an hour. No feature reads it (#1009); kept for a later one.',
+			'120 is one question every thirty seconds for an hour, already more than a person reading the answers asks.',
+		summary: 'How many questions one account may ask the assistant in an hour.',
 		page: 'reference/ai-model.md'
 	},
 	BP_LLM_MODEL_DIGEST: {
@@ -1299,7 +1330,7 @@ export const SETTINGS = {
 		readBy: 'app',
 		format: '64 lowercase hexadecimal characters, the digest the model server lists for LLM_MODEL',
 		summary:
-			'Refuses to generate with any other model than this one, even under the same name. Detects a swap; it does not authenticate the server. With LLM_PROVIDER=ollama only. No feature reads it (#1009); kept for a later one.',
+			'Refuses to generate with any other model than this one, even under the same name. Detects a swap; it does not authenticate the server. With LLM_PROVIDER=ollama only.',
 		page: 'reference/ai-model.md'
 	},
 	BP_OLLAMA_MEM_LIMIT: {
@@ -1307,8 +1338,8 @@ export const SETTINGS = {
 		tier: 'advanced',
 		group: 'AI connection',
 		readBy: 'compose',
-		format: 'a Docker memory size, such as 6g; 0 removes the bound',
-		default: '6g',
+		format: 'a Docker memory size, such as 9g; 0 removes the bound',
+		default: '9g',
 		summary:
 			'The most memory the Ollama container of the AI overlay may use. A model larger than this is stopped while it loads.',
 		page: 'reference/ai-model.md'

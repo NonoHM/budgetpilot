@@ -2,7 +2,9 @@ import { globSync, readFileSync } from 'node:fs';
 import { request as apiRequest, type APIRequestContext } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { E2E_API_HEADERS, E2E_BASE_URL } from './config';
+import { INSTANCE_PERMISSIONS } from '../src/lib/domain/permissions';
 import * as m from '../src/lib/paraglide/messages';
+import { ACCESS, type Access, type PageAccess } from '../src/lib/server/access/table';
 import {
 	E2E_BOOTSTRAP_ADMIN_EMAIL,
 	E2E_BOOTSTRAP_ADMIN_PASSWORD,
@@ -745,7 +747,7 @@ test.describe('two-account authorization battery', () => {
 });
 
 test.describe('function-level access (v5.0.0-8.2.1)', () => {
-	// Every surface guarded by requireAdmin. The load is a GET; the six actions are POSTs.
+	// Every surface of the instance. A load is a GET, an action a POST.
 	interface AdminSurface {
 		label: string;
 		method: 'GET' | 'POST';
@@ -818,10 +820,14 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 		{ label: 'PDF reset', method: 'POST', path: '/admin/pdf?/reset', fields: {} }
 	];
 
-	const send = (context: APIRequestContext, { method, path, fields }: AdminSurface) =>
+	const send = (
+		context: APIRequestContext,
+		{ method, path, fields }: AdminSurface,
+		headers?: Record<string, string>
+	) =>
 		method === 'GET'
-			? context.get(path, { maxRedirects: 0 })
-			: context.post(path, { form: fields, maxRedirects: 0 });
+			? context.get(path, { headers, maxRedirects: 0 })
+			: context.post(path, { form: fields, headers, maxRedirects: 0 });
 
 	test('a visitor with no account is sent to sign in by every admin surface', async () => {
 		const visitor = await apiRequest.newContext({
@@ -840,18 +846,48 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 		expect(answers).toEqual([]);
 	});
 
-	test('a non-admin is refused by every admin surface', async () => {
-		const notRefused: string[] = [];
-		for (const surface of ADMIN_SURFACES) {
-			const response = await send(victim, surface);
-			if (response.status() !== 403) {
-				notRefused.push(`${surface.label} -> ${response.status()}`);
-			}
-		}
+	/** The line of the table (#2010) for each surface: what it asks, read from the address. */
+	const askedBy = ({ path }: { path: string }): readonly string[] => {
+		const [page, action] = path.split('?/');
+		const line = ACCESS[page === '/admin/settings' ? SETTINGS : page] as PageAccess;
+		return [...line.view, ...(action ? line.actions![action] : [])];
+	};
+	const SETTINGS = '/admin/settings/[[category=adminSettings]]';
 
-		expect(notRefused, `admin surfaces that did not answer 403: ${notRefused.join(', ')}`).toEqual(
-			[]
-		);
+	// One test per permission, so a failure names the one that opened.
+	for (const permission of INSTANCE_PERMISSIONS) {
+		const surfaces = ADMIN_SURFACES.filter((surface) => askedBy(surface).includes(permission));
+
+		test(`a member is refused everything that asks for ${permission}`, async () => {
+			expect(surfaces).not.toEqual([]);
+			const notRefused: string[] = [];
+			for (const surface of surfaces) {
+				const [page, action] = surface.path.split('?/');
+				const answers = [
+					await send(victim, surface),
+					// As a browser does without our script.
+					await send(victim, surface, { Accept: 'text/html' }),
+					await victim.get(`${page}/__data.json${action ? `?/${action}` : ''}`)
+				].map((response) => response.status());
+				if (answers.some((status) => status !== 403))
+					notRefused.push(`${surface.label} -> ${answers}`);
+			}
+			expect(notRefused, 'surfaces that did not answer 403').toEqual([]);
+		});
+	}
+
+	test('the list above is every line of the table that asks for a permission of the instance', () => {
+		const instance = new Set<string>(INSTANCE_PERMISSIONS);
+		const asks = (access: Access) => Array.isArray(access) && access.some((p) => instance.has(p));
+		const inTable = Object.entries(ACCESS).flatMap(([route, line]) => {
+			if (!('view' in line)) return Object.values(line).some(asks) ? [route] : [];
+			const path = route === SETTINGS ? '/admin/settings' : route;
+			const actions = Object.entries(line.actions ?? {})
+				.filter(([, access]) => asks(access))
+				.map(([name]) => `${path}?/${name}`);
+			return asks(line.view) ? [path, ...actions] : actions;
+		});
+		expect(ADMIN_SURFACES.map(({ path }) => path).sort()).toEqual(inTable.sort());
 	});
 
 	// The calibration the assessment's own evidence names: without it, a 403 cannot be told apart

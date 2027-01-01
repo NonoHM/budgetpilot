@@ -26,6 +26,10 @@ const tx = vi.hoisted(() => ({
 	invitation: {
 		updateMany: vi.fn(async () => ({ count: 0 }))
 	},
+	// The consents a deletion withdraws are `banking/sync/withdrawnConsent.db-smoke.ts`'s: none here.
+	bankConnection: {
+		findMany: vi.fn(async () => [])
+	},
 	session: {
 		updateMany: vi.fn(),
 		deleteMany: vi.fn()
@@ -123,6 +127,8 @@ const rateLimit = vi.hoisted(() => ({
 
 vi.mock('node:fs', () => fs);
 /** The files a deletion leaves behind are `receipts.db-smoke.ts`'s subject, on a real engine. */
+const { cancelAssistant } = vi.hoisted(() => ({ cancelAssistant: vi.fn() }));
+vi.mock('$lib/server/assistant/answer', () => ({ cancelAssistant }));
 vi.mock('$lib/server/receipts/removals', () => ({
 	queueReceiptFiles: vi.fn(),
 	flushReceiptRemovals: vi.fn(),
@@ -157,6 +163,7 @@ vi.mock('$lib/server/auth/endAccess', async (importOriginal) => ({
 vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/auth/securityEvents')>()),
 	recordSecurityEvent: vi.fn(async () => {}),
+	isNewBrowser: vi.fn(async () => false),
 	noteFailedSignIn: vi.fn(),
 	pruneSecurityEvents: vi.fn(async () => {}),
 	readSecurityActivity: vi.fn(async () => []),
@@ -643,7 +650,7 @@ describe('/settings', () => {
 			expect(tx.transaction.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
 				tx.user.delete.mock.invocationCallOrder[0]
 			);
-			expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, { path: '/' });
+			expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, { path: '/', secure: true });
 			expect(setHeaders).toHaveBeenCalledWith({ 'Clear-Site-Data': '"cache", "storage"' });
 			expect(JSON.stringify(tx.user.delete.mock.calls[0][0])).not.toContain('user-b');
 			// A correct secret is never recorded, so legitimate use cannot trip the limiter.
@@ -1214,7 +1221,7 @@ describe('/settings', () => {
 		it('appelle restoreBackup avec le userId du user connecté, pas un userId venant du fichier', async () => {
 			expect.assertions(4);
 
-			backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0 });
+			backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0, consents: [] });
 			const file = buildBackupFile(JSON.stringify(buildValidBackupPayload()));
 
 			const result = (await runRestoreAction(buildBackupFormData(file))) as {
@@ -1669,7 +1676,7 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		});
 		db.prisma.session.findFirst.mockResolvedValue({ id: 'autre-session' });
 		tx.session.updateMany.mockResolvedValue({ count: 1 });
-		backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0 });
+		backupImport.restoreBackup.mockResolvedValue({ deleted: 0, restored: 0, consents: [] });
 	});
 
 	it('has a case for exactly the settings half of REAUTH_FACTORS, each an action of this route', () => {
@@ -2216,6 +2223,7 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 		tx.transaction.deleteMany.mockResolvedValue({ count: 37 });
 		tx.user.delete.mockResolvedValue({ id: 'user-a' });
 		await expect(deleteAccount('SUPPRIMER')).rejects.toMatchObject({ status: 303 });
+		expect(cancelAssistant.mock.calls).toEqual([['user-a']]);
 		expect(dataLines()).toEqual([
 			{
 				event: 'sensitive_delete',
@@ -2239,6 +2247,7 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 		});
 		await expect(deleteAccount('SUPPRIMER')).rejects.toThrow('rolled back');
 		expect(dataLines()).toEqual([]);
+		expect(cancelAssistant).not.toHaveBeenCalled();
 	});
 
 	// Separates « the committed attempt's own answer » from « a count gathered across attempts »:
@@ -2266,7 +2275,7 @@ describe('L4b-2: settings writes sensitive_delete and input_validation_fail', ()
 
 	// The owner's case: an empty file over a full account reads as the wipe it is.
 	it('a restore writes one sensitive_delete with what it deleted and what it restored', async () => {
-		backupImport.restoreBackup.mockResolvedValue({ deleted: 1000, restored: 0 });
+		backupImport.restoreBackup.mockResolvedValue({ deleted: 1000, restored: 0, consents: [] });
 		const file = buildBackupFile(JSON.stringify(buildValidBackupPayload()));
 		await runRestoreAction(buildBackupFormData(file));
 		expect(dataLines()).toEqual([

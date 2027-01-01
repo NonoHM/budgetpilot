@@ -89,6 +89,10 @@ export function assertSmtpPortConfigured(): void {
 export function assertInvitationLifetimeConfigured(): void {
 	checkIntegerSetting('INVITATION_TTL_HOURS');
 }
+// Added with the setting itself (#1429), read at each reset.
+export function assertTemporaryPasswordLifetimeConfigured(): void {
+	checkIntegerSetting('BP_TEMPORARY_PASSWORD_HOURS');
+}
 export function assertBankSyncLookbackConfigured(): void {
 	checkIntegerSetting('BANK_SYNC_FIRST_LOOKBACK_DAYS');
 }

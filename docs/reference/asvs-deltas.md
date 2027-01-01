@@ -25,6 +25,56 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, a deletion withdraws the bank consent
+
+Closes #832. The letters do not move.
+
+| Row             | Letter | Ground                                                                                                                                                                                                                                                                                         |
+| --------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-14.2.4` | `C`    | The data classification said a deleted account's bank consent is revoked at the bank, and nothing did it. Forgetting a connection, deleting an account or a member, and a restore now ask the provider. `withdrawnConsent.db-smoke.ts` counts the requests on each of the four, three engines. |
+| `v5.0.0-8.2.2`  | `C`    | The consents withdrawn are read by the member's own id, and the same suite leaves another member's connection alone.                                                                                                                                                                           |
+
+## 2027-01-01, a change of access is told by email
+
+Closes #2031. No letter moves: the first two rows are Level 3, above the level we are held to.
+`securityNotice.db-smoke.ts` covers the first on three engines, from each screen that makes a change and what each server command calls.
+
+| Row                 | Letter | Ground                                                                                                                                                                                            |
+| ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-6.3.7` (L3) | none   | A mail tells the account's address of a change or reset of the password, and of two-factor turned on, off or replaced, when a mail server is set. A change of address does not exist yet (#2030). |
+| `v5.0.0-6.3.5` (L3) | none   | In part: a successful sign-in from a browser and system absent from the account's activity is told. A stranger with the same two is not told apart, and refused sign-ins wait for #930.           |
+| `v5.0.0-2.4.1` (L2) | none   | At most 20 of these mails a day to one address for changes and 20 for sign-ins, so an account opened at a stranger's address cannot fill their mailbox.                                           |
+
+## 2027-01-01, one table says who may do what
+
+Refs #2010. Each page, form action and endpoint has a line in `src/lib/server/access/table.ts` with the
+permissions it needs, and one check in the hook reads it first. A page refused to a member is
+still loaded, so that its own refusal is drawn in the application: nothing of it is sent but a 403. The API keeps its own
+contract. The letters do not move.
+
+| Row             | Letter | Ground                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-8.1.1`  | `C`    | « Verify that authorization documentation defines rules for restricting function-level and data-specific access based on consumer permissions and resource attributes. » The function-level half is now the table itself, which the application obeys and `table.spec.ts` compares with the code.                                                                                                              |
+| `v5.0.0-8.2.1`  | `A`    | « Verify that the application ensures that function-level access is restricted to consumers with explicit permissions. » What has no line is refused to everybody, an administrator too, so a forgotten route is closed and not open. `idor-two-account.spec.ts` plays every line of the instance as a member, one test per permission, and fails when one is missing from its list.                           |
+| `v5.0.0-8.3.1`  | `A`    | « Verify that the application enforces authorization rules at a trusted service layer and doesn't rely on controls that an untrusted consumer could manipulate, such as client-side JavaScript. » The check runs in the server's hook, on the role read with the session of the request. Pages still refuse by themselves, and a change made by an administrator is still judged again in its own transaction. |
+| `v5.0.0-16.3.2` | `A`    | « Verify that failed authorization attempts are logged. » A refusal by the check writes the same `authz_fail` line, `role_required`, as a refusal by a page.                                                                                                                                                                                                                                                   |
+
+## 2027-01-01, a forgotten password is chosen again by email
+
+Closes #2029. The letters are this change's own reading. The Level 3 rows are above the level we are held to,
+and are named because the design follows them. `passwordReset.db-smoke.ts` covers each on three engines.
+
+| Row                 | Letter | Ground                                                                                                                                                                                           |
+| ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `v5.0.0-6.4.3`      | `C`    | The link replaces the password and nothing else: the next sign-in asks for the second factor as before.                                                                                          |
+| `v5.0.0-6.4.1`      | `C`    | The link works once, for one hour. It is signed over the password in force, so any change of password ends it, and a temporary password cannot be chosen again.                                  |
+| `v5.0.0-7.4.3`      | `C`    | Every session, sign-in under way and access token ends in the transaction that changes the password.                                                                                             |
+| `v5.0.0-14.2.1`     | `C`    | The token is after `#` in the address, which a browser never sends. It reaches the server in the body of a form.                                                                                 |
+| `v5.0.0-2.4.1`      | `C`    | 5 requests in 15 minutes per visitor. An account receives 10 links a day from one visitor and 30 in all.                                                                                         |
+| `v5.0.0-6.1.1`      | `C`    | No limit that one stranger fills keeps the owner from asking. What remains: several addresses together can use up the 30, and behind a proxy that hides visitors the limit is per address typed. |
+| `v5.0.0-6.3.8` (L3) | none   | The answer is the same for an address with no account, and what differs happens a second after it.                                                                                               |
+| `v5.0.0-6.3.7` (L3) | none   | A mail tells the account's address that the password changed. The other changes: #2031, below.                                                                                                   |
+
 ## 2027-01-01, the administrator role is given and taken back
 
 Closes #438 and #1045. The letters do not move. Two rows are Level 3, above the level we are held to, and
@@ -203,8 +253,9 @@ The list is in [account settings](./account.md#password).
 > initially used. These initial secrets must not be permitted to become the long term password.
 
 The forced change accepted the temporary password itself as the new one. It is refused now. A
-temporary password nobody uses still has no expiry, whether an administrator or the
-[command on the server](../troubleshooting.md#i-forgot-my-password) made it.
+temporary password also ends by itself, whether an administrator or the
+[command on the server](../troubleshooting.md#reset-it-on-the-server) made it: 24 hours after the reset
+by default, and two minutes after its first sign-in.
 
 ### `v5.0.0-6.2.12`: `X` unchanged, progress recorded
 
