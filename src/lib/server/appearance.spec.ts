@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	EXPENSE_COLOR_COOKIE,
+	GAIN_COLOR_COOKIE,
 	PRIMARY_LOOK_COOKIE,
 	THEME_COOKIE,
+	readExpenseColor,
+	readGainColor,
 	readPrimaryLook,
 	readTheme,
+	writeExpenseColor,
+	writeGainColor,
 	writePrimaryLook,
 	writeTheme
 } from './appearance';
@@ -96,5 +102,50 @@ describe('readTheme / writeTheme', () => {
 
 		expect(writeTheme(cookies, raw)).toBeNull();
 		expect(cookies.set).not.toHaveBeenCalled();
+	});
+});
+
+// #2052. The colours of money, per browser like the look and the theme.
+describe.each([
+	{
+		name: 'income',
+		cookie: GAIN_COLOR_COOKIE,
+		read: readGainColor,
+		write: writeGainColor,
+		standard: 'green',
+		other: 'blue'
+	},
+	{
+		name: 'expense',
+		cookie: EXPENSE_COLOR_COOKIE,
+		read: readExpenseColor,
+		write: writeExpenseColor,
+		standard: 'red',
+		other: 'plum'
+	}
+])('the $name colour', ({ cookie, read, write, standard, other }) => {
+	const cookies = (value?: string) => ({
+		get: vi.fn((name: string) => (name === cookie ? value : undefined)),
+		set: vi.fn()
+	});
+
+	it('reads a listed colour, and the default for anything else', () => {
+		expect(read(cookies(other))).toBe(other);
+		expect(read(cookies())).toBe(standard);
+		expect(read(cookies('"><b>'))).toBe(standard);
+	});
+
+	it('writes a listed colour for a year, and refuses the rest', () => {
+		const jar = cookies();
+		expect(write(jar, other)).toBe(other);
+		expect(jar.set).toHaveBeenCalledWith(
+			cookie,
+			other,
+			expect.objectContaining({ httpOnly: true, sameSite: 'lax', maxAge: 60 * 60 * 24 * 365 })
+		);
+
+		const refused = cookies();
+		for (const raw of [null, '', 'teal', 'Blue', 'Plum']) expect(write(refused, raw)).toBeNull();
+		expect(refused.set).not.toHaveBeenCalled();
 	});
 });

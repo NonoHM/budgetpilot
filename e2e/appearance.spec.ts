@@ -137,3 +137,53 @@ test('a forged theme cookie is ignored', async ({ page, context }) => {
 	await page.goto('/budgets');
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
 });
+
+// #2052. The colours of money: every figure follows them, from the first paint of any page, and an
+// error stays red.
+for (const { kind, legend, standard, other, role } of [
+	{
+		kind: 'gain',
+		legend: m.settings_gain_color_label,
+		standard: ['green', m.settings_gain_color_green],
+		other: ['blue', m.settings_gain_color_blue],
+		role: 'text-positive'
+	},
+	{
+		kind: 'expense',
+		legend: m.settings_expense_color_label,
+		standard: ['red', m.settings_expense_color_red],
+		other: ['plum', m.settings_expense_color_plum],
+		role: 'text-expense'
+	}
+] as const)
+	test(`choosing ${other[0]} repaints every ${kind}, here and on the next page`, async ({
+		page
+	}) => {
+		await page.goto('/settings');
+		const html = page.locator('html');
+		await expect(html).toHaveAttribute(`data-${kind}`, standard[0]);
+
+		const group = page.getByRole('group', { name: legend() });
+		const sample = group.locator('label', { hasText: other[1]() }).locator('span').first();
+		const chosen = await paint(sample, 'color');
+		try {
+			await group.locator('label').filter({ hasText: other[1]() }).click();
+			await expect(html).toHaveAttribute(`data-${kind}`, other[0]);
+
+			await page.goto('/reports');
+			await expect(html).toHaveAttribute(`data-${kind}`, other[0]);
+			const painted = await page.evaluate((name) => {
+				const probe = document.body.appendChild(document.createElement('i'));
+				probe.className = name;
+				const ctx = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+				ctx.fillStyle = getComputedStyle(probe).color;
+				ctx.fillRect(0, 0, 1, 1);
+				return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+			}, role);
+			expect(painted).toEqual(chosen);
+		} finally {
+			await page.goto('/settings');
+			await group.locator('label').filter({ hasText: standard[1]() }).click();
+			await expect(html).toHaveAttribute(`data-${kind}`, standard[0]);
+		}
+	});

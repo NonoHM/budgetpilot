@@ -66,7 +66,16 @@ import { COUNTED_ROWS } from '$lib/domain/paging';
 import { transactionAccounts } from '$lib/server/transactions/accountOptions';
 import { env } from '$env/dynamic/private';
 import type { PageServerLoad } from './$types';
-import { readPrimaryLook, readTheme, writePrimaryLook, writeTheme } from '$lib/server/appearance';
+import {
+	readExpenseColor,
+	readGainColor,
+	readPrimaryLook,
+	readTheme,
+	writeExpenseColor,
+	writeGainColor,
+	writePrimaryLook,
+	writeTheme
+} from '$lib/server/appearance';
 import { setBaseCurrency, totalsCurrency } from '$lib/server/money/totalsCurrency';
 import { profileRefusal, readProfile, saveProfile, typedProfile } from '$lib/server/auth/profile';
 import { personName } from '$lib/domain/personName';
@@ -191,6 +200,8 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 		securityActivityRetentionDays: securityActivityRetentionDays(),
 		primaryLook: readPrimaryLook(cookies),
 		theme: readTheme(cookies),
+		gainColor: readGainColor(cookies),
+		expenseColor: readExpenseColor(cookies),
 		lighterPhotos: makesPhotosLighter(cookies.get(PHOTO_WEIGHT_COOKIE)),
 		// #1451: every total is in it. The code only; the picker offers `CURRENCY_CODES`.
 		baseCurrency: (await totalsCurrency(user.id)).currency,
@@ -235,6 +246,21 @@ export const actions: Actions = {
 		const theme = writeTheme(cookies, formData.get('theme'));
 		if (theme === null) return fail(400, { themeError: true });
 		return { theme };
+	},
+	// #2052. Same rule for the colours of money in and out.
+	setGainColor: async ({ cookies, locals, request }) => {
+		requireUser(locals.user);
+		const formData = await request.formData();
+		const gainColor = writeGainColor(cookies, formData.get('gain'));
+		if (gainColor === null) return fail(400, { gainColorError: true });
+		return { gainColor };
+	},
+	setExpenseColor: async ({ cookies, locals, request }) => {
+		requireUser(locals.user);
+		const formData = await request.formData();
+		const expenseColor = writeExpenseColor(cookies, formData.get('expense'));
+		if (expenseColor === null) return fail(400, { expenseColorError: true });
+		return { expenseColor };
 	},
 	// #1451. Stored per member: every total and every new budget, goal and account follows it.
 	// The table in `setBaseCurrency` is the control; the select is an affordance.

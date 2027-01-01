@@ -266,3 +266,7 @@ export const trailLink = `inline-flex min-h-11 min-w-11 items-center rounded-lg 
  * it, drawn in layout.css. The value is untouched, so the form sends the same thing.
  */
 export const hiddenField = 'hidden-amount-field';
+
+/** A radio as a tile, for every choice of Settings > Appearance: the rows read as one family. */
+export const choiceTile =
+	'flex h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 text-sm text-zinc-700 transition-colors hover:border-zinc-300 has-checked:border-zinc-900 has-checked:text-zinc-950 has-checked:ring-1 has-checked:ring-zinc-900 has-checked:hover:border-zinc-900 has-focus-visible:ring-2 has-focus-visible:ring-zinc-900 has-focus-visible:ring-offset-2';

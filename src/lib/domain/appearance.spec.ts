@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+	DEFAULT_EXPENSE_COLOR,
+	DEFAULT_GAIN_COLOR,
 	DEFAULT_PRIMARY_LOOK,
 	DEFAULT_THEME,
+	EXPENSE_COLORS,
+	GAIN_COLORS,
 	PRIMARY_LOOKS,
 	THEMES,
 	parsePrimaryLook,
@@ -47,4 +51,10 @@ describe('parseTheme', () => {
 			expect(parseTheme(raw)).toBe('system');
 		}
 	);
+});
+
+// #2052. Red and green are the defaults a reader expects, so they come first.
+it('lists the colours of money, the default first', () => {
+	expect(GAIN_COLORS[0]).toBe(DEFAULT_GAIN_COLOR);
+	expect(EXPENSE_COLORS[0]).toBe(DEFAULT_EXPENSE_COLOR);
 });

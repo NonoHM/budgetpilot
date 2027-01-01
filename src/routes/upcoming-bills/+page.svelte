@@ -842,7 +842,7 @@
 							<button
 								type="submit"
 								form="bill-undo-banner"
-								class="-my-2.5 inline-flex min-h-11 shrink-0 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none"
+								class="-my-2.5 inline-flex min-h-11 shrink-0 items-center rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-positive focus-visible:outline-none"
 							>
 								{m.bills_banner_undo()}
 							</button>

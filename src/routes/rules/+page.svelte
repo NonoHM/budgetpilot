@@ -354,7 +354,7 @@
 							form="rule-apply-past"
 							disabled={applyPastSubmitting}
 							data-testid="rule-apply-past"
-							class="inline rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+							class="inline rounded font-semibold underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-positive focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 						>
 							{edited.pastCount === 1
 								? m.rules_apply_past_one()

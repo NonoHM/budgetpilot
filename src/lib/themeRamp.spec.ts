@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { EXPENSE_COLORS, GAIN_COLORS } from './domain/appearance';
 import { POSITIVE_HEX } from './domain/colors';
 
 /**
@@ -124,17 +125,54 @@ describe('the dark ramp covers every painted hue step', () => {
 				).toBeGreaterThanOrEqual(4.5);
 	});
 
-	it('keeps the green and the red readable on a hover, a ticked row and their own tint', () => {
+	it('keeps every colour of money readable on a hover, a ticked row and their own tint', () => {
 		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8');
 		const sides = (name: string) =>
 			css.match(new RegExp(`--color-${name}: light-dark\\((.+?\\)|#fff), (oklch\\(.+?\\))\\)`))!;
-		for (const step of ['emerald-600', 'rose-600'])
-			for (const ground of ['zinc-100', step.replace('600', '50')])
+		for (const step of ['emerald-600', 'sky-600', 'violet-600', 'rose-600', 'pink-800', 'zinc-950'])
+			for (const ground of ['white', 'zinc-50', 'zinc-100', step.replace(/\d+$/, '50')])
 				for (const side of [1, 2] as const)
 					expect(
 						contrast(luminance(sides(step)[side]), luminance(sides(ground)[side])),
 						`${step} on ${ground}, ${side}`
 					).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('paints every income colour of the settings, each step of it', () => {
+		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8');
+		const blocks = [...css.matchAll(/\[data-gain='(\w+)'\] \{([^}]+)\}/g)];
+		expect(blocks.map(([, name]) => name)).toEqual([...GAIN_COLORS]);
+		for (const [, name, body] of blocks) {
+			expect(body.match(/--role-positive[\w-]*/g), name).toEqual(
+				['', '-strong', '-soft', '-line'].map((step) => `--role-positive${step}`)
+			);
+			expect(body, name).toContain('--role-investment: ');
+			for (const [, step] of body.matchAll(/var\(--color-([\w-]+)\)/g))
+				expect(css, step).toContain(`--color-${step}: light-dark(`);
+		}
+	});
+
+	// WCAG 2.2, 1.4.11: a bar holds 3:1 on a card, in both themes.
+	it('paints every expense colour of the settings, its bar included', () => {
+		const css = readFileSync(`${REPO_ROOT}src/routes/layout.css`, 'utf8');
+		const pair = (name: string) =>
+			css.match(new RegExp(`--color-${name}: light-dark\\((.+?\\)|#fff), (oklch\\(.+?\\))\\)`))!;
+		const blocks = [...css.matchAll(/\[data-expense='(\w+)'\] \{([^}]+)\}/g)];
+		expect(blocks.map(([, name]) => name)).toEqual([...EXPENSE_COLORS]);
+		for (const [, name, body] of blocks) {
+			expect(body.match(/--role-expense[\w-]*/g), name).toEqual(
+				['', '-solid', '-soft'].map((step) => `--role-expense${step}`)
+			);
+			const solid = body.match(/-solid: (?:var\(--color-([\w-]+)\)|(.+));/)!;
+			for (const side of [1, 2] as const)
+				expect(
+					contrast(
+						luminance(solid[1] ? pair(solid[1])[side] : solid[2]),
+						luminance(pair('white')[side])
+					),
+					`${name}, ${side}`
+				).toBeGreaterThanOrEqual(3);
+		}
 	});
 
 	// The PDF reads no CSS, so its green is a copy: this is what keeps it one.
