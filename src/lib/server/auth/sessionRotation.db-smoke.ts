@@ -258,6 +258,22 @@ const CASES: Record<ReauthAction, Case> = {
 			};
 		}
 	},
+	// #2030: with no mail server, where the change is made in the answer itself.
+	changeEmail: {
+		route: 'settings',
+		session: 'rotated',
+		arrange: async () => {
+			vi.stubEnv('BP_SMTP_HOST', '');
+			const user = await seedAccount('change-email');
+			const newEmail = `new-${crypto.randomUUID()}@budgetpilot.invalid`;
+			return {
+				callerId: user.id,
+				form: formOf({ ...secrets(), newEmail }),
+				landed: async () =>
+					(await prisma.user.count({ where: { id: user.id, email: newEmail } })) === 1
+			};
+		}
+	},
 	deleteAccount: {
 		route: 'settings',
 		session: 'ended',

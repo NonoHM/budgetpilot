@@ -27,6 +27,7 @@ import { readDevice } from '$lib/domain/sessionDevice';
  *   the second is stored with a count of 0 until `serverResets.ts` has put it in the log (#1792).
  * - `two_factor_reset_on_server`: `resetTwoFactor` (#155), stored and logged the same way.
  * - `password_reset_by_mail`: `resetPassword`, by the link sent to the account's address (#2029).
+ * - `email_changed`: `writeNewEmail`, with the new address (#2030).
  * - the rest: the settings and forced-change actions, inside the change's transaction, and
  *   for the two session kinds only when a session was in fact ended.
  * - `access_token_created` / `access_token_revoked`: the token page's two actions (#1523). Tokens
@@ -48,6 +49,8 @@ export const SECURITY_EVENT_KINDS = [
 	'password_reset_by_admin',
 	'password_reset_on_server',
 	'password_reset_by_mail',
+	// #2030.
+	'email_changed',
 	'two_factor_reset_on_server',
 	'session_ended',
 	'other_sessions_ended',

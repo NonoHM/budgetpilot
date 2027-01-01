@@ -38,6 +38,8 @@
 				return m.settings_activity_two_factor_disabled();
 			case 'password_changed':
 				return m.settings_activity_password_changed();
+			case 'email_changed':
+				return m.settings_activity_email_changed();
 			case 'password_reset_by_admin':
 				return m.settings_activity_password_reset_by_admin();
 			case 'password_reset_on_server':

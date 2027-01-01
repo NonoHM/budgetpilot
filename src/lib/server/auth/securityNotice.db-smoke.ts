@@ -264,6 +264,26 @@ const CHANGES: Record<
 		advice: m.security_notice_ask_operator,
 		own: false
 	},
+	// To the address left behind, the one `seed` returned (#2030).
+	'the address': {
+		make: async () => {
+			const user = await seed();
+			const browser = { session: await signedIn(user.id) };
+			const newEmail = `security-notice-${crypto.randomUUID()}@budgetpilot.invalid`;
+			await post(
+				await settingsRoute(),
+				'changeEmail',
+				{ newEmail, currentPassword: PASSWORD },
+				browser
+			);
+			const emailCode = /\d{6}/.exec((await mail()).text)![0];
+			await post(await settingsRoute(), 'confirmEmail', { emailCode }, browser);
+			return user;
+		},
+		what: m.settings_activity_email_changed,
+		advice: m.security_notice_ask_reset,
+		own: true
+	},
 	'two-factor, turned on': {
 		make: async () => {
 			const [user, secretBase32] = [await seed(), generateTotpSecretBase32()];

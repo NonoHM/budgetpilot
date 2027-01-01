@@ -98,7 +98,7 @@
 	const describedBy = $derived([...(description ? [descriptionId] : []), ...contentIds].join(' '));
 
 	let dialogEl = $state<HTMLElement | null>(null);
-	const FIELD = 'input:is([type="password"], [type="text"])';
+	const FIELD = 'input:is([type="password"], [type="text"], [type="email"])';
 	const focusRestore = createFocusRestore();
 
 	// Focus management: save caller focus on open, restore on close.

@@ -63,8 +63,8 @@ const doors = sources.flatMap(({ path, code }) =>
 );
 
 describe('every door asking a work-kind limiter logs the refusal', () => {
-	it('reads the files and finds the eleven doors', () => {
-		expect([files.length > 100, doors.length]).toEqual([true, 11]);
+	it('reads the files and finds the twelve doors', () => {
+		expect([files.length > 100, doors.length]).toEqual([true, 12]);
 	});
 
 	it('finds the log call, with the kind asked, before each refusal answers', () => {

@@ -181,6 +181,7 @@ type AttemptKind =
 	| 'ALERT_PUSH'
 	| 'MAIL_TEST'
 	| 'MAIL_CODE'
+	| 'EMAIL_CODE'
 	| 'PRICE_LOOKUP'
 	| 'EXPORT';
 
@@ -484,6 +485,11 @@ export async function claimMailCode(
 		if ('trip' in claimed) return { ...claimed.trip, daily: true };
 	}
 	return null;
+}
+
+/** One try at the code sent to a member's new address (#2030), five for each code. */
+export async function claimEmailCodeTry(code: string, ip: string) {
+	return claimAttempt('EMAIL_CODE', { ip, subject: code }, { subject: code });
 }
 
 /** Asks a second from visitors whose address is hidden: an invented email has a fresh counter each time. */

@@ -84,6 +84,9 @@ import {
 	recordSecurityEvent,
 	securityActivityRetentionDays
 } from '$lib/server/auth/securityEvents';
+import { emailActions } from '$lib/server/auth/emailActions';
+import { pendingAddress } from '$lib/server/auth/emailChange';
+import { readMailServer } from '$lib/server/mail/server';
 import { sessionActions } from '$lib/server/auth/sessionActions';
 import { logRestoreRefused, logSensitiveDelete } from '$lib/server/logging/data';
 import { makesPhotosLighter, PHOTO_WEIGHT_COOKIE } from '$lib/domain/receipts/photoFormats';
@@ -155,6 +158,9 @@ export const load: PageServerLoad = async ({ cookies, locals, url }) => {
 			lastName: profile.lastName ?? '',
 			birthDate: profile.birthDate?.toISOString().slice(0, 10) ?? ''
 		},
+		// #2030: whether a new address is asked for its code, and the one waiting for it in this browser.
+		emailByCode: readMailServer() !== null,
+		pendingEmail: pendingAddress(cookies, user),
 		lastAdministrator:
 			view === 'account' && user.role === 'ADMIN' && (await isLastAdministrator(user.id)),
 		apiOn: isApiOn(),
@@ -310,6 +316,7 @@ export const actions: Actions = {
 		};
 	},
 	...sessionActions,
+	...emailActions,
 	deleteAccount: async ({ cookies, getClientAddress, locals, request, setHeaders }) => {
 		const user = requireUser(locals.user);
 		const ip = resolveClientAddress({ getClientAddress, request });
