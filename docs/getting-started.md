@@ -177,7 +177,7 @@ docker compose logs budgetpilot
 ```
 
 Each line is a JSON object. You want two of them near the end: a
-`sys_startup` line carrying `"budgetpilot.config.cookies_secure":true` and
+`sys_startup` line carrying `"budgetpilot.config.cookies_secure":false` and
 `"budgetpilot.config.database_provider":"sqlite"`, and a line whose
 `budgetpilot.console.text` reads `Listening on http://0.0.0.0:3000`. To see
 only those two:
@@ -189,8 +189,8 @@ docker compose logs budgetpilot | grep -E 'sys_startup|Listening on'
 `0.0.0.0:3000` is the port _inside_ the container, which never changes. The
 one you open in the browser is your `APP_PORT`.
 
-`"budgetpilot.config.cookies_secure":true` is the default and the right value here: browsers
-accept a `Secure` cookie over `http://localhost`. If you plan to reach the
+`"budgetpilot.config.cookies_secure":false` is the right value here: over `http://localhost` the
+session cookie never leaves your machine. If you plan to reach the
 app from another device on your LAN instead, read
 [reaching it from another device](#reaching-it-from-another-device) before
 you try.

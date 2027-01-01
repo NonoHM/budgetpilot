@@ -9,6 +9,8 @@ const db = vi.hoisted(() => {
 			findUnique: vi.fn(),
 			updateMany: vi.fn()
 		},
+		// No temporary password is waiting: `temporaryPassword.db-smoke.ts` has those.
+		user: { updateMany: vi.fn(async () => ({ count: 0 })) },
 		// `createSession` writes inside a transaction (#923); the fake runs it against itself.
 		$transaction: vi.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(prisma))
 	};
@@ -26,9 +28,9 @@ vi.mock('$lib/server/auth/securityEvents', async (importOriginal) => ({
 	readSecurityActivity: vi.fn(async () => ({ rows: [], retentionDays: 180 }))
 }));
 
+const { areSecureCookiesEnabled } = await import('./cookieTransport');
 const { generateTemporaryPassword } = await import('./auth/temporaryPassword');
 const {
-	areSecureCookiesEnabled,
 	createSession,
 	getSessionCookieOptions,
 	hashPassword,

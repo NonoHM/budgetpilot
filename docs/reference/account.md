@@ -42,6 +42,30 @@ the browser and only advises: the rules above decide.
 
 On the page that replaces a temporary password, the temporary one is refused.
 
+**Temporary password.**
+
+|             |                                                                          |
+| ----------- | ------------------------------------------------------------------------ |
+| Lifetime    | **24 hours** from the reset, `BP_TEMPORARY_PASSWORD_HOURS`               |
+| Uses        | one: refused two minutes after its first sign-in                         |
+| Its session | ends after one hour, and ends the one a repeated sign-in opened before   |
+| Ends        | when a new password is chosen, or at the next reset                      |
+| Two-factor  | still asked for                                                          |
+| Before 1.8  | one issued by an older version no longer works: reset the password again |
+
+**Forgotten password.**
+
+|              |                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| Asked for    | **Forgot password?** on the sign-in page                                                     |
+| Needs        | a mail server, `ORIGIN`, and `BP_PASSWORD_RESET_MAIL` at **`on`**, its default               |
+| Link         | works once, for **1 hour**; any change of password ends it                                   |
+| Limit        | 5 requests in 15 minutes per visitor; 10 links a day per visitor and account, 30 per account |
+| Ends         | every session, access token and alert to another app or address                              |
+| Two-factor   | stays on: the next sign-in asks for its code                                                 |
+| Same answer  | whether an account uses the address or not                                                   |
+| Confirmation | a mail to the account's address, with no link                                                |
+
 A refused new password says which rule it broke. A wrong current password has its
 own message.
 
@@ -111,7 +135,7 @@ session open behind it.
 The full address is never stored. A mobile connection or a VPN changes the
 address, so an unfamiliar one isn't proof of a break-in. An administrator's
 reset shows no details because they would be the administrator's own. A reset
-[on the server](../troubleshooting.md#i-forgot-my-password) has none to show.
+[on the server](../troubleshooting.md#reset-it-on-the-server) has none to show.
 
 ## Language
 
@@ -280,11 +304,9 @@ asks for `DELETE` rather than the French `SUPPRIMER` it displayed before.
 
 One consequence worth stating: a member who has lost their password can no
 longer delete their own account from the interface. That is the point of the
-change, not a regression; an administrator must reset the password first. Changing
-it in Settings is no way around, because that asks for the current one. On an
-instance with a single administrator, nothing in the interface resets that
-administrator's own password: [a command on the server](../troubleshooting.md#i-forgot-my-password)
-does.
+change, not a regression; the password must be
+[reset](../troubleshooting.md#i-forgot-my-password) first. Changing it in Settings
+is no way around, because that asks for the current one.
 
 An instance with other accounts keeps at least one administrator, so its only
 administrator has to [name another](../using/admin.md#naming-an-administrator)

@@ -55,6 +55,8 @@ const CREDENTIAL_SELECTS: Record<string, readonly (typeof CREDENTIAL_FIELDS)[num
 	[join('src', 'routes', 'login', '+page.server.ts')]: ['passwordHash'],
 	// Compared with the new password, so a temporary one is not kept (#824); never returned.
 	[join('src', 'routes', 'force-password-change', '+page.server.ts')]: ['passwordHash'],
+	// Signed into the reset link, so a change of password ends it (#2029); `readResetLink` keeps it on the server.
+	[join('src', 'lib', 'server', 'auth', 'passwordReset.ts')]: ['passwordHash'],
 	[join('src', 'routes', 'login', 'verify-totp', '+page.server.ts')]: ['totpSecretEncrypted'],
 	[join('src', 'lib', 'server', 'auth', 'reauth.ts')]: ['passwordHash', 'totpSecretEncrypted'],
 	[join('src', 'lib', 'server', 'auth', 'totpAcceptance.ts')]: ['totpSecretEncrypted']

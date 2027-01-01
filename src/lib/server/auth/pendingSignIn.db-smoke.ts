@@ -13,6 +13,7 @@ import { MFA_PENDING_COOKIE } from '$lib/server/auth/mfaChallenge';
 import { encryptTotpSecret, generateTotpSecretBase32 } from '$lib/server/auth/totp';
 import { REAUTH_FIELDS } from '$lib/domain/reauthFields';
 import { prisma } from '$lib/server/db';
+import { temporaryPasswordEndsAt } from '$lib/server/auth/temporaryPassword';
 import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
@@ -161,7 +162,10 @@ async function seedAccount(
 			email,
 			passwordHash: await hashPassword(PASSWORD),
 			role: options.role ?? 'USER',
-			forcePasswordChange: options.forcePasswordChange ?? false,
+			...(options.forcePasswordChange && {
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: temporaryPasswordEndsAt(24)
+			}),
 			...(options.totp === false
 				? {}
 				: { totpEnabled: true, totpSecretEncrypted: encryptTotpSecret(secret) })
@@ -303,11 +307,14 @@ type Ending = 'changePassword' | 'revokeOtherSessions' | 'forcePasswordChange' |
 
 const ENDINGS: Record<
 	Ending,
-	{ seed: Parameters<typeof seedAccount>[1]; end: (target: Account) => Promise<void> }
+	{
+		seed: Parameters<typeof seedAccount>[1];
+		end: (target: Account, step?: number) => Promise<void>;
+	}
 > = {
 	changePassword: {
 		seed: {},
-		end: async (target) => {
+		end: async (target, step = -1) => {
 			const { actions } = await import('../../../routes/settings/+page.server');
 			const token = await mintSession(target.id);
 			const answer = await run(
@@ -317,7 +324,7 @@ const ENDINGS: Record<
 				jar({ [SESSION_COOKIE]: token }),
 				formOf({
 					[REAUTH_FIELDS.password]: PASSWORD,
-					[REAUTH_FIELDS.code]: codeAt(target.secret, -1),
+					[REAUTH_FIELDS.code]: codeAt(target.secret, step),
 					newPassword: NEW_PASSWORD,
 					confirmPassword: NEW_PASSWORD
 				}),
@@ -521,15 +528,15 @@ describe('a sign-in waiting at the code step (#923)', () => {
 	// sessions ended before the challenges (break B8, PostgreSQL), where the change finishes first
 	// and the session written afterwards is live.
 	it('is ended by a change starting after the challenge is claimed', async () => {
-		const target = await seedAccount('after-claim', { forcePasswordChange: true });
+		const target = await seedAccount('after-claim');
 		const pending = await passwordStep(target);
 		let change: Promise<void> | undefined;
 		afterClaim = async () => {
-			change = ENDINGS.forcePasswordChange.end(target);
+			change = ENDINGS.changePassword.end(target, 0);
 			await sleep(CHANGE_HEADSTART_MS);
 		};
 
-		const answer = await codeStep(pending, codeAt(target.secret, 0));
+		const answer = await codeStep(pending, codeAt(target.secret, -1));
 		await change;
 
 		expect(afterClaim, 'the gate ran').toBeNull();

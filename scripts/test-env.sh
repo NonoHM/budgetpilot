@@ -48,7 +48,7 @@
 #
 # What it costs, named rather than glossed:
 #
-#   * PUBLIC_INSTANCE=false is required for plain http, so session cookies ship WITHOUT the Secure
+#   * Plain http with PUBLIC_INSTANCE=false, so session cookies ship WITHOUT the Secure
 #     flag and HSTS is absent. The secure-cookie path is NOT exercised here. It is visible rather
 #     than silent: the sys_startup line reports budgetpilot.config.public_instance and
 #     budgetpilot.config.cookies_secure on every boot.
@@ -582,9 +582,8 @@ write_overlay() {
 		      # from the browser or from the seeder sharing this container's network namespace.
 		      PORT: '$APP_PORT'
 		      ORIGIN: http://127.0.0.1:$APP_PORT
-		      # Required for plain http: without it the session cookie carries Secure and no
-		      # browser will send it back over http, so every login silently fails. See the
-		      # header for what this costs.
+		      # States plain http on purpose. At this address the app leaves the Secure flag out by
+		      # itself (#2020). See the header for what this costs.
 		      PUBLIC_INSTANCE: 'false'
 		      DATABASE_PROVIDER: sqlite
 		      DATABASE_URL: file:/data/budgetpilot.db

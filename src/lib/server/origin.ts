@@ -20,3 +20,13 @@ export function normalizeOrigin(value: string): string | null {
 export function configuredOrigin(env: Record<string, string | undefined>): string | null {
 	return normalizeOrigin(env.ORIGIN ?? '');
 }
+
+/** The names of this machine an operator types. Closed: any other host keeps the cookies Secure. */
+const OWN_MACHINE_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '[::1]'];
+
+/** Whether an origin from `normalizeOrigin` is plain http on the machine the app runs on (#2020). */
+export function isOwnMachineOverHttp(origin: string | null): boolean {
+	if (!origin) return false;
+	const { protocol, hostname } = new URL(origin);
+	return protocol === 'http:' && OWN_MACHINE_HOSTS.includes(hostname);
+}

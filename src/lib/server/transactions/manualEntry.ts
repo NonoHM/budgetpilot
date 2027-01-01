@@ -29,14 +29,16 @@ export async function createTransaction({
 	}
 
 	try {
-		await createManualTransaction(user.id, {
+		const entry = {
 			date: text('date'),
 			label: text('label'),
 			amount,
 			category: text('category'),
 			note: text('note')
-		});
-		logSensitiveCreate(user.id, 'create_transaction');
+		};
+		const formKey = text('formKey') || undefined;
+		const { added } = await createManualTransaction(user.id, entry, formKey);
+		if (added) logSensitiveCreate(user.id, 'create_transaction');
 	} catch (caught) {
 		return fail(400, {
 			createTransactionError: userFacingErrorMessage(caught, m.dashboard_error_generic())

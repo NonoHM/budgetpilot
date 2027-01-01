@@ -131,7 +131,12 @@ const changePassword = async (member: Member) =>
 	);
 const reset = (member: Member) =>
 	prisma.$transaction((tx) =>
-		setTemporaryPassword(tx, member.id, passwordHash, 'password_reset_by_admin')
+		setTemporaryPassword(
+			tx,
+			member.id,
+			{ passwordHash, expiresAt: new Date(Date.now() + 86_400_000) },
+			'password_reset_by_admin'
+		)
 	);
 const forcedPage = async (member: Member) =>
 	(forced.load as (event: unknown) => Promise<unknown>)(await eventOf(member, true));

@@ -645,7 +645,7 @@ describe('/settings', () => {
 			expect(tx.transaction.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
 				tx.user.delete.mock.invocationCallOrder[0]
 			);
-			expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, { path: '/' });
+			expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, { path: '/', secure: true });
 			expect(setHeaders).toHaveBeenCalledWith({ 'Clear-Site-Data': '"cache", "storage"' });
 			expect(JSON.stringify(tx.user.delete.mock.calls[0][0])).not.toContain('user-b');
 			// A correct secret is never recorded, so legitimate use cannot trip the limiter.
