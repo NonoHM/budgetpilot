@@ -14,6 +14,7 @@ import {
 	type NetWorthAccountType
 } from '$lib/domain/netWorth';
 import type { TransactionClient } from '$lib/server/auth';
+import { addOnceFromForm } from '$lib/server/database/formKey';
 import { prisma } from '$lib/server/db';
 import { normalizeId } from '$lib/server/transactions/where';
 import { logReferenceRefused } from '$lib/server/logging/authz';
@@ -289,28 +290,36 @@ export async function readSavingsGoalHistory(
 
 export async function createSavingsGoal(
 	userId: string,
-	input: SaveSavingsGoalInput
-): Promise<{ id: string }> {
+	input: SaveSavingsGoalInput,
+	formKey?: string
+): Promise<{ id: string; added: boolean }> {
+	const form = { key: formKey, kind: 'savings-goal', fields: input } as const;
+	return addOnceFromForm(userId, form, () => prepareSavingsGoal(userId, input));
+}
+
+async function prepareSavingsGoal(userId: string, input: SaveSavingsGoalInput) {
 	// A new goal is held in the member's base (#1451), and read at its exponent.
 	const denomination = await totalsCurrency(userId);
 	const parsed = await validateInput(userId, input, denomination);
 
-	const created = await prisma.savingsGoal.create({
-		data: {
-			currency: denomination.currency,
-			exponent: denomination.exponent,
-			userId,
-			name: parsed.name,
-			targetAmountCents: parsed.targetAmountCents,
-			netWorthAccountId: parsed.netWorthAccountId,
-			currentAmountCents: parsed.currentAmountCents,
-			startingBalanceCents: parsed.currentAmountCents,
-			targetDate: parsed.targetDate
-		},
-		select: { id: true }
-	});
-
-	return { id: created.id };
+	return async (db: TransactionClient, keyId?: string) => {
+		const { id } = await db.savingsGoal.create({
+			data: {
+				...(keyId && { id: keyId }),
+				currency: denomination.currency,
+				exponent: denomination.exponent,
+				userId,
+				name: parsed.name,
+				targetAmountCents: parsed.targetAmountCents,
+				netWorthAccountId: parsed.netWorthAccountId,
+				currentAmountCents: parsed.currentAmountCents,
+				startingBalanceCents: parsed.currentAmountCents,
+				targetDate: parsed.targetDate
+			},
+			select: { id: true }
+		});
+		return { keyId: id };
+	};
 }
 
 export async function updateSavingsGoal(

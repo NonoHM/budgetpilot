@@ -67,6 +67,7 @@ const applyCategoryRulesMock = vi.hoisted(() => vi.fn());
 const replaceSplitsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/server/db', () => ({ prisma: prismaMock }));
+vi.mock('$lib/server/database/lockMember', () => ({ lockMember: async () => true }));
 vi.mock('$lib/server/receipts/removals', () => ({ lockMember: vi.fn(async () => true) }));
 vi.mock('$lib/server/categorization/rules', () => ({
 	applyCategoryRules: applyCategoryRulesMock
@@ -76,7 +77,7 @@ vi.mock('$lib/server/categorization/rules', () => ({
 // makes every per-category figure in the app add up. The claim is that the import goes through the
 // service, so replacing the call with a direct write turns these tests red rather than green.
 vi.mock('$lib/server/transactions/splits', () => ({
-	replaceSplits: replaceSplitsMock
+	replaceSplitsWithin: replaceSplitsMock
 }));
 
 const {
@@ -633,6 +634,7 @@ describe('persistImportedTransactions', () => {
 		mockLedgerCount();
 		applyCategoryRulesMock.mockResolvedValue(0);
 		replaceSplitsMock.mockResolvedValue({ ok: true });
+		prismaMock.$transaction.mockImplementation(async (run) => run(prismaMock));
 	});
 
 	it('imports valid rows, sums debit/credit cents as absolute values, and returns their ids', async () => {
@@ -1226,7 +1228,7 @@ describe('persistImportedTransactions', () => {
 			]);
 
 			expect(replaceSplitsMock).toHaveBeenCalledTimes(1);
-			expect(replaceSplitsMock.mock.calls[0][2]).toEqual([
+			expect(replaceSplitsMock.mock.calls[0][3]).toEqual([
 				{ categoryId: 'category-Bricolage', amountCents: 5000 },
 				{ categoryId: 'category-Jardin', amountCents: 3000 }
 			]);
@@ -1251,11 +1253,8 @@ describe('persistImportedTransactions', () => {
 					{ category: 'Jardin', amountCents: -3000 }
 				])
 			);
-			// The parent is already in the ledger when the parts are refused, so it is counted: 1.
-			expect(caught).toMatchObject({
-				name: 'ImportWriteError',
-				failure: { kind: 'failed', landedRows: 1 }
-			});
+			// How many rows landed is `splitWithRow.db-smoke.ts`'s to say: no rollback here.
+			expect(caught).toMatchObject({ name: 'ImportWriteError', failure: { kind: 'failed' } });
 			expect(String((caught.cause as Error).message)).toMatch(/replaceSplits: sum/);
 		});
 
@@ -1350,6 +1349,7 @@ describe('persistImportedTransactions builds the deduplication key', () => {
 		mockLedgerCount();
 		applyCategoryRulesMock.mockResolvedValue(0);
 		replaceSplitsMock.mockResolvedValue({ ok: true });
+		prismaMock.$transaction.mockImplementation(async (run) => run(prismaMock));
 	});
 
 	/** Every `dedupeKey` this run wrote, in the order the rows were written. */

@@ -4,6 +4,7 @@ import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { carriedCents, type CategoryBudget } from '$lib/domain/budget';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { heldCategoryName } from '$lib/server/categories/service';
+import { addOnceFromForm } from '$lib/server/database/formKey';
 import { withMemberLock } from '$lib/server/database/memberTransaction';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { categoryDisplayName } from '$lib/domain/categoryLabels';
@@ -536,8 +537,17 @@ export const manualEntryRow = (
 
 export async function createManualTransaction(
 	userId: string,
+	input: CreateTransactionInput & { note?: string },
+	formKey?: string
+): Promise<{ id: string; added: boolean }> {
+	const form = { key: formKey, kind: 'transaction', fields: input } as const;
+	return addOnceFromForm(userId, form, () => prepareManualTransaction(userId, input));
+}
+
+async function prepareManualTransaction(
+	userId: string,
 	input: CreateTransactionInput & { note?: string }
-): Promise<void> {
+) {
 	const note = normalizeNote(input.note);
 	if (note.length > MAX_NOTE_LENGTH)
 		throw error(400, m.transactions_error_note({ max: MAX_NOTE_LENGTH }));
@@ -563,14 +573,18 @@ export async function createManualTransaction(
 
 	const category = await resolveCategoryByName(userId, entry.category);
 
-	await prisma.transaction.create({
-		data: {
-			...manualEntryRow(account, entry),
-			userId,
-			categoryId: category.id,
-			notes: note || null
-		}
-	});
+	return async (db: TransactionClient) => {
+		const { id } = await db.transaction.create({
+			data: {
+				...manualEntryRow(account, entry),
+				userId,
+				categoryId: category.id,
+				notes: note || null
+			},
+			select: { id: true }
+		});
+		return { transactionId: id };
+	};
 }
 
 /**

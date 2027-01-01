@@ -1,5 +1,4 @@
 import { LONG_TRANSACTION_OPTIONS } from '$lib/server/dbTransaction';
-import { createHash } from 'node:crypto';
 import type { RequestEvent } from '@sveltejs/kit';
 import { MAX_CATEGORY_NAME_LENGTH, UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { denominationOf } from '$lib/domain/currencies';
@@ -33,6 +32,16 @@ import { readEffectiveCategoryCounts } from '$lib/server/categories/effectiveCou
 import { findCategoryByTypedName } from '$lib/server/categories/nameMatch';
 import { resolveCategoryByName } from '$lib/server/categories/resolve';
 import { parseCategoryName, renameCategoryWithin } from '$lib/server/categories/service';
+import {
+	addedByKey,
+	findKey,
+	keepAdded,
+	KeyReused,
+	runOnce,
+	sha256,
+	type Added,
+	type Before
+} from '$lib/server/database/idempotency';
 import {
 	isForeignKeyViolation,
 	isTransientWriteConflict,
@@ -83,12 +92,6 @@ import { AccessTokenEnded, ApiRefusal } from './problem';
  * CUT HALFWAY. One database transaction holds everything a request writes, so either all of it is
  * there or none.
  */
-
-const DAY_MS = 86_400_000;
-/** How long a key is remembered at least. While what it added exists, it always is. */
-const KEY_KEPT_MS = 30 * DAY_MS;
-
-const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 
 /**
  * Counts a change before it is tried, so that a refused one costs one too: what a refusal says of an
@@ -156,82 +159,11 @@ function idempotencyKey({ request }: RequestEvent): string {
 	return key;
 }
 
-/** What a request added, by the column its key remembers it in, or by the id made from its key. */
-type Added =
-	| { readonly transactionId: string }
-	| { readonly budgetId: string }
-	| { readonly netWorthAccountId: string }
-	| { readonly keyId: string };
-
-/**
- * The id of what else the API adds (#1800, #1801), made from the key: `ApiCreation` has no column for
- * it, and this finds what a key added without one. It is no secret, like any id: a request only ever
- * reaches a row with its member beside it.
- */
-const idOfKey = (userId: string, keyHash: string) =>
-	`api${sha256(`${userId}\n${keyHash}`).slice(0, 32)}`;
-
-/** Which of these ids still name something of this member that has its id from a key. */
-export async function stillThere(tx: TransactionClient, userId: string, ids: string[]) {
-	const query = { where: { userId, id: { in: ids } }, select: { id: true } } as const;
-	const rows = [
-		...(await tx.category.findMany(query)),
-		...(await tx.tag.findMany(query)),
-		...(await tx.account.findMany(query)),
-		// Deleted, a goal keeps its row.
-		...(await tx.savingsGoal.findMany({
-			...query,
-			where: { ...query.where, deletedAt: null }
-		})),
-		...(await tx.categoryRule.findMany(query)),
-		...(await tx.scheduledTransaction.findMany(query)),
-		...(await tx.memberRate.findMany(query)),
-		...(await tx.receipt.findMany(query))
-	];
-	return new Set(rows.map(({ id }) => id));
-}
-
-/** Forgets the keys older than a month whose row is gone. */
-async function forgetOldKeys(tx: TransactionClient, userId: string, now: Date) {
-	const old = await tx.apiCreation.findMany({
-		where: {
-			userId,
-			transactionId: null,
-			budgetId: null,
-			netWorthAccountId: null,
-			createdAt: { lt: new Date(now.getTime() - KEY_KEPT_MS) }
-		},
-		select: { id: true, keyHash: true }
-	});
-	if (old.length === 0) return;
-	const kept = await stillThere(
-		tx,
-		userId,
-		old.map(({ keyHash }) => idOfKey(userId, keyHash))
-	);
-	const gone = old.filter(({ keyHash }) => !kept.has(idOfKey(userId, keyHash)));
-	await tx.apiCreation.deleteMany({ where: { userId, id: { in: gone.map(({ id }) => id) } } });
-}
-
 export const keyHashOf = (event: RequestEvent) => sha256(idempotencyKey(event));
-
-const BEFORE = {
-	requestHash: true,
-	transactionId: true,
-	budgetId: true,
-	netWorthAccount: { select: { id: true, deletedAt: true } }
-} as const;
-const keyOf = (userId: string, keyHash: string) => ({
-	where: { userId_keyHash: { userId, keyHash } },
-	select: BEFORE
-});
-type Before = NonNullable<
-	Awaited<ReturnType<typeof prisma.apiCreation.findUnique<ReturnType<typeof keyOf>>>>
->;
 
 /** Whether this key was sent before: only spares work, since `once` asks again under the lock. */
 export async function isKeyKnown(userId: string, event: RequestEvent): Promise<boolean> {
-	return (await prisma.apiCreation.findUnique(keyOf(userId, keyHashOf(event)))) !== null;
+	return (await findKey(prisma, userId, keyHashOf(event))) !== null;
 }
 
 /** Runs `first` once for the `Idempotency-Key` of the request, and `again` each time it comes back. */
@@ -251,37 +183,27 @@ export async function once<T>(
 	first: (tx: TransactionClient, keyId: string) => Promise<{ result: T; columns?: object }>,
 	again: (tx: TransactionClient, keyId: string, before: Before) => Promise<T>
 ): Promise<{ result: T; isFirst: boolean }> {
-	const { userId } = caller;
+	const { userId, tokenName } = caller;
 	const keyHash = keyHashOf(event);
 	// The parsed body, so spaces and the order of the fields do not make it another request.
 	const requestHash = sha256(`POST ${route}\n${JSON.stringify(body)}`);
-	const keyId = idOfKey(userId, keyHash);
 
-	return writeAsMember(caller, event, async (tx, countWrite) => {
-		const before = await tx.apiCreation.findUnique(keyOf(userId, keyHash));
-		if (before) {
-			if (before.requestHash !== requestHash) {
-				throw new ApiRefusal(422, 'This Idempotency-Key was sent before with another request.');
-			}
-			return { result: await again(tx, keyId, before), isFirst: false };
-		}
-		if (!counted) await countWrite();
-		const { result, columns } = await first(tx, keyId);
-
-		const now = new Date();
-		await forgetOldKeys(tx, userId, now);
-		await tx.apiCreation.create({
-			data: {
-				...columns,
-				userId,
-				keyHash,
-				requestHash,
-				tokenName: caller.tokenName,
-				createdAt: now
-			}
-		});
-		return { result, isFirst: true };
-	});
+	try {
+		return await writeAsMember(caller, event, (tx, countWrite) =>
+			runOnce(
+				tx,
+				{ userId, keyHash, requestHash, tokenName },
+				async (keyId) => {
+					if (!counted) await countWrite();
+					return first(tx, keyId);
+				},
+				(keyId, before) => again(tx, keyId, before)
+			)
+		);
+	} catch (caught) {
+		if (!(caught instanceof KeyReused)) throw caught;
+		throw new ApiRefusal(422, 'This Idempotency-Key was sent before with another request.');
+	}
 }
 
 /** Adds something once for its `Idempotency-Key`: sent again, the request gets the first answer. */
@@ -299,18 +221,9 @@ export async function addOnce(
 		caller,
 		event,
 		request,
-		async (tx, keyId) => {
-			const added = await add(tx, keyId);
-			return { result: Object.values(added)[0], columns: 'keyId' in added ? {} : added };
-		},
+		async (tx, keyId) => keepAdded(await add(tx, keyId)),
 		async (tx, keyId, before) => {
-			// A removed net worth account keeps its row, for the past of the curve.
-			const account = before.netWorthAccount?.deletedAt === null ? before.netWorthAccount.id : null;
-			const id =
-				before.transactionId ??
-				before.budgetId ??
-				account ??
-				((await stillThere(tx, userId, [keyId])).has(keyId) ? keyId : null);
+			const id = await addedByKey(tx, userId, keyId, before);
 			if (id === null) {
 				throw new ApiRefusal(409, 'What was added with this Idempotency-Key was deleted.');
 			}

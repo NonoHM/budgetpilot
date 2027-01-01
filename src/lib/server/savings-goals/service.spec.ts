@@ -328,7 +328,7 @@ describe('createSavingsGoal', () => {
 			currentAmount: '250'
 		});
 
-		expect(result).toEqual({ id: goalId });
+		expect(result).toEqual({ id: goalId, added: true });
 		expect(db.prisma.savingsGoal.create).toHaveBeenCalledWith({
 			data: {
 				...DEFAULT_DENOMINATION,
