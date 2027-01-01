@@ -4,6 +4,7 @@ import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
+import * as m from '$lib/paraglide/messages';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
@@ -52,6 +53,7 @@ const data = {
 	],
 	selectedTransaction: null,
 	accounts: [],
+	manualEntryCurrency: 'EUR',
 	allTags: [],
 	selectedSuggestion: null,
 	categoryOptions: ['Transport'],
@@ -117,6 +119,21 @@ function visibleLeaves(text: string): Element[] {
 }
 
 describe('/transactions at 390 (#1295)', () => {
+	// #1789: looked for here by all four testers, and only on the dashboard.
+	it('adds a transaction without leaving the page', async () => {
+		await page.viewport(390, 844);
+		await render(Page, { data, form: null });
+		await page.getByRole('button', { name: m.dashboard_manual_entry(), exact: true }).click();
+		const form = page
+			.getByRole('dialog', { name: m.dashboard_manual_modal_title() })
+			.element()
+			.querySelector('form')!;
+		expect(form.getAttribute('action')).toBe('?/createTransaction');
+		expect([...new FormData(form).keys()]).toEqual(
+			expect.arrayContaining(['date', 'label', 'direction', 'amount', 'category'])
+		);
+	});
+
 	it('heads each day once, in list order', async () => {
 		await page.viewport(390, 844);
 		await render(Page, { data, form: null });

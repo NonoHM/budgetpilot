@@ -5,6 +5,7 @@
 	import { baseDenomination } from '$lib/money/baseDenomination';
 	import { fitRowFontSize, textEms, widestEms } from '$lib/domain/textFit';
 	import type { Denomination } from '$lib/domain/money';
+	import Icon from './Icon.svelte';
 	import RollingAmount from './RollingAmount.svelte';
 
 	/**
@@ -20,9 +21,13 @@
 	}: {
 		/** `note`: a quiet line under the figure, such as the change from last month. */
 		lead: { label: string; cents: number; note?: string };
-		/** `text` in place of an amount: a date, in plain ink. An amount with no direction has no tone. */
+		/**
+		 * `text` in place of an amount: a date, in plain ink. An amount with no direction has no tone.
+		 * `link`: where the text leads, and the name of that link, which holds the text.
+		 */
 		figures: ({ label: string; note?: string } & (
-			{ cents: number; tone?: 'in' | 'out' } | { text: string }
+			| { cents: number; tone?: 'in' | 'out' }
+			| { text: string; link?: { href: string; name: string } }
 		))[];
 		/** The pair of every amount, when they are not totals in the member's base. */
 		denomination?: Denomination;
@@ -88,7 +93,20 @@
 							? 'text-emerald-600'
 							: 'text-rose-600'}"
 				>
-					{#if 'text' in figure}{figure.text}{:else}<RollingAmount
+					{#if 'text' in figure && figure.link}
+						<!-- The link covers its label too, so the whole figure answers a thumb. The address is
+						     resolved by the screen that gives it. -->
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a
+							href={figure.link.href}
+							aria-label={figure.link.name}
+							class="flex items-center gap-1 rounded-sm after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-zinc-400 lg:hover:underline"
+						>
+							{figure.text}
+							<Icon name="chevron-right" class="h-4 w-4 text-zinc-500 rtl:-scale-x-100" />
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					{:else if 'text' in figure}{figure.text}{:else}<RollingAmount
 							cents={figure.cents}
 							text={format(figure.cents)}
 						/>{/if}

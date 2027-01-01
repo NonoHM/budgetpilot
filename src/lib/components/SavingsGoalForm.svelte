@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import { enhance } from '$lib/forms/enhance';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import Combobox from './ui/Combobox.svelte';
 	import Button from './Button.svelte';
 	import AlertBanner from './AlertBanner.svelte';
+	import FormKey from './FormKey.svelte';
 	import MoneyInput from './ui/MoneyInput.svelte';
 	import TapLink from './ui/TapLink.svelte';
 	import { inputBase } from '$lib/styles';
@@ -23,9 +25,10 @@
 
 	let {
 		action,
-		values,
+		values: given,
 		linkableAccounts,
 		error,
+		submitting = $bindable(false),
 		onCancel,
 		onSuccess
 	}: {
@@ -33,19 +36,29 @@
 		values: SavingsGoalFormValues;
 		linkableAccounts: Array<{ id: string; name: string }>;
 		error?: string;
+		/** An answer is awaited: closing now would lose what it says. */
+		submitting?: boolean;
 		onCancel: () => void;
 		onSuccess: () => void;
 	} = $props();
 
-	// Only the INITIAL `values` matters here: the parent always remounts this component fresh
-	// (wrapped in an `{#if}`) for each create/edit open, it never mutates `values` on a live
-	// instance — so capturing once via untrack() is intentional, not a staleness bug.
-	let trackingMode = $state(untrack(() => values.trackingMode));
-	let netWorthAccountId = $state(untrack(() => values.netWorthAccountId));
+	// Only the values it OPENS with: the parent remounts this component for each create/edit, and
+	// builds them again each time the page is refreshed, which would empty the fields being typed in.
+	const values = untrack(() => given);
+	let trackingMode = $state(values.trackingMode);
+	let netWorthAccountId = $state(values.netWorthAccountId);
 	// Additive disclosure: the deadline field starts hidden unless the goal already has one
 	// (editing an existing deadline must not hide it behind an extra click).
-	let showDeadline = $state(untrack(() => values.targetDate !== ''));
-	let submitting = $state(false);
+	let showDeadline = $state(values.targetDate !== '');
+	let unconfirmed = $state(false);
+	// The page keeps the error of the form opened before this one.
+	let answered = $state(false);
+	// The page behind may lack what a lost answer stored. Refreshed once the form is closed: a refresh
+	// that fails replaces the whole page, and what is typed with it.
+	let behind = false;
+	onMount(() => () => {
+		if (behind) void invalidateAll();
+	});
 
 	const accountOptions = $derived(
 		linkableAccounts.map((account) => ({ value: account.id, label: account.name }))
@@ -59,14 +72,23 @@
 	use:enhance={() => {
 		submitting = true;
 		return async ({ result, update }) => {
-			await update();
+			unconfirmed = result.type === 'error';
+			// The form stays open as typed, with its key.
+			if (unconfirmed) behind = true;
+			else await update();
+			answered = true;
 			submitting = false;
-			if (result.type === 'success') onSuccess();
+			if (result.type === 'success') {
+				behind = false;
+				onSuccess();
+			}
 		};
 	}}
 >
 	{#if values.id}
 		<input type="hidden" name="id" value={values.id} />
+	{:else}
+		<FormKey />
 	{/if}
 
 	<label class="block text-xs font-medium text-zinc-600">
@@ -162,9 +184,9 @@
 		<TapLink onclick={() => (showDeadline = true)}>{m.savings_goal_form_add_deadline()}</TapLink>
 	{/if}
 
-	{#if error}
+	{#if unconfirmed || (answered && error)}
 		<!-- Announced, not merely coloured — same reason as the dashboard's manual-add modal. -->
-		<AlertBanner variant="error">{error}</AlertBanner>
+		<AlertBanner variant="error">{unconfirmed ? m.form_error_unconfirmed() : error}</AlertBanner>
 	{/if}
 
 	<div

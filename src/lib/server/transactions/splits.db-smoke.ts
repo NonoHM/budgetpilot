@@ -6,8 +6,7 @@ import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import { computeNameKey } from '$lib/server/naming/nameKey';
 import { MAX_SPLITS_PER_TRANSACTION } from '$lib/domain/allocation';
 import { replaceSplits, clearSplits, type SplitInput } from './splits';
-import { buildTransactionWhere } from './where';
-import { countUncategorizedTransactions } from './nature';
+import { buildTransactionWhere, countToClassify } from './where';
 
 // L4a: a refused reference writes `authz_fail`, whose user pseudonym is keyed by this secret, and
 // the db-smoke `$env` is an empty stub on purpose (`vitest.db.env-stub.ts`), so the fixture is explicit.
@@ -565,8 +564,8 @@ describe('deleting a user who has a répartition', () => {
 describe('the identity-side guards, against a real engine', () => {
 	// CLAUDE.md: a unit test cannot see a wrong SQL predicate, because it replaces the query. These
 	// two conjuncts are pure SQL relation filters, so this is the only place they are actually run.
-	it('drops a répartie transaction out of the classify pile and out of the uncategorized-nature count', async () => {
-		expect.assertions(4);
+	it('drops a répartie transaction out of the classify pile and out of its count', async () => {
+		expect.assertions(3);
 
 		const seed = await seedUser();
 		// Both rows are perfect pile candidates: sentinel category, no manual override. The only
@@ -606,17 +605,6 @@ describe('the identity-side guards, against a real engine', () => {
 			{ categoryId: seed.homeCategoryId, amountCents: -2_000 }
 		]);
 
-		// The sentinel category maps to the 'uncategorized' nature, which is what puts the unsplit
-		// row into countUncategorizedTransactions' inferred branch.
-		await prisma.categoryNatureMapping.create({
-			data: {
-				userId: seed.userId,
-				categoryName: UNCLASSIFIED_CATEGORY,
-				categoryNameKey: computeNameKey(UNCLASSIFIED_CATEGORY),
-				nature: 'uncategorized'
-			}
-		});
-
 		const pile = await prisma.transaction.findMany({
 			where: buildTransactionWhere({
 				userId: seed.userId,
@@ -629,14 +617,7 @@ describe('the identity-side guards, against a real engine', () => {
 		});
 
 		expect(pile.map((row) => row.id)).toEqual([unsplitId]);
-		expect(await countUncategorizedTransactions(seed.userId)).toBe(1);
-
-		// And the manual override still counts a répartie row, because it governs every part.
-		await prisma.transaction.update({
-			where: { id: splitId },
-			data: { natureManual: 'uncategorized' }
-		});
-		expect(await countUncategorizedTransactions(seed.userId)).toBe(2);
+		expect(await countToClassify(seed.userId)).toBe(1);
 
 		// Removing the répartition puts it back in the pile: the exclusion is about the parts, not
 		// about anything that outlives them.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allocationsOf, type CategoryAllocation } from './allocation';
-import { byUrgency, carriedCents, summarizeMonthlyBudget } from './budget';
+import * as m from '$lib/paraglide/messages';
+import { byUrgency, carriedCents, formatBudgetDelta, summarizeMonthlyBudget } from './budget';
 import { getEffectiveTransactionNature } from '$lib/server/transactions/nature';
 import type { Transaction, TransactionNature } from './transaction';
 
@@ -281,5 +282,15 @@ describe('byUrgency', () => {
 			'ok-2'
 		]);
 		expect(given[0].id).toBe('ok-1');
+	});
+});
+
+describe('formatBudgetDelta, spent to the last cent', () => {
+	it('says it is used up, and never on a budget of zero with nothing spent', () => {
+		const text = (spent: number, limit: number) => formatBudgetDelta(spent, limit).text;
+		expect(text(74_500, 74_500)).toBe(m.budget_delta_used_up());
+		expect(text(74_499, 74_500)).toContain('0,01');
+		expect(text(74_501, 74_500)).toContain('0,01');
+		expect(text(0, 0)).not.toBe(m.budget_delta_used_up());
 	});
 });

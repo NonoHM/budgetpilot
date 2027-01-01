@@ -33,6 +33,8 @@ export type ReceiptRefusal =
 	| 'too-large'
 	| 'format'
 	| 'damaged'
+	/** The transaction holds this very file. */
+	| 'duplicate'
 	| 'too-many'
 	| 'full'
 	| 'storage'
@@ -209,6 +211,7 @@ export async function attachReceipt(
 			select: { id: true, _count: { select: { receipts: true } } }
 		});
 		if (!transaction) throw new Refusal('transaction');
+		if (await findSame(tx, userId, transaction.id, accepted.sha256)) throw new Refusal('duplicate');
 		if (transaction._count.receipts >= MAX_RECEIPTS_PER_TRANSACTION) throw new Refusal('too-many');
 		await assertRoom(tx, userId, accepted.bytes.length, { share });
 		const created = await tx.receipt.create({
@@ -225,6 +228,24 @@ export async function attachReceipt(
 		return created.id;
 	};
 	return store(userId, accepted, record, commit);
+}
+
+/**
+ * The receipt that already holds this file in one place: a transaction, or the waiting ones (null).
+ * One whose file is gone from the disk does not count, so it can be sent again.
+ */
+async function findSame(
+	tx: TransactionClient,
+	userId: string,
+	transactionId: string | null,
+	sha256: string
+): Promise<{ id: string } | undefined> {
+	const same = await tx.receipt.findMany({
+		where: { userId, transactionId, sha256, fileId: { not: null } },
+		select: { id: true, fileId: true }
+	});
+	const present = same.length > 0 ? await presentReceiptFiles(userId) : null;
+	return same.find((receipt) => present?.has(receipt.fileId!));
 }
 
 const described = (name: string, { bytes, format, sha256 }: Accepted) => ({
@@ -245,12 +266,7 @@ export async function keepReceipt(
 	const accepted = accept(file.bytes, receiptMaxBytes());
 	if ('reason' in accepted) return refused(accepted.reason);
 	return store(userId, accepted, async (tx, fileId) => {
-		const same = await tx.receipt.findMany({
-			where: { userId, transactionId: null, sha256: accepted.sha256, fileId: { not: null } },
-			select: { id: true, fileId: true }
-		});
-		const present = same.length > 0 ? await presentReceiptFiles(userId) : null;
-		const waiting = same.find((receipt) => present?.has(receipt.fileId!));
+		const waiting = await findSame(tx, userId, null, accepted.sha256);
 		if (waiting) throw new AlreadyWaiting(waiting.id);
 		await assertRoom(tx, userId, accepted.bytes.length);
 		const created = await tx.receipt.create({
@@ -277,7 +293,7 @@ export async function linkReceipt(
 				await lockMember(tx, userId);
 				const receipt = await tx.receipt.findFirst({
 					where: { id, userId },
-					select: { transactionId: true }
+					select: { transactionId: true, sha256: true }
 				});
 				if (!receipt) return refused('gone');
 				const transaction = await tx.transaction.findFirst({
@@ -287,6 +303,7 @@ export async function linkReceipt(
 				if (!transaction) return refused('transaction');
 				if (receipt.transactionId === transaction.id) return { ok: true, id };
 				if (receipt.transactionId !== null) return refused('gone');
+				if (await findSame(tx, userId, transaction.id, receipt.sha256)) return refused('duplicate');
 				if (transaction._count.receipts >= MAX_RECEIPTS_PER_TRANSACTION) return refused('too-many');
 				const { count } = await tx.receipt.updateMany({
 					where: { id, userId, transactionId: null },

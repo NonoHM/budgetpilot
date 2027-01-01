@@ -77,20 +77,25 @@ test.afterAll(async () => {
 	await admin?.dispose();
 });
 
-/** A picture the browser really encoded, so that drawing it back proves the bytes are whole. */
+/** A picture the browser really encoded, so that drawing it back proves the bytes are whole.
+ * Its name is on it: a transaction takes the same picture once. */
 async function picture(name: string, type: 'image/jpeg' | 'image/png' | 'image/webp') {
-	const base64 = await page.evaluate((mediaType) => {
-		const canvas = document.createElement('canvas');
-		canvas.width = 320;
-		canvas.height = 480;
-		const ink = canvas.getContext('2d')!;
-		ink.fillStyle = '#fafafa';
-		ink.fillRect(0, 0, 320, 480);
-		ink.fillStyle = '#18181b';
-		ink.font = '28px sans-serif';
-		ink.fillText('Total 23,80', 40, 240);
-		return canvas.toDataURL(mediaType).split(',')[1];
-	}, type);
+	const base64 = await page.evaluate(
+		({ mediaType, title }) => {
+			const canvas = document.createElement('canvas');
+			canvas.width = 320;
+			canvas.height = 480;
+			const ink = canvas.getContext('2d')!;
+			ink.fillStyle = '#fafafa';
+			ink.fillRect(0, 0, 320, 480);
+			ink.fillStyle = '#18181b';
+			ink.font = '28px sans-serif';
+			ink.fillText('Total 23,80', 40, 240);
+			ink.fillText(title, 40, 280);
+			return canvas.toDataURL(mediaType).split(',')[1];
+		},
+		{ mediaType: type, title: name }
+	);
 	return { name, mimeType: type, buffer: Buffer.from(base64, 'base64') };
 }
 
@@ -368,6 +373,9 @@ test('the phone offers the camera and a file, and opens a receipt over its sheet
 	const camera = receipts().locator('input[capture="environment"]');
 	await expect(receipts().getByText(m.receipts_take_photo())).toBeVisible();
 	await camera.setInputFiles(await picture('photo.jpg', 'image/jpeg'));
+	await expect(receipts().getByRole('listitem')).toHaveCount(3);
+	await camera.setInputFiles(await picture('photo.jpg', 'image/jpeg'));
+	await expect(receipts().getByText(m.receipts_error_duplicate())).toBeVisible();
 	await expect(receipts().getByRole('listitem')).toHaveCount(3);
 
 	await receipts()

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import { readDevice, type SessionDevice } from '$lib/domain/sessionDevice';
 import type { TransactionClient } from '$lib/server/auth';
+import { areSecureCookiesEnabled } from '$lib/server/cookieTransport';
 import { decryptSecret, encryptSecret } from '$lib/server/crypto';
 import { prisma } from '$lib/server/db';
 import { parseSubscription, type BrowserTarget } from './webPush';
@@ -173,12 +174,12 @@ export async function dropCopiedDevices(
 /** The longest browsers keep one. */
 const DEVICE_COOKIE_S = 400 * 24 * 3600;
 
-export function setDeviceCookie(cookies: Cookies, id: string, secure: boolean): void {
+export function setDeviceCookie(cookies: Cookies, id: string): void {
 	cookies.set(ALERT_DEVICE_COOKIE, id, {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',
-		secure,
+		secure: areSecureCookiesEnabled(),
 		maxAge: DEVICE_COOKIE_S
 	});
 }
@@ -192,5 +193,5 @@ export async function forgetDevice(cookies: Cookies): Promise<void> {
 }
 
 export function clearDeviceCookie(cookies: Cookies): void {
-	cookies.delete(ALERT_DEVICE_COOKIE, { path: '/' });
+	cookies.delete(ALERT_DEVICE_COOKIE, { path: '/', secure: areSecureCookiesEnabled() });
 }

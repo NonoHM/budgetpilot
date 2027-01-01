@@ -401,59 +401,6 @@ export function analyzeTransactionNatures(
 	);
 }
 
-// Pure SQL count: nature effective is 'uncategorized' only via natureManual === 'uncategorized'
-// (manual override wins) OR, when natureManual is unset, via a CategoryNatureMapping targeting
-// 'uncategorized' on the transaction's effective category (manualCategory ?? category.name) —
-// getDefaultTransactionNature() never falls back to 'uncategorized', so no other path exists.
-// Avoids loading every transaction into memory just to re-derive this in JS (see CLAUDE.md
-// technical debt on unbounded scans).
-export async function countUncategorizedTransactions(userId: string): Promise<number> {
-	const uncategorizedMappings = await prisma.categoryNatureMapping.findMany({
-		where: { userId, nature: 'uncategorized' },
-		select: { categoryNameKey: true }
-	});
-	// Matched on the key columns rather than the names: a raw `name IN (...)` is decided by
-	// the database's collation, which is exactly what the keys exist to avoid.
-	const mappedKeys = uncategorizedMappings
-		.map((mapping) => mapping.categoryNameKey)
-		.filter((key): key is string => key !== null);
-
-	if (mappedKeys.length === 0) {
-		return prisma.transaction.count({ where: { userId, natureManual: 'uncategorized' } });
-	}
-
-	const mappedCategories = await prisma.category.findMany({
-		where: { userId, nameKey: { in: mappedKeys } },
-		select: { id: true }
-	});
-	const mappedCategoryIds = mappedCategories.map((category) => category.id);
-
-	return prisma.transaction.count({
-		where: {
-			userId,
-			OR: [
-				{ natureManual: 'uncategorized' },
-				{
-					natureManual: null,
-					// `splits: { none: {} }` sits on THIS branch and not on the manual one, and the
-					// asymmetry is the whole point. The manual branch is the user's own override, which
-					// still governs every part (see mapTransactionAllocations) — a répartie transaction
-					// marked 'uncategorized' by hand really does have all of its money uncategorized, so
-					// it stays counted. This branch instead INFERS the nature from the parent's category,
-					// and that inference stops meaning anything once the parts decide where the money
-					// went: each part resolves its own nature through its own category (OD-4), so the
-					// parent's mapping describes at most a remainder that is structurally zero.
-					splits: { none: {} },
-					OR: [
-						{ manualCategoryKey: { in: mappedKeys } },
-						{ manualCategory: null, categoryId: { in: mappedCategoryIds } }
-					]
-				}
-			]
-		}
-	});
-}
-
 export function shouldCountTransactionInBudget(
 	transaction: Pick<Transaction, 'type' | 'amountCents' | 'category' | 'nature'>,
 	budgetCategories: Set<string>
