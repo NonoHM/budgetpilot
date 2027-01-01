@@ -295,7 +295,7 @@ rate. See [exchange rates](./configuration.md#exchange-rates).
 
 Ask an administrator of your instance to
 [reset it](./using/admin.md#the-user-table). You get a temporary password, and
-choose a new one when you sign in. The app never emails a password, so the sign-in
+choose a new one when you sign in. It works once, within 24 hours by default. The app never emails a password, so the sign-in
 page has no « forgot password » link.
 
 If you are the administrator, reset it yourself on the server, where the app is
@@ -322,7 +322,7 @@ The command resets any account, and does what
 [**Reset password**](./using/admin.md#the-user-table) does: it signs the
 account out everywhere, revokes its access tokens and stops its alerts to
 another app or address. If you lose the
-temporary password, run it again.
+temporary password, or it has expired, run it again.
 
 - **Too many attempts.** Wrong passwords typed earlier still count. Wait 15
   minutes, then sign in.

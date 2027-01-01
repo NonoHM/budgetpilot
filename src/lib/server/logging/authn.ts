@@ -80,7 +80,11 @@ export function logSecondFactorRequired(ip: string, userId: string): void {
 /** Why a sign-in failed. `unknown_account` alone has no user: there is none to name. */
 export type SignInFailure =
 	| { step: 'password'; reason: 'unknown_account' }
-	| { step: 'password'; reason: 'wrong_password' | 'superseded'; userId: string }
+	| {
+			step: 'password';
+			reason: 'wrong_password' | 'superseded' | 'temporary_password_ended';
+			userId: string;
+	  }
 	| {
 			step: 'second_factor';
 			reason:
@@ -89,7 +93,8 @@ export type SignInFailure =
 				| 'wrong_recovery_code'
 				| 'unrecognised_code'
 				| 'unreadable_secret'
-				| 'superseded';
+				| 'superseded'
+				| 'temporary_password_ended';
 			userId: string;
 	  };
 

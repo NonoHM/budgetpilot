@@ -257,7 +257,12 @@ describe('/admin load', () => {
 		const url = new URL('http://localhost/admin?q=paul&page=3');
 		const result = await load({ locals: { user: ADMIN }, url } as never);
 
-		expect(result).toEqual({ currentUserId: 'admin-a', reauthAsksCode: false, ...listed });
+		expect(result).toEqual({
+			currentUserId: 'admin-a',
+			reauthAsksCode: false,
+			temporaryPasswordHours: 24,
+			...listed
+		});
 		expect(members.readMemberFilter).toHaveBeenCalledWith(url.searchParams);
 		expect(members.listMembers).toHaveBeenCalledWith('the filter', '3');
 	});

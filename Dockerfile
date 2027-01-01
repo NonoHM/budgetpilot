@@ -318,7 +318,12 @@ COPY --from=builder /app/scripts/log-pseudonym.mjs ./scripts/log-pseudonym.mjs
 COPY --from=builder /app/src/lib/server/auth/emailAddress.ts \
 	/app/src/lib/server/auth/rateLimitSecret.ts \
 	./src/lib/server/auth/
-COPY --from=builder /app/src/lib/server/env/settings.ts ./src/lib/server/env/settings.ts
+COPY --from=builder /app/src/lib/server/env/instanceSettings.ts \
+	/app/src/lib/server/env/settings.ts \
+	./src/lib/server/env/
+COPY --from=builder /app/src/lib/domain/currencies.ts \
+	/app/src/lib/domain/instanceSettings.ts \
+	./src/lib/domain/
 COPY --from=builder /app/src/lib/server/logging/pseudonymDerivation.ts ./src/lib/server/logging/pseudonymDerivation.ts
 COPY --from=builder /app/src/lib/server/net/clientAddress.ts ./src/lib/server/net/clientAddress.ts
 

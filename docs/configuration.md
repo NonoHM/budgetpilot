@@ -285,7 +285,7 @@ An administrator can change these settings in **Administration** >
 | Currency of a new member                                                                                                        | `BP_DEFAULT_CURRENCY`                                                                                                                                                   |
 | Two-factor authentication                                                                                                       | `BP_REQUIRE_TWO_FACTOR`                                                                                                                                                 |
 | Session length, Sign out when inactive                                                                                          | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                                                     |
-| Access confirmed for, Security history kept                                                                                     | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                                                   |
+| Access confirmed for, Temporary password, Security history kept                                                                 | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                    |
 | Exchange rates (ECB)                                                                                                            | `BP_EXCHANGE_RATES`                                                                                                                                                     |
 | Prices of investments                                                                                                           | `BP_SECURITY_PRICES`                                                                                                                                                    |
 | Prices of crypto (CoinGecko)                                                                                                    | `BP_CRYPTO_PRICES`                                                                                                                                                      |
@@ -393,6 +393,7 @@ SESSION_TTL_DAYS=30                # how long a sign-in lasts: 1 to 400 days
 BP_SESSION_IDLE_TIMEOUT_HOURS=168  # how long a sign-in can go unused: 1 to 720 hours
 BP_ACCESS_CONFIRMATION_MINUTES=15  # how long a confirmed access lasts: 1 to 120 minutes
 INVITATION_TTL_HOURS=72            # how long an invitation link stays valid: 1 to 720 hours
+BP_TEMPORARY_PASSWORD_HOURS=24     # how long a temporary password can be used: 1 to 168 hours
 ```
 
 A value outside its range stops the app at startup with a message naming the
@@ -491,6 +492,11 @@ requirements ». To apply NIST's two-factor figures to every account, set
 holding the link can create an account with it, so it stays short. The ceiling,
 720 hours (30 days), is the longest validity NIST SP 800-63B-4 gives a recovery
 code, for one sent by post abroad.
+
+**`BP_TEMPORARY_PASSWORD_HOURS`** bounds how long the temporary password of a
+[reset](./using/admin.md#resetting-a-password-or-deleting-an-account) can be used
+to sign in. It works once: two minutes after its first sign-in, it is refused.
+A new value applies to the next reset.
 
 Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
 you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,

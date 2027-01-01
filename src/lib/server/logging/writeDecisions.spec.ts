@@ -144,7 +144,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth.ts': {
-		sites: 11,
+		sites: 12,
 		decisions: [
 			'logged: authn_login_success',
 			'logged: user_created',
@@ -155,7 +155,8 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: a session end moved forward or its token rotated grants nothing new, and a cookie that stopped working writes budgetpilot.session.invalid',
 			'exempt: the boot step that caps an access confirmation only ever shortens it',
 			'exempt: signInFactorsStillCurrent writes back the hash it read, a guard that changes nothing',
-			'exempt: commitWithLiveSession writes back the revokedAt it matched, a lock that changes nothing'
+			'exempt: commitWithLiveSession writes back the revokedAt it matched, a lock that changes nothing',
+			'exempt: a temporary password signing in again ends the session its first use opened, and that sign-in is logged'
 		]
 	},
 	'src/lib/server/auth/accessTokens.ts': {
@@ -226,8 +227,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
-		sites: 3,
-		decisions: ['logged: authz_admin', 'logged: budgetpilot.authn.password_reset_on_server']
+		sites: 6,
+		decisions: [
+			'logged: authz_admin',
+			'logged: budgetpilot.authn.password_reset_on_server',
+			'exempt: useTemporaryPassword only ever shortens its life, and the sign-in using it is logged'
+		]
 	},
 	'src/lib/server/auth/totpAcceptance.ts': {
 		sites: 1,
@@ -704,7 +709,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(413);
+		).toBe(417);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {

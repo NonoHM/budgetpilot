@@ -9,6 +9,8 @@ const db = vi.hoisted(() => {
 			findUnique: vi.fn(),
 			updateMany: vi.fn()
 		},
+		// No temporary password is waiting: `temporaryPassword.db-smoke.ts` has those.
+		user: { updateMany: vi.fn(async () => ({ count: 0 })) },
 		// `createSession` writes inside a transaction (#923); the fake runs it against itself.
 		$transaction: vi.fn(async (callback: (client: unknown) => Promise<unknown>) => callback(prisma))
 	};

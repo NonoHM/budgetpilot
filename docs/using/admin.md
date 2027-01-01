@@ -87,6 +87,15 @@ details of the account. Each one asks for your password first.
 **Reset password** shows the temporary password once, in a window, for you to
 pass to the person yourself. It is never emailed. They are asked to choose a new one when they next sign in.
 
+The temporary password works once, within 24 hours. The window and the details
+of the account show until when. If that time has passed, reset the password
+again. To change the 24 hours, use **Settings** > **Temporary password**.
+
+Until the person has chosen a password, you can sign in as them, unless they use
+two-factor authentication: the page then asks for their code. The window says
+so before you confirm. The person sees who reset their password, and when, as
+they choose the new one.
+
 It does **not** get somebody past two-factor authentication. If that is what
 they are stuck on, read
 [what happens when you lose access](./two-factor.md#if-you-lose-access):

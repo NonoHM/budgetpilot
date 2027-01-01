@@ -148,7 +148,10 @@ export type RateLimitCounter = 'address' | 'subject' | 'both';
 
 export type LoginFailure =
 	| { [A.authnStep]: 'password'; [A.authnReason]: 'unknown_account' }
-	| ({ [A.authnStep]: 'password'; [A.authnReason]: 'wrong_password' | 'superseded' } & UserFields)
+	| ({
+			[A.authnStep]: 'password';
+			[A.authnReason]: 'wrong_password' | 'superseded' | 'temporary_password_ended';
+	  } & UserFields)
 	| ({
 			[A.authnStep]: 'second_factor';
 			[A.authnReason]:
@@ -157,7 +160,8 @@ export type LoginFailure =
 				| 'wrong_recovery_code'
 				| 'unrecognised_code'
 				| 'unreadable_secret'
-				| 'superseded';
+				| 'superseded'
+				| 'temporary_password_ended';
 	  } & UserFields);
 
 export type SignInFactor = 'password' | 'totp' | 'recovery_code';

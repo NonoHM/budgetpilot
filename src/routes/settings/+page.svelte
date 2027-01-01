@@ -752,9 +752,10 @@
 
 			<!-- MFA (TOTP) -->
 			<div id="two-factor" class={card}>
-				<h2 class="{sectionTitle} text-zinc-900">
-					{m.settings_mfa_heading()}
-				</h2>
+				<div class="-my-2 flex items-center">
+					<h2 class="{sectionTitle} text-zinc-900">{m.settings_mfa_heading()}</h2>
+					<InfoTip text={m.two_factor_against_reset()} />
+				</div>
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>

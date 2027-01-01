@@ -34,20 +34,28 @@ type Reason<Step extends SignInFailure['step']> = Extract<SignInFailure, { step:
  * - `superseded` at the second factor is reached only after a code was ACCEPTED.
  * - `unreadable_secret` (#904) is the server's key, not the client's guess, and a ban outreaches the
  *   limiter: the whole site, the recovery-code path included.
+ * - `temporary_password_ended` (#1429) is no guess: its owner typed the right one, too late, and the
+ *   answer says so.
  *
  * A limiter refusal is never marked, and is not in this table: it judges no credential, and the
  * limiter counts a subscriber bucket (an IPv6 /56, or the proxy itself when `TRUSTED_PROXIES` is
  * unset) where the proxy bans one raw address, so a mark there would ban whoever shares the bucket.
  */
 const MARKED: { [Step in SignInFailure['step']]: Record<Reason<Step>, boolean> } = {
-	password: { unknown_account: true, wrong_password: true, superseded: true },
+	password: {
+		unknown_account: true,
+		wrong_password: true,
+		superseded: true,
+		temporary_password_ended: false
+	},
 	second_factor: {
 		wrong_code: true,
 		reused_code: true,
 		wrong_recovery_code: true,
 		unrecognised_code: true,
 		unreadable_secret: false,
-		superseded: false
+		superseded: false,
+		temporary_password_ended: false
 	}
 };
 
@@ -89,21 +97,27 @@ export function refuseSignIn(
 
 /**
  * Which refusals the member sees in their security activity (#1192): a credential of THEIRS judged
- * wrong. Not `unknown_account` (no member), not `superseded` (a right credential that lost a race
+ * wrong, or a temporary password somebody still tries once it has ended. Not `unknown_account` (no member), not `superseded` (a right credential that lost a race
  * with the member's own change), not `unreadable_secret` (the server's key, not a guess). Exhaustive
  * by type, like `MARKED`.
  */
 const MEMBER_ROW: {
 	[Step in SignInFailure['step']]: Record<Reason<Step>, FailedSignInKind | null>;
 } = {
-	password: { unknown_account: null, wrong_password: 'sign_in_failed', superseded: null },
+	password: {
+		unknown_account: null,
+		wrong_password: 'sign_in_failed',
+		superseded: null,
+		temporary_password_ended: 'sign_in_failed'
+	},
 	second_factor: {
 		wrong_code: 'second_factor_failed',
 		reused_code: 'second_factor_failed',
 		wrong_recovery_code: 'second_factor_failed',
 		unrecognised_code: 'second_factor_failed',
 		unreadable_secret: null,
-		superseded: null
+		superseded: null,
+		temporary_password_ended: 'sign_in_failed'
 	}
 };
 

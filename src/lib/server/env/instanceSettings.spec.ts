@@ -29,6 +29,7 @@ const READERS: Record<keyof typeof INSTANCE_SETTINGS, () => string | number> = {
 	REGISTRATION_MODE: getRegistrationMode,
 	BP_DEFAULT_CURRENCY: newMemberCurrency,
 	INVITATION_TTL_HOURS: () => readIntegerSetting('INVITATION_TTL_HOURS'),
+	BP_TEMPORARY_PASSWORD_HOURS: () => readIntegerSetting('BP_TEMPORARY_PASSWORD_HOURS'),
 	BP_PASSWORD_MIN_LENGTH: () => readIntegerSetting('BP_PASSWORD_MIN_LENGTH'),
 	SESSION_TTL_DAYS: () => readIntegerSetting('SESSION_TTL_DAYS'),
 	BP_SESSION_IDLE_TIMEOUT_HOURS: () => readIntegerSetting('BP_SESSION_IDLE_TIMEOUT_HOURS'),

@@ -1,5 +1,6 @@
 import { endPendingSignIns, revokeAllAccessTokens } from '$lib/server/auth/endAccess';
 import { pruneSecurityEvents, recordSecurityEvent } from '$lib/server/auth/securityEvents';
+import { CHANGE_SESSION_MS, useTemporaryPassword } from '$lib/server/auth/temporaryPassword';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { error, redirect, type Cookies } from '@sveltejs/kit';
@@ -293,6 +294,8 @@ export function getSessionCookieOptions(expires: Date) {
  * `SignInSuperseded` when what the sign-in proved no longer holds (#923): `signInFactorsStillCurrent`
  * at the password step, `claimMfaChallenge` at the code step. Retried whole when the engine aborts it,
  * so a deadlock against a concurrent password change ends as that change's answer, not as a 500.
+ * Every session starts here, so a temporary password is judged and used up here whatever the factor
+ * (#1429): throws `TemporaryPasswordEnded`. The session it opens lasts an hour at most.
  * The session keeps the device of `origin` and not its network (#1640); the member's row keeps both.
  */
 export async function createSession(
@@ -316,13 +319,23 @@ export async function createSession(
 		() =>
 			prisma.$transaction(async (tx) => {
 				await stillProven?.(tx);
+				const temporary = await useTemporaryPassword(tx, userId, now);
+				// The reset ended every session, so what is left was opened by this same password.
+				if (temporary) {
+					await tx.session.updateMany({
+						where: { userId, revokedAt: null },
+						data: { revokedAt: now }
+					});
+				}
+				const ends = slidingExpiresAt(now, now);
+				const changeEnds = new Date(now.getTime() + CHANGE_SESSION_MS);
 				const session = await tx.session.create({
 					data: {
 						userId,
 						tokenHash: hashSessionToken(token),
 						createdAt: now,
 						lastSeenAt: now,
-						expiresAt: slidingExpiresAt(now, now),
+						expiresAt: temporary && changeEnds < ends ? changeEnds : ends,
 						browser: origin?.browser ?? null,
 						os: origin?.os ?? null
 					},
@@ -489,7 +502,8 @@ export async function readSessionUser(token: string | undefined): Promise<AuthUs
 	if (!session) return null;
 	if (!safeEqual(tokenHash, session.tokenHash)) return null;
 
-	await recordUse(session, now);
+	// Opened by a temporary password, it ends on time however much it is used (#1429).
+	if (!session.user.forcePasswordChange) await recordUse(session, now);
 	const { firstName, lastName, ...account } = session.user;
 	const name = personName({ firstName, lastName });
 	return { ...account, ...(name && { name }), sessionId: session.id };
@@ -514,13 +528,21 @@ export async function deadSessionReason(
 	const [dead, exists] = await Promise.all([
 		prisma.session.findFirst({
 			where: { tokenHash, NOT: liveSessionWhere(now) },
-			select: { userId: true, revokedAt: true, createdAt: true, expiresAt: true }
+			select: {
+				userId: true,
+				revokedAt: true,
+				createdAt: true,
+				expiresAt: true,
+				user: { select: { forcePasswordChange: true } }
+			}
 		}),
 		prisma.session.count({ where: { tokenHash } })
 	]);
 	if (!dead) return exists === 0 ? { reason: 'unknown' } : null;
 	if (dead.revokedAt !== null) return { reason: 'revoked', userId: dead.userId };
-	const reason = dead.expiresAt < lifetimeEndsAt(dead.createdAt) ? 'idle' : 'expired';
+	// One opened by a temporary password ends at its hour, used or not (#1429).
+	const idle = !dead.user.forcePasswordChange && dead.expiresAt < lifetimeEndsAt(dead.createdAt);
+	const reason = idle ? 'idle' : 'expired';
 	return { reason, userId: dead.userId };
 }
 
