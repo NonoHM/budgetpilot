@@ -1,6 +1,7 @@
 import { ATTRIBUTE as A, EVENT as E, type EventName } from './names.ts';
 import type { IntegerSettingName } from '../env/settings.ts';
 import type { ReauthAction } from '../auth/reauth.ts';
+import type { LocalLlmFailureCode } from '../../domain/failureCodes.ts';
 import type { LogPseudonym, LogSubnetPseudonym, LogUserPseudonym } from './pseudonym.ts';
 
 /**
@@ -138,6 +139,9 @@ export type MailOutcome =
 
 /** How asking the price source for what was due ended (#1955). */
 export type PricesFetchOutcome = 'done' | 'network' | 'status' | 'limit' | 'refused' | 'unreadable';
+
+/** How a question to the assistant ended (#1995): `withheld` is a sentence the app refused to show. */
+export type AssistantOutcome = 'answered' | 'withheld' | 'failed' | 'cancelled' | 'error';
 
 /** How one ECB reference-rate request ended (#1452). */
 export type RatesFetchOutcome =
@@ -633,6 +637,7 @@ export type LogEvent =
 				[A.suppressedStatus]?: number;
 				[A.suppressedRoute]?: string;
 				[A.suppressedErrorType]?: string;
+				[A.assistantOutcome]?: AssistantOutcome;
 				// The summarised event's own `floodBy` values, so a summary still says which kind it counted.
 				[A.rateLimitKind]?: AuthAttemptKind | WorkAttemptKind;
 				[A.rateLimitCounter]?: RateLimitCounter;
@@ -800,6 +805,19 @@ export type LogEvent =
 				[A.pricesOutcome]: PricesFetchOutcome;
 				[A.pricesTaken]: number;
 				[A.pricesRefused]: number;
+			};
+	  }
+	| {
+			event: typeof E.assistantQuestion;
+			attributes: NoClientFields & {
+				[A.assistantOutcome]: AssistantOutcome;
+				[A.assistantFailure]?: LocalLlmFailureCode;
+				[A.assistantProvider]: 'ollama' | 'openai-compatible';
+				[A.assistantModel]: string;
+				[A.assistantGenerations]: number;
+				[A.assistantTools]: string;
+				[A.assistantPromptTokens]: number;
+				[A.assistantOutputTokens]: number;
 			};
 	  }
 	| {
@@ -1381,6 +1399,24 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.pricesRefused]: 'Operational'
 		}
 	},
+	// A question the model did no work on is not charged, so the hourly quota does not bound the lines.
+	[E.assistantQuestion]: {
+		severity: 'INFO',
+		body: 'The assistant was asked a question. The line says how it ended, which tools ran and what it cost the model, never the question, a figure or the answer.',
+		flood: true,
+		floodBy: [A.assistantOutcome],
+		security: false,
+		attributes: {
+			[A.assistantOutcome]: 'Operational',
+			[A.assistantFailure]: 'Operational',
+			[A.assistantProvider]: 'Operational',
+			[A.assistantModel]: 'Operational',
+			[A.assistantGenerations]: 'Operational',
+			[A.assistantTools]: 'Operational',
+			[A.assistantPromptTokens]: 'Operational',
+			[A.assistantOutputTokens]: 'Operational'
+		}
+	},
 	// Summarised: a full or unmounted disk fails every upload the same way.
 	[E.receiptStorageFailed]: {
 		severity: 'ERROR',
@@ -1760,6 +1796,7 @@ export const REGISTRY: { [N in EventName]: EventSpec<AttributesOf<N>> } = {
 			[A.suppressedStatus]: 'Operational',
 			[A.suppressedRoute]: 'Operational',
 			[A.suppressedErrorType]: 'Operational',
+			[A.assistantOutcome]: 'Operational',
 			[A.rateLimitKind]: 'Operational',
 			[A.rateLimitCounter]: 'Operational',
 			[A.authnReason]: 'Operational',

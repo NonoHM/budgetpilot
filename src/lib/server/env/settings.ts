@@ -1195,7 +1195,7 @@ export const SETTINGS = {
 		// A literal, not an import of `ai/qualification/qualified-model.json`: this module is a leaf the
 		// image copies on its own for `scripts/log-pseudonym.mjs`, and an import it does not carry
 		// stopped that tool (docker-smoke, #971). `qualifiedModel.spec.ts` holds it to the pin.
-		default: 'phi4-mini:3.8b',
+		default: 'gemma4:e4b',
 		summary:
 			'Which model the connection asks for. No feature reads it (#1009); kept for a later one.',
 		page: 'reference/ai-model.md'
@@ -1296,8 +1296,8 @@ export const SETTINGS = {
 		tier: 'advanced',
 		group: 'AI connection',
 		readBy: 'compose',
-		format: 'a Docker memory size, such as 6g; 0 removes the bound',
-		default: '6g',
+		format: 'a Docker memory size, such as 9g; 0 removes the bound',
+		default: '9g',
 		summary:
 			'The most memory the Ollama container of the AI overlay may use. A model larger than this is stopped while it loads.',
 		page: 'reference/ai-model.md'
