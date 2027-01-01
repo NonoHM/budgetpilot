@@ -192,6 +192,13 @@ export interface BankConnector {
 		range: FetchTransactionsRange
 	): Promise<ImportedTransaction[]>;
 
+	/**
+	 * Ends the consent at the provider (#832). Resolves once it is over, whether this call ended it or
+	 * it already was, so a call sent twice gives the same answer. Throws, within a few seconds, when
+	 * the provider did not say so.
+	 */
+	withdrawConsent(connection: ConnectionContext): Promise<void>;
+
 	/** Derives the connection's lifecycle status (consent expiry, provider-side revocation, ...). */
 	getConnectionStatus(connection: ConnectionContext): Promise<BankConnectionLifecycleStatus>;
 

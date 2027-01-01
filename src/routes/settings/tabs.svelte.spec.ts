@@ -168,3 +168,14 @@ describe('/settings — one tab at a time (#1295)', () => {
 		for (const label of labels) expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
 	});
 });
+
+it('names after a restore each bank whose consent was not withdrawn (#832)', async () => {
+	const line = m.bank_consent_kept({ bank: 'Banque A' });
+	const form = {
+		restoreSuccess: m.settings_success_restored(),
+		consentsKept: { lines: [line], help: m.bank_consent_kept_help() }
+	};
+	await render(Page, { params: {}, data: data('data'), form: form as never });
+	await expect.element(page.getByText(m.settings_success_restored())).toBeVisible();
+	await expect.element(page.getByRole('alert').getByText(line, { exact: true })).toBeVisible();
+});
