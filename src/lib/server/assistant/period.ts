@@ -25,7 +25,7 @@ const monthIndex = (month: string) =>
 	Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
 const monthAt = (index: number) =>
 	`${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`;
-const lastDayOf = (month: string) =>
+export const lastDayOf = (month: string) =>
 	new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0))
 		.toISOString()
 		.slice(0, 10);
@@ -69,6 +69,19 @@ export function readPeriod(asked: string, today: string): AssistantPeriod | null
 	const to = lastDayOf(last);
 	if (!isStorableIsoDate(from) || !isStorableIsoDate(to)) return null;
 	return { from, to, running: to >= today };
+}
+
+/** Every month of it, in order. */
+export function monthsIn({ from, to }: AssistantPeriod): string[] {
+	const first = monthIndex(from);
+	return Array.from({ length: monthIndex(to) - first + 1 }, (_, index) => monthAt(first + index));
+}
+
+/** As many months, just before it. `null` when they go back past what a row can hold. */
+export function periodBefore(period: AssistantPeriod, today: string): AssistantPeriod | null {
+	const first = monthIndex(period.from);
+	const length = monthIndex(period.to) - first + 1;
+	return readPeriod(`${monthAt(first - length)}..${monthAt(first - 1)}`, today);
 }
 
 /**
