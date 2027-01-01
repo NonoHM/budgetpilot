@@ -590,7 +590,7 @@
 		     side, the forecast. Links, not buttons: the view is in the URL, so back, reload and a
 		     shared link keep it, and it works before the page's script runs. -->
 		<nav aria-label={m.reports_views_label()} class="border-b border-zinc-200">
-			<ul class="-mb-px flex gap-6">
+			<ul class="-mb-px flex flex-wrap gap-x-6">
 				{#each views as option (option.id)}
 					<li>
 						<a
@@ -715,7 +715,7 @@
 
 				<!-- 3 · ANALYSE VISUELLE -->
 				<div>
-					<div class="grid gap-4 {natureSegments.length > 1 ? 'lg:grid-cols-2' : ''}">
+					<div class="grid grid-cols-1 gap-4 {natureSegments.length > 1 ? 'lg:grid-cols-2' : ''}">
 						<!-- Donut : Sorties par catégorie -->
 						<div class="{cardBase} p-5">
 							<DonutChart

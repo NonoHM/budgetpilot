@@ -86,8 +86,8 @@
 	// (design section D's plate says 6.1:1; Tailwind v4's oklch amber differs from the plate's hex).
 	// Written with `!` because it overrides a colour Badge itself sets; see Badge's `class` prop.
 	const OVERDUE_TIER_BADGE_CLASS = '!border-amber-200 !bg-amber-100 !text-amber-800';
-	/** Uncertain tier off an overdue row (design: "bordered en zinc-400"). */
-	const UNCERTAIN_TIER_BADGE_CLASS = '!border-zinc-400 !text-zinc-400';
+	/** Uncertain tier off an overdue row (design: "bordered en zinc-400", its text at zinc-500 since #2024). */
+	const UNCERTAIN_TIER_BADGE_CLASS = '!border-zinc-400 !text-zinc-500';
 
 	// A constant, not inline text: a formatter wrap around inline text dropped the space (#1295).
 	const SUBLINE_SEPARATOR = ' · ';
@@ -749,7 +749,7 @@
 			{#each bills.observationCandidates as candidate, index (index)}
 				<li class="flex items-baseline justify-between gap-3 text-[13px]">
 					<span class="truncate text-zinc-700">{candidate.label}</span>
-					<span class="shrink-0 text-zinc-400">
+					<span class="shrink-0 text-zinc-500">
 						<!-- Always plural: `listObservationCandidates` only ever surfaces PAIRS
 						     (OBSERVATION_CANDIDATE_OCCURRENCES = 2), a deliberate v1 scope cut. The
 						     singular branch and its message key were unreachable and are gone. -->
@@ -875,6 +875,7 @@
 				href={previousDisabled ? undefined : resolve(monthHref(shiftMonth(bills.month, -1)))}
 				data-sveltekit-reset="false"
 				aria-label={m.bills_period_prev_aria()}
+				role={previousDisabled ? 'link' : undefined}
 				aria-disabled={previousDisabled ? 'true' : undefined}
 				tabindex={previousDisabled ? -1 : undefined}
 				class="inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none {previousDisabled
@@ -898,6 +899,7 @@
 				href={noStreamsAtAll ? undefined : resolve(monthHref(shiftMonth(bills.month, 1)))}
 				data-sveltekit-reset="false"
 				aria-label={m.bills_period_next_aria()}
+				role={noStreamsAtAll ? 'link' : undefined}
 				aria-disabled={noStreamsAtAll ? 'true' : undefined}
 				tabindex={noStreamsAtAll ? -1 : undefined}
 				class="inline-flex h-11 w-11 items-center justify-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none {noStreamsAtAll
@@ -1265,7 +1267,7 @@
 							})}
 						</span>
 						<span
-							class="ml-auto shrink-0 text-zinc-400 transition-transform duration-150"
+							class="ml-auto shrink-0 text-zinc-500 transition-transform duration-150"
 							class:rotate-180={excludedOpen}
 						>
 							<Icon name="chevron-down" />

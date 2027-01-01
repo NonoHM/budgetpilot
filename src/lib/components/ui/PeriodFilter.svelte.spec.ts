@@ -110,13 +110,17 @@ describe('PeriodFilter — the trigger grammar', () => {
 		expect(value.className).toContain('tabular-nums');
 	});
 
-	it('always carries the unabridged form in the accessible name, whichever rung renders', async () => {
-		expect.assertions(1);
+	// WCAG 2.5.3 (#2024): « click Période 30 sept. » finds nothing when the name holds other words.
+	it('is named by the words it shows, and described by the unabridged dates', async () => {
 		await render(PeriodFilter, base({ from: '2026-09-30', to: '2027-02-28' }));
 
+		const shown = page.getByTestId('period-value').element().textContent!.trim();
+		expect(shown).not.toBe('30 septembre 2026 → 28 février 2027');
+		const trigger = page.getByRole('button', { name: `Période : ${shown}`, exact: true });
+		await expect.element(trigger).toBeInTheDocument();
 		await expect
-			.element(page.getByRole('button', { name: /30 septembre 2026 → 28 février 2027/ }))
-			.toBeInTheDocument();
+			.element(trigger)
+			.toHaveAccessibleDescription('30 septembre 2026 → 28 février 2027');
 	});
 
 	it('marks a shortened value with a Tooltip and a dotted underline, never a title attribute', async () => {
@@ -494,7 +498,7 @@ describe('PeriodFilter — Escape and focus-out', () => {
 		await render(PeriodFilter, base({ from: '2026-03-03', to: '2026-06-12' }));
 
 		const trigger = page.getByRole('button', {
-			name: /Période : 3 mars 2026 → 12 juin 2026/
+			name: /^Période : /
 		});
 		await userEvent.click(trigger);
 		await userEvent.keyboard('{Escape}');

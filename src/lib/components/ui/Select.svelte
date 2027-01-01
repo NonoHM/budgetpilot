@@ -69,7 +69,7 @@
 		<span
 			class="min-w-0 {quiet
 				? 'text-right leading-tight'
-				: `truncate text-left ${selected ? 'text-zinc-900' : 'text-zinc-400'}`}"
+				: `truncate text-left ${selected ? 'text-zinc-900' : 'text-zinc-500'}`}"
 		>
 			{selectedLabel}
 		</span>

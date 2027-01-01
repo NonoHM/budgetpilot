@@ -139,14 +139,14 @@
 			oninput={(event) => oninput?.((event.currentTarget as HTMLInputElement).value)}
 		/>
 		<span
-			class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-400"
+			class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-zinc-500"
 			aria-hidden="true"
 		>
 			{symbol}
 		</span>
 	</div>
 	{#if hint}
-		<span class="text-xs font-normal text-zinc-400">{hint}</span>
+		<span class="text-xs font-normal text-zinc-500">{hint}</span>
 	{/if}
 	{#if error}
 		<p id={errorId} class="text-sm font-normal text-rose-600">{error}</p>

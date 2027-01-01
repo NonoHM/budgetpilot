@@ -13,7 +13,7 @@
 	import Button from './Button.svelte';
 	import Icon from './ui/Icon.svelte';
 	import IconButton from './ui/IconButton.svelte';
-	import InfoTip from './ui/InfoTip.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
 	import SwitchSetting from './ui/SwitchSetting.svelte';
 
 	/**
@@ -140,24 +140,23 @@
 			onchange={() => here && void remove(here.id)}
 		/>
 	{:else}
-		<div class="flex min-h-14 items-center gap-1">
-			<span class="text-sm font-medium text-zinc-900">{m.alert_device_title()}</span>
-			<InfoTip text={m.alert_device_info()} />
-			<span class="flex-1"></span>
-			{#if !reason}
-				<Button
-					variant={isSecondary ? 'secondary' : 'primary'}
-					size="field"
-					data-turn-on
-					loading={busy}
-					busyLabel={m.alert_device_asking()}
-					aria-describedby={error ? 'alert-device-said' : undefined}
-					onclick={start}
-				>
-					{m.alert_device_on()}
-				</Button>
-			{/if}
-		</div>
+		<SettingRow label={m.alert_device_title()} info={m.alert_device_info()}>
+			{#snippet control()}
+				{#if !reason}
+					<Button
+						variant={isSecondary ? 'secondary' : 'primary'}
+						size="field"
+						data-turn-on
+						loading={busy}
+						busyLabel={m.alert_device_asking()}
+						aria-describedby={error ? 'alert-device-said' : undefined}
+						onclick={start}
+					>
+						{m.alert_device_on()}
+					</Button>
+				{/if}
+			{/snippet}
+		</SettingRow>
 	{/if}
 	{#if error || reason || done === 'sent' || failing}
 		<p

@@ -12,6 +12,7 @@
 	import { transitionColumn } from '$lib/styles';
 	import './layout.css';
 	import * as m from '$lib/paraglide/messages';
+	import { getLocale } from '$lib/paraglide/runtime';
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
@@ -47,6 +48,12 @@
 	}
 
 	let searching = $state(false);
+
+	// The server writes `lang` from Accept-Language. A browser that sent none may draw another
+	// language, and a screen reader must read that one.
+	$effect(() => {
+		document.documentElement.lang = getLocale();
+	});
 
 	// Streamed after the page. The last number stays until the next one is in, so it does not blink
 	// at each navigation, and an answer overtaken by a newer one is dropped.

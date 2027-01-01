@@ -42,7 +42,8 @@
 					{@render title()}
 				</div>
 			{/if}
-			<div class="mt-6">
+			<!-- A field is never wider than the card, whatever the size of the text. -->
+			<div class="mt-6 [&_form]:grid-cols-1 [&_input]:min-w-0 [&_label]:grid-cols-1">
 				{@render children()}
 			</div>
 		</div>

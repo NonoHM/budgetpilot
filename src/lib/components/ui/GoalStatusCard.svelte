@@ -86,14 +86,14 @@
 			<!-- Space kept between nodes, not inside the span — Svelte trims
 			     element-boundary whitespace (same fix as BudgetStatusCard). -->
 			{formatCents(currentAmountCents, getLocale(), unit)}
-			<span class="font-normal whitespace-nowrap text-zinc-400">
+			<span class="font-normal whitespace-nowrap text-zinc-500">
 				/ {formatCents(targetAmountCents, getLocale(), unit)}
 			</span>
 		</div>
 		<div
 			class="shrink-0 text-xs tabular-nums"
 			class:text-emerald-700={delta.tone === 'positive'}
-			class:text-amber-600={delta.tone === 'warning'}
+			class:text-amber-700={delta.tone === 'warning'}
 			class:text-zinc-500={delta.tone === 'neutral'}
 		>
 			{delta.text}

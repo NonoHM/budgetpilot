@@ -19,7 +19,7 @@
 		bordered?: boolean;
 		solid?: boolean;
 		// Escape hatch for the two documented recolourings the upcoming-bills design mandates:
-		// the uncertain confidence tier (zinc-400) and any tier badge sitting on an overdue row
+		// the uncertain confidence tier (zinc-400 border) and any tier badge sitting on an overdue row
 		// (amber-800 on amber-100). Both override a colour this component already sets, so they
 		// must be written with Tailwind's `!` modifier — two utilities of the same property have
 		// equal specificity and stylesheet order, not attribute order, decides the winner.

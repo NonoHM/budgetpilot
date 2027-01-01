@@ -236,7 +236,7 @@
 									{formatShortDate(row.dateIso, getLocale())}
 								</span>
 								·
-								<span class={near ? 'font-bold text-zinc-700' : 'text-zinc-400'}>
+								<span class={near ? 'font-bold text-zinc-700' : 'text-zinc-500'}>
 									{relativeDateLabel(delta)}
 								</span>
 							</div>
@@ -251,7 +251,7 @@
 							>
 								{formatSignedRange(row)}
 							</div>
-							<div class="text-[11px] text-zinc-400">{m.bills_amount_variable_tag()}</div>
+							<div class="text-[11px] text-zinc-500">{m.bills_amount_variable_tag()}</div>
 						</div>
 					{:else}
 						<div

@@ -213,14 +213,14 @@
 
 	const toneColor = $derived(
 		tone === 'positive'
-			? 'var(--color-emerald-500)'
+			? 'var(--color-emerald-600)'
 			: tone === 'negative'
 				? 'var(--color-rose-600)'
 				: 'var(--color-zinc-500)'
 	);
 	const toneTextClass = $derived(
 		tone === 'positive'
-			? 'text-emerald-500'
+			? 'text-emerald-600'
 			: tone === 'negative'
 				? 'text-rose-600'
 				: 'text-zinc-500'

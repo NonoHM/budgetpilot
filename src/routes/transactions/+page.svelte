@@ -3928,7 +3928,7 @@
 														>
 															{tx.payee}
 														</span>
-														<span class="mt-0.5 block text-xs text-zinc-400">
+														<span class="mt-0.5 block text-xs text-zinc-500">
 															{formatDate(tx.date)} ·
 															<span class="font-semibold text-zinc-700 tabular-nums">
 																{formatCents(tx.amountCents, getLocale(), tx)}
@@ -3963,7 +3963,7 @@
 																	{proposalSource(tx.suggestion)}
 																</span>
 															{:else}
-																<span class="text-xs text-zinc-400">
+																<span class="text-xs text-zinc-500">
 																	{m.transactions_no_suggestion()}
 																</span>
 															{/if}
@@ -4149,7 +4149,7 @@
 							<div class="border-b border-zinc-100 px-4 py-3">
 								<div class="flex items-start justify-between gap-2">
 									<div>
-										<p class="text-sm text-zinc-400">{formatDate(data.selectedTransaction.date)}</p>
+										<p class="text-sm text-zinc-500">{formatDate(data.selectedTransaction.date)}</p>
 										<p class="mt-0.5 text-sm font-semibold text-zinc-900">
 											{selectedPayee}
 										</p>
@@ -4238,7 +4238,7 @@
 											<span class="text-xs text-zinc-600">
 												{formatNatureLabel(data.selectedTransaction.nature)}
 											</span>
-											<span class="ml-1 text-[11px] text-zinc-400">
+											<span class="ml-1 text-[11px] text-zinc-500">
 												({formatNatureSource(data.selectedTransaction.natureSource)})
 											</span>
 										</dd>
@@ -4698,7 +4698,7 @@
 			     buttons do not outweigh the totals above them. -->
 			{@const pages = data.pagination.hasPrevious || data.pagination.hasNext}
 			{#if classificationMode ? pages : worthSorting || selection.on}
-				<div class="flex min-h-11 items-center justify-between gap-2">
+				<div class="flex min-h-11 flex-wrap items-center justify-between gap-2">
 					{#if selection.on}
 						{@render selectEvery()}
 					{:else if !classificationMode}
@@ -4743,7 +4743,7 @@
 			<div class={anyFilterActive && !selection.on ? 'space-y-3' : 'space-y-1'}>
 				<!-- The summary alone on its row (#1295, owner: be airy); the pager gets its own row. -->
 				{#if !selection.on}
-					<div class="flex min-h-11 items-center justify-between gap-3">
+					<div class="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
 						{@render summaryCount()}
 						{#if canSelect}
 							<button
@@ -4782,7 +4782,9 @@
 					{#each data.transactions as tx, index (tx.id)}
 						<!-- A day heads its rows (#1295): the 390 row carries no date of its own. -->
 						{#if byDay && tx.date !== data.transactions[index - 1]?.date}
-							<h3 class="px-1 pt-2 text-xs font-medium text-zinc-500">{formatDate(tx.date)}</h3>
+							<h2 class="px-1 pt-2 font-sans text-xs font-medium text-zinc-500">
+								{formatDate(tx.date)}
+							</h2>
 						{/if}
 						{#if classificationMode}
 							{#if !focusHandledIds.has(tx.id)}
@@ -4795,7 +4797,7 @@
 											<Avatar initials={getInitials(tx.payee)} size={32} />
 											<div class="min-w-0 flex-1">
 												<p class="truncate text-[14.5px] font-semibold text-zinc-900">{tx.payee}</p>
-												<p class="mt-0.5 text-xs text-zinc-400">{formatDate(tx.date)}</p>
+												<p class="mt-0.5 text-xs text-zinc-500">{formatDate(tx.date)}</p>
 											</div>
 											<div
 												class="shrink-0 text-[14.5px] font-bold tabular-nums {tx.type === 'income'
@@ -4879,7 +4881,7 @@
 												</form>
 											</div>
 										{:else}
-											<p class="mt-3 text-xs text-zinc-400">{m.transactions_no_suggestion()}</p>
+											<p class="mt-3 text-xs text-zinc-500">{m.transactions_no_suggestion()}</p>
 											<div class="mt-3 flex items-center gap-2">
 												<Button
 													variant="ghost"
@@ -4996,7 +4998,9 @@
 						{/if}
 					{/each}
 					{#if hasFoot}
-						<div class="flex items-center justify-between gap-2 pt-1">{@render tableFoot()}</div>
+						<div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+							{@render tableFoot()}
+						</div>
 					{/if}
 				</div>
 			{:else if classificationMode}
@@ -5265,7 +5269,7 @@
 		{#if data.selectedTransaction}
 			<div class="flex flex-col gap-1.5">
 				<div class="flex items-center justify-between">
-					<span class="text-[12.5px] font-medium text-zinc-400">
+					<span class="text-[12.5px] font-medium text-zinc-500">
 						{formatDate(data.selectedTransaction.date)}
 					</span>
 					<button
@@ -5350,7 +5354,7 @@
 					<dt class="text-zinc-500">{m.transactions_summary_nature()}</dt>
 					<dd class="text-zinc-900">
 						{formatNatureLabel(data.selectedTransaction.nature)}
-						<span class="font-normal text-zinc-400">
+						<span class="font-normal text-zinc-500">
 							({formatNatureSource(data.selectedTransaction.natureSource)})
 						</span>
 					</dd>

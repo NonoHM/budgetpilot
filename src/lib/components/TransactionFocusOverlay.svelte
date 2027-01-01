@@ -242,7 +242,7 @@
 					style:transform={deltaX !== 0 ? `translateX(${deltaX}px)` : undefined}
 					style:transition={swiping ? 'none' : undefined}
 				>
-					<span class="text-[12.5px] font-medium text-zinc-400">
+					<span class="text-[12.5px] font-medium text-zinc-500">
 						{formatDate(transaction.date)} · {transaction.source.toUpperCase()}
 					</span>
 					<p class="text-[17px] font-bold tracking-tight text-zinc-900">{transaction.payee}</p>

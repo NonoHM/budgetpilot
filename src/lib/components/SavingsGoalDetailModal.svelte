@@ -133,7 +133,7 @@
 				>
 					{formatCents(goal.currentAmountCents, getLocale(), goal)}
 				</span>
-				<span class="text-sm whitespace-nowrap text-zinc-400">
+				<span class="text-sm whitespace-nowrap text-zinc-500">
 					/ {formatCents(goal.targetAmountCents, getLocale(), goal)}
 				</span>
 			</div>
@@ -150,7 +150,7 @@
 				<span
 					class="font-medium tabular-nums"
 					class:text-emerald-700={delta.tone === 'positive'}
-					class:text-amber-600={delta.tone === 'warning'}
+					class:text-amber-700={delta.tone === 'warning'}
 					class:text-zinc-500={delta.tone === 'neutral'}
 				>
 					{delta.text}
@@ -162,11 +162,11 @@
 					{m.savings_goal_linked_to({ account: goal.linkedAccount.name })}
 				</p>
 			{:else if goal.retypedAccountName}
-				<p class="mt-2 text-xs text-amber-600">
+				<p class="mt-2 text-xs text-amber-700">
 					{m.savings_goal_retyped_notice({ account: goal.retypedAccountName })}
 				</p>
 			{:else if goal.linkStale}
-				<p class="mt-2 text-xs text-amber-600">{m.savings_goal_unlinked_notice()}</p>
+				<p class="mt-2 text-xs text-amber-700">{m.savings_goal_unlinked_notice()}</p>
 			{/if}
 		</div>
 
@@ -211,7 +211,7 @@
 					<path d={linePath} fill="none" stroke="currentColor" stroke-width="1.5" />
 				</svg>
 			{:else}
-				<p class="mt-2 text-xs text-zinc-400">{m.savings_goal_history_unavailable()}</p>
+				<p class="mt-2 text-xs text-zinc-500">{m.savings_goal_history_unavailable()}</p>
 			{/if}
 		</div>
 

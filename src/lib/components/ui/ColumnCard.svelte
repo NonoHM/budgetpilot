@@ -302,12 +302,12 @@
 						the card is still 107.
 					-->
 					<span
-						class="block h-[17px] overflow-hidden text-[15px] leading-[17px] overflow-ellipsis whitespace-nowrap text-zinc-400"
+						class="block h-[17px] overflow-hidden text-[15px] leading-[17px] overflow-ellipsis whitespace-nowrap text-zinc-500"
 					>
 						{header}
 					</span>
 				{:else if line.trim() === ''}
-					<span class="block h-[17px] text-[13.5px] leading-[17px] text-zinc-400">
+					<span class="block h-[17px] text-[13.5px] leading-[17px] text-zinc-500">
 						{m.import_columns_card_empty_value()}
 					</span>
 				{:else}

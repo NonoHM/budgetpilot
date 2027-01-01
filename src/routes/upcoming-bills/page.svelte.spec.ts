@@ -281,6 +281,7 @@ describe('/upcoming-bills page', () => {
 		for (const arrow of arrows) {
 			expect(arrow.hasAttribute('href')).toBe(false);
 			expect(arrow.getAttribute('aria-disabled')).toBe('true');
+			expect(arrow.getAttribute('role')).toBe('link');
 			expect(arrow.getAttribute('tabindex')).toBe('-1');
 		}
 		expect(container.textContent).toContain('Aucun flux récurrent détecté');

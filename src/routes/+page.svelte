@@ -435,7 +435,7 @@
 				     activity this period got the body, no empty state, and no way to import from the
 				     dashboard at all (the top nav goes to /imports, the history page). -->
 				{#if showDashboardBody}
-					<div class="flex gap-2 lg:contents">
+					<div class="flex flex-wrap gap-2 lg:contents">
 						<Button
 							variant="secondary"
 							size="field"
@@ -545,7 +545,7 @@
 					secondaryLabel={m.dashboard_empty_manual_cta()}
 					onSecondaryClick={() => (showManualModal = true)}
 				/>
-				<p class="mt-3 text-center text-xs text-zinc-400">
+				<p class="mt-3 text-center text-xs text-zinc-500">
 					{m.dashboard_empty_footer()}
 				</p>
 			{/if}
@@ -613,7 +613,7 @@
 								     away at 390 (#1226). A linked leg is never split, so the reservation above
 								     is untouched for split rows. -->
 								<div
-									class="flex min-h-6 min-w-0 items-center gap-x-1.5 gap-y-1 text-xs text-zinc-400"
+									class="flex min-h-6 min-w-0 items-center gap-x-1.5 gap-y-1 text-xs text-zinc-500"
 									class:flex-wrap={tx.linkedAccount !== null}
 								>
 									<span class="min-w-0 truncate">
@@ -735,7 +735,7 @@
 			</div>
 
 			{#if !data.budgetSummaryAvailable}
-				<p class="mt-3 text-sm text-zinc-400">
+				<p class="mt-3 text-sm text-zinc-500">
 					{m.dashboard_budget_unavailable()}
 				</p>
 			{:else if budgetSummaries.length > 0}

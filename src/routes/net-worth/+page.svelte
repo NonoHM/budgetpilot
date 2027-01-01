@@ -240,7 +240,7 @@
 									)}
 								</span>
 							</div>
-							<p class="mt-1 text-xs text-zinc-400">{m.net_worth_debt_note()}</p>
+							<p class="mt-1 text-xs text-zinc-500">{m.net_worth_debt_note()}</p>
 						</div>
 					</div>
 				{/if}

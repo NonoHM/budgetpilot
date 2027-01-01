@@ -400,13 +400,13 @@
 					<p role="status" class="text-sm text-zinc-700">
 						{m.bank_connections_redirecting({ bank: redirectingBank })}
 					</p>
-					<p class="text-xs leading-relaxed text-zinc-400">{m.bank_connections_redirect_note()}</p>
+					<p class="text-xs leading-relaxed text-zinc-500">{m.bank_connections_redirect_note()}</p>
 				</div>
 			{/if}
 
 			<!-- Connections -->
 			<div class="space-y-3">
-				<h2 class="font-sans text-[11px] font-bold tracking-wider text-zinc-400 uppercase">
+				<h2 class="font-sans text-[11px] font-bold tracking-wider text-zinc-500 uppercase">
 					{m.bank_connections_list_title()}
 				</h2>
 
@@ -468,7 +468,7 @@
 										{/if}
 									</p>
 									{#if !isDisconnected(connection) && !canSyncNow(connection) && connection.syncAvailableAt}
-										<p class="text-xs text-zinc-400">
+										<p class="text-xs text-zinc-500">
 											{m.bank_connections_synced_recently({
 												time: formatTimeOnly(connection.syncAvailableAt)
 											})}
@@ -752,7 +752,7 @@
 				<label class="block text-xs font-medium text-zinc-600">
 					{m.net_worth_field_as_of_date()}
 					<input type="date" name="asOfDate" max={todayIso} class="mt-1.5 w-full {inputBase}" />
-					<span class="mt-1 block text-xs font-normal text-zinc-400">
+					<span class="mt-1 block text-xs font-normal text-zinc-500">
 						{m.net_worth_field_as_of_date_hint()}
 					</span>
 				</label>

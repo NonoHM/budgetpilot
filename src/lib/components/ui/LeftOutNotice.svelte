@@ -60,7 +60,7 @@
 				<span data-testid="left-out-notice">{leftOutText}</span>
 				<a
 					href={resolve('/settings/exchange-rates')}
-					class="underline underline-offset-2 hover:text-zinc-700"
+					class="py-3 underline underline-offset-2 hover:text-zinc-700"
 				>
 					{m.rates_link()}
 				</a>

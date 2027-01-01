@@ -84,14 +84,14 @@
 				     silently trims leading/trailing whitespace inside an element, so a
 				     space at the start of the span's own content would be dropped. -->
 				{amount(spentCents)}
-				<span class="font-normal whitespace-nowrap text-zinc-400">
+				<span class="font-normal whitespace-nowrap text-zinc-500">
 					/ {amount(limitCents)}
 				</span>
 			</div>
 			<div
 				class="shrink-0 text-xs tabular-nums"
 				class:text-emerald-600={delta.tone === 'positive'}
-				class:text-amber-600={delta.tone === 'warning'}
+				class:text-amber-700={delta.tone === 'warning'}
 				class:text-rose-600={delta.tone === 'danger'}
 			>
 				{delta.text}

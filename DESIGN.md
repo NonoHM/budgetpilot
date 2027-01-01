@@ -3,7 +3,8 @@ name: BudgetPilot
 description: Local-first personal budgeting, an Operate surface on stock Tailwind 4
 # Values are Tailwind 4.3.3's own theme (node_modules/tailwindcss/theme.css); the app's only custom
 # theme entries are the four primary-action colours (#1237), the five chrome roles (#1272), the
-# inverse and ink-card roles (#1462, #1670) and the
+# inverse and ink-card roles (#1462, #1670), the
+# light values of rose-600 and emerald-600 (#2024) and the
 # dark value of each painted step (#1462) in src/routes/layout.css, so otherwise a
 # Tailwind class name is the token and these values follow the installed version.
 colors:
@@ -14,9 +15,9 @@ colors:
   surface: '#fff' # white, cards and fields
   surface-sunken: 'oklch(98.5% 0 0)' # zinc-50, page ground and table stripes
   surface-hover: 'oklch(96.7% 0.001 286.375)' # zinc-100
-  negative: 'oklch(58.6% 0.253 17.585)' # rose-600, spending, errors, destructive actions
-  positive: 'oklch(59.6% 0.145 163.225)' # emerald-600, income and refunds
-  warning: 'oklch(55.5% 0.163 48.998)' # amber-700, text on amber-50
+  negative: 'oklch(57% 0.246 17.585)' # rose-600, darkened in layout.css (#2024): spending, errors, destructive actions
+  positive: 'oklch(53% 0.125 164.5)' # emerald-600, darkened in layout.css (#2024): income and refunds
+  warning: 'oklch(55.5% 0.163 48.998)' # amber-700, every amber text; amber-600 is for icons
   investment: 'oklch(51.1% 0.262 276.966)' # indigo-600, savings rate only
   brand-accent: '#a3e635' # v3 lime-400 (Tailwind 4's lime-400 is #9ae600), the back face of the logo's ribbon; generated in scripts/brand/marks.mjs
   brand-accent-hover: '#bef264' # v3 lime-300, primary hover
@@ -107,6 +108,8 @@ zinc accounts for every one of the top five text colours.
 **The Money Rule.** Rose and emerald mean the direction of money and nothing else. Never use them
 for decoration, branding or a « nice » accent. Chart hues come from `CATEGORY_PALETTE` and
 `NATURE_COLORS` in `src/lib/domain/colors.ts`, whose comments tie each hue to its text class.
+An amount is text: rose-600 and emerald-600 keep 4.5:1 on white and on zinc-50, where Tailwind's own
+steps gave 4.3 and 3.5 (#2024, `themeRamp.spec.ts`).
 
 **The Dark Theme Rule** (#1462). Settings > Appearance offers System (the default, following the
 operating system live), Light and Dark, per browser, server rendered on `<html data-theme>`. Every
@@ -493,8 +496,11 @@ tokens are wider and each size reads as the one named here. Pills stay round.
 - Add a gradient, a glow, or a shadow on a card at rest. The hatching of `track-remaining` is the one
   exception, with its one meaning.
 - Use rose or emerald for anything that is not money direction or an error and success state.
-- Set text in zinc-400 on white: it fails WCAG AA text contrast, and the uses already in the tree
-  are tracked in #909.
+- Set text in zinc-400 or amber-600 on white: both fail WCAG AA text contrast. They are left to icons
+  and to disabled controls; `mutedText.spec.ts` refuses the rest (#909, #2024).
+- Put a fixed width on a row of controls or words. With the browser's text at twice its size a phone
+  shows half as many, so the row wraps and nothing leaves the screen (`e2e/page-health.spec.ts`).
+  Setting `font-size: 200%` on `<html>` is not that test: the breakpoints stay where they were.
 - Add a third typeface, load one from a font host, or set a figure in the heading face.
 
 ## 8. Screen review rules

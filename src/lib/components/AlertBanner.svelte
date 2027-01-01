@@ -150,7 +150,8 @@
 		eighteen errors on two lines, in CI only, because `eslint .` cannot run in this working tree.
 	-->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<p
+	<!-- A div: an `action` can hold a form, which the browser moves out of a paragraph (#2024). -->
+	<div
 		bind:this={bannerEl}
 		class="flex items-start gap-2.5 border font-medium {variantClasses[variant]} {sizeClasses[
 			size
@@ -186,7 +187,7 @@
 				<Icon name="info" class="{svgSizeClasses[size]} stroke-[2.25]" />
 			{/if}
 		</span>
-		<span class="min-w-0 flex-1">{@render children()}</span>
+		<span class="min-w-0 flex-1 wrap-break-word">{@render children()}</span>
 		{#if action}
 			{@render action()}
 		{/if}
@@ -202,5 +203,5 @@
 		>
 			<Icon name="close" />
 		</IconButton>
-	</p>
+	</div>
 {/if}

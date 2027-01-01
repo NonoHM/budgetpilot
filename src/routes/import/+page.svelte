@@ -2216,7 +2216,7 @@
 							<p class="text-xs text-zinc-500 uppercase">{m.import_stat_duplicates()}</p>
 							<p
 								class="mt-1 text-xl font-semibold"
-								class:text-amber-600={importResult.duplicateRows > 0}
+								class:text-amber-700={importResult.duplicateRows > 0}
 							>
 								{importResult.duplicateRows}
 							</p>
@@ -2580,7 +2580,7 @@
 							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_duplicates()}</p>
 							<p
 								class="mt-1 text-lg font-bold"
-								class:text-amber-600={importResult.duplicateRows > 0}
+								class:text-amber-700={importResult.duplicateRows > 0}
 							>
 								{importResult.duplicateRows}
 							</p>
@@ -2650,7 +2650,7 @@
 						-->
 						{#each rowLevelGroups as group (group.key)}
 							<div class="rounded-xl border border-zinc-100 bg-zinc-50/60 p-3">
-								<p class="text-xs text-zinc-400">
+								<p class="text-xs text-zinc-500">
 									{#if group.count === 1}
 										{m.import_invalid_table_line()}
 										{scopeLabel(group.head.scope)}
@@ -2688,7 +2688,7 @@
 												<p
 													class="rounded-lg bg-zinc-100 px-2.5 py-2 font-mono text-xs break-words whitespace-pre-wrap text-zinc-600"
 												>
-													<span class="text-zinc-400">{scopeLabel(row.scope)}</span>
+													<span class="text-zinc-500">{scopeLabel(row.scope)}</span>
 													{formatRowPreview(row.preview)}
 												</p>
 											{/each}
@@ -2700,7 +2700,7 @@
 					</div>
 
 					{#if importResult.hiddenInvalidRowsCount > 0}
-						<p class="mt-3 text-center text-xs text-zinc-400">
+						<p class="mt-3 text-center text-xs text-zinc-500">
 							{m.import_hidden_errors({ count: importResult.hiddenInvalidRowsCount })}
 						</p>
 					{/if}

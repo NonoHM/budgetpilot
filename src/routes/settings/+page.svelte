@@ -347,7 +347,7 @@
 		<!-- Titre -->
 		<h1 class={pageTitle}>{m.settings_heading()}</h1>
 		<nav aria-label={m.settings_heading()}>
-			<ul class="flex gap-5 border-b border-zinc-200">
+			<ul class="flex flex-wrap gap-x-5 border-b border-zinc-200">
 				{#each views as option (option.id)}
 					<li>
 						<a
@@ -682,7 +682,10 @@
 							<legend class="mb-1.5 text-sm font-medium text-zinc-600">
 								{m.settings_primary_look_label()}
 							</legend>
-							<div class="grid grid-cols-2 gap-2 lg:max-w-xs" data-testid="primary-look">
+							<div
+								class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))] gap-2 lg:max-w-xs"
+								data-testid="primary-look"
+							>
 								{#each PRIMARY_LOOKS as look (look)}
 									<label data-primary={look} class={choiceTile}>
 										<input
@@ -725,7 +728,7 @@
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>
-					<div class="flex items-start gap-3">
+					<div class="flex max-w-full items-start gap-3">
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
@@ -758,13 +761,13 @@
 				<div
 					class="mt-3 flex flex-col items-start gap-4 rounded-xl border border-zinc-200 bg-zinc-50/50 px-4 py-3.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
 				>
-					<div class="flex items-start gap-3">
+					<div class="flex max-w-full items-start gap-3">
 						<span
 							class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-zinc-500 ring-1 ring-zinc-200"
 						>
 							<Icon name="phone" class="h-5 w-5" />
 						</span>
-						<div>
+						<div class="min-w-0 wrap-break-word">
 							<div class="text-sm font-medium text-zinc-900">{m.settings_mfa_title()}</div>
 							<!-- #904: a secret the server can no longer decrypt is still a factor (the switch stays
 						     on), and no code can pass it; the line says the one way back. -->
@@ -1154,7 +1157,7 @@
 						{:else}
 							<button
 								type="button"
-								class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 lg:h-auto"
+								class="inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50 lg:min-h-0"
 								aria-expanded={dangerOpen}
 								onclick={() => (dangerOpen = !dangerOpen)}
 							>
@@ -1188,7 +1191,7 @@
 										placeholder={m.settings_delete_confirmation_phrase()}
 										autocomplete="off"
 										bind:value={dangerConfirmValue}
-										class="mt-2 h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-rose-300 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 focus:outline-none lg:w-64"
+										class="mt-2 h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-zinc-900 placeholder:text-zinc-500 focus:border-rose-400 focus:ring-2 focus:ring-rose-200 focus:outline-none lg:w-64"
 									/>
 								</div>
 

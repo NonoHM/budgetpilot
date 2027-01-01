@@ -31,7 +31,7 @@
 
 <Menu
 	bind:open
-	triggerAriaLabel={m.account_menu_trigger_aria()}
+	triggerAriaLabel={[m.account_menu_trigger_aria(), initials].filter(Boolean).join(', ')}
 	triggerClass="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
 	contentClass="w-64"
 	{side}

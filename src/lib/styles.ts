@@ -47,7 +47,7 @@ export const cardBase = 'rounded-3xl border border-zinc-200 bg-white lg:rounded-
 // `main` spelled four ways and titled themselves in text-xl or text-2xl, semibold or bold.
 // `pageTitle.spec.ts` holds every screen to these two.
 export const pageShell = 'min-h-dvh bg-zinc-50 px-4 py-8 text-zinc-950 sm:px-6 lg:px-8';
-export const pageTitle = 'font-heading text-2xl font-bold';
+export const pageTitle = 'min-w-0 font-heading text-2xl font-bold wrap-break-word';
 
 // The title of a card or a section of a screen, one step under `pageTitle`. The slight tracking
 // opens the heading face, drawn for larger sizes.
@@ -60,9 +60,12 @@ export const tableHead = 'border-b border-zinc-300 text-left text-xs font-semibo
 
 // One rule for a page header's actions (owner 2026-12-05, #1295): at 390 they sit under the title,
 // each a 44 px worded button; the primary leads on its own row, secondaries share rows by two at
-// equal width. A label never wraps: under 375 px the longer one takes more of the row. From lg they line up beside the title. `headerActions.testing.ts` holds it.
+// equal width. A label never wraps: under 375 px the longer one takes more of the row, and two that no
+// longer fit side by side (text set larger in the browser) take a row each. From lg they line up
+// beside the title. `headerActions.testing.ts` holds it.
 export const headerActions = 'flex flex-col gap-2 lg:flex-row lg:items-center';
-export const headerActionPair = 'flex gap-2 *:min-w-max *:flex-1 *:px-2 lg:*:flex-none lg:*:px-4';
+export const headerActionPair =
+	'flex flex-wrap gap-2 lg:flex-nowrap *:min-w-max *:flex-1 *:px-2 lg:*:flex-none lg:*:px-4';
 export const headerAction = 'h-11 w-full lg:h-auto lg:w-auto';
 
 /** One item of a row's « ⋮ » menu (upcoming bills, net worth accounts): 44 px tall. */

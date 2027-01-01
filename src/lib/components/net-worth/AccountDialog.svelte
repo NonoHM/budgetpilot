@@ -266,7 +266,7 @@
 					bind:value={asOfDate}
 				/>
 				{#if !past}
-					<span class="mt-1 block text-xs font-normal text-zinc-400">
+					<span class="mt-1 block text-xs font-normal text-zinc-500">
 						{m.net_worth_field_as_of_date_hint()}
 					</span>
 				{/if}

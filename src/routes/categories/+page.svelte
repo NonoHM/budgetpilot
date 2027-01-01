@@ -417,7 +417,7 @@
 									</span>
 									{#if isUnclassified}
 										<span
-											class="flex h-[18px] shrink-0 items-center rounded-md bg-zinc-100 px-1.5 text-[10px] font-bold tracking-wide text-zinc-500 uppercase"
+											class="flex h-[18px] shrink-0 items-center rounded-md bg-zinc-100 px-1.5 text-[10px] font-bold tracking-wide text-zinc-600 uppercase"
 										>
 											{m.categories_system_badge()}
 										</span>

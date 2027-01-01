@@ -11,6 +11,7 @@
 	import Button from './Button.svelte';
 	import CopyButton from './ui/CopyButton.svelte';
 	import InfoTip from './ui/InfoTip.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
 	import SwitchSetting from './ui/SwitchSetting.svelte';
 	import TapLink from './ui/TapLink.svelte';
 
@@ -172,16 +173,15 @@
 	{#if push.on}
 		<SwitchSetting id="alert-push" label={m.alert_push_title()} {info} checked onchange={stop} />
 	{:else}
-		<div class="flex min-h-14 items-center gap-1">
-			<span class="text-sm font-medium text-zinc-900">{m.alert_push_title()}</span>
-			<InfoTip text={info} />
-			<span class="flex-1"></span>
-			{#if step === 'closed'}
-				<Button variant="secondary" size="field" class="shrink-0" data-setup onclick={open}>
-					{m.alert_push_setup()}
-				</Button>
-			{/if}
-		</div>
+		<SettingRow label={m.alert_push_title()} {info}>
+			{#snippet control()}
+				{#if step === 'closed'}
+					<Button variant="secondary" size="field" class="shrink-0" data-setup onclick={open}>
+						{m.alert_push_setup()}
+					</Button>
+				{/if}
+			{/snippet}
+		</SettingRow>
 	{/if}
 	{#if step === 'address'}
 		<div class="space-y-4 pb-4">

@@ -246,7 +246,7 @@
 				{m.positions_rate_type()}
 			</TapLink>
 		{:else}
-			<span class="text-zinc-400">{m.positions_rate_loading()}</span>
+			<span class="text-zinc-500">{m.positions_rate_loading()}</span>
 		{/if}
 	</div>
 {/snippet}
