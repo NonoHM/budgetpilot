@@ -1,5 +1,5 @@
 import { page, userEvent } from 'vitest/browser';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../layout.css';
 import Page from './+page.svelte';
@@ -7,6 +7,12 @@ import type { PageData } from './$types';
 import { restingColumns } from '$lib/domain/tableColumns';
 import { TRANSACTION_COLUMNS } from '$lib/domain/transactionColumns';
 import { TRANSACTION_NATURES } from '$lib/domain/transaction';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-15T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', async () => ({

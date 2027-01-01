@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import '../../../routes/layout.css';
@@ -7,6 +7,12 @@ import type { FoundExchange } from '$lib/domain/positions';
 import type { PriceSource } from '$lib/domain/priceSources';
 import type { FindPrice } from './AutoPrice.svelte';
 import Positions from './Positions.svelte';
+
+// A date of the current year is written without its year, so the year is pinned.
+beforeAll(
+	() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00.000Z') })
+);
+afterAll(() => void vi.useRealTimers());
 
 /** The positions of an account and its windows (#1460). In French, as every component spec. */
 
