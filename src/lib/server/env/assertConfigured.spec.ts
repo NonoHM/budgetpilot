@@ -247,6 +247,7 @@ const { assertAlertBrowserConfigured, assertAlertBrowserOriginsConfigured } =
 const { assertApiAssistantConfigured, assertApiConfigured, assertApiTokenLifeConfigured } =
 	await import('$lib/server/auth/accessTokenPolicy');
 const { assertPasswordResetMailConfigured } = await import('$lib/server/auth/passwordReset');
+const { assertSecurityMailConfigured } = await import('$lib/server/auth/securityNotice');
 const { assertRequireTwoFactorConfigured } = await import('$lib/server/auth/twoFactorPolicy');
 const { assertNewMemberCurrencyConfigured } = await import('$lib/server/money/newMemberCurrency');
 const { assertBackupBoundConfigured } = await import('$lib/server/backup/parseBounds');
@@ -270,6 +271,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertAlertChannelsConfigured, 'three switches, on or off'],
 	[assertAlertMailConfigured, 'a switch, on or off'],
 	[assertPasswordResetMailConfigured, 'a switch, on or off'],
+	[assertSecurityMailConfigured, 'a switch, on or off'],
 	[assertAlertPushOriginsConfigured, 'a list of origins, or off'],
 	[assertApiConfigured, 'a switch, on or off'],
 	[assertApiAssistantConfigured, 'a switch, on or off'],

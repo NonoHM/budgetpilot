@@ -1,5 +1,7 @@
 import { fail, redirect, type Actions, type Cookies } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { sendSecurityNoticeTo } from '$lib/server/auth/securityNotice';
 import { commitWithRotatedToken, hashPassword, requireAdmin } from '$lib/server/auth';
 import { judgeAdministrator } from '$lib/server/auth/administrators';
 import { listMembers, readMemberFilter } from '$lib/server/auth/members';
@@ -183,6 +185,7 @@ export const actions: Actions = {
 		// authz-exempt: as above, for an account deleted since
 		if (tokens === null) return fail(404, { resetError: m.admin_error_user_not_found() });
 		logAdminAction(admin.id, 'reset_password', target.id);
+		sendSecurityNoticeTo(target.id, 'password_reset_by_admin', { locale: getLocale() });
 		logAccessTokensRevoked(target.id, 'password_reset_by_admin', tokens);
 
 		return {

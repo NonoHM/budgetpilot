@@ -25,6 +25,16 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ---
 
+## 2027-01-01, a change of access is told by email
+
+Closes #2031. No letter moves: both rows are Level 3, above the level we are held to.
+`securityNotice.db-smoke.ts` covers the first on three engines, from each screen or command that makes a change.
+
+| Row                 | Letter | Ground                                                                                                                                                                                            |
+| ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v5.0.0-6.3.7` (L3) | none   | A mail tells the account's address of a change or reset of the password, and of two-factor turned on, off or replaced, when a mail server is set. A change of address does not exist yet (#2030). |
+| `v5.0.0-6.3.5` (L3) | none   | In part: a successful sign-in from a browser and system absent from the account's activity is told. A stranger with the same two is not told apart, and refused sign-ins wait for #930.           |
+
 ## 2027-01-01, a forgotten password is chosen again by email
 
 Closes #2029. The letters are this change's own reading. The Level 3 rows are above the level we are held to,
@@ -39,7 +49,7 @@ and are named because the design follows them. `passwordReset.db-smoke.ts` cover
 | `v5.0.0-2.4.1`      | `C`    | 5 requests in 15 minutes per visitor. An account receives 10 links a day from one visitor and 30 in all.                                                                                         |
 | `v5.0.0-6.1.1`      | `C`    | No limit that one stranger fills keeps the owner from asking. What remains: several addresses together can use up the 30, and behind a proxy that hides visitors the limit is per address typed. |
 | `v5.0.0-6.3.8` (L3) | none   | The answer is the same for an address with no account, and what differs happens a second after it.                                                                                               |
-| `v5.0.0-6.3.7` (L3) | none   | A mail tells the account's address that the password changed. The other changes wait for #2031.                                                                                                  |
+| `v5.0.0-6.3.7` (L3) | none   | A mail tells the account's address that the password changed. The other changes: #2031, below.                                                                                                   |
 
 ## 2027-01-01, the administrator role is given and taken back
 

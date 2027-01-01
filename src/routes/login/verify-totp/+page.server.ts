@@ -1,5 +1,7 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 import { createSession, redirectAfterSignIn, SignInSuperseded } from '$lib/server/auth';
 import {
 	claimMfaChallenge,
@@ -54,6 +56,7 @@ export const actions: Actions = {
 			where: { id: challenge.userId },
 			select: {
 				id: true,
+				email: true,
 				totpEnabled: true,
 				totpSecretEncrypted: true,
 				forcePasswordChange: true,
@@ -136,8 +139,11 @@ export const actions: Actions = {
 			// The challenge is claimed in the session's own transaction (#923): one ended since the read
 			// above, by a password change, turning two-factor off or « log out other sessions », is sent
 			// back to the password step.
+			let newBrowser: boolean;
 			try {
-				await createSession(user.id, cookies, origin, (tx) => claimMfaChallenge(tx, challenge.id));
+				({ newBrowser } = await createSession(user.id, cookies, origin, (tx) =>
+					claimMfaChallenge(tx, challenge.id)
+				));
 			} catch (caught) {
 				if (caught instanceof TemporaryPasswordEnded) return ended();
 				if (!(caught instanceof SignInSuperseded)) throw caught;
@@ -151,6 +157,9 @@ export const actions: Actions = {
 			}
 			clearMfaChallengeCookie(cookies);
 			logSignInSucceeded(ip, user.id, factor);
+			if (newBrowser) {
+				sendSecurityNotice({ to: user.email, kind: 'sign_in', locale: getLocale(), origin });
+			}
 
 			redirectAfterSignIn(url);
 		} finally {

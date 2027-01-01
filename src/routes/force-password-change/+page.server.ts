@@ -1,5 +1,7 @@
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
+import { getLocale } from '$lib/paraglide/runtime';
+import { sendSecurityNotice } from '$lib/server/auth/securityNotice';
 import {
 	commitWithRotatedToken,
 	hashPassword,
@@ -118,6 +120,12 @@ export const actions: Actions = {
 			return ended;
 		});
 		logPasswordChanged(user.id, 'temporary_password');
+		sendSecurityNotice({
+			to: user.email,
+			kind: 'password_changed',
+			locale: getLocale(),
+			origin
+		});
 		logSessionsRevoked(user.id, count);
 		logAccessTokensRevoked(user.id, 'other_sessions_ended', tokens);
 

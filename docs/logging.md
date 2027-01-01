@@ -1449,8 +1449,8 @@ Severity INFO.
 | `budgetpilot.mail.reply`   | Operational |
 
 `budgetpilot.mail.purpose` is `test`, `code` for the code that confirms an address, `alert`,
-`reset_link` for the link that lets a member choose a forgotten password, or `reset_notice` for the
-message that says it was changed.
+`reset_link` for the link that lets a member choose a forgotten password, or `security_notice` for the
+message that says a way to sign in changed, or that a new browser signed in.
 Written once per message, which is not tried again. An alert that nothing took is part of the next
 message, an hour later, unless the mail may have arrived. `sent` means the server accepted it, not that it
 arrived. The other outcomes are `unreachable` (no connection), `no_answer` (the server
