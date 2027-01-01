@@ -34,10 +34,19 @@ function parsed(field: FormDataEntryValue | null): unknown {
 	}
 }
 
-/** `ownerOf` refuses whoever may not write it, and `done` runs after each change. */
+/**
+ * `ownerOf` refuses whoever may not write it, `judge` asks again once the files are here, which can be
+ * minutes later, and `done` runs after each change.
+ */
 export function pdfStyleActions(
 	ownerOf: (locals: App.Locals) => PdfStyleOwner,
-	done: (locals: App.Locals) => void = () => {}
+	{
+		judge,
+		done
+	}: {
+		judge?: (locals: App.Locals) => Promise<void>;
+		done?: (locals: App.Locals) => void;
+	} = {}
 ) {
 	return {
 		save: async ({ locals, request }) => {
@@ -51,15 +60,16 @@ export function pdfStyleActions(
 				['font', form.get('font')]
 			] as const)
 				if (field instanceof File) files[name] = new Uint8Array(await field.arrayBuffer());
+			await judge?.(locals);
 			if (!(await savePdfStyle(owner, style, files)))
 				return fail(400, {
 					pdfStyleError: files.font ? m.pdf_style_font_error() : m.pdf_style_logo_error()
 				});
-			done(locals);
+			done?.(locals);
 		},
 		reset: async ({ locals }) => {
 			await resetPdfStyle(ownerOf(locals));
-			done(locals);
+			done?.(locals);
 		}
 	} satisfies Actions;
 }

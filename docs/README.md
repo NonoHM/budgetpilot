@@ -131,6 +131,8 @@ Rules, limits and exact values, in [reference](./reference/README.md):
   model, and the pinned default.
 - [AISVS map of the AI path](./reference/aisvs-map.md): every OWASP AISVS 1.0
   Level 1 and 2 requirement with its verdict, evidence and issue.
+- [Testing guides beyond the security standards](./reference/testing-guides.md):
+  for contributors, which guide answers which question when planning tests.
 
 ## Understand it
 

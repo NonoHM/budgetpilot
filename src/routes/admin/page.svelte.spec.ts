@@ -155,7 +155,12 @@ describe('/admin at 390: one card anatomy (#1295)', () => {
 				.getByRole('menuitem')
 				.elements()
 				.map((el) => el.textContent?.trim())
-		).toEqual(['Voir la fiche', 'Réinitialiser le mot de passe', 'Supprimer']);
+		).toEqual([
+			'Voir la fiche',
+			'Nommer administrateur',
+			'Réinitialiser le mot de passe',
+			'Supprimer'
+		]);
 	});
 });
 
@@ -222,7 +227,9 @@ describe('a long list of members (#1878)', () => {
 		const forms = [...document.querySelectorAll('form[method="POST"]')].map((form) =>
 			form.getAttribute('action')
 		);
-		expect(forms).toEqual(['?q=member&page=2&/deleteUser', '?q=member&page=2&/resetPassword']);
+		expect(forms).toEqual(
+			['setRole', 'deleteUser', 'resetPassword'].map((name) => `?q=member&page=2&/${name}`)
+		);
 	});
 
 	it('cuts a long address rather than push the actions out', async () => {
@@ -311,8 +318,8 @@ describe('the card of a member (#1878)', () => {
 		await expect
 			.element(page.getByRole('dialog', { name: m.admin_delete_confirm_title() }))
 			.toBeVisible();
-		const [deleted, reset] = document.querySelectorAll<HTMLInputElement>('[name="targetUserId"]');
-		expect([deleted.value, reset.value]).toEqual(['member-1', '']);
+		const named = [...document.querySelectorAll<HTMLInputElement>('[name="targetUserId"]')];
+		expect(named.map(({ value }) => value)).toEqual(['', 'member-1', '']);
 	});
 
 	it('says when the password is a temporary one, and offers no action on the own account', async () => {
@@ -326,6 +333,65 @@ describe('the card of a member (#1878)', () => {
 		expect(
 			card('admin@example.test').getByRole('button', { name: 'Supprimer' }).query()
 		).toBeNull();
+	});
+
+	// #438. What is posted is the role asked for, not « the other one »: sent twice, it changes once.
+	it.each([
+		['USER', 'Nommer administrateur', 'Nommer ce membre administrateur ?', 'ADMIN'],
+		['ADMIN', "Retirer le rôle d'administrateur", "Retirer le rôle d'administrateur ?", 'USER']
+	] as const)('changes the role of a %s from its card', async (role, action, title, asked) => {
+		const data = buildData();
+		data.members[1].role = role;
+		await open(1280, null, data);
+		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
+		await card().getByRole('button', { name: action }).click();
+		const question = page.getByRole('dialog', { name: title });
+		await expect.element(question).toMatchTextContent('member@example.test');
+		expect(question.element().querySelector('input[type="password"]')).not.toBeNull();
+		const form = question.element().closest('form')!;
+		expect(form.getAttribute('action')).toContain('/setRole');
+		expect(Object.fromEntries(new FormData(form))).toMatchObject({
+			targetUserId: 'member-1',
+			role: asked
+		});
+	});
+
+	// Owner 2027-01-01: the three actions are one list, each with its icon, not words set here and there.
+	it.each([
+		['USER', 'administrator'],
+		['ADMIN', 'administrator-off']
+	] as const)('lists the actions on a %s one a line, each with its icon', async (role, icon) => {
+		const data = buildData();
+		data.members[1].role = role;
+		await open(390, null, data);
+		await page
+			.getByRole('listitem')
+			.getByRole('button', { name: /^member@example\.test/ })
+			.click();
+		const buttons = card().getByRole('listitem').getByRole('button').elements();
+		expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('data-icon'))).toEqual([
+			icon,
+			'key',
+			'delete'
+		]);
+		const boxes = buttons.map((b) => b.getBoundingClientRect());
+		expect(new Set(boxes.map(({ left }) => left)).size).toBe(1);
+		expect(Math.min(...boxes.map(({ height }) => height))).toBeGreaterThanOrEqual(44);
+		expect(boxes[1].top).toBeGreaterThanOrEqual(boxes[0].bottom);
+		expect(boxes[2].top).toBeGreaterThanOrEqual(boxes[1].bottom);
+	});
+
+	it('offers no change of role on the own account', async () => {
+		await open();
+		document.querySelectorAll<HTMLElement>('tbody tr')[0].click();
+		const own = card('admin@example.test');
+		await expect.element(own).toBeVisible();
+		expect(own.getByRole('button', { name: /administrateur/ }).query()).toBeNull();
+	});
+
+	it('says that the role changed', async () => {
+		await open(390, { roleSuccess: 'Rôle modifié.' });
+		await expect.element(page.getByText('Rôle modifié.')).toBeVisible();
 	});
 
 	it('shows a temporary password until its own button closes it', async () => {

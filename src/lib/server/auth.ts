@@ -584,6 +584,17 @@ function liveSession(sessionId: string, presented: string, now: Date) {
 /** A session that ended before its change could commit: the request is sent to sign in. */
 const sessionEnded = () => redirect(303, '/login');
 
+/** Sends to sign in whoever's session ended since the request arrived: its body may come much later. */
+export async function judgeSession(
+	tx: TransactionClient,
+	{ sessionId }: Pick<AuthUser, 'sessionId'>
+): Promise<void> {
+	const live = await tx.session.count({
+		where: { id: sessionId, ...liveSessionWhere(new Date()) }
+	});
+	if (live === 0) throw sessionEnded();
+}
+
 /**
  * Commits a re-authenticated change TOGETHER with a new token for the session that made it
  * (`v5.0.0-7.2.4`, #249, R3 on #841). Every action in `REAUTH_FACTORS` that keeps its session writes
