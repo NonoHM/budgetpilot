@@ -35,6 +35,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import Switch from '$lib/components/Switch.svelte';
 	import CurrencyPicker from '$lib/components/ui/CurrencyPicker.svelte';
+	import InfoTip from '$lib/components/ui/InfoTip.svelte';
 	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
 	import Select from '$lib/components/ui/Select.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
@@ -155,7 +156,7 @@
 		return same ? account.plan : { ...account.plan, latest: owed };
 	});
 	const description = $derived(
-		account?.hasPositions ? m.positions_account_description() : m.net_worth_modal_description()
+		account?.hasPositions ? m.positions_account_description() : undefined
 	);
 	/** An account that owes nothing has nothing to say about it, unless it already follows a plan. */
 	const repayable = $derived(
@@ -164,12 +165,10 @@
 </script>
 
 <Modal open={true} {title} {description} variant="compact" {onClose}>
-	<p class="mb-1 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
-		{title}
-	</p>
-	<p class="mb-4 text-sm text-zinc-500 lg:hidden" aria-hidden="true">
-		{description}
-	</p>
+	<div class="mb-4 lg:hidden" aria-hidden="true">
+		<p class="font-heading text-lg font-bold text-zinc-950">{title}</p>
+		{#if description}<p class="mt-1 text-sm text-zinc-500">{description}</p>{/if}
+	</div>
 	<form
 		method="POST"
 		action={account ? '?/update' : '?/create'}
@@ -202,8 +201,13 @@
 		{#if account?.hasPositions}
 			<input type="hidden" name="type" value={type} />
 		{:else}
-			<label class="block text-xs font-medium text-zinc-600">
-				{m.net_worth_field_type()}
+			<div class="text-xs font-medium text-zinc-600">
+				<div class="flex h-4 items-center">
+					{m.net_worth_field_type()}
+					{#if !account && type === 'investment'}
+						<InfoTip text={m.net_worth_positions_after()} />
+					{/if}
+				</div>
 				<div class="mt-1.5">
 					<Select
 						name="type"
@@ -212,7 +216,7 @@
 						ariaLabel={m.net_worth_field_type()}
 					/>
 				</div>
-			</label>
+			</div>
 		{/if}
 		{#if !account}
 			<div class="text-xs font-medium text-zinc-600">
@@ -255,9 +259,15 @@
 					startOpen={openLoan}
 				/>
 			{/if}
-			<label class="block text-xs font-medium text-zinc-600">
-				{past ? m.positions_past_day() : m.net_worth_field_as_of_date()}
+			<div class="text-xs font-medium text-zinc-600">
+				<div class="flex h-4 items-center">
+					<label for="as-of-date">
+						{past ? m.positions_past_day() : m.net_worth_field_as_of_date()}
+					</label>
+					{#if !past}<InfoTip text={m.net_worth_field_as_of_date_hint()} />{/if}
+				</div>
 				<input
+					id="as-of-date"
 					type="date"
 					name="asOfDate"
 					max={past ? yesterday : today}
@@ -265,22 +275,15 @@
 					class="mt-1.5 w-full {inputBase}"
 					bind:value={asOfDate}
 				/>
-				{#if !past}
-					<span class="mt-1 block text-xs font-normal text-zinc-500">
-						{m.net_worth_field_as_of_date_hint()}
-					</span>
-				{/if}
-			</label>
+			</div>
 		{/if}
 		{#if isLinkableNetWorthAccountType(type)}
 			<div
 				class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-3.5 py-3"
 			>
-				<div class="min-w-0">
-					<div class="text-xs font-medium text-zinc-900">{m.net_worth_field_connect_title()}</div>
-					<div class="mt-0.5 text-xs text-zinc-500">
-						{m.net_worth_field_connect_description()}
-					</div>
+				<div class="flex h-4 min-w-0 items-center text-xs font-medium text-zinc-900">
+					{m.net_worth_field_connect_title()}
+					<InfoTip text={m.net_worth_field_connect_description()} />
 				</div>
 				<input type="hidden" name="connectToTransactions" value={connect.toString()} />
 				<Switch

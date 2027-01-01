@@ -6,9 +6,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { isOpening } from '$lib/navigation/isOpening';
-	import { enhance } from '$lib/forms/enhance';
-	import Modal from '$lib/components/Modal.svelte';
-	import AlertBanner from '$lib/components/AlertBanner.svelte';
+	import AddTransactionDialog from '$lib/components/AddTransactionDialog.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import type { BlockDescriptions } from '$lib/components/blocks/BlockCatalogue.svelte';
 	import BlockGrid, {
@@ -33,16 +31,11 @@
 	} from '$lib/domain/dashboardLayout';
 	import { withLateBills } from '$lib/domain/todo';
 	import { getInitials } from '$lib/domain/initials';
-	import { cardBase, inputBase, sectionTitle } from '$lib/styles';
-	import Combobox from '$lib/components/ui/Combobox.svelte';
+	import { cardBase, transitionHover, sectionTitle } from '$lib/styles';
 	import BudgetStatusCard from '$lib/components/ui/BudgetStatusCard.svelte';
 	import GoalStatusCard from '$lib/components/ui/GoalStatusCard.svelte';
 	import TapLink from '$lib/components/ui/TapLink.svelte';
 	import EmptyState from '$lib/components/ui/EmptyState.svelte';
-	import Select from '$lib/components/ui/Select.svelte';
-	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
-	import MoneyInput from '$lib/components/ui/MoneyInput.svelte';
-	import NoteField from '$lib/components/ui/NoteField.svelte';
 	import HeroFigures from '$lib/components/ui/HeroFigures.svelte';
 	import DashboardSkeleton from '$lib/components/DashboardSkeleton.svelte';
 	import InfoTip from '$lib/components/ui/InfoTip.svelte';
@@ -242,15 +235,7 @@
 	}
 
 	let showManualModal = $state(false);
-	let manualTransactionCategory = $state('');
-	let manualDirection = $state('expense');
-	let manualNote = $state('');
-	let manualNoteOpen = $state(false);
-	let createTransactionSubmitting = $state(false);
 	let analysisOpen = $state(false);
-	$effect(() => {
-		if (form?.createTransactionSuccess) showManualModal = false;
-	});
 
 	// #1191: the installed app's shortcut. The address is spent at once, so a reload does not open the
 	// dialog again; shallow, because no figure on the page depends on it. Back can still arrive here,
@@ -260,14 +245,6 @@
 		const [arrival] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
 		showManualModal = !(type === 'enter' && arrival?.type === 'back_forward');
 		void goto(resolve('/'), { replace: true, reset: false, shallow: true });
-	});
-
-	$effect(() => {
-		if (showManualModal) return;
-		manualTransactionCategory = '';
-		manualDirection = 'expense';
-		manualNote = '';
-		manualNoteOpen = false;
 	});
 
 	/**
@@ -301,10 +278,6 @@
 			timeZone: 'UTC'
 		}).format(d);
 		return `${d.getUTCDate()} ${monthName}`;
-	}
-
-	function getTodayDate(): string {
-		return new Date().toISOString().slice(0, 10);
 	}
 </script>
 
@@ -587,12 +560,18 @@
 						<div
 							class="{i >= 5 ? 'hidden lg:flex' : 'flex'} {i >= rowsThatFit(rows, 72, 68)
 								? BESIDE_ONLY_HIDDEN
-								: ''} items-center gap-4 py-3.5 lg:py-3"
+								: ''} relative -mx-2 items-center gap-4 rounded-lg px-2 py-3.5 hover:bg-zinc-50 lg:py-3 {transitionHover}"
 						>
 							<Avatar initials={getInitials(tx.label)} size={32} />
 							<div class="min-w-0 flex-1">
 								<div class="flex items-center gap-2">
-									<span class="truncate text-sm font-medium text-zinc-900">{tx.label}</span>
+									<!-- Laid over the whole row, under the split badge, which answers by itself. -->
+									<a
+										href={resolve(`/transactions?selected=${encodeURIComponent(tx.id)}`)}
+										class="truncate text-sm font-medium text-zinc-900 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-zinc-900"
+									>
+										{tx.label}
+									</a>
 									{#if tag}
 										<span class="shrink-0">
 											<Badge tone="neutral" bordered shape="rounded">{tag}</Badge>
@@ -620,13 +599,15 @@
 										{formatDateShort(tx.date)} · {categoryDisplayName(tx.category)}
 									</span>
 									{#if tx.splitIndicator}
-										<SplitBadge
-											parts={badgeParts(tx.splitIndicator)}
-											otherCategoryCount={tx.splitIndicator.otherCategoryCount}
-											dominantCategory={categoryDisplayName(tx.splitIndicator.dominantCategory)}
-											denomination={baseUnit}
-											interactive
-										/>
+										<span class="relative z-10 flex">
+											<SplitBadge
+												parts={badgeParts(tx.splitIndicator)}
+												otherCategoryCount={tx.splitIndicator.otherCategoryCount}
+												dominantCategory={categoryDisplayName(tx.splitIndicator.dominantCategory)}
+												denomination={baseUnit}
+												interactive
+											/>
+										</span>
 									{/if}
 									{#if tx.linkedAccount}
 										<Badge tone="neutral" bordered shape="rounded" class="shrink-0">
@@ -884,128 +865,9 @@
 	{/if}
 {/snippet}
 
-<!-- Modal: manual entry -->
-<Modal
-	open={showManualModal}
-	title={m.dashboard_manual_modal_title()}
-	description={m.dashboard_manual_modal_description()}
-	variant="compact"
-	onClose={() => (showManualModal = false)}
->
-	<!-- Visible mobile title: Modal's default header goes sr-only below lg
-	     (see variant="compact"). Marked aria-hidden to avoid double-announcing
-	     alongside that sr-only header, which already carries the dialog's accessible name. -->
-	<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
-		{m.dashboard_manual_modal_title()}
-	</p>
-	<form
-		class="grid gap-3"
-		method="POST"
-		action="?/createTransaction"
-		use:enhance={() => {
-			createTransactionSubmitting = true;
-			return async ({ update }) => {
-				await update();
-				createTransactionSubmitting = false;
-			};
-		}}
-	>
-		<label class="grid gap-1 text-sm font-medium">
-			{m.dashboard_field_date()}
-			<input
-				class="{inputBase} !bg-zinc-50 lg:!bg-white"
-				name="date"
-				type="date"
-				value={getTodayDate()}
-				required
-			/>
-		</label>
-		<label class="grid gap-1 text-sm font-medium">
-			{m.dashboard_field_label()}
-			<input
-				class="{inputBase} !bg-zinc-50 lg:!bg-white"
-				name="label"
-				type="text"
-				maxlength="120"
-				placeholder={m.dashboard_field_label_placeholder()}
-				required
-			/>
-		</label>
-		<div class="grid grid-cols-2 gap-3">
-			<label class="grid gap-1 text-sm font-medium">
-				{m.bills_schedule_type()}
-				<Select
-					name="direction"
-					bind:value={manualDirection}
-					options={flowDirectionOptions()}
-					ariaLabel={m.bills_schedule_type()}
-					class="!bg-zinc-50 lg:!bg-white"
-				/>
-			</label>
-			<MoneyInput
-				name="amount"
-				label={m.dashboard_field_amount()}
-				placeholder={m.dashboard_field_amount_placeholder()}
-				allowZero={false}
-				labelClass="text-sm font-medium"
-				wrapperClass="!gap-1"
-				currency={data.manualEntryCurrency}
-				inputClass="!bg-zinc-50 lg:!bg-white"
-			/>
-		</div>
-		<label class="grid gap-1 text-sm font-medium">
-			{m.budgets_field_category()}
-			<Combobox
-				name="category"
-				value={manualTransactionCategory}
-				options={data.categoryOptions.map((c) => ({ value: c, label: categoryDisplayName(c) }))}
-				placeholder={m.dashboard_category_placeholder()}
-				ariaLabel={m.budgets_field_category()}
-				triggerClass="!bg-zinc-50 lg:!bg-white"
-				onValueChange={(v) => (manualTransactionCategory = v)}
-				required
-			/>
-		</label>
-		<!-- Behind a button: the form stays as short as what a transaction needs. -->
-		{#if manualNoteOpen}
-			<label class="grid gap-1 text-sm font-medium">
-				{m.transactions_notes_heading()}
-				<NoteField
-					name="note"
-					bind:value={manualNote}
-					class="!bg-zinc-50 font-normal lg:!bg-white"
-					{@attach (node: HTMLElement) => node.focus()}
-				/>
-			</label>
-		{:else}
-			<TapLink class="gap-1.5 justify-self-start" onclick={() => (manualNoteOpen = true)}>
-				<Icon name="add" class="h-4 w-4" />
-				{m.transactions_note_add()}
-			</TapLink>
-		{/if}
-		{#if form?.createTransactionError}
-			<!-- `AlertBanner variant="error"` rather than a red paragraph, because a refused save that
-			     only changes colour is not perceivable to a screen-reader user: the banner carries
-			     `aria-live="assertive"`, a hand-rolled `<p>` carries nothing. This is the surface the
-			     category field's refusal now arrives on — see `Combobox.svelte`'s `required`. -->
-			<AlertBanner variant="error">{form.createTransactionError}</AlertBanner>
-		{/if}
-		<div class="flex gap-2 border-t border-zinc-100 pt-3 lg:justify-end">
-			<TapLink
-				class="flex-1 justify-center lg:flex-none"
-				onclick={() => (showManualModal = false)}
-				disabled={createTransactionSubmitting}
-			>
-				{m.common_cancel()}
-			</TapLink>
-			<Button
-				type="submit"
-				class="flex-1 lg:flex-none"
-				size="sm"
-				loading={createTransactionSubmitting}
-			>
-				{m.dashboard_submit_add()}
-			</Button>
-		</div>
-	</form>
-</Modal>
+<AddTransactionDialog
+	bind:open={showManualModal}
+	categories={data.categoryOptions}
+	currency={data.manualEntryCurrency}
+	result={form}
+/>

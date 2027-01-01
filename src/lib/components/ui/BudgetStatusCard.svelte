@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ProgressBar from '$lib/components/ui/ProgressBar.svelte';
 	import { formatCents, formatBudgetDelta } from '$lib/money/display';
+	import { isUsedUp } from '$lib/domain/budget';
 	import { fitFontSize } from '$lib/domain/textFit';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import * as m from '$lib/paraglide/messages';
@@ -31,6 +32,7 @@
 	const amount = (cents: number) => formatCents(cents, getLocale(), unit);
 
 	const delta = $derived(formatBudgetDelta(spentCents, limitCents, unit));
+	const usedUp = $derived(isUsedUp(spentCents, limitCents));
 	const over = $derived(delta.status === 'over_budget');
 	const left = $derived(amount(Math.abs(limitCents - spentCents)));
 	const barPercent = $derived(
@@ -57,7 +59,11 @@
 		<span class="truncate text-sm font-semibold text-zinc-900">{categoryLabel}</span>
 		<!-- « over » is a word of the figure already; near the limit is only a colour without this. -->
 		{#if variant === 'lead' && delta.status === 'near_limit'}
-			<span class="shrink-0"><Badge tone="warning">{m.budgets_status_near_limit()}</Badge></span>
+			<span class="shrink-0">
+				<Badge tone="warning">
+					{usedUp ? m.budget_delta_used_up() : m.budgets_status_near_limit()}
+				</Badge>
+			</span>
 		{/if}
 	</div>
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Alert } from './alerts';
-import { pushBody } from './alertText';
+import { alertTitle, pushBody } from './alertText';
 
 const EUR = { currency: 'EUR', exponent: 2 };
 const balance = (account: string): Alert => ({
@@ -34,6 +34,28 @@ const EVERY_KIND: Alert[] = [
 	},
 	{ kind: 'digest', key: 'e', from: '2026-12-07', to: '2026-12-13' }
 ];
+
+describe('alertTitle', () => {
+	it('tells a budget spent to the last cent from one that is nearly so', () => {
+		const budget = (spentCents: number) =>
+			alertTitle(
+				{
+					kind: 'budget',
+					key: 'b',
+					status: 'near_limit',
+					category: 'Food',
+					spentCents,
+					limitCents: 74_500,
+					...EUR
+				},
+				'en'
+			);
+		expect([budget(74_499), budget(74_500)]).toEqual([
+			'Budget almost used up: Food',
+			'Budget used up: Food'
+		]);
+	});
+});
 
 describe('pushBody', () => {
 	it('is a count by default, in the locale asked for', () => {

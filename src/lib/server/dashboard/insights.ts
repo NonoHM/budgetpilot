@@ -10,7 +10,7 @@ import { DEFAULT_UNUSUAL_FROM_CENTS, DEFAULT_UNUSUAL_PERCENT } from '$lib/domain
 import { readAlertSettings } from '$lib/server/alerts/settings';
 import { convertRows, utcDay } from '$lib/server/money/conversion';
 import { totalsCurrency } from '$lib/server/money/totalsCurrency';
-import { countUncategorizedTransactions } from '$lib/server/transactions/nature';
+import { countToClassify } from '$lib/server/transactions/where';
 import { loadChangedRecurringCharge } from '$lib/server/upcoming-bills/service';
 import type {
 	BudgetTodo,
@@ -176,7 +176,7 @@ export async function loadSpendingTodos(
 		threshold
 			? Promise.all(historyMonths.map((month) => readDashboardData(userId, month, {}, readRange)))
 			: [],
-		countUncategorizedTransactions(userId),
+		countToClassify(userId),
 		loadChangedRecurringCharge(userId, readRange)
 	]);
 

@@ -161,6 +161,16 @@
 	/** Streams exist, this particular period just holds none of them. */
 	const nothingDueThisPeriod = $derived(!noStreamsAtAll && bills.rowCount === 0);
 
+	/** The last days of a month: what comes next is on the page of the month after (#1990). */
+	const nothingLeft = $derived(
+		bills.isCurrentMonth && !noStreamsAtAll && bills.remainingExpenseCents === 0
+	);
+	const nextMonth = $derived.by(() => {
+		const shifted = shiftMonth(bills.month, 1);
+		const month = formatMonthLabel(shifted, locale);
+		return { href: monthHref(shifted), month, label: m.bills_see_month({ month }) };
+	});
+
 	/** Open from the start when the address names a page of it. */
 	const settledAsked = () => bills.groups.some(({ id, asked }) => id === 'settled' && asked);
 	let settledExpanded = $state(untrack(settledAsked));
@@ -294,7 +304,15 @@
 							text: capitalised(relativeDateLabel(nextBill) ?? '')
 						}
 					]
-				: []),
+				: nothingLeft
+					? [
+							{
+								label: m.bills_hero_next_month(),
+								text: capitalised(nextMonth.month),
+								link: { href: resolve(nextMonth.href), name: nextMonth.label }
+							}
+						]
+					: []),
 			...(income > 0
 				? [
 						{
@@ -972,6 +990,9 @@
 						? m.bills_none_due_title_past({ month: monthName })
 						: m.bills_none_due_title({ month: monthName })}
 					description={m.bills_none_due_description()}
+					ctaLabel={nothingLeft ? nextMonth.label : undefined}
+					ctaHref={nothingLeft ? resolve(nextMonth.href) : undefined}
+					ctaVariant="secondary"
 				/>
 			{:else}
 				{#each bills.groups as group (group.id)}

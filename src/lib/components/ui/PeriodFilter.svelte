@@ -810,6 +810,7 @@
 			ariaLabel={dimensionLabel}
 			onClose={() => close({ restoreFocus: true })}
 			header={sheetHeader}
+			closeButton={false}
 			footer={actionRow}
 		>
 			{@render panelBody()}

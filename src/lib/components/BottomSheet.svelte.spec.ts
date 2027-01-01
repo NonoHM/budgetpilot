@@ -1,5 +1,6 @@
 import { page, userEvent } from 'vitest/browser';
 import { createRawSnippet } from 'svelte';
+import * as m from '$lib/paraglide/messages';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import BottomSheet from './BottomSheet.svelte';
@@ -256,6 +257,30 @@ describe('BottomSheet.svelte', () => {
 		expect(document.activeElement).not.toBe(destructive);
 	});
 
+	it('closes from the cross at its top right, in reach of a thumb, and not when the header has a way back', async () => {
+		const onClose = vi.fn();
+		const shown = {
+			open: true,
+			ariaLabel: 'Titre',
+			header: headerSnippet(),
+			children: bodySnippet()
+		};
+		const { rerender } = await render(BottomSheet, { ...shown, onClose });
+
+		const cross = page.getByRole('button', { name: m.common_close() });
+		const at = cross.element().getBoundingClientRect();
+		const sheet = page.getByRole('dialog').element().getBoundingClientRect();
+		expect([at.width, at.height]).toEqual([44, 44]);
+		expect(sheet.right - at.right).toBeLessThanOrEqual(16);
+		expect(at.top - sheet.top).toBeLessThan(44);
+
+		await userEvent.click(cross);
+		expect(onClose).toHaveBeenCalledOnce();
+
+		await rerender({ ...shown, onClose, closeButton: false });
+		await expect.element(cross).not.toBeInTheDocument();
+	});
+
 	it('keeps the Tab trap working from a panel-focused start', async () => {
 		// Focusing the container is only safe if Tab still enters the sheet and still cycles. A trap
 		// that lets focus escape from this starting point would break aria-modal's promise for the
@@ -271,7 +296,10 @@ describe('BottomSheet.svelte', () => {
 
 		const dialog = page.getByRole('dialog').element() as HTMLElement;
 		const insideButton = page.getByRole('button', { name: 'Inside' }).element() as HTMLElement;
+		const cross = page.getByRole('button', { name: m.common_close() }).element();
 
+		await userEvent.tab();
+		expect(document.activeElement).toBe(cross);
 		await userEvent.tab();
 		expect(document.activeElement).toBe(insideButton);
 
@@ -395,8 +423,8 @@ describe('BottomSheet.svelte', () => {
 			footer: footerSnippet()
 		});
 
-		// Initial focus lands inside the sheet (the "Inside" body button, first
-		// focusable in DOM order — the footer's button comes after it).
+		// Initial focus lands inside the sheet (the "Inside" body button: the close
+		// button before it comes last in that choice, and the footer's comes after).
 		const insideButton = page.getByRole('button', { name: 'Inside' }).element() as HTMLElement;
 		const applyButton = page.getByRole('button', { name: 'Appliquer' }).element() as HTMLElement;
 		expect(document.activeElement).toBe(insideButton);
@@ -406,9 +434,9 @@ describe('BottomSheet.svelte', () => {
 		await userEvent.tab();
 		expect(document.activeElement).toBe(applyButton);
 
-		// Shift+Tab from the first focusable (Inside) must wrap around to the
+		// Shift+Tab from the first focusable (the close button) must wrap around to the
 		// last (the footer's Appliquer), never escape the sheet.
-		insideButton.focus();
+		(page.getByRole('button', { name: m.common_close() }).element() as HTMLElement).focus();
 		await userEvent.tab({ shift: true });
 		expect(document.activeElement).toBe(applyButton);
 
