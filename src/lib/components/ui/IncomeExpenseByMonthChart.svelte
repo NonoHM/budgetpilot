@@ -18,7 +18,7 @@
 	// The app's own green and red (#2024). To a colour-blind eye they are 9.2 apart in the light theme
 	// and 19.2 in the dark one (deutan ΔE), so the side of the month and the legend say it too.
 	const INCOME_FILL = 'var(--role-positive)';
-	const EXPENSE_FILL = 'var(--role-negative-solid)';
+	const EXPENSE_FILL = 'var(--role-expense-solid)';
 	const PLOT_TOP = 8;
 	const AXIS_TEXT = 11;
 	// Up to here an axis amount is written in full (« 100 000 € »), past it in short (« 1 M HUF »).
@@ -157,7 +157,7 @@
 						{m.reports_kpi_income()}
 					</span>
 					<span class="inline-flex items-center gap-1.5">
-						<span class="h-2.5 w-2.5 rounded-sm bg-negative-solid"></span>
+						<span class="h-2.5 w-2.5 rounded-sm bg-expense-solid"></span>
 						{m.reports_kpi_expense()}
 					</span>
 				</div>

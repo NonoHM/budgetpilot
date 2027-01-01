@@ -26,14 +26,14 @@ describe('takeawayDot', () => {
 		// Regression: the old code did substring matching on the displayed text
 		// ("investissement" in the label), so a top_category named "Investissement"
 		// incorrectly took on the color of the investment takeaway.
-		expect(takeawayDot('top_category')).not.toBe('bg-indigo-600');
+		expect(takeawayDot('top_category')).not.toBe('bg-investment');
 		expect(takeawayDot('top_category')).toBe('bg-zinc-400');
 	});
 
 	it('reserves the indigo color for the investment code only', () => {
 		expect.assertions(1);
 
-		expect(takeawayDot('investment')).toBe('bg-indigo-600');
+		expect(takeawayDot('investment')).toBe('bg-investment');
 	});
 
 	it('associe les couleurs attendues aux autres codes', () => {
@@ -76,7 +76,7 @@ describe('takeawayDot — category name collision (end-to-end via buildMonthlyRe
 
 		expect(topCategoryTakeaway).toBeDefined();
 		expect(topCategoryTakeaway?.code).toBe('top_category');
-		expect(takeawayDot(topCategoryTakeaway!.code)).not.toBe('bg-indigo-600');
+		expect(takeawayDot(topCategoryTakeaway!.code)).not.toBe('bg-investment');
 	});
 });
 

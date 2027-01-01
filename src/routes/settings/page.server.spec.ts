@@ -2478,6 +2478,69 @@ describe('setTheme', () => {
 	});
 });
 
+// #2052. Same three doors as the theme above.
+describe.each([
+	{ action: 'setGainColor', field: 'gain', stored: 'gainColor', cookie: 'bp-gain', color: 'blue' },
+	{
+		action: 'setExpenseColor',
+		field: 'expense',
+		stored: 'expenseColor',
+		cookie: 'bp-expense',
+		color: 'plum'
+	}
+] as const)('$action', ({ action, field, stored, cookie, color }) => {
+	const jar = () => ({ get: vi.fn(() => undefined), set: vi.fn(), delete: vi.fn() });
+	const member = {
+		user: {
+			id: 'user-a',
+			email: 'user-a@example.test',
+			role: 'USER' as const,
+			sessionId: 'session-a'
+		}
+	};
+
+	it('stores a listed colour and returns it', async () => {
+		const cookies = jar();
+		const request = buildRequest({ [field]: color });
+		expect(await invokeAction(action, { cookies, request, locals: member })).toEqual({
+			[stored]: color
+		});
+		expect(cookies.set).toHaveBeenCalledWith(cookie, color, expect.any(Object));
+	});
+
+	it('stores the colour of the picker when the choice is custom, and only then', async () => {
+		const cookies = jar();
+		const post = (choice: string, picked: string) =>
+			invokeAction(action, {
+				cookies,
+				request: buildRequest({ [field]: choice, color: picked }),
+				locals: member
+			});
+		expect(await post('custom', '#1a7f5a')).toEqual({ [stored]: '#1a7f5a' });
+		expect(await post(color, '#1a7f5a')).toEqual({ [stored]: color });
+		expect(await post('custom', 'red;x:y')).toMatchObject({ status: 400 });
+		expect(cookies.set).toHaveBeenCalledTimes(2);
+	});
+
+	it('refuses an unlisted colour, and a request with no signed-in member, and stores nothing', async () => {
+		const cookies = jar();
+		const refused = (await invokeAction(action, {
+			cookies,
+			request: buildRequest({ [field]: 'teal' }),
+			locals: member
+		})) as { status: number };
+		expect(refused.status).toBe(400);
+		await expect(
+			(actions[action] as unknown as (event: unknown) => Promise<unknown>)({
+				cookies,
+				request: buildRequest({ [field]: color }),
+				locals: { user: null }
+			})
+		).rejects.toBeDefined();
+		expect(cookies.set).not.toHaveBeenCalled();
+	});
+});
+
 // #1905. What is stored, and on whose row, is `auth/profile.db-smoke.ts`'s.
 describe('saveProfile', () => {
 	const save = (fields: Record<string, string>) => {
