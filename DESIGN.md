@@ -600,9 +600,13 @@ A row's menu is « ⋮ » at every width, and an empty page wears its own naviga
 reuses it, `IconButton`, `ListCard` and the other bricks in `src/lib/components/ui/` before drawing anything.
 
 **A row that opens its card** (owner, 2026-12-30, the members of `/admin`). A click anywhere on the
-row opens a `Modal` with all there is to know of that line, then its actions, one a line, icon then words
-(`ActionRows`, owner 2027-01-01: set left, right and beside a badge, three of them read as loose text), the
-same items and icons as the row's « ⋮ »; the list behind keeps its page, its search and its scroll. It opens at once, on what the list has already read, so nothing
+row opens a `Modal` with all there is to know of that line; the list behind keeps its page, its search and
+its scroll. An action that changes one line of the card **is** that line (`ChangeRows`: what it is, where it
+stands, a chevron), and the foot holds only the two that are about the whole account, side by side: suspend
+and delete (owner 2027-01-01: five actions, one a line at the foot, piled up; custom roles will bring more).
+Google Workspace's admin console does the same: the password and the sign-in cookies are reset from their own
+line of the user's Security section (read 2027-01-01). The row's « ⋮ » lists the same actions in words, with
+the same icons. The card opens at once, on what the list has already read, so nothing
 loads inside it. The click on the row is for the mouse only: the row's name is a real button for the
 keyboard and screen readers, and the « ⋮ » starts with the same « View account ». An action asked
 from the card or the menu is sent without a reload, and its error shows in the dialog that asked.
