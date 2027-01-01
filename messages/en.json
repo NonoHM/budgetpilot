@@ -189,6 +189,7 @@
 	"admin_member_two_factor": "Two-factor authentication",
 	"admin_member_on": "On",
 	"admin_member_off": "Off",
+	"admin_member_password_set": "Set by the member",
 	"admin_member_password_until": "Temporary, before {at}",
 	"admin_member_password_ended": "Temporary, no longer valid",
 	"admin_member_tokens": "Access tokens",

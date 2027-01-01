@@ -1,9 +1,21 @@
+<script lang="ts" module>
+	/** Each one that changes a line goes with that line; `account` is about the whole account. */
+	export type MemberActions = {
+		role?: RowMenuItem;
+		password?: RowMenuItem;
+		sessions?: RowMenuItem;
+		account: RowMenuItem[];
+	};
+</script>
+
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
 	import type { MemberRow } from '$lib/server/auth/members';
 	import Modal from '$lib/components/Modal.svelte';
-	import ActionRows from '$lib/components/ui/ActionRows.svelte';
+	import Button from '$lib/components/Button.svelte';
 	import Badge from '$lib/components/ui/Badge.svelte';
+	import ChangeRows, { type Change } from '$lib/components/ui/ChangeRows.svelte';
+	import Icon from '$lib/components/ui/Icon.svelte';
 	import type { RowMenuItem } from '$lib/components/ui/RowMenu.svelte';
 	import { formatMoment, formatShortDate } from '$lib/domain/dateFormat';
 	import { personName } from '$lib/domain/personName';
@@ -24,7 +36,7 @@
 		member: MemberRow;
 		self: boolean;
 		/** None on the administrator's own account, which this page does not touch. */
-		actions: RowMenuItem[];
+		actions?: MemberActions;
 		onClose: () => void;
 	} = $props();
 
@@ -34,14 +46,31 @@
 
 	const own = $derived(self ? shownIdentity : (text: string) => text);
 	const name = $derived(personName(member));
-	const passwordLife = $derived(
-		member.temporaryPasswordExpiresAt && new Date(member.temporaryPasswordExpiresAt) > new Date()
-			? m.admin_member_password_until({
-					at: formatMoment(member.temporaryPasswordExpiresAt, locale)
-				})
-			: m.admin_member_password_ended()
+	const password = $derived.by(() => {
+		if (!member.mustChangePassword) return m.admin_member_password_set();
+		const ends = member.temporaryPasswordExpiresAt;
+		return ends && new Date(ends) > new Date()
+			? m.admin_member_password_until({ at: formatMoment(ends, locale) })
+			: m.admin_member_password_ended();
+	});
+	const access = $derived([
+		{
+			label: m.admin_table_role(),
+			value: member.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user(),
+			action: actions?.role
+		},
+		{ label: m.admin_reset_password_short(), value: password, action: actions?.password },
+		{
+			label: m.admin_member_sessions(),
+			value: number.format(member.sessionCount),
+			action: actions?.sessions
+		}
+	]);
+	const changes: Change[] = $derived(
+		access.flatMap(({ action, ...line }) => (action ? [{ ...line, action }] : []))
 	);
 	const account = $derived([
+		...access.filter(({ action }) => !action),
 		...(member.birthDate
 			? [{ label: m.profile_birth_short(), value: shownIdentity(day(member.birthDate)) }]
 			: []),
@@ -53,14 +82,10 @@
 		...(member.suspendedAt
 			? [{ label: m.admin_suspended_since(), value: day(member.suspendedAt) }]
 			: []),
-		{ label: m.admin_member_sessions(), value: number.format(member.sessionCount) },
 		{
 			label: m.admin_member_two_factor(),
 			value: member.twoFactor ? m.admin_member_on() : m.admin_member_off()
 		},
-		...(member.mustChangePassword
-			? [{ label: m.admin_reset_password_short(), value: passwordLife }]
-			: []),
 		{ label: m.admin_member_tokens(), value: number.format(member.tokenCount) }
 	]);
 	const held = $derived([
@@ -88,18 +113,31 @@
 	{onClose}
 >
 	{#if name}<p class="mb-3 text-sm wrap-anywhere text-zinc-600">{own(member.email)}</p>{/if}
-	<div class="flex flex-wrap items-center gap-1.5 pb-1">
-		<Badge tone="neutral" solid={member.role === 'ADMIN'} bordered={member.role !== 'ADMIN'}>
-			{member.role === 'ADMIN' ? m.admin_role_admin() : m.admin_role_user()}
-		</Badge>
-		{#if self}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
-		{#if member.suspendedAt}<Badge tone="warning">{m.admin_suspended()}</Badge>{/if}
-	</div>
+	{#if self || member.suspendedAt}
+		<div class="flex flex-wrap items-center gap-1.5 pb-1">
+			{#if self}<Badge tone="neutral">{m.admin_you()}</Badge>{/if}
+			{#if member.suspendedAt}<Badge tone="warning">{m.admin_suspended()}</Badge>{/if}
+		</div>
+	{/if}
 	<div class="divide-y divide-zinc-100">
+		{#if changes.length > 0}<div class="pb-2"><ChangeRows rows={changes} /></div>{/if}
 		{@render lines(account)}
 		{@render lines(held)}
-		{#if actions.length > 0}
-			<div class="-mb-2 pt-2"><ActionRows items={actions} /></div>
-		{/if}
 	</div>
+	{#if actions}
+		<div data-card-foot class="grid grid-cols-2 gap-3 pt-2">
+			{#each actions.account as { label, icon, danger, onSelect } (label)}
+				<Button
+					variant="secondary"
+					class="inline-flex h-11 items-center justify-center gap-2 {danger
+						? 'text-negative!'
+						: ''}"
+					onclick={onSelect}
+				>
+					{#if icon}<Icon name={icon} class="h-4.5 w-4.5 shrink-0" />{/if}
+					{label}
+				</Button>
+			{/each}
+		</div>
+	{/if}
 </Modal>

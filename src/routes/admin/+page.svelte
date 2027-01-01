@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import AdminHeader from '$lib/components/admin/AdminHeader.svelte';
 	import { SETTING_ROWS } from '$lib/components/admin/settingRows';
-	import MemberCard from '$lib/components/admin/MemberCard.svelte';
+	import MemberCard, { type MemberActions } from '$lib/components/admin/MemberCard.svelte';
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -198,12 +198,7 @@
 		() => (resetTarget = null)
 	);
 	/** One with no use on a suspended account, or nothing to end, is not offered. */
-	const actionsOn = (member: Member): RowMenuItem[] => {
-		const demote: RowMenuItem = {
-			label: m.admin_role_revoke(),
-			icon: 'administrator-off',
-			onSelect: () => askRole(member)
-		};
+	const actionsOn = (member: Member): MemberActions => {
 		const act = (action: AccessAction, label: string, icon: RowMenuItem['icon']): RowMenuItem => ({
 			label,
 			icon,
@@ -215,34 +210,46 @@
 			danger: true,
 			onSelect: () => askDelete(member)
 		};
-		const isAdmin = member.role === 'ADMIN';
-		if (member.suspendedAt) {
-			return [
-				act('reactivateUser', m.admin_reactivate(), 'reactivate'),
-				...(isAdmin ? [demote] : []),
-				remove
-			];
-		}
-		return [
-			isAdmin
-				? demote
-				: {
-						label: m.admin_role_grant(),
-						icon: 'administrator',
+		const demote: RowMenuItem | undefined =
+			member.role === 'ADMIN'
+				? {
+						label: m.admin_role_revoke(),
+						icon: 'administrator-off',
 						onSelect: () => askRole(member)
-					},
-			{ label: m.admin_reset_password(), icon: 'key', onSelect: () => askReset(member) },
-			...(member.sessionCount + member.tokenCount > 0
-				? [act('endSessions', m.admin_end_sessions(), 'log-out')]
-				: []),
-			act('suspendUser', m.admin_suspend(), 'suspend'),
-			remove
+					}
+				: undefined;
+		if (member.suspendedAt) {
+			return {
+				role: demote,
+				account: [act('reactivateUser', m.admin_reactivate(), 'reactivate'), remove]
+			};
+		}
+		return {
+			role: demote ?? {
+				label: m.admin_role_grant(),
+				icon: 'administrator',
+				onSelect: () => askRole(member)
+			},
+			password: {
+				label: m.admin_reset_password(),
+				icon: 'key',
+				onSelect: () => askReset(member)
+			},
+			sessions:
+				member.sessionCount + member.tokenCount > 0
+					? act('endSessions', m.admin_end_sessions(), 'log-out')
+					: undefined,
+			account: [act('suspendUser', m.admin_suspend(), 'suspend'), remove]
+		};
+	};
+	const menuOf = (member: Member): RowMenuItem[] => {
+		const { role, password, sessions, account } = actionsOn(member);
+		return [
+			{ label: m.admin_member_open(), icon: 'user', onSelect: () => (opened = member) },
+			...[role, password, sessions].filter((item) => item !== undefined),
+			...account
 		];
 	};
-	const menuOf = (member: Member): RowMenuItem[] => [
-		{ label: m.admin_member_open(), icon: 'user', onSelect: () => (opened = member) },
-		...actionsOn(member)
-	];
 	/** The mouse opens the card from anywhere on the row; the keyboard has the button on the name. */
 	const openFromRow = (member: Member) => (event: MouseEvent) => {
 		// Neither a button of the row, nor the end of a text being selected to be copied.
@@ -386,7 +393,7 @@
 	<MemberCard
 		{member}
 		self={isSelf(member)}
-		actions={isSelf(member) ? [] : actionsOn(member)}
+		actions={isSelf(member) ? undefined : actionsOn(member)}
 		onClose={() => (opened = null)}
 	/>
 {/if}

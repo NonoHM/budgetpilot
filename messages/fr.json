@@ -189,6 +189,7 @@
 	"admin_member_two_factor": "Authentification à deux facteurs",
 	"admin_member_on": "Activée",
 	"admin_member_off": "Désactivée",
+	"admin_member_password_set": "Choisi par le membre",
 	"admin_member_password_until": "Temporaire, avant le {at}",
 	"admin_member_password_ended": "Temporaire, plus valable",
 	"admin_member_tokens": "Jetons d'accès",

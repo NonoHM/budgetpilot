@@ -261,15 +261,29 @@ describe('the card of a member (#1878)', () => {
 		[...document.querySelectorAll('[role="dialog"] dl > div')].map((line) =>
 			[...line.children].map((part) => part.textContent)
 		);
+	/** The lines that can be changed: what they are about, where it stands, and what pressing does. */
+	const changes = () =>
+		[...document.querySelectorAll('[role="dialog"] li > button')].map((line) =>
+			[...line.querySelectorAll('span')].map((part) => part.textContent?.trim())
+		);
+	const foot = () =>
+		[...document.querySelectorAll('[role="dialog"] [data-card-foot] button')].map((button) => [
+			button.querySelector('svg')?.getAttribute('data-icon'),
+			button.textContent?.trim()
+		]);
 
 	it('opens from anywhere on the row, with what the list already read', async () => {
 		await open();
 		document.querySelectorAll<HTMLElement>('tbody tr')[1].querySelectorAll('td')[2].click();
 		await expect.element(card()).toBeVisible();
+		expect(changes()).toEqual([
+			['Rôle', 'Membre', 'Nommer administrateur'],
+			['Mot de passe', 'Choisi par le membre', 'Réinitialiser le mot de passe'],
+			['Sessions ouvertes', '2', 'Déconnecter partout']
+		]);
 		expect(lines()).toEqual([
 			['Créé le', '12 mars 2025'],
 			['Dernière activité', '4 juin 2025'],
-			['Sessions ouvertes', '2'],
 			['Authentification à deux facteurs', 'Activée'],
 			["Jetons d'accès", '1'],
 			['Transactions', '3'],
@@ -377,12 +391,13 @@ describe('the card of a member (#1878)', () => {
 			await expect.element(card().getByText('Suspendu', { exact: true })).toBeVisible();
 			expect(lines()).toContainEqual(['Suspendu depuis', '10 juin 2025']);
 			// What a suspended account has no use for is not offered.
-			expect(
-				card()
-					.getByRole('listitem')
-					.elements()
-					.map((item) => item.textContent?.trim())
-			).toEqual(['Réactiver', 'Supprimer']);
+			expect(changes()).toEqual([]);
+			expect(lines()).toContainEqual(['Rôle', 'Membre']);
+			expect(lines()).toContainEqual(['Sessions ouvertes', '0']);
+			expect(foot()).toEqual([
+				['reactivate', 'Réactiver'],
+				['delete', 'Supprimer']
+			]);
 		}
 	);
 
@@ -425,7 +440,11 @@ describe('the card of a member (#1878)', () => {
 		await open(1280, null, data);
 		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
 		await expect.element(card()).toBeVisible();
-		expect(lines()).toContainEqual(['Mot de passe', expect.stringMatching(said)]);
+		expect(changes()).toContainEqual([
+			'Mot de passe',
+			expect.stringMatching(said),
+			'Réinitialiser le mot de passe'
+		]);
 	});
 
 	it('says when the password is a temporary one, and offers no action on the own account', async () => {
@@ -462,32 +481,30 @@ describe('the card of a member (#1878)', () => {
 		});
 	});
 
-	// Owner 2027-01-01: the actions are one list, each with its icon, not words set here and there.
-	it.each([
-		['USER', 'administrator'],
-		['ADMIN', 'administrator-off']
-	] as const)('lists the actions on a %s one a line, each with its icon', async (role, icon) => {
+	// Owner 2027-01-01: five actions in a list at the foot piled up. Each one that changes a line is that
+	// line, and the foot keeps the two that are about the whole account, however many lines come.
+	it.each([390, 320])('changes a line where it is read, at %i', async (width) => {
 		const data = buildData();
-		data.members[1].role = role;
-		await open(390, null, data);
+		data.members[1].role = 'ADMIN';
+		await open(width, null, data);
 		await page
 			.getByRole('listitem')
 			.getByRole('button', { name: /^member@example\.test/ })
 			.click();
-		const buttons = card().getByRole('listitem').getByRole('button').elements();
-		expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('data-icon'))).toEqual([
-			icon,
-			'key',
-			'log-out',
-			'suspend',
-			'delete'
+		await expect.element(card()).toBeVisible();
+		expect(changes()[0]).toEqual(['Rôle', 'Admin', "Retirer le rôle d'administrateur"]);
+		expect(foot()).toEqual([
+			['suspend', 'Suspendre'],
+			['delete', 'Supprimer']
 		]);
-		const boxes = buttons.map((b) => b.getBoundingClientRect());
-		expect(new Set(boxes.map(({ left }) => left)).size).toBe(1);
-		expect(Math.min(...boxes.map(({ height }) => height))).toBeGreaterThanOrEqual(44);
-		for (const [at, { top }] of boxes.slice(1).entries()) {
-			expect(top).toBeGreaterThanOrEqual(boxes[at].bottom);
-		}
+		const boxes = (within: string) =>
+			[...document.querySelectorAll(`[role="dialog"] ${within}`)].map((b) =>
+				b.getBoundingClientRect()
+			);
+		const [rows, buttons] = [boxes('li > button'), boxes('[data-card-foot] button')];
+		for (const { height } of [...rows, ...buttons]) expect(height).toBeGreaterThanOrEqual(44);
+		expect(new Set(buttons.map(({ top }) => top)).size).toBe(1);
+		expect(buttons[0].width).toBeCloseTo(buttons[1].width, 0);
 	});
 
 	it('offers no change of role on the own account', async () => {
