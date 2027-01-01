@@ -1,5 +1,123 @@
 # Changelog
 
+## [1.7.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.6.0...budgetpilot-v1.7.0) (2027-01-01)
+
+
+### Features
+
+* **admin:** members and invitations as searched pages of 50 ([#1903](https://github.com/NonoHM/budgetpilot/issues/1903)) ([06cf4ec](https://github.com/NonoHM/budgetpilot/commit/06cf4eca145275445ee830f48006920555e0688b))
+* **admin:** one page per category of settings ([#1892](https://github.com/NonoHM/budgetpilot/issues/1892)) ([26591c9](https://github.com/NonoHM/budgetpilot/commit/26591c902931138cae710e1a78bc8c3748af5a0c))
+* **admin:** open five more instance settings ([#1873](https://github.com/NonoHM/budgetpilot/issues/1873)) ([93e56d0](https://github.com/NonoHM/budgetpilot/commit/93e56d0516c80e08b0dd0da711ebc6353c41fbef))
+* **alerts:** let each member set the unusual spending, forecast and bills thresholds ([#1918](https://github.com/NonoHM/budgetpilot/issues/1918)) ([d1fcc98](https://github.com/NonoHM/budgetpilot/commit/d1fcc9878e30b165dde3455daf1a2c3350e5b8c5))
+* **alerts:** send a member's alerts by email to a confirmed address ([#1887](https://github.com/NonoHM/budgetpilot/issues/1887)) ([d2362e5](https://github.com/NonoHM/budgetpilot/commit/d2362e5067cf3a834a7cdbdf45114244e8aaa486))
+* **api:** add and change categories, tags and accounts ([#1839](https://github.com/NonoHM/budgetpilot/issues/1839)) ([a507bff](https://github.com/NonoHM/budgetpilot/commit/a507bff61ad9f0f0885d2f587157ab76300e5aa2))
+* **api:** connect an AI assistant with a local MCP server ([#1896](https://github.com/NonoHM/budgetpilot/issues/1896)) ([a136b4c](https://github.com/NonoHM/budgetpilot/commit/a136b4cfd85454c7aa14881a94a33d55f8c11c7f))
+* **api:** delete with an access token, after a wait the member can stop ([#1872](https://github.com/NonoHM/budgetpilot/issues/1872)) ([33a18e5](https://github.com/NonoHM/budgetpilot/commit/33a18e5cb82aa8a74ca45b1a7b155a49b1de05d1))
+* **api:** one choice per subject in the form that creates a token ([#1864](https://github.com/NonoHM/budgetpilot/issues/1864)) ([1dbf1d0](https://github.com/NonoHM/budgetpilot/commit/1dbf1d043a1e35e520f50af086db777f32ea859d)), refs [#1856](https://github.com/NonoHM/budgetpilot/issues/1856)
+* **api:** read goals, rules, tags and the net worth curve ([#1812](https://github.com/NonoHM/budgetpilot/issues/1812)) ([fd37b16](https://github.com/NonoHM/budgetpilot/commit/fd37b16433c7a14a1cc1a1403e586fa3e0bdbcb0))
+* **api:** read imports, banks, statement balances, receipts ([#1831](https://github.com/NonoHM/budgetpilot/issues/1831)) ([85e528c](https://github.com/NonoHM/budgetpilot/commit/85e528c9b15b4db151446957838dda3ea0000062))
+* **api:** read notes, recurring payments and alerts ([#1818](https://github.com/NonoHM/budgetpilot/issues/1818)) ([f3f3200](https://github.com/NonoHM/budgetpilot/commit/f3f32002d527798a12efbfd8e7f2c7315356600c))
+* **api:** read reports and exchange rates ([#1825](https://github.com/NonoHM/budgetpilot/issues/1825)) ([7bc9c73](https://github.com/NonoHM/budgetpilot/commit/7bc9c73c808a369e7ed537529c0c397b33c0e028))
+* **api:** write goals, rules, payments, alerts and exchange rates ([#1847](https://github.com/NonoHM/budgetpilot/issues/1847)) ([df6cf61](https://github.com/NonoHM/budgetpilot/commit/df6cf61b544c0aefb9ba64552fc426581652efd3)), refs [#1801](https://github.com/NonoHM/budgetpilot/issues/1801)
+* **api:** write splits, transfers, receipts and statement balances ([#1857](https://github.com/NonoHM/budgetpilot/issues/1857)) ([4703a39](https://github.com/NonoHM/budgetpilot/commit/4703a397ff8f22406e6ad6aa31334e9647ac5a62))
+* **auth:** give an administrator a way back in from the server ([#1830](https://github.com/NonoHM/budgetpilot/issues/1830)) ([008ffff](https://github.com/NonoHM/budgetpilot/commit/008ffff1a6d01c96d90dd34544f133e4ee0c5a19))
+* **auth:** let the instance require two-factor authentication ([#1853](https://github.com/NonoHM/budgetpilot/issues/1853)) ([fd3b8ac](https://github.com/NonoHM/budgetpilot/commit/fd3b8acea6bfe7057216a712e44128b3725582d2)), refs [#1740](https://github.com/NonoHM/budgetpilot/issues/1740) [#155](https://github.com/NonoHM/budgetpilot/issues/155)
+* **dashboard:** move, resize, hide and add the blocks of the dashboard ([#1926](https://github.com/NonoHM/budgetpilot/issues/1926)) ([0e02ec0](https://github.com/NonoHM/budgetpilot/commit/0e02ec0aa7b7e4986995e8c459798b7b9e3ea42e)), refs [#1882](https://github.com/NonoHM/budgetpilot/issues/1882)
+* **dashboard:** one to-do list, each line with its action ([#1889](https://github.com/NonoHM/budgetpilot/issues/1889)) ([7c5bd7c](https://github.com/NonoHM/budgetpilot/commit/7c5bd7c5778eff8fcb180e704ead07e59a760702)), refs [#1880](https://github.com/NonoHM/budgetpilot/issues/1880)
+* **dashboard:** show the end-of-month balance as a range ([#1866](https://github.com/NonoHM/budgetpilot/issues/1866)) ([f7a962b](https://github.com/NonoHM/budgetpilot/commit/f7a962bac63cf61298f95c1226eec5630d6d4569)), refs [#1194](https://github.com/NonoHM/budgetpilot/issues/1194)
+* **dashboard:** show three rows of a list inside a page ([#1915](https://github.com/NonoHM/budgetpilot/issues/1915)) ([21d3a46](https://github.com/NonoHM/budgetpilot/commit/21d3a462ca526408bd54a8ec6a2808811f27ed4e)), refs [#1805](https://github.com/NonoHM/budgetpilot/issues/1805)
+* **database:** copy the SQLite database before an update changes it ([#1823](https://github.com/NonoHM/budgetpilot/issues/1823)) ([1db63b8](https://github.com/NonoHM/budgetpilot/commit/1db63b8bbb25593a3aadc0fe15efc911d884c730))
+* **display:** hide every amount on screen with one press ([#1865](https://github.com/NonoHM/budgetpilot/issues/1865)) ([d6e9882](https://github.com/NonoHM/budgetpilot/commit/d6e98821816bc75435e6b27d4fc3577b81a8bdfd))
+* **export:** add an Excel workbook to the transaction export ([#1817](https://github.com/NonoHM/budgetpilot/issues/1817)) ([f15c3f1](https://github.com/NonoHM/budgetpilot/commit/f15c3f1d7af0be88f033086d967f4d5a338a16c1)), refs [#1721](https://github.com/NonoHM/budgetpilot/issues/1721)
+* **export:** add the receipts to an export, in one ZIP ([#1845](https://github.com/NonoHM/budgetpilot/issues/1845)) ([66f4a04](https://github.com/NonoHM/budgetpilot/commit/66f4a04789387cef15ce3cb1c881a30e5bb3f512)), refs [#1553](https://github.com/NonoHM/budgetpilot/issues/1553)
+* **export:** export the transactions as a PDF ([#1834](https://github.com/NonoHM/budgetpilot/issues/1834)) ([c0eae3a](https://github.com/NonoHM/budgetpilot/commit/c0eae3a93a9e24d55d1b14e626e9953062930d52))
+* **export:** export the transactions as JSON ([#1859](https://github.com/NonoHM/budgetpilot/issues/1859)) ([b995d77](https://github.com/NonoHM/budgetpilot/commit/b995d772d39811e0729d6b27e9cf817649a32d31))
+* **export:** export the transactions as OFX and QIF ([#1840](https://github.com/NonoHM/budgetpilot/issues/1840)) ([3e93594](https://github.com/NonoHM/budgetpilot/commit/3e935944a4375ccdada5ded1abfe8855fecf966d)), refs [#1553](https://github.com/NonoHM/budgetpilot/issues/1553)
+* **export:** let a member and an administrator choose the look of a PDF ([#1844](https://github.com/NonoHM/budgetpilot/issues/1844)) ([b79eb3b](https://github.com/NonoHM/budgetpilot/commit/b79eb3bd0d0b121bcc6ee5d7e89693486778fc00)), refs [#1843](https://github.com/NonoHM/budgetpilot/issues/1843)
+* **export:** one export dialog, an account filter and an export limit ([#1821](https://github.com/NonoHM/budgetpilot/issues/1821)) ([ff4d007](https://github.com/NonoHM/budgetpilot/commit/ff4d007b4a37aeae6772f11725c94364a9600fff))
+* keep the page on screen when the connection drops ([#1891](https://github.com/NonoHM/budgetpilot/issues/1891)) ([29ab911](https://github.com/NonoHM/budgetpilot/commit/29ab9118cb19cc0b12f90908f4902a0f16018f61)), refs [#1881](https://github.com/NonoHM/budgetpilot/issues/1881)
+* **logging:** log password, two-factor and session changes, and name the API token and assistant ([#1958](https://github.com/NonoHM/budgetpilot/issues/1958)) ([0fa09fc](https://github.com/NonoHM/budgetpilot/commit/0fa09fc5560382ca0ddd85493d762a7495c23bda))
+* **mail:** optional mail server, with a test message ([#1869](https://github.com/NonoHM/budgetpilot/issues/1869)) ([eac5d1c](https://github.com/NonoHM/budgetpilot/commit/eac5d1c64e798056efb681880d3baf0e2221aea1)), refs [#1735](https://github.com/NonoHM/budgetpilot/issues/1735)
+* **nav:** lead back to the screen that opened a page ([#1852](https://github.com/NonoHM/budgetpilot/issues/1852)) ([f58d437](https://github.com/NonoHM/budgetpilot/commit/f58d4377bda68a7093ad66f6590b80eaf16dcd63))
+* **net-worth:** follow a loan down to its last payment ([#1838](https://github.com/NonoHM/budgetpilot/issues/1838)) ([66d6eda](https://github.com/NonoHM/budgetpilot/commit/66d6eda6674c141275d4dafe31f474634e991040))
+* **net-worth:** follow the repayment of a card or an overdraft ([#1846](https://github.com/NonoHM/budgetpilot/issues/1846)) ([29e588d](https://github.com/NonoHM/budgetpilot/commit/29e588d4c04f35cda779a1fb41b1cb8e34eb9669)), refs [#191](https://github.com/NonoHM/budgetpilot/issues/191)
+* **net-worth:** hold positions in an investment account ([#1964](https://github.com/NonoHM/budgetpilot/issues/1964)) ([0448f83](https://github.com/NonoHM/budgetpilot/commit/0448f83e96ad38e31e206b75e637303152dab1f3)), refs [#1460](https://github.com/NonoHM/budgetpilot/issues/1460)
+* **net-worth:** read the prices of cryptocurrencies from CoinGecko ([#1978](https://github.com/NonoHM/budgetpilot/issues/1978)) ([d299ffa](https://github.com/NonoHM/budgetpilot/commit/d299ffa50d971d8d7571d9e1c71b1831e6b004df))
+* **net-worth:** read the prices of positions from a source an administrator picks ([#1977](https://github.com/NonoHM/budgetpilot/issues/1977)) ([611b3b4](https://github.com/NonoHM/budgetpilot/commit/611b3b4a31bec436f005e5dab8ba247abf81d812))
+* **net-worth:** show what an investment account earned ([#1972](https://github.com/NonoHM/budgetpilot/issues/1972)) ([3e808af](https://github.com/NonoHM/budgetpilot/commit/3e808afa3974bc7ef3e9a5fa15fea7f8420eb937)), refs [#1460](https://github.com/NonoHM/budgetpilot/issues/1460)
+* **net-worth:** type the price of a position in its own currency ([#1974](https://github.com/NonoHM/budgetpilot/issues/1974)) ([a5eff73](https://github.com/NonoHM/budgetpilot/commit/a5eff734e73a59fd7b5f2bac3abc2b5c8ae5d1de)), refs [#1460](https://github.com/NonoHM/budgetpilot/issues/1460)
+* optional name and date of birth on an account ([#1908](https://github.com/NonoHM/budgetpilot/issues/1908)) ([13fedbe](https://github.com/NonoHM/budgetpilot/commit/13fedbead1742f517de3bd0a5dc70454af5cb425)), refs [#1905](https://github.com/NonoHM/budgetpilot/issues/1905)
+* **receipts:** keep a receipt before its transaction exists ([#1868](https://github.com/NonoHM/budgetpilot/issues/1868)) ([93d9587](https://github.com/NonoHM/budgetpilot/commit/93d95877ae29849b09db80e4e9d2df0864a9438b))
+* **receipts:** link a kept receipt from its page, and unlink it ([#1888](https://github.com/NonoHM/budgetpilot/issues/1888)) ([6efca4a](https://github.com/NonoHM/budgetpilot/commit/6efca4a579e0656f7c63aa933f099b162c0cc216))
+* **receipts:** make heavy photos lighter, and choose their format on export ([#1855](https://github.com/NonoHM/budgetpilot/issues/1855)) ([131f63b](https://github.com/NonoHM/budgetpilot/commit/131f63b1292d36670deb8fc36c17001556290dc5))
+* **receipts:** turn the pages of the receipts to link, and find one by name ([#1954](https://github.com/NonoHM/budgetpilot/issues/1954)) ([e6b4276](https://github.com/NonoHM/budgetpilot/commit/e6b4276fc1b91880a24ff7b342fab8fa6b5a84fd))
+* **search:** find pages, settings, names and transactions with Ctrl+K ([#1884](https://github.com/NonoHM/budgetpilot/issues/1884)) ([96cd0b4](https://github.com/NonoHM/budgetpilot/commit/96cd0b44efffaec0555bdbb432045cb933ec046b)), refs [#1875](https://github.com/NonoHM/budgetpilot/issues/1875)
+* **search:** read a phrase as filters of Transactions ([#1899](https://github.com/NonoHM/budgetpilot/issues/1899)) ([6f18d44](https://github.com/NonoHM/budgetpilot/commit/6f18d4415c4f7e179ca7aba76546a09c4854de57))
+* **settings:** give tags, accounts and remembered answers a page each ([#1962](https://github.com/NonoHM/budgetpilot/issues/1962)) ([5b9d401](https://github.com/NonoHM/budgetpilot/commit/5b9d4013cc30fd2429104a07bd450e0b4865ae96)), refs [#1909](https://github.com/NonoHM/budgetpilot/issues/1909)
+* **settings:** show three sessions and three security events, the rest on their own pages ([#1973](https://github.com/NonoHM/budgetpilot/issues/1973)) ([3300860](https://github.com/NonoHM/budgetpilot/commit/33008601e638c7518306097dc48af6e68c4db57f)), refs [#1911](https://github.com/NonoHM/budgetpilot/issues/1911)
+* **settings:** show three typed exchange rates, the rest on their own page ([#1919](https://github.com/NonoHM/budgetpilot/issues/1919)) ([4353d67](https://github.com/NonoHM/budgetpilot/commit/4353d67ddabae7fd808db6965c4672e30b69989f))
+* **tables:** sort, search and page Rules, Categories, Imports and Reports ([#1975](https://github.com/NonoHM/budgetpilot/issues/1975)) ([14d5533](https://github.com/NonoHM/budgetpilot/commit/14d55335cafd4fbcb50b661ddcdc812441b20f50))
+* **transactions:** choose and move the columns of the list ([#1934](https://github.com/NonoHM/budgetpilot/issues/1934)) ([34b91dd](https://github.com/NonoHM/budgetpilot/commit/34b91dd538f4553e906b2eb9ccf6fab8785cb655))
+* **transactions:** give every proposed transfer its own page ([#1930](https://github.com/NonoHM/budgetpilot/issues/1930)) ([5f1fd77](https://github.com/NonoHM/budgetpilot/commit/5f1fd77ec2fd9c863ae9302e93b7c06aac10199b))
+* **transactions:** sort the list and choose its rows per page ([#1897](https://github.com/NonoHM/budgetpilot/issues/1897)) ([896933a](https://github.com/NonoHM/budgetpilot/commit/896933a4159c8c5691752e48f00bbe2b41b405c1))
+* **transactions:** tick several transactions, and file or tag them at once ([#1963](https://github.com/NonoHM/budgetpilot/issues/1963)) ([57cd00f](https://github.com/NonoHM/budgetpilot/commit/57cd00fe7ca39f01cfb31dc2c5ebd01ecfe7cbcf))
+* **transactions:** write a note on a transaction ([#1949](https://github.com/NonoHM/budgetpilot/issues/1949)) ([de1507a](https://github.com/NonoHM/budgetpilot/commit/de1507ad3def59c566b639ccc3c6a37bf2590422))
+* **ui:** lead Budgets, Reports and Transactions with their main figure ([#1885](https://github.com/NonoHM/budgetpilot/issues/1885)) ([4c79028](https://github.com/NonoHM/budgetpilot/commit/4c790282df6c73e07cda1e43ff174df39f33b2c0))
+* **ui:** read a day of the month strip on Upcoming bills ([#1895](https://github.com/NonoHM/budgetpilot/issues/1895)) ([bbaa741](https://github.com/NonoHM/budgetpilot/commit/bbaa741ec82b295e9381e074c344bc9ff956219c))
+* **ui:** show three rows of the last long lists ([#1953](https://github.com/NonoHM/budgetpilot/issues/1953)) ([b817fa6](https://github.com/NonoHM/budgetpilot/commit/b817fa6d341665f736e2105338312e45d8f48076))
+* **upcoming-bills:** lead with what is left to pay ([#1867](https://github.com/NonoHM/budgetpilot/issues/1867)) ([ea28986](https://github.com/NonoHM/budgetpilot/commit/ea28986b9b009cf0f69525b16260d843204b89c2)), refs [#1863](https://github.com/NonoHM/budgetpilot/issues/1863)
+* **upcoming-bills:** suggest yearly expenses seen a year apart ([#1862](https://github.com/NonoHM/budgetpilot/issues/1862)) ([e91450f](https://github.com/NonoHM/budgetpilot/commit/e91450fe0750461d7a42f8b881b902f6f5a0e2d9))
+
+
+### Bug Fixes
+
+* **alerts:** stop alerts to another address when the password or two-factor changes ([#1898](https://github.com/NonoHM/budgetpilot/issues/1898)) ([50ecd96](https://github.com/NonoHM/budgetpilot/commit/50ecd9627e209eca0aa6699e2e49ec071ec06a4e)), refs [#1886](https://github.com/NonoHM/budgetpilot/issues/1886)
+* **bills:** settle one payment only, and let it be marked unpaid ([#1936](https://github.com/NonoHM/budgetpilot/issues/1936)) ([6fec75d](https://github.com/NonoHM/budgetpilot/commit/6fec75d0025ba26ab944c8cd37bbf44327d82107))
+* **budget:** keep goals off debts and budgets on renamed categories ([#1924](https://github.com/NonoHM/budgetpilot/issues/1924)) ([4eaacf4](https://github.com/NonoHM/budgetpilot/commit/4eaacf4e2a3ddc77b8b7c6d698aa3f91c92e14ef))
+* **budgets:** name the months « Fill from history » really averages ([#1810](https://github.com/NonoHM/budgetpilot/issues/1810)) ([821ee67](https://github.com/NonoHM/budgetpilot/commit/821ee67703622f7d2a8246d4a9e3b7f54e6faa58)), refs [#1787](https://github.com/NonoHM/budgetpilot/issues/1787) [#1794](https://github.com/NonoHM/budgetpilot/issues/1794)
+* **deps:** refresh dependencies and Ollama before 1.7 ([#1980](https://github.com/NonoHM/budgetpilot/issues/1980)) ([c0b9fde](https://github.com/NonoHM/budgetpilot/commit/c0b9fde53b45dda5c5b1e4184366be3cff47b8e7))
+* **forecast:** count an imported expense as money spent ([#1822](https://github.com/NonoHM/budgetpilot/issues/1822)) ([32984bd](https://github.com/NonoHM/budgetpilot/commit/32984bd6adcfb754c86d814552f76944235cd172))
+* **import:** recognise a transaction added by hand when an export is imported again ([#1813](https://github.com/NonoHM/budgetpilot/issues/1813)) ([5b8ffbf](https://github.com/NonoHM/budgetpilot/commit/5b8ffbf9fe1a13b13057c4787d93db5feba0e4ab))
+* **import:** recognise every line of an export that comes back ([#1815](https://github.com/NonoHM/budgetpilot/issues/1815)) ([cae42c3](https://github.com/NonoHM/budgetpilot/commit/cae42c313250b4348cbce9b0d8ca062af0fa19b8))
+* **import:** start in one go when a busy database needs new duplicate keys ([#1811](https://github.com/NonoHM/budgetpilot/issues/1811)) ([f84c3b2](https://github.com/NonoHM/budgetpilot/commit/f84c3b28423a2a717e891564974a4e81e7801e05))
+* **naming:** fold a long run of accents in linear time ([#1991](https://github.com/NonoHM/budgetpilot/issues/1991)) ([4311088](https://github.com/NonoHM/budgetpilot/commit/431108878d52367c0d70b0c7192c9c3ea58891f4))
+* retry the tag clean-up, remove cut receipt uploads hourly, say where a crash came from ([#1923](https://github.com/NonoHM/budgetpilot/issues/1923)) ([8dbb54d](https://github.com/NonoHM/budgetpilot/commit/8dbb54dd7f872e80cd494b58de2d207070f33f76)), refs [#1829](https://github.com/NonoHM/budgetpilot/issues/1829) [#1854](https://github.com/NonoHM/budgetpilot/issues/1854) [#1833](https://github.com/NonoHM/budgetpilot/issues/1833)
+* **security:** count receipts in the backup's log line, and classify every stored column ([#1947](https://github.com/NonoHM/budgetpilot/issues/1947)) ([5fe997e](https://github.com/NonoHM/budgetpilot/commit/5fe997ead20916c667e28d130d40ddcf489b659d))
+* **transactions:** keep a long read whole when a row is deleted during it ([#1861](https://github.com/NonoHM/budgetpilot/issues/1861)) ([569b1d2](https://github.com/NonoHM/budgetpilot/commit/569b1d23b034ae053ec49bfe4c3289fafc455020)), refs [#1858](https://github.com/NonoHM/budgetpilot/issues/1858)
+* **transactions:** let other requests in while a search runs on SQLite ([#1906](https://github.com/NonoHM/budgetpilot/issues/1906)) ([81de93b](https://github.com/NonoHM/budgetpilot/commit/81de93b0b56d4e59306faa236cccfa141a39f494)), refs [#1876](https://github.com/NonoHM/budgetpilot/issues/1876)
+* **transactions:** start the list on a phone's first screen ([#1993](https://github.com/NonoHM/budgetpilot/issues/1993)) ([c85d3cd](https://github.com/NonoHM/budgetpilot/commit/c85d3cd34fefc6948337b60bb213e2a3320e227d))
+* **ui:** close a goal's detail from a cross on phones ([#1944](https://github.com/NonoHM/budgetpilot/issues/1944)) ([45e0702](https://github.com/NonoHM/budgetpilot/commit/45e07029ed51c2c20e3fb25e26981fe10c867636))
+* **ui:** survive two equal payments on one forecast day, and keep a wide table inside its card ([#1981](https://github.com/NonoHM/budgetpilot/issues/1981)) ([9d5d4b0](https://github.com/NonoHM/budgetpilot/commit/9d5d4b0687c2c97383b71285b94365bdaa29683f))
+* **upcoming-bills:** mark a bill as paid from the phone's action sheet ([#1989](https://github.com/NonoHM/budgetpilot/issues/1989)) ([84f10e5](https://github.com/NonoHM/budgetpilot/commit/84f10e5944a6f4f81711b8f3be9cdb3dec207baf))
+
+
+### Performance Improvements
+
+* **bills:** read the year once, and draw fifty rows of a group at a time ([#1968](https://github.com/NonoHM/budgetpilot/issues/1968)) ([104c747](https://github.com/NonoHM/budgetpilot/commit/104c7478a90b006b4d2f86f0b1e26bedae5d0caf)), refs [#1907](https://github.com/NonoHM/budgetpilot/issues/1907) [#1959](https://github.com/NonoHM/budgetpilot/issues/1959)
+* **budgets:** read the month's expenses once, and only the columns needed ([#1970](https://github.com/NonoHM/budgetpilot/issues/1970)) ([2e48659](https://github.com/NonoHM/budgetpilot/commit/2e486593fe90869614a2d622305c5d292d7efd30)), refs [#1907](https://github.com/NonoHM/budgetpilot/issues/1907)
+* **categories:** count each category's transactions from one index ([#1956](https://github.com/NonoHM/budgetpilot/issues/1956)) ([12f908d](https://github.com/NonoHM/budgetpilot/commit/12f908d7e73b4af8f9710fa2fcc5a61d09ded147)), refs [#1907](https://github.com/NonoHM/budgetpilot/issues/1907)
+* **dashboard:** read each month once, however many blocks show it ([#1938](https://github.com/NonoHM/budgetpilot/issues/1938)) ([f7caef9](https://github.com/NonoHM/budgetpilot/commit/f7caef9115e40e8294340fdf607a7480bba15240)), refs [#1902](https://github.com/NonoHM/budgetpilot/issues/1902)
+* **net-worth:** look for a loan payment only when a debt is entered ([853bb6d](https://github.com/NonoHM/budgetpilot/commit/853bb6df5da1dec3e73a0008d002251da68de0eb)), refs [#1907](https://github.com/NonoHM/budgetpilot/issues/1907)
+* **net-worth:** look for a loan payment only when a debt is entered ([#1957](https://github.com/NonoHM/budgetpilot/issues/1957)) ([853bb6d](https://github.com/NonoHM/budgetpilot/commit/853bb6df5da1dec3e73a0008d002251da68de0eb))
+* **reports:** read only the view shown, and compare a month in progress with the same days ([#1969](https://github.com/NonoHM/budgetpilot/issues/1969)) ([1b732ac](https://github.com/NonoHM/budgetpilot/commit/1b732ac51899ffe853b04af836820ed379298456))
+* **transactions:** find transfer pairs without reading the whole history ([#1914](https://github.com/NonoHM/budgetpilot/issues/1914)) ([7429162](https://github.com/NonoHM/budgetpilot/commit/7429162da7f94bb03282e07eecbd7c3ff6e3a4c7)), refs [#1900](https://github.com/NonoHM/budgetpilot/issues/1900)
+* **transactions:** open the list within 0.8 s at a million rows ([#1929](https://github.com/NonoHM/budgetpilot/issues/1929)) ([42a0814](https://github.com/NonoHM/budgetpilot/commit/42a0814865587f97636b4b31935fbdd69462074b)), refs [#1917](https://github.com/NonoHM/budgetpilot/issues/1917)
+* **transactions:** resume a batched read without sorting the range again ([#1971](https://github.com/NonoHM/budgetpilot/issues/1971)) ([546c2de](https://github.com/NonoHM/budgetpilot/commit/546c2de05b546fc794013e5bb98ff08e24a397ef))
+* **transactions:** search a million rows in the database ([#1952](https://github.com/NonoHM/budgetpilot/issues/1952)) ([7a9b23e](https://github.com/NonoHM/budgetpilot/commit/7a9b23e27f962bcdb0ef23f605fc5ee2f8bc3994)), refs [#1904](https://github.com/NonoHM/budgetpilot/issues/1904)
+
+
+### Documentation
+
+* add step-by-step captures to the user pages ([#1835](https://github.com/NonoHM/budgetpilot/issues/1835)) ([bb9d27a](https://github.com/NonoHM/budgetpilot/commit/bb9d27a67d2f3b61f5693782e68ffc23309768d5))
+* bring the known limitations back in line with the code ([#1797](https://github.com/NonoHM/budgetpilot/issues/1797)) ([f7a55d4](https://github.com/NonoHM/budgetpilot/commit/f7a55d4bdfb53c90c044f69d7d128f9ebda3c925))
+* complete the 1.7 pages and retake the screenshots ([#1988](https://github.com/NonoHM/budgetpilot/issues/1988)) ([7024609](https://github.com/NonoHM/budgetpilot/commit/70246092749a149c32f2719843f041d797566b38))
+
+
+### Maintenance
+
+* **agents:** add the plan-work and ui-design skills, and see open pull requests from the cloud ([#1850](https://github.com/NonoHM/budgetpilot/issues/1850)) ([0bc2073](https://github.com/NonoHM/budgetpilot/commit/0bc20733a205e9b5e0583c25c00cf20ffe06f41b))
+* **agents:** pick the next piece from the release scope, not from the bug list ([#1806](https://github.com/NonoHM/budgetpilot/issues/1806)) ([c16dcb4](https://github.com/NonoHM/budgetpilot/commit/c16dcb415f3914e0b72f302af6b45a0cf29946dd))
+
 ## [1.6.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.5.0...budgetpilot-v1.6.0) (2026-12-28)
 
 
