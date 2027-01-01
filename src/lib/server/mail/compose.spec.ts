@@ -15,13 +15,10 @@ const FULL: MailContent = {
 	footer: 'To stop these emails: Settings.'
 };
 
-/** What a person reads of the drawn version: no style, no hidden preview, one line per element. */
+/** What a person reads of the drawn version: one line per element, from the first visible one on. */
 const seen = (html: string) =>
-	html
-		.replace(/<head>[^]*?<\/head>|<div style="display:none[^]*?<\/div>|<!--[^]*?-->/g, '')
-		.replace(/<[^>]+>/g, '\n')
-		.split(/\n+/)
-		.map((line) => line.trim())
+	[...html.slice(html.indexOf('<table')).matchAll(/>([^<>]+)</g)]
+		.map(([, text]) => text.trim())
 		.filter(Boolean);
 
 describe('the one look of every mail', () => {
@@ -41,6 +38,10 @@ describe('the one look of every mail', () => {
 			'BudgetPilot',
 			...text.split('\n').filter((line) => line && line !== '-- ' && line !== LINK)
 		]);
+		// Before it, only the line a list of mails shows beside the subject.
+		expect(html).toMatch(
+			/<body[^>]*>\s*<div style="display:none[^>]*>Works once\.<\/div>\s*<table/
+		);
 		expect(html.match(/<a\s[^>]*>/g)).toEqual([expect.stringContaining(`href="${LINK}"`)]);
 	});
 
