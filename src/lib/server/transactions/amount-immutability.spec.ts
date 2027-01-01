@@ -117,7 +117,9 @@ const ALLOWED_WRITER = join('src', 'lib', 'server', 'transactions', 'splits.ts')
 const KNOWN_SAFE_DATA_HELPERS: ReadonlySet<string> = new Set([
 	// src/lib/server/transactions/manualCategory.ts — returns exactly
 	// `{ manualCategory, manualCategoryKey }`, read in full; does not mention `amountCents`.
-	'manualCategoryUpdate'
+	'manualCategoryUpdate',
+	// Returns `dedupeKey` and `dedupeKeyHash` (server/import/dedupeKey.ts), nothing else.
+	'dedupeKeyUpdate'
 ]);
 
 const GENERATED_PRISMA_CLIENT = join('src', 'lib', 'server', 'database', 'generated');
