@@ -38,6 +38,9 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 	// Signing in, and out
 	'/login': { view: 'anyone', actions: { default: 'anyone' } },
 	'/login/verify-totp': { view: 'anyone', actions: { default: 'anyone' } },
+	// The second page takes the link sent by mail, which names the account.
+	'/forgot-password': { view: 'anyone', actions: { default: 'anyone' } },
+	'/reset-password': { view: 'anyone', actions: { check: 'anyone', reset: 'anyone' } },
 	// The page judges by itself: an invitation, the first account or an administrator opens it.
 	'/register': { view: 'anyone', actions: { default: 'anyone' } },
 	// Signed out by expiry, « Log out » still has the browser's notifications to stop (#1734).

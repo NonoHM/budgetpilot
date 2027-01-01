@@ -38,7 +38,7 @@ import type { PageServerLoad } from './$types';
  * "it is only ever set by our own redirect" is a fact about our links, not about the ones a
  * visitor clicks.
  */
-const NOTICES = ['registration_closed'] as const;
+const NOTICES = ['registration_closed', 'password_reset'] as const;
 type Notice = (typeof NOTICES)[number];
 
 export const load: PageServerLoad = async ({ cookies, locals, url }) => {

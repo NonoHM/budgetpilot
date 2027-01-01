@@ -207,13 +207,14 @@ wait_for_db() {
 # Build
 # ---------------------------------------------------------------------------------------------
 
-echo "=== building $BUILDER_IMAGE (builder stage) ==="
-docker build --target builder -t "$BUILDER_IMAGE" .
+# The final image first: BuildKit then runs the builder and the production install side by side,
+# and the builder image below comes out of the cache.
+echo "=== building $IMAGE (final image) ==="
+docker build -t "$IMAGE" .
 
 echo
-echo "=== building $IMAGE (final image) ==="
-# Reuses every layer from the build above; only the stages after `builder` are new work.
-docker build -t "$IMAGE" .
+echo "=== building $BUILDER_IMAGE (builder stage, from the cache) ==="
+docker build --target builder -t "$BUILDER_IMAGE" .
 
 # ---------------------------------------------------------------------------------------------
 # Coexistence assertions

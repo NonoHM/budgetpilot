@@ -84,6 +84,13 @@ export const SETTING_ROWS: Record<InstanceSettingName, SettingRowText> = {
 		info: m.admin_settings_temporary_password_info,
 		show: hours
 	},
+	BP_PASSWORD_RESET_MAIL: {
+		label: m.admin_settings_reset_mail,
+		info: m.admin_settings_reset_mail_info,
+		show: onOff,
+		toggle: ['on', 'off'],
+		noServer: { says: m.admin_mail_off, info: m.admin_settings_reset_mail_off_info }
+	},
 	BP_SECURITY_EVENTS_RETENTION_DAYS: {
 		label: m.admin_settings_activity,
 		show: days

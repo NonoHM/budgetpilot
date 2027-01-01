@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # Nothing this job runs may depend on Docker Hub's pull limit, which failed it on a change
       # that touched nothing it tests (#980). The script is unchanged; two things around it:

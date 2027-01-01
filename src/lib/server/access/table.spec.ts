@@ -88,6 +88,8 @@ describe('the table of permissions', () => {
 		expect(Object.keys(ACCESS).filter(isOpenRoute)).toEqual([
 			'/login',
 			'/login/verify-totp',
+			'/forgot-password',
+			'/reset-password',
 			'/register',
 			'/logout',
 			'/setup/origin-mismatch'

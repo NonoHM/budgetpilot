@@ -231,6 +231,14 @@ export function logPasswordChanged(userId: string, change: PasswordChange): void
 	});
 }
 
+/** The same, by the link sent to the account's address (#2029): no line before it has the client. */
+export function logPasswordResetByMail(ip: string, userId: string): void {
+	log({
+		event: E.authnMainFactorChange,
+		attributes: { ...client(ip), ...user(userId), [A.authnChange]: 'reset_by_mail' }
+	});
+}
+
 export function logSecondFactorChanged(userId: string, change: SecondFactorChange): void {
 	log({
 		event: E.authnSecondFactorChange,
