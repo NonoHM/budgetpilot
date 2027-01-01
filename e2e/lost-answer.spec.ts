@@ -26,7 +26,8 @@ async function loseNextAnswer(page: Page, action: string) {
 const unconfirmed = (page: Page) =>
 	page.getByRole('dialog').getByText(m.form_error_unconfirmed(), { exact: true });
 
-test('a transaction whose answer was lost is stored once when sent again', async ({ page }) => {
+/** A transaction typed on the dashboard, ready to be sent. */
+async function typeTransaction(page: Page) {
 	// Letters only: a long number in a label is masked on the page.
 	const label = `Reponse ${crypto.randomUUID().replace(/[^a-f]/g, '')}`;
 	await page.goto('/');
@@ -38,9 +39,13 @@ test('a transaction whose answer was lost is stored once when sent again', async
 	await category.click();
 	await category.pressSequentially(SEEDED_BUDGET_CATEGORY, { delay: 20 });
 	await page.getByRole('option', { name: SEEDED_BUDGET_CATEGORY, exact: true }).click();
-
-	const lost = await loseNextAnswer(page, 'createTransaction');
 	const submit = dialog.getByRole('button', { name: m.dashboard_submit_add(), exact: true });
+	return { label, dialog, submit };
+}
+
+test('a transaction whose answer was lost is stored once when sent again', async ({ page }) => {
+	const { label, dialog, submit } = await typeTransaction(page);
+	const lost = await loseNextAnswer(page, 'createTransaction');
 	await submit.click();
 	await expect(unconfirmed(page)).toBeVisible();
 	expect(lost.count).toBe(1);
@@ -51,6 +56,16 @@ test('a transaction whose answer was lost is stored once when sent again', async
 	await expect(dialog).toBeHidden();
 	await page.goto(`/transactions?q=${encodeURIComponent(label)}`);
 	await expect(page.getByText(label).filter({ visible: true })).toHaveCount(1);
+});
+
+test('a form closed after a lost answer shows what was stored', async ({ page }) => {
+	const { label, dialog, submit } = await typeTransaction(page);
+	await loseNextAnswer(page, 'createTransaction');
+	await submit.click();
+	await expect(unconfirmed(page)).toBeVisible();
+	await dialog.getByRole('button', { name: m.common_cancel() }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByText(label).filter({ visible: true }).first()).toBeVisible();
 });
 
 test('a savings goal whose answer was lost is stored once when sent again', async ({ page }) => {

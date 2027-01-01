@@ -124,17 +124,19 @@ it('stores each row once with its parts when the same file is imported twice at 
 	expect(await stored(accountId)).toEqual(rows.map(({ label }) => ({ label, parts: WHOLE })));
 });
 
-it('imports two different files at once, every row with its parts', async () => {
+it('imports two different files at once, each row with the parts it has', async () => {
 	const accounts = [await bucket(), await bucket()];
 	const rows = (name: string) =>
-		Array.from({ length: 60 }, (_, index) => shop(`${name}${index + 10}`, PARTS));
+		Array.from({ length: 60 }, (_, index) =>
+			shop(`${name}${index + 10}`, index % 3 ? PARTS : undefined)
+		);
 	const files = [rows('L'), rows('M')];
 	const sent = await Promise.all(files.map((file, index) => importInto(accounts[index], file)));
 
 	expect(sent.map(({ importedRows }) => importedRows)).toEqual([60, 60]);
 	for (const [index, file] of files.entries()) {
 		expect(await stored(accounts[index])).toEqual(
-			file.map(({ label }) => ({ label, parts: WHOLE }))
+			file.map(({ label, splitParts }) => ({ label, parts: splitParts ? WHOLE : [] }))
 		);
 	}
 });
