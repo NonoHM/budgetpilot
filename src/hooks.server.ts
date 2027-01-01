@@ -130,6 +130,8 @@ const PUBLIC_ROUTES = new Set([
 	'/login',
 	'/register',
 	'/login/verify-totp',
+	'/forgot-password',
+	'/reset-password',
 	// Signed out by expiry, « Log out » still has the browser's notifications to stop (#1734).
 	'/logout',
 	'/setup/origin-mismatch'
