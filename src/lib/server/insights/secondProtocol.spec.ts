@@ -492,3 +492,43 @@ it('reads a 400 from Ollama as a refused request', async () => {
 		notCharged: true
 	});
 });
+
+describe('what a generation cost', () => {
+	const message = { content: 'ok' };
+	const openAi = async (given: unknown, wrote: unknown) =>
+		openAiEnv(
+			await openAiHost(
+				json({
+					choices: [{ finish_reason: 'stop', message }],
+					usage: { prompt_tokens: given, completion_tokens: wrote }
+				})
+			)
+		);
+	const ollama = async (given: unknown, wrote: unknown) =>
+		envFor(
+			await fakeHost({
+				'/api/version': version,
+				'/api/tags': tags(),
+				'/api/chat': json({
+					message,
+					done_reason: 'stop',
+					prompt_eval_count: given,
+					eval_count: wrote
+				})
+			})
+		);
+
+	it.each([
+		['openai-compatible', openAi],
+		['ollama', ollama]
+	])('is what the server counted over %s, and 0 for what is no count', async (_, server) => {
+		const cost = async (given: unknown, wrote: unknown) =>
+			converseWithLocalModel(CONVERSATION, await server(given, wrote));
+		expect(await cost(15, 9)).toMatchObject({
+			value: { usage: { promptTokens: 15, outputTokens: 9 } }
+		});
+		expect(await cost('many', -1)).toMatchObject({
+			value: { usage: { promptTokens: 0, outputTokens: 0 } }
+		});
+	});
+});
