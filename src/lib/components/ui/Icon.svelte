@@ -4,6 +4,7 @@
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Ban from '@lucide/svelte/icons/ban';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -38,6 +39,7 @@
 	import LinkHorizontalOff from '@lucide/svelte/icons/link-horizontal-off';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Lock from '@lucide/svelte/icons/lock';
+	import LogOut from '@lucide/svelte/icons/log-out';
 	import Mail from '@lucide/svelte/icons/mail';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Monitor from '@lucide/svelte/icons/monitor';
@@ -66,6 +68,7 @@
 	import Unplug from '@lucide/svelte/icons/unplug';
 	import Upload from '@lucide/svelte/icons/upload';
 	import User from '@lucide/svelte/icons/user';
+	import UserCheck from '@lucide/svelte/icons/user-check';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import Wallet from '@lucide/svelte/icons/wallet';
 	import Workflow from '@lucide/svelte/icons/workflow';
@@ -118,6 +121,9 @@
 		user: User,
 		administrator: ShieldUser,
 		'administrator-off': ShieldOff,
+		suspend: Ban,
+		reactivate: UserCheck,
+		'log-out': LogOut,
 		less: Minus,
 		'sign-up': UserPlus,
 		close: X,

@@ -229,7 +229,9 @@ describe('a long list of members (#1878)', () => {
 			form.getAttribute('action')
 		);
 		expect(forms).toEqual(
-			['setRole', 'deleteUser', 'resetPassword'].map((name) => `?q=member&page=2&/${name}`)
+			['setRole', 'suspendUser', 'deleteUser', 'resetPassword'].map(
+				(name) => `?q=member&page=2&/${name}`
+			)
 		);
 	});
 
@@ -320,7 +322,92 @@ describe('the card of a member (#1878)', () => {
 			.element(page.getByRole('dialog', { name: m.admin_delete_confirm_title() }))
 			.toBeVisible();
 		const named = [...document.querySelectorAll<HTMLInputElement>('[name="targetUserId"]')];
-		expect(named.map(({ value }) => value)).toEqual(['', 'member-1', '']);
+		expect(named.map(({ value }) => value)).toEqual(['', '', 'member-1', '']);
+	});
+
+	const menuItems = () =>
+		page
+			.getByRole('menuitem')
+			.elements()
+			.map((item) => item.textContent?.trim());
+	const suspended = () => {
+		const data = buildData();
+		Object.assign(data.members[1], {
+			suspendedAt: new Date('2025-06-10T10:00:00.000Z'),
+			sessionCount: 0,
+			tokenCount: 0
+		});
+		return data;
+	};
+
+	it('offers to end the sessions only where there is one, and to suspend (#2032, #252)', async () => {
+		const data = buildData();
+		const menu = page.getByRole('button', { name: 'Actions pour member@example.test' });
+		await open(1280, null, data);
+		await menu.click();
+		await expect.element(page.getByRole('menuitem', { name: 'Suspendre' })).toBeVisible();
+		expect(menuItems()).toEqual([
+			'Voir la fiche',
+			'Nommer administrateur',
+			'Réinitialiser le mot de passe',
+			'Déconnecter partout',
+			'Suspendre',
+			'Supprimer'
+		]);
+	});
+
+	it('does not offer it to whoever has none', async () => {
+		const data = buildData();
+		Object.assign(data.members[1], { sessionCount: 0, tokenCount: 0 });
+		await open(1280, null, data);
+		await page.getByRole('button', { name: 'Actions pour member@example.test' }).click();
+		await expect.element(page.getByRole('menuitem', { name: 'Suspendre' })).toBeVisible();
+		expect(menuItems()).not.toContain('Déconnecter partout');
+	});
+
+	it.each([1280, 390])(
+		'at %i, says who is suspended, on the list and on the card',
+		async (width) => {
+			await open(width, null, suspended());
+			const list = page.getByRole(width === 390 ? 'listitem' : 'row');
+			await expect.element(list.getByText('Suspendu', { exact: true })).toBeVisible();
+			await list.getByRole('button', { name: /^member@example\.test/ }).click();
+			await expect.element(card().getByText('Suspendu', { exact: true })).toBeVisible();
+			expect(lines()).toContainEqual(['Suspendu depuis', '10 juin 2025']);
+			// What a suspended account has no use for is not offered.
+			expect(
+				card()
+					.getByRole('listitem')
+					.elements()
+					.map((item) => item.textContent?.trim())
+			).toEqual(['Réactiver', 'Supprimer']);
+		}
+	);
+
+	it.each([
+		['Suspendre', 'suspendUser', 'Suspendre ce compte ?', false],
+		['Déconnecter partout', 'endSessions', 'Déconnecter ce membre partout ?', false],
+		['Réactiver', 'reactivateUser', 'Réactiver ce compte ?', true]
+	])('%s asks first, and names the member', async (action, posted, title, out) => {
+		await open(1280, null, out ? suspended() : buildData());
+		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
+		await card().getByRole('button', { name: action }).click();
+		const question = page.getByRole('dialog', { name: title });
+		await expect.element(question).toBeVisible();
+		const form =
+			question.element().closest('form') ?? document.querySelector(`form[action$="/${posted}"]`)!;
+		expect(form.getAttribute('action')).toBe(`?/${posted}`);
+		expect(form.querySelector<HTMLInputElement>('[name="targetUserId"]')!.value).toBe('member-1');
+		await expect.element(question.getByLabelText('Mot de passe')).toBeVisible();
+	});
+
+	it('says what a suspended administrator also loses', async () => {
+		const data = buildData();
+		data.members[1].role = 'ADMIN';
+		await open(1280, null, data);
+		document.querySelectorAll<HTMLElement>('tbody tr')[1].click();
+		await card().getByRole('button', { name: 'Suspendre' }).click();
+		await expect.element(page.getByText(m.admin_access_invitations())).toBeVisible();
 	});
 
 	it.each([

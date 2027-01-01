@@ -16,7 +16,7 @@ import { holdStoredSettings } from '$lib/server/env/instanceSettings';
 import { startSmtpServer, type SmtpServer } from '$lib/server/mail/smtpServer.testing';
 import { requestEvent } from '$lib/testing/requestEvent';
 import { UNCLAIMED } from './administrators';
-import { signResetLink } from './passwordReset';
+import { resetPassword, signResetLink } from './passwordReset';
 
 /**
  * #2029 against a real engine and a real SMTP socket: a forgotten password, from the address typed to
@@ -221,6 +221,33 @@ describe('a forgotten password', () => {
 		after(61 * MINUTE);
 		expect(await check(token)).toMatchObject({ ended: true });
 		expect(await choose(token)).toMatchObject({ ended: true });
+	});
+
+	it('sends nothing to a suspended account, and opens nothing with a link it already had (#2032)', async () => {
+		const user = await seed();
+		const token = await linkFor(user.email);
+		const suspend = (suspendedAt: Date | null) =>
+			prisma.user.update({ where: { id: user.id }, data: { suspendedAt } });
+		await suspend(new Date());
+		const before = smtp.messages.length;
+
+		// The answer is the one any address gets.
+		expect(await ask(user.email)).toEqual({ sentTo: user.email });
+		await quiet();
+		expect(smtp.messages).toHaveLength(before);
+		expect(await check(token)).toMatchObject({ ended: true });
+		expect(await choose(token)).toMatchObject({ ended: true });
+
+		await suspend(null);
+		expect((await signIn(user.email, OLD)).location).toBe('/');
+	});
+
+	it('suspended after the link was read and before the password is written, is refused', async () => {
+		const user = await seed({ suspendedAt: new Date() });
+		const written = await prisma.$transaction((tx) =>
+			resetPassword(tx, user, 'another-hash', { browser: null, os: null, network: null })
+		);
+		expect(written).toBeNull();
 	});
 
 	it('ends with a password changed some other way', async () => {

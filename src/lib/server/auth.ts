@@ -1,4 +1,5 @@
 import { endPendingSignIns, revokeAllAccessTokens } from '$lib/server/auth/endAccess';
+import { ACTIVE } from '$lib/server/auth/suspension';
 import {
 	isNewBrowser,
 	pruneSecurityEvents,
@@ -280,7 +281,7 @@ export function getSessionCookieOptions(expires: Date) {
  * at the password step, `claimMfaChallenge` at the code step. Retried whole when the engine aborts it,
  * so a deadlock against a concurrent password change ends as that change's answer, not as a 500.
  * Every session starts here, so a temporary password is judged and used up here whatever the factor
- * (#1429): throws `TemporaryPasswordEnded`. The session it opens lasts an hour at most.
+ * (#1429): throws `TemporaryPasswordEnded`. A suspended account gets none either (#2032). The session it opens lasts an hour at most.
  * The session keeps the device of `origin` and not its network (#1640); the member's row keeps both.
  * Answers whether the account was never seen in such a browser, which the sign-in then tells (#2031).
  */
@@ -305,6 +306,10 @@ export async function createSession(
 		() =>
 			prisma.$transaction(async (tx) => {
 				await stillProven?.(tx);
+				// #2032. A write, so that it waits for a suspension under way and then sees it.
+				const active = { id: userId, ...ACTIVE };
+				const { count } = await tx.user.updateMany({ where: active, data: ACTIVE });
+				if (count === 0) throw new SignInSuperseded();
 				const temporary = await useTemporaryPassword(tx, userId, now);
 				// The reset ended every session, so what is left was opened by this same password.
 				if (temporary) {
@@ -468,7 +473,7 @@ export async function readSessionUser(token: string | undefined): Promise<AuthUs
 	const tokenHash = hashSessionToken(token);
 	const now = new Date();
 	const session = await prisma.session.findUnique({
-		where: { tokenHash, ...liveSessionWhere(now) },
+		where: { tokenHash, ...liveSessionWhere(now), user: ACTIVE },
 		select: {
 			id: true,
 			tokenHash: true,
@@ -808,7 +813,8 @@ export interface SignInFactors {
  * what this step wrote (`endPendingSignIns`,
  * `revokeSessionsOtherThan`). Without the second column, two-factor turned on during the comparison
  * left a session proven by the password alone, written after the enrolment had ended every other
- * one. The write stores the value already there.
+ * one. An account suspended meanwhile (#2032) is refused here too, so that no code step opens for it.
+ * The write stores the value already there.
  */
 export async function signInFactorsStillCurrent(
 	tx: TransactionClient,
@@ -816,7 +822,12 @@ export async function signInFactorsStillCurrent(
 	read: SignInFactors
 ): Promise<void> {
 	const { count } = await tx.user.updateMany({
-		where: { id: userId, passwordHash: read.passwordHash, totpEnabled: read.totpEnabled },
+		where: {
+			id: userId,
+			passwordHash: read.passwordHash,
+			totpEnabled: read.totpEnabled,
+			...ACTIVE
+		},
 		data: { passwordHash: read.passwordHash }
 	});
 	if (count !== 1) throw new SignInSuperseded();

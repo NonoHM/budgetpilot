@@ -140,7 +140,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['logged: sensitive_create', 'logged: sensitive_update']
 	},
 	'src/lib/server/auth.ts': {
-		sites: 12,
+		sites: 13,
 		decisions: [
 			'logged: authn_login_success',
 			'logged: user_created',
@@ -179,7 +179,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/auth/endAccess.ts': {
-		sites: 4,
+		sites: 5,
 		decisions: [
 			'logged: authn_token_revoked',
 			'exempt: pending second-factor challenges, ended with the change its door logs',
@@ -230,6 +230,13 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: [
 			'logged: budgetpilot.authn.password_reset_on_server',
 			'logged: budgetpilot.authn.two_factor_reset_on_server'
+		]
+	},
+	'src/lib/server/auth/suspension.ts': {
+		sites: 3,
+		decisions: [
+			'logged: authz_admin',
+			'exempt: the invitations and the alert state that end with the suspension its door logs'
 		]
 	},
 	'src/lib/server/auth/temporaryPassword.ts': {
@@ -729,7 +736,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(426);
+		).toBe(431);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -759,6 +766,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([98, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([99, []]);
 	});
 });

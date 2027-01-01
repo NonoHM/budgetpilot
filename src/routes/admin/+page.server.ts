@@ -1,12 +1,13 @@
 import { env } from '$env/dynamic/private';
 import { heldConsents, withdrawConsents } from '$lib/server/banking/sync/consent';
-import { fail, redirect, type Actions, type Cookies } from '@sveltejs/kit';
+import { fail, redirect, type Actions, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import * as m from '$lib/paraglide/messages';
 import { getLocale } from '$lib/paraglide/runtime';
 import { sendSecurityNoticeTo } from '$lib/server/auth/securityNotice';
 import { cancelAssistant } from '$lib/server/assistant/answer';
 import { commitWithRotatedToken, hashPassword, requireAdmin } from '$lib/server/auth';
 import { judgeAdministrator } from '$lib/server/auth/administrators';
+import { endMemberAccess, reactivateMember, suspendMember } from '$lib/server/auth/suspension';
 import { listMembers, readMemberFilter } from '$lib/server/auth/members';
 import { reauthenticate, reauthRefusalMessage } from '$lib/server/auth/reauth';
 import { resolveClientAddress } from '$lib/server/net/clientAddress';
@@ -72,6 +73,38 @@ async function changeAccount<T>(
 		throw caught;
 	}
 }
+
+/** The account an access action is about: its id, or the refusal to answer. */
+async function accessTarget(
+	action: 'suspendUser' | 'reactivateUser' | 'endSessions',
+	{
+		getClientAddress,
+		locals,
+		request
+	}: Pick<RequestEvent, 'getClientAddress' | 'locals' | 'request'>
+) {
+	const admin = requireAdmin(locals.user);
+	const ip = resolveClientAddress({ getClientAddress, request });
+	const form = await request.formData();
+	const targetUserId = getFormValue(form, 'targetUserId');
+	if (!targetUserId) return fail(400, { accessError: m.admin_error_invalid_user() });
+
+	const reauth = await reauthenticate(action, { user: admin, ip, form });
+	if (!reauth.ok) return fail(400, { accessError: reauthRefusalMessage(reauth) });
+
+	const target = await prisma.user.findUnique({
+		where: { id: targetUserId },
+		select: { id: true }
+	});
+	// authz-exempt: admin power is unscoped by design, so a missing target is not an authorization failure (L4a)
+	if (!target) return accountGone();
+	// Another administrator does it, so there is always one left. One's own sessions are in the settings.
+	if (target.id === admin.id) return fail(400, { accessError: m.admin_error_self_access() });
+	return { admin, id: target.id };
+}
+
+// authz-exempt: as above
+const accountGone = () => fail(404, { accessError: m.admin_error_user_not_found() });
 
 /**
  * Every action below compares the account FOUND with the administrator's own, never the id posted:
@@ -205,6 +238,46 @@ export const actions: Actions = {
 			temporaryPassword,
 			temporaryPasswordExpiresAt: expiresAt
 		};
+	},
+	suspendUser: async (event) => {
+		const target = await accessTarget('suspendUser', event);
+		if (!('admin' in target)) return target;
+		const { admin, id } = target;
+		const done = await changeAccount(admin, event.cookies, async (tx) => ({
+			ended: await suspendMember(tx, id)
+		}));
+		if (!done) return accountGone();
+		cancelAssistant(id);
+		// Sent twice, or already done from another screen: nothing changed, so nothing is logged.
+		if (done.ended) {
+			logAdminAction(admin.id, 'suspend_user', id);
+			logAccessTokensRevoked(id, 'suspended_by_admin', done.ended.tokens);
+		}
+		return { accessSuccess: m.admin_suspend_success() };
+	},
+	reactivateUser: async (event) => {
+		const target = await accessTarget('reactivateUser', event);
+		if (!('admin' in target)) return target;
+		const { admin, id } = target;
+		const changed = await changeAccount(admin, event.cookies, (tx) => reactivateMember(tx, id));
+		if (changed === null) return accountGone();
+		if (changed) logAdminAction(admin.id, 'reactivate_user', id);
+		return { accessSuccess: m.admin_reactivate_success() };
+	},
+	endSessions: async (event) => {
+		const target = await accessTarget('endSessions', event);
+		if (!('admin' in target)) return target;
+		const { admin, id } = target;
+		const done = await changeAccount(admin, event.cookies, async (tx) => ({
+			ended: await endMemberAccess(tx, id)
+		}));
+		if (!done) return accountGone();
+		cancelAssistant(id);
+		if (done.ended) {
+			logAdminAction(admin.id, 'end_sessions', id);
+			logAccessTokensRevoked(id, 'sessions_ended_by_admin', done.ended.tokens);
+		}
+		return { accessSuccess: m.admin_end_sessions_success() };
 	}
 };
 

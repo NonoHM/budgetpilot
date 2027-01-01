@@ -19,7 +19,7 @@ const NO_ACCOUNT = 1;
 const REFUSED = 2;
 
 /** @typedef {ReturnType<typeof createPrismaClient>} Prisma */
-/** @typedef {{ id: string, email: string, totpEnabled: boolean }} Account */
+/** @typedef {{ id: string, email: string, totpEnabled: boolean, suspendedAt: Date | null }} Account */
 
 /** A reason a command stops before changing anything, written for the operator. */
 export class Refusal extends Error {
@@ -61,7 +61,7 @@ async function readEmail(proposed) {
 /** @param {Prisma} prisma */
 async function onlyAdministrator(prisma) {
 	const admins = await prisma.user.findMany({
-		where: { role: 'ADMIN', email: { not: BACKFILL_USER_EMAIL } },
+		where: { role: 'ADMIN', suspendedAt: null, email: { not: BACKFILL_USER_EMAIL } },
 		select: { email: true },
 		take: 2
 	});
@@ -76,7 +76,7 @@ async function askAccount(prisma) {
 
 	const user = await prisma.user.findUnique({
 		where: { email },
-		select: { id: true, email: true, totpEnabled: true }
+		select: { id: true, email: true, totpEnabled: true, suspendedAt: true }
 	});
 	// MySQL's collation also finds « cafe@ » for « café@ »; sign-in takes the exact address only.
 	// The placeholder of an instance nobody registered on is no account either: the first registration
@@ -120,7 +120,10 @@ export async function runOnAccount(script, change, prepare) {
 		}
 		const prepared = /** @type {T} */ (prepare?.());
 		prisma = createPrismaClient();
-		await change(prisma, await askAccount(prisma), prepared);
+		const account = await askAccount(prisma);
+		await change(prisma, account, prepared);
+		if (account.suspendedAt)
+			say('This account is suspended: an administrator must reactivate it before it can sign in.');
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
 		say(error instanceof Refusal ? reason : `The reset did not finish, run it again: ${reason}`);

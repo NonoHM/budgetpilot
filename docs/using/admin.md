@@ -21,7 +21,7 @@ the role (**Admin** or **Member**), the date the account was created, and
 how many transactions it holds.
 
 Your own row carries **You** and has no menu: you can't change your own role,
-or delete or reset yourself, from here.
+or suspend, delete or reset yourself, from here.
 If you forgot your own password, use **Forgot password?** on the sign-in page, or
 [reset it on the server](../troubleshooting.md#reset-it-on-the-server).
 
@@ -42,6 +42,7 @@ To open the details of an account, select its row. They show:
 
 - the name, the email, and the date of birth when the member gave them;
 - the role, and the date the account was created;
+- whether the account is suspended, and since when;
 - when the account was last used, and how many sessions are open;
 - whether two-factor authentication is on;
 - whether the password is a temporary one;
@@ -74,6 +75,42 @@ Only another administrator can change your role, so the instance always keeps on
 For the same reason, the only administrator can't
 [delete their own account](./account.md#delete-your-account) while other people
 have one.
+
+### Suspending a member
+
+To keep somebody out without losing anything of theirs, suspend the account
+instead of deleting it.
+
+1. Open the **⋮** menu at the end of the member's row, and select **Suspend**.
+2. Check what the window says it ends, then type your password, and your
+   two-factor code if the page asks for one.
+3. Select **Suspend**.
+
+| While the account is suspended | What happens                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Sign-in                        | Refused with the same words as a wrong password, so tell the person yourself. **Forgot password?** sends nothing |
+| Sessions and access tokens     | Ended at once                                                                                                    |
+| Bank sync and alerts           | Stopped                                                                                                          |
+| Invitations the person sent    | Revoked                                                                                                          |
+| Data                           | Kept                                                                                                             |
+
+To let the person back in, select **Reactivate** in the same menu. They sign in
+with the same password. Their sessions, their access tokens and the invitations
+they had sent do not come back, and the alerts that came up meanwhile are not sent.
+Alerts in a browser have to be turned on again in that browser.
+
+You can't suspend yourself, and a suspended administrator no longer counts as
+one, so the instance always keeps an administrator who is not suspended.
+
+### Logging a member out everywhere
+
+When somebody lost a phone, or left a computer signed in, select **Log out
+everywhere** in the **⋮** menu of their row. It ends their sessions on every
+device, turns off the alerts in those browsers, and revokes their access tokens. Their password stays the same. If
+somebody else may know it, [reset it](#resetting-a-password-or-deleting-an-account)
+instead. The menu shows this action only when there is a session or a token to end.
+
+The person sees each of these actions in their **Recent security activity**.
 
 ### Resetting a password or deleting an account
 

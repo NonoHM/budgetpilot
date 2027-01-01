@@ -42,6 +42,12 @@
 				return m.settings_activity_email_changed();
 			case 'password_reset_by_admin':
 				return m.settings_activity_password_reset_by_admin();
+			case 'suspended_by_admin':
+				return m.settings_activity_suspended_by_admin();
+			case 'reactivated_by_admin':
+				return m.settings_activity_reactivated_by_admin();
+			case 'sessions_ended_by_admin':
+				return m.settings_activity_sessions_ended_by_admin();
 			case 'password_reset_on_server':
 				return m.settings_activity_password_reset_on_server();
 			case 'password_reset_by_mail':

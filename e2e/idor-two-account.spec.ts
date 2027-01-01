@@ -777,6 +777,12 @@ test.describe('function-level access (v5.0.0-8.2.1)', () => {
 			path: '/admin?/resetPassword',
 			fields: { targetUserId: 'does-not-exist' }
 		},
+		...['suspendUser', 'reactivateUser', 'endSessions'].map((label) => ({
+			label,
+			method: 'POST' as const,
+			path: `/admin?/${label}`,
+			fields: { targetUserId: 'does-not-exist' }
+		})),
 		{
 			label: 'createInvitation',
 			method: 'POST',

@@ -1483,6 +1483,9 @@ describe('S1: each re-authenticating settings action, through the real action', 
 		| 'setRole'
 		| 'deleteUser'
 		| 'resetPassword'
+		| 'suspendUser'
+		| 'reactivateUser'
+		| 'endSessions'
 		| 'liftInferenceHalt'
 		| 'createAccessToken'
 		| 'pushOn'
@@ -1696,6 +1699,9 @@ describe('S1: each re-authenticating settings action, through the real action', 
 			'deleteUser',
 			'resetPassword',
 			'setRole',
+			'suspendUser',
+			'reactivateUser',
+			'endSessions',
 			'liftInferenceHalt',
 			'createAccessToken',
 			'pushOn',
