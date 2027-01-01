@@ -30,7 +30,7 @@ export interface UnstoredRows {
  * - One stored row pairs with one line: two identical expenses with one stored write one, and a
  *   payment held in two accounts, two lines of the file, stays two.
  * - In any account, unless the file names the destination: its rows are then looked for there
- *   alone, so one deleted from it comes back beside an identical row of another account. A name can
+ *   alone, so a payment of another account does not stand for one missing here. A name can
  *   be shared or reused, so the destination must also hold at least one of the lines.
  * - The ordinal of a paired row stays taken, or the next identical line would be numbered on it and
  *   skipped.

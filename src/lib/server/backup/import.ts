@@ -16,7 +16,7 @@ import { hashFingerprint } from '$lib/server/import/utils/safety';
 import { MAX_ACCOUNT_NAME_LENGTH } from '$lib/domain/account';
 import { manualCategoryUpdate } from '$lib/server/transactions/manualCategory';
 import { dedupeKeyUpdate } from '$lib/server/import/dedupeKey';
-import { assignDedupeKeys } from '$lib/server/import/dedupeRecompute';
+import { accountlessKeyHash, assignDedupeKeys } from '$lib/server/import/dedupeRecompute';
 import { normalizeTagName, MAX_TAGS_PER_TRANSACTION } from '$lib/domain/tags';
 import { accountsToUnlinkForContest, type NetWorthLinkRow } from '$lib/domain/netWorthLink';
 import {
@@ -171,6 +171,7 @@ export async function restoreBackup(
 		// that erasure a side effect of a relation somebody could later change to SetNull, and the
 		// fragment would then survive a restore attached to nothing.
 		await tx.rememberedAccount.deleteMany({ where: { userId } });
+		await tx.deletedTransaction.deleteMany({ where: { userId } });
 		await tx.account.deleteMany({ where: { userId } });
 		await tx.category.deleteMany({ where: { userId } });
 		await tx.importBatch.deleteMany({ where: { userId } });
@@ -527,6 +528,18 @@ export async function restoreBackup(
 		// inventing one would let a row the user typed compete for identity with rows a file
 		// produced. A row with no direction cannot be keyed at all and `assignDedupeKeys` returns
 		// null for it, which leaves it invisible to deduplication rather than wrongly matched.
+		//
+		// Nor does a row take the ordinal of a deleted one (#1870): with the first of two identical
+		// rows deleted, the second renumbered 0 would let the next import add one more.
+		const deletedTransactions = payload.deletedTransactions.map(({ accountId, keyHash, date }) => ({
+			userId,
+			accountId: accountIdMap.get(accountId)!,
+			keyHash,
+			date: new Date(date)
+		}));
+		const deletedKeys = new Set(
+			deletedTransactions.map((row) => `${row.accountId}|${row.keyHash}`)
+		);
 		const denominationOfRow = transactionDenominations(payload.accounts);
 		const restoredDedupeKeys = assignDedupeKeys(
 			payload.transactions.map((transaction) => ({
@@ -545,7 +558,10 @@ export async function restoreBackup(
 					providerAccountIdByBucket.get(accountIdMap.get(transaction.accountId)!) ?? null,
 				entryReference: readEntryReference(transaction.metadataJson),
 				keyed: transaction.dedupeKey !== null
-			}))
+			})),
+			deletedKeys.size > 0
+				? (key, { accountId }) => deletedKeys.has(`${accountId}|${accountlessKeyHash(key)}`)
+				: undefined
 		);
 
 		const transactionData = payload.transactions.map((transaction, position) => ({
@@ -586,6 +602,11 @@ export async function restoreBackup(
 				data: transactionData.slice(start, start + ROWS_PER_INSERT)
 			});
 			restored += count;
+		}
+		for (let start = 0; start < deletedTransactions.length; start += ROWS_PER_INSERT) {
+			await tx.deletedTransaction.createMany({
+				data: deletedTransactions.slice(start, start + ROWS_PER_INSERT)
+			});
 		}
 
 		for (const transaction of payload.transactions) {

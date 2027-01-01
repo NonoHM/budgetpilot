@@ -35,6 +35,7 @@ const db = vi.hoisted(() => {
 		transactionTags: [] as Row[],
 		transactionSplits: [] as Row[],
 		memberRates: [] as Row[],
+		deletedTransactions: [] as Row[],
 		receipts: [] as Row[],
 		alertSettings: [] as Row[],
 		pdfStyles: [] as Row[],
@@ -354,6 +355,7 @@ const db = vi.hoisted(() => {
 			recurringStreamAction: table(store.recurringStreamActions, 'recurring-action'),
 			scheduledTransaction: table(store.scheduledTransactions, 'scheduled-transaction'),
 			memberRate: table(store.memberRates, 'member-rate'),
+			deletedTransaction: table(store.deletedTransactions, 'deleted'),
 			alertSettings: table(store.alertSettings, 'alert-settings'),
 			pdfStyle: table(store.pdfStyles, 'pdf-style'),
 			alertRead: table(store.alertReads, 'alert-read'),
@@ -1026,6 +1028,7 @@ describe('restoreBackup', () => {
 				note: string | null;
 			}>,
 			memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
+			deletedTransactions: [] as BackupExport['deletedTransactions'],
 			receipts: [] as BackupExport['receipts'],
 			alertSettings: [],
 			pdfStyles: []
@@ -2312,6 +2315,7 @@ function buildTagRestorePayload() {
 			note: string | null;
 		}>,
 		memberRates: [] as Array<{ currency: string; date: string; rate: string }>,
+		deletedTransactions: [] as BackupExport['deletedTransactions'],
 		receipts: [] as BackupExport['receipts'],
 		alertSettings: [],
 		pdfStyles: []
@@ -3527,6 +3531,7 @@ function buildStandalonePayload() {
 		transactionTags: [],
 		transactionSplits: [],
 		memberRates: [],
+		deletedTransactions: [],
 		receipts: [],
 		alertSettings: [],
 		pdfStyles: []

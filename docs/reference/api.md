@@ -103,7 +103,7 @@ site cannot use it to call the API.
 | `PATCH /api/v1/transactions/{id}/details` | `transaction-details:write`            | splits a transaction, sets its nature, links or unlinks a transfer                                     |
 | `POST /api/v1/transactions/{id}/receipts` | `receipts:write`                       | attaches a receipt to a transaction                                                                    |
 | `PATCH /api/v1/statement-balances/{id}`   | `statement-balances:write`             | records what a statement says an account holds                                                         |
-| `DELETE /api/v1/transactions/{id}`        | `transactions:delete`                  | [deletes](#deleting) a transaction added by hand or by a token                                         |
+| `DELETE /api/v1/transactions/{id}`        | `transactions:delete`                  | [deletes](#deleting) a transaction                                                                     |
 | `DELETE /api/v1/receipts/{id}`            | `receipts:delete`                      | [deletes](#deleting) a receipt                                                                         |
 | `DELETE /api/v1/categories/{id}`          | `categories:delete`                    | [deletes](#deleting) a category                                                                        |
 | `DELETE /api/v1/tags/{id}`                | `tags:delete`                          | [deletes](#deleting) a tag                                                                             |
@@ -584,17 +584,23 @@ form and answers `403` in plain text.
 | a rule             | the tags that nothing else has, not counted         | what it filed                                                                                   |
 | anything else      |                                                     |                                                                                                 |
 
-Three things answer `409`, whatever the token:
+Two things answer `409`, whatever the token:
 
-- a transaction that a bank or a file brought, because the next sync or import could add it again;
 - a transaction that a checked statement covers;
 - a category that a split transaction uses. Change its parts first.
+
+**Since 1.8, a token with `transactions:delete` also deletes what a bank or a file brought**, tokens made
+before included. Review the ones that hold it.
+
+Such a transaction does not come back with the next sync or import. While the bank or the file still gives
+it, the member can [bring it back](./imports.md#a-transaction-you-deleted), without its note, parts or
+receipts.
 
 ### Skipping the wait
 
 `DELETE /api/v1/tags/{id}?force=true` deletes at once and answers `200` with `"deleted": true`. **There is no
 way back.** The token needs `deletions:force` beside the `:delete` scope, and each request has to ask for it:
-without `force`, the same token waits like any other. The three refusals and the daily limit still apply. The
+without `force`, the same token waits like any other. The two refusals and the daily limit still apply. The
 10,000 that can wait do not count here.
 
 ## Sending again without adding twice

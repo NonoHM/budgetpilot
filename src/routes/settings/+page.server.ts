@@ -665,6 +665,8 @@ function restoreDateKindLabel(kind: RestoreDateKind): string {
 			return m.settings_restore_kind_upcoming_bills();
 		case 'memberRates':
 			return m.settings_restore_kind_exchange_rates();
+		case 'deletedTransactions':
+			return m.settings_restore_kind_deleted_transactions();
 	}
 }
 

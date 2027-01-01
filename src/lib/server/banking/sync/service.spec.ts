@@ -1034,7 +1034,8 @@ describe('syncBankConnection', () => {
 		persistMock.createImportBatch.mockResolvedValue('batch-1');
 		persistMock.persistImportedTransactions.mockResolvedValue({
 			importedRows: 3,
-			duplicateRows: 1
+			duplicateRows: 1,
+			leftOutIds: []
 		});
 		const fetchTransactions = vi
 			.fn()
@@ -1101,7 +1102,8 @@ describe('syncBankConnection', () => {
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 1,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			return fakeConnector({ fetchTransactions: vi.fn().mockResolvedValueOnce(rows) });
 		}
@@ -1212,7 +1214,8 @@ describe('syncBankConnection', () => {
 		persistMock.createImportBatch.mockResolvedValue('batch-1');
 		persistMock.persistImportedTransactions.mockResolvedValue({
 			importedRows: 0,
-			duplicateRows: 0
+			duplicateRows: 0,
+			leftOutIds: []
 		});
 		const fetchTransactions = vi.fn().mockResolvedValue([{ id: 't1' }]);
 		const connector = fakeConnector({ fetchTransactions });
@@ -1240,7 +1243,8 @@ describe('syncBankConnection', () => {
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 0,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			const fetchTransactions = vi.fn().mockResolvedValue([{ id: 't1' }]);
 			const connector = fakeConnector({ fetchTransactions });
@@ -1288,7 +1292,8 @@ describe('syncBankConnection', () => {
 		persistMock.createImportBatch.mockResolvedValue('batch-1');
 		persistMock.persistImportedTransactions.mockResolvedValue({
 			importedRows: 0,
-			duplicateRows: 0
+			duplicateRows: 0,
+			leftOutIds: []
 		});
 		const fetchTransactions = vi.fn().mockResolvedValue([{ id: 't1' }]);
 		const connector = fakeConnector({ fetchTransactions });
@@ -1367,7 +1372,8 @@ describe('syncBankConnection', () => {
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 0,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			const fetchTransactions = vi.fn().mockResolvedValue([{ id: 't1' }]);
 			await syncBankConnection(
@@ -1421,7 +1427,8 @@ describe('syncBankConnection', () => {
 		persistMock.createImportBatch.mockResolvedValue('batch-1');
 		persistMock.persistImportedTransactions.mockResolvedValue({
 			importedRows: 1,
-			duplicateRows: 0
+			duplicateRows: 0,
+			leftOutIds: []
 		});
 		// The first bucket lands, the second one fails: the partial sync of the issue.
 		const fetchTransactions = vi
@@ -1738,7 +1745,8 @@ describe('syncBankConnection', () => {
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 0,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			const fetchAccountBalance = vi.fn().mockResolvedValue({
 				balanceCents: 12345,
@@ -1854,7 +1862,8 @@ describe('syncBankConnection', () => {
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 0,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			const fetchAccountBalance = vi.fn().mockResolvedValue(BOOKED);
 			const connector = fakeConnector({
@@ -1887,7 +1896,8 @@ describe('syncBankConnection', () => {
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 3,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			const fetchAccountBalance = vi.fn().mockRejectedValue(new Error('balance endpoint down'));
 			const connector = fakeConnector({
@@ -1929,7 +1939,8 @@ describe('syncBankConnection', () => {
 			persistMock.createImportBatch.mockResolvedValue('batch-1');
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 0,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			// No fetchAccountBalance key at all — matches an optional-method connector (e.g. the
 			// EnableBanking stub / a minimal test double), not a spy resolving to undefined.
@@ -2245,7 +2256,8 @@ describe('#1087: the bank writes leave a data line', () => {
 		it('a sync writes the transactions it created, bucketed', async () => {
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 3,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			await sync();
 			expect(dataLines()).toEqual([created('2-9')]);
@@ -2254,7 +2266,7 @@ describe('#1087: the bank writes leave a data line', () => {
 		// The accumulator alone gives 9 ('2-9'); with the failing bucket's landed row, 10 ('10-99').
 		it('a sync failing inside a bucket counts the rows that bucket committed (F1)', async () => {
 			persistMock.persistImportedTransactions
-				.mockResolvedValueOnce({ importedRows: 9, duplicateRows: 0 })
+				.mockResolvedValueOnce({ importedRows: 9, duplicateRows: 0, leftOutIds: [] })
 				.mockRejectedValueOnce(new ImportWriteError({ kind: 'failed', landedRows: 1 }));
 			expect(await sync()).toEqual({ outcome: 'error' });
 			expect(dataLines()).toEqual([created('10-99')]);
@@ -2263,7 +2275,7 @@ describe('#1087: the bank writes leave a data line', () => {
 		// An unreadable ledger is unknown, never the accumulator's figure dressed as a count.
 		it('a ledger that could not be read writes unknown', async () => {
 			persistMock.persistImportedTransactions
-				.mockResolvedValueOnce({ importedRows: 9, duplicateRows: 0 })
+				.mockResolvedValueOnce({ importedRows: 9, duplicateRows: 0, leftOutIds: [] })
 				.mockRejectedValueOnce(new ImportWriteError({ kind: 'failed', landedRows: null }));
 			await sync();
 			expect(dataLines()).toEqual([created('unknown')]);
@@ -2280,7 +2292,8 @@ describe('#1087: the bank writes leave a data line', () => {
 		it('the line survives a status write that throws', async () => {
 			persistMock.persistImportedTransactions.mockResolvedValue({
 				importedRows: 3,
-				duplicateRows: 0
+				duplicateRows: 0,
+				leftOutIds: []
 			});
 			prismaMock.bankConnection.update.mockRejectedValue(new Error('row gone'));
 			await expect(sync()).rejects.toThrow('row gone');

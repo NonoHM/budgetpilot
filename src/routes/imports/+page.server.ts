@@ -3,6 +3,7 @@ import * as m from '$lib/paraglide/messages';
 import { requireUser } from '$lib/server/auth';
 import { normalizeId } from '$lib/server/transactions/where';
 import { findCollidingPairs } from '$lib/server/import/collision';
+import { bringBackDeleted, MAX_BROUGHT_BACK } from '$lib/server/import/bringBackDeleted';
 import { deleteImportBatch } from '$lib/server/import/deleteBatch';
 import type { PageServerLoad } from './$types';
 import { displayAccountName } from '$lib/server/accounts/projection';
@@ -128,6 +129,23 @@ export const actions: Actions = {
 		const here = listParams(new URL(request.url));
 		here.set('cancelled', '1');
 		throw redirect(303, `/imports?${here}`);
+	},
+
+	// #1870: posted by the summary of an import and by the answer of a sync (`DeletedLeftOut`).
+	bringBackDeleted: async ({ locals, request }) => {
+		const user = requireUser(locals.user);
+		const formData = await request.formData();
+		// One past the cap is enough to refuse, so a large body never becomes that many strings.
+		const posted = getFormValue(formData, 'ids').split(',', MAX_BROUGHT_BACK + 1);
+		const ids = [...new Set(posted.map(normalizeId).filter(Boolean))];
+		const from = getFormValue(formData, 'from');
+		if (ids.length === 0 || posted.length > MAX_BROUGHT_BACK || !['file', 'bank'].includes(from))
+			return fail(400, { error: m.imports_error_invalid() });
+
+		// Ids that are gone or another member's change nothing and read the same: sent twice, same answer.
+		const broughtBack = await bringBackDeleted(user.id, ids, { sync: from === 'bank' });
+		if (broughtBack > 0) logSensitiveUpdate(user.id, 'bring_back_deleted');
+		return { broughtBack };
 	}
 };
 

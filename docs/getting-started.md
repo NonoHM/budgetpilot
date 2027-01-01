@@ -425,9 +425,10 @@ as several separate transactions. Two limits worth knowing:
   date, label, amount and direction, and reported as a duplicate rather than
   imported twice. A line you reword in the file is a new transaction.
 
-  A transaction you deleted since comes back. It lands on the account the
-  `compte` column names, or in your CSV account when the export covers several
-  accounts, since it then names none.
+  A transaction you deleted since stays out when a file had brought it into
+  that same account. One you entered by hand, or that came from a bank, can come
+  back. It lands on the account the `compte` column names, or in your CSV
+  account when the export covers several accounts, since it then names none.
 
   To move a statement between instances, or to keep a copy you can restore,
   use **Settings** > **Data** > **Backup and restore** rather than the CSV

@@ -278,6 +278,11 @@ async function processUser(
 				where: { userId, accountId: { in: loserIds } },
 				data: { accountId: merge.survivorId }
 			});
+			// #1870. Empty here: this run precedes the first deletion, so its unique key cannot collide.
+			await tx.deletedTransaction.updateMany({
+				where: { userId, accountId: { in: loserIds } },
+				data: { accountId: merge.survivorId }
+			});
 			await tx.account.deleteMany({ where: { userId, id: { in: loserIds } } });
 			if (Object.keys(merge.adoptedLinks).length > 0) {
 				await tx.account.updateMany({

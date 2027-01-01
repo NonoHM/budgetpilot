@@ -613,7 +613,7 @@ export const API_ROUTES = {
 				.refine(namesAField, NO_FIELD),
 			response: written
 		},
-		DELETE: deletion('transactions:delete', 'Delete a transaction that no bank or file brought.', {
+		DELETE: deletion('transactions:delete', 'Delete a transaction.', {
 			splits: z.int().min(0).describe('Its parts, deleted with it.'),
 			receipts: z.int().min(0).describe('Deleted with it, files included.')
 		})
