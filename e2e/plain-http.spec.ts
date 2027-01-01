@@ -30,7 +30,8 @@ test('every page runs at a LAN address over plain HTTP', async ({ context }) => 
 	}));
 
 	const browser = await chromium.launch({
-		args: [`--host-resolver-rules=MAP ${LAN_HOST} 127.0.0.1`]
+		// `localhost`, not 127.0.0.1: the server listens on ::1 alone where the machine has IPv6.
+		args: [`--host-resolver-rules=MAP ${LAN_HOST} localhost`]
 	});
 	try {
 		const lan = await browser.newContext({ baseURL: LAN_URL, locale: E2E_LOCALE });
