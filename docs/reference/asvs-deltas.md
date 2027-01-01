@@ -27,13 +27,14 @@ construction, `X` an argued exception, `N/A` not applicable with a stated reason
 
 ## 2027-01-01, a change of access is told by email
 
-Closes #2031. No letter moves: both rows are Level 3, above the level we are held to.
+Closes #2031. No letter moves: the first two rows are Level 3, above the level we are held to.
 `securityNotice.db-smoke.ts` covers the first on three engines, from each screen that makes a change and what each server command calls.
 
 | Row                 | Letter | Ground                                                                                                                                                                                            |
 | ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `v5.0.0-6.3.7` (L3) | none   | A mail tells the account's address of a change or reset of the password, and of two-factor turned on, off or replaced, when a mail server is set. A change of address does not exist yet (#2030). |
 | `v5.0.0-6.3.5` (L3) | none   | In part: a successful sign-in from a browser and system absent from the account's activity is told. A stranger with the same two is not told apart, and refused sign-ins wait for #930.           |
+| `v5.0.0-2.4.1` (L2) | none   | At most 20 of these mails a day to one address for changes and 20 for sign-ins, so an account opened at a stranger's address cannot fill their mailbox.                                           |
 
 ## 2027-01-01, a forgotten password is chosen again by email
 
