@@ -172,12 +172,16 @@ async function converse(
 		signal
 	);
 	if (!reader) return stopped()!;
-	const tools = toolsFor(reader);
+	const line = memberLine(asked.userId);
+	// Twice: the model's own template decides which it reads first, the instructions or the tools.
+	const tools = toolsFor(reader).map((tool, index) =>
+		index === 0 ? { ...tool, description: `${line} ${tool.description}` } : tool
+	);
 	const writer = new CardWriter(reader.today);
 	const messages: ModelMessage[] = [
 		{
 			role: 'system',
-			content: `${memberLine(asked.userId)}\n${instructions(reader.today, reader.base, asked.locale)}`
+			content: `${line}\n${instructions(reader.today, reader.base, asked.locale)}`
 		},
 		...asked.history.flatMap((turn, index) => remembered(turn, index)),
 		{ role: 'user', content: asked.question }

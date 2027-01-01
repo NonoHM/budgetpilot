@@ -8,7 +8,7 @@ const LANGUAGE: Record<Locale, string> = { en: 'English', fr: 'French' };
 const KEY = randomBytes(32);
 
 /**
- * The first line of everything a member sends to the model, and only theirs. A model server keeps the
+ * What a member's instructions and tools both open with, and only theirs. A model server keeps the
  * beginning it has just read and answers faster when the next request starts alike, so two members
  * must share no beginning (AISVS 1.0 C5.3.1; vLLM's `cache_salt` does the same where it exists). The
  * same member keeps the same line, and the speed with it. Letters alone, a to p: a figure could be

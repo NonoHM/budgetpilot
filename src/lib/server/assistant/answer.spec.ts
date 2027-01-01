@@ -215,6 +215,15 @@ describe('what two members ask the same model', () => {
 		expect(alice).toMatch(/^\[[a-p]{16}\]$/);
 	});
 
+	it('opens the tools with it too, for a model that reads them before the instructions', async () => {
+		const host = await model({ content: 'Hello.' });
+		await ask(host, { userId: 'alice' });
+		await ask(host, { userId: 'bruno' });
+		const first = bodies(host).map(({ tools }) => tools[0].function.description.slice(0, 19));
+		expect(first).toEqual(opening(host).map((line) => `${line} `));
+		expect(first[0]).not.toBe(first[1]);
+	});
+
 	it('cannot be worked out from the id, and changes when the app starts again', async () => {
 		const host = await model({ content: 'Hello.' });
 		await ask(host, { userId: 'alice' });
