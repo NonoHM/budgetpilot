@@ -159,6 +159,44 @@ const IP = '127.0.0.1';
 const RECOVERY = (challengeId: string) => ({ factor: 'recovery_code', challengeId }) as const;
 const TOTP = (userId: string) => ({ factor: 'totp', userId }) as const;
 
+describe('an address that is one of our own proxies (#1435)', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		installTable();
+		vi.stubEnv('TRUSTED_PROXIES', '172.28.5.0/24, fd5f:9c1e:7b42:5::/64');
+	});
+	afterEach(() => {
+		uninstallTable();
+		vi.unstubAllEnvs();
+		vi.doUnmock('$lib/server/logging');
+		vi.resetModules();
+	});
+
+	it.each(['172.28.5.3', '::ffff:172.28.5.3', 'fd5f:9c1e:7b42:5::1'])(
+		'%s fills no counter that refuses somebody else',
+		async (proxy) => {
+			await keepWrong(6, (i) => claimLoginAttempt(`user${i}@example.test`, proxy));
+			await keepWrong(6, (i) => claimMfaAttempt(TOTP(`user-${i}`), proxy));
+			// Kept one more time each: a refusal throws, and a password check gives its place back.
+			await keepWrong(1, () => claimLoginAttempt(EMAIL, proxy));
+			await keepWrong(1, () => claimMfaAttempt(TOTP('member'), proxy));
+			expect(db.prisma.loginAttempt.create).toHaveBeenCalledTimes(14);
+		}
+	);
+
+	it('tells the operator once per start, and never for a visitor with an address', async () => {
+		vi.resetModules();
+		const log = vi.fn();
+		vi.doMock('$lib/server/logging', () => ({ log }));
+		const fresh = await import('./rateLimit');
+		await fresh.claimLoginAttempt(EMAIL, '198.51.100.7');
+		expect(log).not.toHaveBeenCalled();
+		await fresh.claimLoginAttempt(EMAIL, '172.28.5.3');
+		await fresh.claimLoginAttempt(EMAIL, '172.28.5.3');
+		expect(log.mock.calls).toEqual([[{ event: EVENT.configClientAddressHidden, attributes: {} }]]);
+	});
+});
+
 describe('claimLoginAttempt', () => {
 	let rows: Row[];
 	beforeEach(() => {

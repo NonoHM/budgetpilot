@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseCidr } from '$lib/server/net/clientAddress';
 import { SETTINGS } from './settings';
 
 /**
@@ -64,7 +65,7 @@ describe('Compose-read settings', () => {
 			withoutDefault: WITHOUT_DEFAULT
 		}).toStrictEqual({
 			files: 9,
-			withDefault: ['APP_PORT', 'BP_OLLAMA_MEM_LIMIT', 'BP_OLLAMA_PIDS_LIMIT'],
+			withDefault: ['APP_PORT', 'BP_PROXY_IPV6', 'BP_OLLAMA_MEM_LIMIT', 'BP_OLLAMA_PIDS_LIMIT'],
 			withoutDefault: ['DATABASE_PASSWORD']
 		});
 	});
@@ -87,4 +88,18 @@ describe('Compose-read settings', () => {
 	it.each(WITHOUT_DEFAULT)('%s has no default in any Compose file', (name) => {
 		expect(composeDefaults(name)).toStrictEqual([]);
 	});
+});
+
+/**
+ * The app believes Caddy only while `TRUSTED_PROXIES` names the ranges the overlay pins its network
+ * to. A range left out of the list is silent: on Docker Engine 26 or earlier, every IPv6 visitor
+ * arrives from the IPv6 range's gateway, and a gateway the app does not trust reads as one visitor,
+ * so they share one sign-in limit again (#1435).
+ */
+it('the Caddy overlay trusts exactly the ranges of its own network, IPv4 and IPv6', () => {
+	const overlay = readFileSync(REPO_ROOT + 'docker-compose.proxy.yml', 'utf8');
+	const pinned = [...overlay.matchAll(/^ +- subnet: (\S+)$/gm)].map((match) => match[1]);
+	const trusted = /^ +TRUSTED_PROXIES: (\S+)$/m.exec(overlay)?.[1].split(',');
+	expect(pinned.map((range) => parseCidr(range)?.version)).toEqual([4, 6]);
+	expect(trusted).toEqual(pinned);
 });

@@ -492,6 +492,20 @@ export function resolveClientAddress(
 }
 
 /**
+ * True when what `resolveClientAddress` returned is inside `TRUSTED_PROXIES`, so it may stand for
+ * every visitor behind a proxy rather than for one. How a request gets there: a proxy that saw only
+ * another trusted address (Docker forwards an IPv6 client to an IPv4-only network from the network's
+ * gateway, #1435), a proxy that sends no `X-Forwarded-For`, a hop nothing can read, or a visitor
+ * whose own address the operator trusts, which nothing here can tell from a proxy.
+ */
+export function isTrustedProxyAddress(
+	address: string,
+	env: NodeJS.ProcessEnv = process.env
+): boolean {
+	return ipIsTrusted(address, getTrustedProxies(env));
+}
+
+/**
  * Refuses to start when `ADDRESS_HEADER`/`XFF_DEPTH` are set.
  *
  * `adapter-node` consumes `ADDRESS_HEADER` to make `getClientAddress()` return the raw forwarded

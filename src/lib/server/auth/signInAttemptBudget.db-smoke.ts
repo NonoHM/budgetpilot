@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as OTPAuth from 'otpauth';
 import { isActionFailure, isRedirect, type Cookies } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
@@ -122,7 +122,8 @@ async function run(
 	path: '/login' | '/login/verify-totp',
 	browser: Browser,
 	fields: Record<string, string>,
-	address: string
+	address: string,
+	forwardedFor?: string
 ): Promise<Answer> {
 	const { actions } =
 		path === '/login'
@@ -136,7 +137,11 @@ async function run(
 			requestEvent({
 				cookies: browser.cookies,
 				getClientAddress: () => address,
-				request: new Request(`http://localhost${path}`, { method: 'POST', body: form }),
+				request: new Request(`http://localhost${path}`, {
+					method: 'POST',
+					body: form,
+					headers: forwardedFor === undefined ? {} : { 'x-forwarded-for': forwardedFor }
+				}),
 				setHeaders: () => undefined,
 				locals: {},
 				url: new URL(`http://localhost${path}`)
@@ -410,6 +415,125 @@ describe('the code step', () => {
  *    (green) only on an engine whose lookup resolves the variant; the premise test beside it pins
  *    which engines those are, so a collation change cannot turn the refusal test into a tautology.
  */
+/**
+ * A VISITOR WHOSE ADDRESS DID NOT SURVIVE THE PROXY (#1435). Docker forwards an IPv6 connection to
+ * an IPv4-only network from the network's own gateway, so Caddy writes the gateway as the client, a
+ * trusted address, and every IPv6 visitor arrives as one. Driven through the real header and the
+ * real `TRUSTED_PROXIES`, which trusts the network both sit on as `docker-compose.proxy.yml` does.
+ */
+describe('visitors the proxy reports under one trusted address', () => {
+	// A proxy address per test: the address is what these tests fill a counter of.
+	let CADDY = '';
+	let GATEWAY = '';
+	beforeEach(() => {
+		CADDY = freshAddress();
+		GATEWAY = CADDY.replace(/::1$/, '::2');
+		vi.stubEnv('TRUSTED_PROXIES', CADDY.replace(/::1$/, '::/64'));
+	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
+	const wrongPasswords = async (count: number, forwardedFor: string) => {
+		for (let index = 0; index < count; index += 1) {
+			await run(
+				'/login',
+				jar(),
+				{ email: `nobody-${index}-${RUN_ID}@budgetpilot.invalid`, password: WRONG_PASSWORD },
+				CADDY,
+				forwardedFor
+			);
+		}
+	};
+
+	it('a stranger’s wrong passwords do not refuse a member their right one', async () => {
+		const member = await seedAccount('hidden-address', false);
+		await wrongPasswords(BUDGET * 2, GATEWAY);
+		expect(
+			await run('/login', jar(), { email: member.email, password: PASSWORD }, CADDY, GATEWAY)
+		).toHaveProperty('redirect');
+	});
+
+	// Separates « the address counter is set aside » from « the limiter is »: one account keeps its
+	// five guesses, whatever the address says.
+	it('one account still has five guesses', async () => {
+		const member = await seedAccount('hidden-address-account', false);
+		const answers: Answer[] = [];
+		for (let index = 0; index < BUDGET + 1; index += 1) {
+			answers.push(
+				await run(
+					'/login',
+					jar(),
+					{ email: member.email, password: WRONG_PASSWORD },
+					CADDY,
+					GATEWAY
+				)
+			);
+		}
+		expect(judged(answers, m.login_error_invalid_credentials())).toBe(BUDGET);
+		expect(answers.at(-1)).toEqual({ error: m.login_error_too_many_attempts() });
+	});
+
+	it('someone else’s wrong codes do not refuse a member their right one', async () => {
+		const other = await seedAccount('hidden-code-other', true);
+		const member = await seedAccount('hidden-code-member', true);
+		const browser = await passwordStep(other, freshAddress());
+		for (let index = 0; index < BUDGET; index += 1) {
+			await run('/login/verify-totp', browser, { code: wrongCode(other.secret) }, CADDY, GATEWAY);
+		}
+		const own = await passwordStep(member, freshAddress());
+		const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32(member.secret) });
+		expect(
+			await run('/login/verify-totp', own, { code: totp.generate() }, CADDY, GATEWAY)
+		).toHaveProperty('redirect');
+	});
+
+	// Each judged password is a bcrypt, and an invented email has a fresh counter every time: without
+	// the address, only this stands between a stranger and every thread that checks passwords.
+	it('at most two passwords are checked at once, and the next one is free again', async () => {
+		const answers = await Promise.all(
+			Array.from({ length: BURST }, (_, index) =>
+				run(
+					'/login',
+					jar(),
+					{ email: `burst-${index}-${RUN_ID}@budgetpilot.invalid`, password: WRONG_PASSWORD },
+					CADDY,
+					GATEWAY
+				)
+			)
+		);
+		expect(judged(answers, m.login_error_invalid_credentials())).toBe(2);
+		const member = await seedAccount('hidden-after-burst', false);
+		expect(
+			await run('/login', jar(), { email: member.email, password: PASSWORD }, CADDY, GATEWAY)
+		).toHaveProperty('redirect');
+	});
+
+	// Separates « a visitor with an address of its own » from « any request through the proxy ».
+	it('a visitor whose address did arrive is still counted by it', async () => {
+		const member = await seedAccount('visible-address', false);
+		const visitor = freshAddress();
+		await wrongPasswords(BUDGET, visitor);
+		expect(
+			await run('/login', jar(), { email: member.email, password: PASSWORD }, CADDY, visitor)
+		).toEqual({ error: m.login_error_too_many_attempts() });
+	});
+
+	// By choice: a recovery code is counted per sign-in, and each right password opens a new one, so
+	// without the address its guesses would have no bound at all.
+	it('recovery codes stay bounded by the shared address', async () => {
+		const account = await seedAccount('hidden-recovery', true);
+		for (let index = 0; index < BUDGET; index += 1) {
+			const browser = await passwordStep(account, freshAddress());
+			await run('/login/verify-totp', browser, { code: 'ABCDE-12345' }, CADDY, GATEWAY);
+		}
+		const browser = await passwordStep(account, freshAddress());
+		expect(
+			await run('/login/verify-totp', browser, { code: 'ABCDE-12345' }, CADDY, GATEWAY)
+		).toEqual({ error: m.mfa_verify_error_too_many_attempts() });
+	});
+});
+
 describe('the identity the password step counts', () => {
 	/** An accented spelling `utf8mb4_unicode_ci` compares equal to the stored ASCII one. */
 	const variantOf = (email: string) => email.replace('e', 'é');
