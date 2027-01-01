@@ -126,6 +126,8 @@
 	"error_generic_title": "Something went wrong",
 	"error_not_found_description": "The requested address does not exist or no longer exists.",
 	"error_generic_description": "Something went wrong on our side. Try again in a moment.",
+	"form_error_unconfirmed": "The server did not confirm. Try again: nothing is added twice.",
+	"form_error_already_saved": "This form was already saved. Close it and check the list.",
 	"error_retry": "Retry",
 	"error_reference": "Error reference: {id}",
 	"error_back_to_dashboard": "Back to dashboard",

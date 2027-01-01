@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
 	import { enhance } from '$lib/forms/enhance';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { flowDirectionOptions } from '$lib/i18n/flowDirectionOptions';
@@ -6,6 +7,7 @@
 	import { inputBase } from '$lib/styles';
 	import AlertBanner from './AlertBanner.svelte';
 	import Button from './Button.svelte';
+	import FormKey from './FormKey.svelte';
 	import Modal from './Modal.svelte';
 	import Combobox from './ui/Combobox.svelte';
 	import Icon from './ui/Icon.svelte';
@@ -34,6 +36,10 @@
 	let note = $state('');
 	let noteOpen = $state(false);
 	let submitting = $state(false);
+	let unconfirmed = $state(false);
+	// The page may lack what a lost answer stored. Refreshed once the form is closed: a refresh that
+	// fails replaces the whole page, and what is typed with it.
+	let behind = false;
 	/** The refusal on show when the entry was given up: the next one starts without it. */
 	let givenUp = $state.raw<typeof result>(null);
 
@@ -51,10 +57,19 @@
 		direction = 'expense';
 		note = '';
 		noteOpen = false;
+		unconfirmed = false;
+		if (behind) void invalidateAll();
+		behind = false;
 	});
 </script>
 
-<Modal {open} title={m.dashboard_manual_modal_title()} variant="compact" onClose={close}>
+<Modal
+	{open}
+	title={m.dashboard_manual_modal_title()}
+	variant="compact"
+	busy={submitting}
+	onClose={close}
+>
 	<!-- Visible mobile title: Modal's default header goes sr-only below lg
 	     (see variant="compact"). Marked aria-hidden to avoid double-announcing
 	     alongside that sr-only header, which already carries the dialog's accessible name. -->
@@ -67,12 +82,16 @@
 		action="?/createTransaction"
 		use:enhance={() => {
 			submitting = true;
-			return async ({ update }) => {
-				await update();
+			return async ({ result: answer, update }) => {
+				unconfirmed = answer.type === 'error';
+				// The form stays open as typed, with its key.
+				if (unconfirmed) behind = true;
+				else await update();
 				submitting = false;
 			};
 		}}
 	>
+		<FormKey />
 		<label class="grid gap-1 text-sm font-medium">
 			{m.dashboard_field_date()}
 			<input
@@ -146,12 +165,14 @@
 				{m.transactions_note_add()}
 			</TapLink>
 		{/if}
-		{#if result?.createTransactionError && result !== givenUp}
+		{#if unconfirmed || (result?.createTransactionError && result !== givenUp)}
 			<!-- `AlertBanner variant="error"` rather than a red paragraph, because a refused save that
 			     only changes colour is not perceivable to a screen-reader user: the banner carries
 			     `aria-live="assertive"`, a hand-rolled `<p>` carries nothing. This is the surface the
 			     category field's refusal now arrives on — see `Combobox.svelte`'s `required`. -->
-			<AlertBanner variant="error">{result.createTransactionError}</AlertBanner>
+			<AlertBanner variant="error">
+				{unconfirmed ? m.form_error_unconfirmed() : result?.createTransactionError}
+			</AlertBanner>
 		{/if}
 		<div class="flex gap-2 border-t border-zinc-100 pt-3 lg:justify-end">
 			<TapLink class="flex-1 justify-center lg:flex-none" onclick={close} disabled={submitting}>

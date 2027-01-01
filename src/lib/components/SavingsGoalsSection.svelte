@@ -61,6 +61,7 @@
 	let dismissForm = $state<HTMLFormElement>();
 
 	let showCreateModal = $state(false);
+	let goalSubmitting = $state(false);
 	let editingGoal = $state<SavingsGoalListItem | null>(null);
 	let deletingGoal = $state<SavingsGoalListItem | null>(null);
 	let viewingGoal = $state<SavingsGoalListItem | null>(null);
@@ -165,6 +166,7 @@
 		open={true}
 		title={m.savings_goal_modal_create_title()}
 		variant="compact"
+		busy={goalSubmitting}
 		onClose={() => (showCreateModal = false)}
 	>
 		<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
@@ -175,6 +177,7 @@
 			values={toFormValues(null)}
 			linkableAccounts={linkableFor(baseDenomination())}
 			{error}
+			bind:submitting={goalSubmitting}
 			onCancel={() => (showCreateModal = false)}
 			onSuccess={() => (showCreateModal = false)}
 		/>
@@ -186,6 +189,7 @@
 		open={true}
 		title={m.savings_goal_modal_update_title()}
 		variant="compact"
+		busy={goalSubmitting}
 		onClose={() => (editingGoal = null)}
 	>
 		<p class="mb-4 font-heading text-lg font-bold text-zinc-950 lg:hidden" aria-hidden="true">
@@ -196,6 +200,7 @@
 			values={toFormValues(editingGoal)}
 			linkableAccounts={linkableFor(editingGoal)}
 			{error}
+			bind:submitting={goalSubmitting}
 			onCancel={() => (editingGoal = null)}
 			onSuccess={() => (editingGoal = null)}
 		/>

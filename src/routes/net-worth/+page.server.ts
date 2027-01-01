@@ -147,15 +147,17 @@ export const actions: Actions = {
 		const formData = await request.formData();
 
 		try {
-			await createSavingsGoal(user.id, {
+			const goal = {
 				name: getFormValue(formData, 'name'),
 				targetAmount: getFormValue(formData, 'targetAmount'),
 				trackingMode: getFormValue(formData, 'trackingMode'),
 				netWorthAccountId: getFormValue(formData, 'netWorthAccountId') || undefined,
 				currentAmount: getFormValue(formData, 'currentAmount') || undefined,
 				targetDate: getFormValue(formData, 'targetDate') || undefined
-			});
-			logSensitiveCreate(user.id, 'create_savings_goal');
+			};
+			const formKey = getFormValue(formData, 'formKey') || undefined;
+			const { added } = await createSavingsGoal(user.id, goal, formKey);
+			if (added) logSensitiveCreate(user.id, 'create_savings_goal');
 		} catch (caught) {
 			return fail(getErrorStatus(caught), { error: getErrorMessage(caught) });
 		}
