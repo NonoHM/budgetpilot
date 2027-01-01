@@ -4,6 +4,7 @@ import type { CategoryAllocation } from '$lib/domain/allocation';
 import { buildCashFlowSankey } from '$lib/domain/cashFlowSankey';
 import { categoryDisplayName } from '$lib/domain/categoryLabels';
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
+import { categoryColor } from '$lib/domain/colors';
 import { DEFAULT_FORECAST_DAYS } from '$lib/domain/lookAhead';
 import type { Denomination } from '$lib/domain/money';
 import { computeNetWorthTotal } from '$lib/domain/netWorth';
@@ -11,8 +12,11 @@ import { normalizeForMatch } from '$lib/domain/normalize';
 import { computeSuggestedMonthlyPaceCents } from '$lib/domain/savingsGoal';
 import { getTransactionKind, type TransactionKind } from '$lib/domain/transaction';
 import type { Locale } from '$lib/paraglide/runtime';
+import { byUrgency } from '$lib/domain/budget';
+import { CARD_LIST } from '$lib/assistant/limits';
 import { readBudgetMonth } from '$lib/server/budget/month';
 import { readFirstTransactionDate, type DashboardData } from '$lib/server/budget/dashboard';
+import { readCategoryColors } from '$lib/server/categories/colors';
 import { exclusiveEndOf } from '$lib/server/date-range';
 import { prisma } from '$lib/server/db';
 import { toDisplayCashFlowForecast } from '$lib/server/forecast';
@@ -59,6 +63,8 @@ export interface Reader {
 	today: string;
 	/** The member's stored category names. */
 	categories: readonly string[];
+	/** What `categoryColor` reads, as on every screen. */
+	colors: Record<string, string>;
 	/** The words of the question, folded: what tells « my Livret A » from the other accounts. */
 	asked: ReadonlySet<string>;
 	/** Once it is aborted, no other range is read. */
@@ -77,7 +83,6 @@ interface Found {
 export type ToolAnswer = Found | { error: string };
 
 const ROWS = 10;
-const LIST = 15;
 /** Months a chart has a bar for, and the longest period that is compared with the one before. */
 const CHART_MONTHS = { least: 3, most: 12 };
 const BUDGET_ROWS = 3;
@@ -97,8 +102,9 @@ export async function createReader(
 	locale: Locale,
 	{ now = new Date(), signal }: { now?: Date; signal?: AbortSignal } = {}
 ): Promise<Reader> {
-	const [base, categories] = await Promise.all([
+	const [base, colors, categories] = await Promise.all([
 		totalsCurrency(userId),
+		readCategoryColors(userId),
 		prisma.category.findMany({
 			where: { userId },
 			orderBy: [{ name: 'asc' }, { id: 'asc' }],
@@ -109,6 +115,7 @@ export async function createReader(
 		userId,
 		locale,
 		base,
+		colors,
 		now,
 		signal,
 		today: now.toISOString().slice(0, 10),
@@ -370,7 +377,11 @@ function linkedCategory(
 	filter: Omit<Filter, 'category'> & { category: string | null }
 ) {
 	const category = filter.category ?? UNCLASSIFIED_CATEGORY;
-	return named(shownCategory(reader, category), listed(reader, period, { ...filter, category }));
+	return named(
+		shownCategory(reader, category),
+		listed(reader, period, { ...filter, category }),
+		categoryColor(reader.colors, category)
+	);
 }
 
 /** Reports leaves transfers out as a card does, so its totals over the same days are the card's. */
@@ -393,6 +404,19 @@ const moved = (after: number, earlier: number, denomination: Denomination) => {
 /** Whether the question names it, for a model that is given no name. */
 const mentions = (reader: Reader, text: string) =>
 	foldedWords(text).some((word) => reader.asked.has(word)) || undefined;
+/** What any question about goals says: « Holiday savings » is not named by « the savings goals ». */
+const GOAL_WORDS = new Set(
+	foldedWords(
+		'the for and are savings saving goal goals les des une pour épargne objectif objectifs'
+	)
+);
+const mentionsGoal = (reader: Reader, name: string) =>
+	mentions(
+		reader,
+		foldedWords(name)
+			.filter((word) => !GOAL_WORDS.has(word))
+			.join(' ')
+	);
 
 type Bill = Awaited<ReturnType<typeof readBillsMonth>>['bills']['rows'][number];
 /**
@@ -400,7 +424,7 @@ type Bill = Awaited<ReturnType<typeof readBillsMonth>>['bills']['rows'][number];
  * paid bill as one to pay. Each has its own length, for a card the model has room to read. A guess of the app is apart because `still_to_pay` does not count it.
  */
 const BILL_LISTS: [string, number, (row: Bill) => boolean][] = [
-	['still_to_come', LIST, (row) => isOpen(row) && row.tier !== 'uncertain'],
+	['still_to_come', CARD_LIST, (row) => isOpen(row) && row.tier !== 'uncertain'],
 	['uncertain_and_not_counted', 5, (row) => isOpen(row) && row.tier === 'uncertain'],
 	['already_paid_or_received', ROWS, (row) => row.status === 'settled'],
 	['ignored_by_the_member', 3, (row) => row.status === 'ignored']
@@ -704,7 +728,10 @@ export const TOOLS = {
 			const key = only && normalizeForMatch(only);
 			const wanted = key
 				? budgets.filter(({ categoryName }) => normalizeForMatch(categoryName) === key)
-				: budgets;
+				: // What does not fit in the list is what needs the least attention.
+					budgets.length > CARD_LIST
+					? byUrgency(budgets)
+					: budgets;
 			const period = periodIn(reader, month);
 			return {
 				href: only ? listed(reader, period, { category: only, kind: 'expense' }) : '/budgets',
@@ -724,7 +751,7 @@ export const TOOLS = {
 									: 'no budget is set for this category'
 							}
 						: {
-								budgets: wanted.slice(0, LIST).map((budget) => ({
+								budgets: wanted.slice(0, CARD_LIST).map((budget) => ({
 									category: linkedCategory(reader, period, {
 										category: budget.categoryName,
 										kind: 'expense'
@@ -737,7 +764,7 @@ export const TOOLS = {
 									)
 								}))
 							}),
-					...(wanted.length > LIST && { budgets_in_all: wanted.length }),
+					...(wanted.length > CARD_LIST && { budgets_in_all: wanted.length }),
 					...(!only &&
 						otherBudgets.length > 0 && { budgets_in_another_currency: otherBudgets.length }),
 					not_counted: notCounted(coverage)
@@ -886,13 +913,13 @@ export const TOOLS = {
 				href: '/net-worth',
 				data: {
 					total: amount(computeNetWorthTotal(inBase.rows, reader.base), reader.base),
-					accounts: accounts.slice(0, LIST).map((account) => ({
+					accounts: accounts.slice(0, CARD_LIST).map((account) => ({
 						name: outside(account.name),
 						asked_about: mentions(reader, account.name),
 						type: account.type === 'debt' ? 'loan or debt' : account.type,
 						[account.type === 'debt' ? 'owed' : 'balance']: amount(account.balanceCents, account)
 					})),
-					...(accounts.length > LIST && { accounts_in_all: accounts.length }),
+					...(accounts.length > CARD_LIST && { accounts_in_all: accounts.length }),
 					not_counted: notCounted(inBase.coverage)
 				}
 			};
@@ -905,11 +932,15 @@ export const TOOLS = {
 		arguments: NOTHING,
 		async run(_, reader) {
 			// `viewSavingsGoals` and not `readSavingsGoals`, which also stores what it worked out.
-			const goals = (await viewSavingsGoals(reader.userId)).map(({ record }) => record);
+			const all = (await viewSavingsGoals(reader.userId)).map(({ record }) => record);
+			// The one asked about, then the late ones, before what does not fit in the list.
+			const first = ({ name, status }: (typeof all)[number]) =>
+				(mentionsGoal(reader, name) ? 2 : 0) + (status === 'behind' ? 1 : 0);
+			const goals = all.length > CARD_LIST ? all.toSorted((a, b) => first(b) - first(a)) : all;
 			return {
 				href: '/net-worth',
 				data: {
-					goals: goals.slice(0, LIST).map((goal) => {
+					goals: goals.slice(0, CARD_LIST).map((goal) => {
 						const due = goal.targetDate?.slice(0, 10);
 						const pace = computeSuggestedMonthlyPaceCents(
 							goal.targetAmountCents,
@@ -919,7 +950,7 @@ export const TOOLS = {
 						);
 						return {
 							goal: named(goal.name),
-							asked_about: mentions(reader, goal.name),
+							asked_about: mentionsGoal(reader, goal.name),
 							target: amount(goal.targetAmountCents, goal),
 							saved: amount(goal.currentAmountCents, goal),
 							still_to_save: amount(
@@ -932,7 +963,7 @@ export const TOOLS = {
 							...(pace && { needed_each_month: amount(Math.round(pace), goal) })
 						};
 					}),
-					...(goals.length > LIST && { goals_in_all: goals.length })
+					...(goals.length > CARD_LIST && { goals_in_all: goals.length })
 				}
 			};
 		}

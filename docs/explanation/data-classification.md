@@ -217,7 +217,7 @@ member's own transactions, and never the random name a file has on the disk. The
 **The model.** Nothing is sent unless an operator sets `LLM_ENABLED=true` and a member asks the assistant
 a question ([#1995](https://github.com/NonoHM/budgetpilot/issues/1995)). Then the host in `LLM_BASE_URL`,
 which must be on `LLM_ALLOWED_HOSTS`, receives the question, up to three questions before it with what was looked up for them, the names of
-the member's categories, and what read-only tools found for it: amounts, dates and names, all of that
+the member's categories and savings goals, and what read-only tools found for it: amounts, dates and names, all of that
 member. A payee, an account, and any name that is not short and plain go as a reference such as « REF1 » (`src/lib/server/assistant/card.ts`).
 When that host is not on this machine, the member agreed to it by name first
 (`src/lib/server/assistant/access.ts`). A host named without a dot in `LLM_HTTP_PERMITTED_HOSTS` counts as this

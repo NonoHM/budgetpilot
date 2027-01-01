@@ -6,6 +6,10 @@ const db = vi.hoisted(() => ({
 vi.mock('$lib/server/db', () => db);
 const inbox = vi.hoisted(() => ({ countUnreadAlerts: vi.fn(async () => 0) }));
 vi.mock('$lib/server/alerts/inbox', () => inbox);
+const assistant = vi.hoisted(() => ({
+	readAssistantAccess: vi.fn(async (): Promise<object | null> => null)
+}));
+vi.mock('$lib/server/assistant/access', () => assistant);
 
 import { load } from './+layout.server';
 
@@ -15,6 +19,7 @@ describe('root layout load', () => {
 		load({
 			locals: { user },
 			url: new URL('http://localhost/'),
+			depends: () => {},
 			cookies: { get: (name: string) => (name === 'bp-nav' ? navCookie : undefined) }
 		} as never) as Promise<{
 			baseDenomination: unknown;
@@ -43,6 +48,15 @@ describe('root layout load', () => {
 		expect(await run(null)).not.toHaveProperty('alertCount');
 	});
 
+	it("carries the member's choice about the assistant, and nothing where there is none (#1575)", async () => {
+		db.prisma.user.findUnique.mockResolvedValue({ baseCurrency: 'EUR' });
+		const user = { id: 'user-a', email: 'a@example.test', role: 'USER' };
+		expect(await run(user)).not.toHaveProperty('assistant');
+		assistant.readAssistantAccess.mockResolvedValueOnce({ state: 'on', host: null });
+		expect(await run(user)).toHaveProperty('assistant', { state: 'on', host: null });
+		expect(assistant.readAssistantAccess).toHaveBeenLastCalledWith('user-a');
+	});
+
 	it('carries what the member asked to be called, and nothing in its place (#1905)', async () => {
 		db.prisma.user.findUnique.mockResolvedValue({ baseCurrency: 'EUR' });
 		const member = { id: 'user-a', email: 'a@example.test', role: 'USER' };
@@ -56,11 +70,13 @@ describe('root layout load', () => {
 
 	it('carries the default with no member and reads nothing', async () => {
 		inbox.countUnreadAlerts.mockClear();
+		assistant.readAssistantAccess.mockClear();
 		db.prisma.user.findUnique.mockClear();
 		const data = await run(null);
 		expect(data.baseDenomination).toEqual({ currency: 'EUR', exponent: 2 });
 		expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
 		expect(inbox.countUnreadAlerts).not.toHaveBeenCalled();
+		expect(assistant.readAssistantAccess).not.toHaveBeenCalled();
 	});
 
 	// The password alone brought them this far, so nothing of the account may follow (#1740).
@@ -69,6 +85,7 @@ describe('root layout load', () => {
 		['two-factor to set up', { forcePasswordChange: false, totpEnabled: false }, 'everyone']
 	])('sends a member held on %s none of their data', async (_, state, required) => {
 		inbox.countUnreadAlerts.mockClear();
+		assistant.readAssistantAccess.mockClear();
 		db.prisma.user.findUnique.mockClear();
 		vi.stubEnv('BP_REQUIRE_TWO_FACTOR', required);
 		try {
@@ -84,6 +101,7 @@ describe('root layout load', () => {
 			expect(data.baseDenomination).toEqual({ currency: 'EUR', exponent: 2 });
 			expect(db.prisma.user.findUnique).not.toHaveBeenCalled();
 			expect(inbox.countUnreadAlerts).not.toHaveBeenCalled();
+			expect(assistant.readAssistantAccess).not.toHaveBeenCalled();
 		} finally {
 			vi.unstubAllEnvs();
 		}
@@ -94,6 +112,7 @@ describe('root layout load', () => {
 			(await load({
 				locals: { user: null },
 				url: new URL('http://localhost/'),
+				depends: () => {},
 				cookies: { get: (name: string) => (name === 'bp-amounts' ? value : undefined) }
 			} as never)) as { amountsHidden?: boolean };
 		expect((await read('hidden')).amountsHidden).toBe(true);
@@ -106,6 +125,7 @@ describe('root layout load', () => {
 			load({
 				locals: { user: null },
 				url: new URL('http://localhost/'),
+				depends: () => {},
 				cookies: { get: (name: string) => (name === 'bp-todo' ? value : undefined) }
 			} as never);
 		expect(await read('folded')).toHaveProperty('todoFolded', true);

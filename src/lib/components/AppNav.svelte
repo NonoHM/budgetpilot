@@ -30,7 +30,8 @@
 		folded: foldedGroups,
 		onfold,
 		onsearch,
-		alertCount = 0
+		alertCount = 0,
+		bubble = false
 	}: {
 		active: NavSection | null;
 		userEmail: string;
@@ -45,6 +46,8 @@
 		onsearch: () => void;
 		/** Alerts not seen yet. */
 		alertCount?: number;
+		/** The assistant's bubble ends the bottom bar, which leaves it the place. */
+		bubble?: boolean;
 	} = $props();
 
 	// Desktop column (#1272): the pages a member visits, then the ones that organise what they see,
@@ -86,6 +89,8 @@
 	const isMoreActive = $derived(moreItems.some((item) => item.key === active));
 
 	let moreOpen = $state(false);
+	/** Beside the bubble five equal tabs are too narrow for their words, so each takes its own. */
+	const tab = $derived(bubble ? 'min-[24.375rem]:flex-auto min-[24.375rem]:px-0.5' : '');
 
 	const toggleLabel = $derived(collapsed ? m.nav_expand() : m.nav_collapse());
 
@@ -230,18 +235,24 @@
 <nav class="nav-safe-area fixed inset-x-0 bottom-0 z-40 lg:hidden" aria-label={m.nav_aria_bottom()}>
 	<div
 		id="app-nav-mobile-floating"
-		class="mx-4 flex items-stretch gap-0.5 rounded-3xl bg-surface p-1.5 shadow-lg"
+		class="mx-4 {bubble
+			? 'min-[24.375rem]:mr-[4.75rem]'
+			: ''} flex items-stretch gap-0.5 rounded-3xl bg-surface p-1.5 shadow-lg"
 	>
 		{#each tabItems as item (item.key)}
 			<a
-				class="flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center px-1 py-1.5 text-center"
+				class="flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center px-1 py-1.5 text-center {tab} {bubble
+					? 'min-[24.375rem]:min-w-min'
+					: ''}"
 				href={resolve(item.href)}
 				aria-current={isItemActive(item.key) ? 'page' : undefined}
 			>
 				<span
 					class:text-zinc-950={isItemActive(item.key)}
 					class:text-muted={!isItemActive(item.key)}
-					class="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight font-medium transition-colors"
+					class="flex flex-col items-center gap-0.5 {bubble
+						? 'px-1 min-[24.375rem]:px-0'
+						: 'px-1'} py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
 					<Icon name={item.key} class="h-5 w-5" />
 					{item.label}
@@ -251,7 +262,9 @@
 		<Menu
 			bind:open={moreOpen}
 			triggerAriaLabel={m.nav_more_aria()}
-			triggerClass="flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center px-1 py-1.5 text-center"
+			triggerClass="flex min-h-[44px] min-w-0 flex-1 flex-col items-center justify-center px-1 py-1.5 text-center {tab} {bubble
+				? 'min-[24.375rem]:min-w-11'
+				: ''}"
 			contentClass="w-48"
 			side="top"
 			sideOffset={12}
@@ -260,7 +273,9 @@
 				<span
 					class:text-zinc-950={isMoreActive}
 					class:text-muted={!isMoreActive}
-					class="flex flex-col items-center gap-0.5 px-1 py-1.5 text-[11px] leading-tight font-medium transition-colors"
+					class="flex flex-col items-center gap-0.5 {bubble
+						? 'px-1 min-[24.375rem]:px-0'
+						: 'px-1'} py-1.5 text-[11px] leading-tight font-medium transition-colors"
 				>
 					<Icon name="more" class="h-5 w-5" />
 					{m.nav_more()}

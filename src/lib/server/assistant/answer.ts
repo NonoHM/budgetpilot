@@ -1,3 +1,4 @@
+import { QUESTION_MAX_CHARS } from '$lib/assistant/limits';
 import { z } from 'zod';
 import type { LocalLlmFailureCode } from '$lib/domain/failureCodes';
 import type { Locale } from '$lib/paraglide/runtime';
@@ -31,7 +32,6 @@ import { createReader, isToolName, runTool, TOOLS, toolsFor, type ToolName } fro
  * NOTHING IS STORED. Sent twice, a question is answered twice and charged twice; sent again while the
  * first runs, the newer one takes its place; cut halfway, it leaves nothing behind and frees its place.
  */
-export const QUESTION_MAX_CHARS = 500;
 /** Questions before this one that the model is reminded of. */
 export const HISTORY_MAX_TURNS = 3;
 export const MAX_CALLS = 4;

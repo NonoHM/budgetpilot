@@ -2,6 +2,7 @@ import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import '../../routes/layout.css';
+import { overwriteGetLocale } from '$lib/paraglide/runtime';
 import AppNav from './AppNav.svelte';
 
 const props = {
@@ -117,6 +118,35 @@ describe('AppNav.svelte', () => {
 
 	// Audit 2026-12-03, P1: the inactive bottom-bar label was zinc-400 on white, 2.6:1, under the
 	// WCAG 2.2 AA 4.5:1 floor. Separates zinc-400 (red) from the muted role (green).
+	it.each([
+		[390, 'fr'],
+		[412, 'en']
+	] as const)(
+		'at %d px in %s, leaves the corner to the bubble and keeps every word apart',
+		async (width, locale) => {
+			await page.viewport(width, 800);
+			overwriteGetLocale(() => locale);
+			try {
+				const { container } = await render(AppNav, { active: 'dashboard', ...props, bubble: true });
+				const bar = container.querySelector('#app-nav-mobile-floating')!;
+				// 48 px of bubble, 16 from the edge and 12 from the bar.
+				expect(width - bar.getBoundingClientRect().right).toBeGreaterThanOrEqual(76);
+				const words = [...bar.querySelectorAll('a > span, button > span')].map((span) => {
+					const range = document.createRange();
+					range.selectNodeContents(span);
+					return range.getBoundingClientRect();
+				});
+				expect(words).toHaveLength(5);
+				for (const [index, { left }] of words.entries())
+					if (index > 0) expect(left - words[index - 1].right).toBeGreaterThanOrEqual(5);
+				for (const tab of bar.querySelectorAll('a, button'))
+					expect(tab.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+			} finally {
+				overwriteGetLocale(() => 'fr');
+			}
+		}
+	);
+
 	it('paints the inactive bottom-bar labels at 4.5:1 or more against the bar', async () => {
 		const { container } = await render(AppNav, { active: 'dashboard', ...props });
 

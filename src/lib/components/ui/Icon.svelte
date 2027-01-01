@@ -39,6 +39,8 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Mail from '@lucide/svelte/icons/mail';
+	import MessageCircle from '@lucide/svelte/icons/message-circle';
+	import MessageCirclePlus from '@lucide/svelte/icons/message-circle-plus';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
@@ -152,6 +154,8 @@
 		'trending-up': TrendingUp,
 		pie: ChartPie,
 		inbox: Inbox,
+		assistant: MessageCircle,
+		'new-conversation': MessageCirclePlus,
 		settings: Settings,
 		tag: Tag
 	};

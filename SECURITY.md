@@ -236,8 +236,8 @@ that the figures on your screen are right.
 
 ## Self-assessed against OWASP AISVS 1.0, for the AI path
 
-Since #1995 a route answers a member's question with a model, and no screen offers it yet. The map's
-rows still describe 1.3, which made no call to a model (#1009), where most requirements
+Since #1575 an assistant answers a member's question with a model, and no release holds it yet. The map's
+rows still describe 1.3, and #2055 reads them again first. 1.3 made no call to a model (#1009), so most requirements
 have nothing to attach to and the rest bear on the connection and the Compose overlay that still
 ship. The verdicts the removed advice earned are in the page's history. Its counts fell because
 the scope fell: no gap was closed by removing the feature, and the page says so beside them. The AI path is mapped separately, against every Level 1 and Level 2 requirement of

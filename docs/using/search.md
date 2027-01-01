@@ -64,6 +64,12 @@ A phrase can hold one of each, in any order, in English or in French:
 The search reads the phrase in your browser, with fixed word lists and the names
 you gave. It uses no AI and sends nothing to another service.
 
+## Ask the assistant
+
+When the administrator has connected an AI, the last line hands what you typed to the
+[assistant](./ask-the-assistant.md). A question, such as `how much did I spend on rent?`, puts that
+line first: press **Enter** to ask it.
+
 ## Before you type
 
 ![The search window before typing, with what was opened last under Recent and the main pages below](../screenshots/search/start-desktop.png)

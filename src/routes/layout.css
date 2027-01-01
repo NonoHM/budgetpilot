@@ -58,6 +58,31 @@
 	}
 }
 
+/**
+ * The two wide breakpoints, moved by the assistant's 22.5rem while it stands beside the page: what a
+ * page shows at these widths needs the room that is left, not the window's.
+ */
+@custom-variant xl {
+	@media (width >= 80rem) {
+		&:where(:not([data-assistant-open] *)) {
+			@slot;
+		}
+	}
+	@media (width >= 102.5rem) {
+		@slot;
+	}
+}
+@custom-variant 2xl {
+	@media (width >= 96rem) {
+		&:where(:not([data-assistant-open] *)) {
+			@slot;
+		}
+	}
+	@media (width >= 118.5rem) {
+		@slot;
+	}
+}
+
 /* Where the blocks of a page stand in two columns (#1882): a computer's window, with room
    for both (560 and 320 px) and the gap. `measureBlocks` asks the same of the page on screen. */
 @custom-variant beside {

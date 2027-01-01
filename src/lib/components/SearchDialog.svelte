@@ -3,6 +3,7 @@
 	import { fade, scale } from 'svelte/transition';
 	import { Command } from 'bits-ui';
 	import { resolve } from '$app/paths';
+	import { looksLikeQuestion } from '$lib/assistant/questions';
 	import { readBrowserCookie } from '$lib/domain/browserCookie';
 	import { categoryDisplayName } from '$lib/domain/categoryLabels';
 	import { formatShortDate } from '$lib/domain/dateFormat';
@@ -37,7 +38,19 @@
 
 	// The general search (#1875). Pages, settings and the member's own names are matched here, as
 	// they type; transactions are asked of the server once they pause.
-	let { open = $bindable(false), isAdmin }: { open?: boolean; isAdmin: boolean } = $props();
+	let {
+		open = $bindable(false),
+		isAdmin,
+		hasAssistant = false,
+		onask
+	}: {
+		open?: boolean;
+		isAdmin: boolean;
+		/** The server has one, even switched off: its setting is then found. */
+		hasAssistant?: boolean;
+		/** Hands what was typed to the assistant, or opens it. Absent, there is none to ask. */
+		onask?: (question?: string) => void;
+	} = $props();
 
 	/** Per group: more is a sign to type one more letter. */
 	const GROUP_LIMIT = 5;
@@ -199,7 +212,8 @@
 	});
 
 	const opens = (entry: SearchEntry) =>
-		entry.needs === undefined || (entry.needs === 'admin' ? isAdmin : names?.api === true);
+		entry.needs === undefined ||
+		{ admin: isAdmin, api: names?.api === true, assistant: hasAssistant }[entry.needs];
 	const entryHit = ({ key, label, href, icon, place, words }: SearchEntry): Hit => ({
 		key: `page_${key}`,
 		label: label(),
@@ -406,7 +420,9 @@
 		namesState !== 'reading' &&
 			(normalizeForMatch(typed).length < MIN_TRANSACTION_QUERY || answer?.query === typed)
 	);
-	const nothing = $derived(typed !== '' && settled && groups.length === 0);
+	/** Worded as a question, it is for the assistant first. */
+	const asking = $derived(onask !== undefined && looksLikeQuestion(typed));
+	const nothing = $derived(typed !== '' && settled && groups.length === 0 && !asking);
 	const count = $derived(groups.reduce((total, { hits }) => total + hits.length, 0));
 	const said = $derived.by(() => {
 		if (typed === '' || !settled) return '';
@@ -423,6 +439,14 @@
 		// focus goes with the page, not back to the button that opened the search.
 		focusRestore.forget();
 		setTimeout(() => (open = false));
+	}
+
+	function ask(): void {
+		const question = typed;
+		// The assistant takes the focus.
+		focusRestore.forget();
+		open = false;
+		onask?.(question === '' ? undefined : question);
 	}
 
 	function handleKeydown(event: KeyboardEvent): void {
@@ -493,6 +517,20 @@
 	{/if}
 {/snippet}
 
+{#snippet askLine()}
+	<Command.Item
+		value="ask"
+		onSelect={ask}
+		class="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium text-ink outline-none data-[selected]:bg-surface-hover"
+	>
+		<Icon name="assistant" class="h-5 w-5 shrink-0 text-muted" />
+		<span class="flex-1 wrap-anywhere">
+			{typed === '' ? m.assistant_ask() : m.assistant_ask_this({ question: typed })}
+		</span>
+		<Icon name="chevron-right" class="h-4 w-4 shrink-0 text-muted" />
+	</Command.Item>
+{/snippet}
+
 {#if open}
 	<div
 		class="fixed inset-0 z-50 m-0! flex justify-center bg-black/40 lg:items-start lg:px-4 lg:pt-[12vh]"
@@ -540,6 +578,7 @@
 					ontouchmove={() => field?.blur()}
 					class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-1 pb-3"
 				>
+					{#if asking}{@render askLine()}{/if}
 					{#each groups as group (group.title)}
 						<Command.Group value={group.title} class="pt-3">
 							<Command.GroupHeading class="px-3 pb-1 text-xs font-semibold text-muted">
@@ -574,6 +613,8 @@
 							</Command.GroupItems>
 						</Command.Group>
 					{/each}
+					<!-- After the lines it follows: the first one to come is the one that Enter opens. -->
+					{#if onask && !asking && (groups.length > 0 || settled)}{@render askLine()}{/if}
 				</Command.List>
 				{#if nothing}
 					<p class="px-5 py-10 text-center text-sm wrap-anywhere text-muted">

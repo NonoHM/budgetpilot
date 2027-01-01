@@ -28,7 +28,9 @@ const KEEP_ALIVE_MS = 15_000;
 const questionSchema = z.strictObject({
 	question: z.string(),
 	// Checked where it is read: `answerQuestion` refuses what the app did not write.
-	history: z.custom<AssistantHistory>(Array.isArray).optional()
+	history: z.custom<AssistantHistory>(Array.isArray).optional(),
+	/** The host the earlier questions were asked under: see `POST`. */
+	host: z.string().max(253).optional()
 });
 const choiceSchema = z.strictObject({
 	use: z.enum(['on', 'off']),
@@ -55,7 +57,7 @@ export type _AssistantLine =
  */
 export const POST: RequestHandler = async ({ locals, request }) => {
 	const user = requireUser(locals.user);
-	const asked = await readBody(request, questionSchema);
+	const { question, history, host } = await readBody(request, questionSchema);
 	const locale = getLocale();
 	const left = new AbortController();
 	const signal = AbortSignal.any([request.signal, left.signal]);
@@ -69,8 +71,14 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		if (!access) return { answer: { kind: 'disabled' } };
 		if (access.state === 'off') return { answer: { kind: 'off' } };
 		if (access.state === 'ask') return { answer: { kind: 'ask', host: access.host } };
+		// What was asked while the AI ran somewhere else was not meant for this host, whichever tab agreed
+		// to it since.
+		const meant = access.host === null || host === access.host;
 		return {
-			answer: await answerQuestion({ userId: user.id, epoch, locale, signal, ...asked }, onCard)
+			answer: await answerQuestion(
+				{ userId: user.id, epoch, locale, signal, question, ...(meant && history && { history }) },
+				onCard
+			)
 		};
 	}
 

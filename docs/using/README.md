@@ -91,6 +91,8 @@ unless your administrator changed that: ask them for another if it is refused.
   Settings: language, currency and theme, security, and your data.
 - **[Use your account from a script](./api-access.md)**: creating an access
   token, and examples to paste to fill a spreadsheet, add an expense or feed Home Assistant.
+- **[Ask a question about your accounts](./ask-the-assistant.md)**: the round button at the
+  bottom right, what an answer holds, and turning it off.
 - **[Ask an AI assistant about your accounts](./ai-assistant.md)**: what leaves your
   computer, connecting Claude or another assistant, and what it can and cannot do.
 - **[The admin panel](./admin.md)**: for administrators only, covering the

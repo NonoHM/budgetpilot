@@ -402,3 +402,52 @@ describe('the general search', () => {
 		});
 	});
 });
+
+describe('asking the assistant (#1575)', () => {
+	const lines = () =>
+		[...document.querySelectorAll('[role=dialog] [role=option]')].map((line) =>
+			line.textContent!.trim().replace(/\s+/g, ' ')
+		);
+	async function opened(onask?: (question?: string) => void) {
+		await render(SearchDialog, { isAdmin: false, open: true, onask });
+		await expect.element(field()).toHaveFocus();
+	}
+
+	it('is offered last, so that Enter still opens the first page', async () => {
+		await opened(vi.fn());
+		await vi.waitFor(() => expect(lines().at(-1)).toBe("Poser une question à l'IA"));
+		expect(lines().length).toBeGreaterThan(2);
+		await vi.waitFor(() => expect(selected()).toBe('/'));
+	});
+
+	it('comes first for a question, which Enter hands over whole', async () => {
+		const onask = vi.fn();
+		await opened(onask);
+		await field().fill('Combien de restaurants ?');
+		await vi.waitFor(() => expect(lines()[0]).toContain('Combien de restaurants ?'));
+		await userEvent.keyboard('{Enter}');
+		expect(onask).toHaveBeenCalledExactlyOnceWith('Combien de restaurants ?');
+		await expect.element(dialog()).not.toBeInTheDocument();
+	});
+
+	it('stays after the results for anything else', async () => {
+		await opened(vi.fn());
+		await field().fill('resta');
+		await vi.waitFor(() => expect(lines().length).toBeGreaterThan(1));
+		expect(lines().at(-1)).toContain('resta');
+		expect(lines()[0]).not.toContain("l'IA");
+	});
+
+	it('is not there without an assistant, nor is its setting', async () => {
+		await opened();
+		await field().fill('assistant');
+		await expect.element(page.getByText(/Aucun résultat/).first()).toBeInTheDocument();
+		expect(lines()).toEqual([]);
+	});
+
+	it('finds the setting where the assistant is switched off', async () => {
+		await render(SearchDialog, { isAdmin: false, open: true, hasAssistant: true });
+		await field().fill('assistant');
+		await vi.waitFor(() => expect(selected()).toBe('/settings#assistant'));
+	});
+});

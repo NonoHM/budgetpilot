@@ -1282,13 +1282,14 @@ start and names the variable.
 Both are off by default, and neither makes a single network call while off.
 
 ```dotenv
-LLM_ENABLED=false         # the assistant's model, no screen yet: docs/reference/ai-model.md
+LLM_ENABLED=false         # the assistant and its model: docs/reference/ai-model.md
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 
-The other `LLM_*` and `BP_LLM_*` settings, such as `BP_LLM_QUEUE_DEPTH` and
-`BP_LLM_USER_HOURLY`, change nothing today either, but an invalid value
-stops the app at startup. The [configuration reference](./configuration-reference.md#ai-connection) lists them.
+The other `LLM_*` and `BP_LLM_*` settings, such as `LLM_BASE_URL` and
+`BP_LLM_USER_HOURLY`, say where the model runs and how many questions a member can ask. An invalid
+value stops the app at startup, even while `LLM_ENABLED=false`. With it on, each member gets the
+[assistant](./using/ask-the-assistant.md) and can turn it off. The [configuration reference](./configuration-reference.md#ai-connection) lists them.
 
 ## Receipts
 

@@ -71,7 +71,8 @@ export function trapTabKey(event: KeyboardEvent, container: HTMLElement | null):
 	const first = focusable[0];
 	const last = focusable[focusable.length - 1];
 	if (event.shiftKey) {
-		if (document.activeElement === first) {
+		// Or from the container itself, which has the focus as it opens.
+		if (document.activeElement === first || document.activeElement === container) {
 			event.preventDefault();
 			last.focus();
 		}

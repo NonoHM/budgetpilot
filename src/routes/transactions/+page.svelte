@@ -1182,8 +1182,17 @@
 						folded: 'hidden xl:block 2xl:hidden'
 					};
 		return tagged
-			? { date: 'hidden xl:table-cell', tags: '', folded: 'xl:hidden' }
-			: { date: '', tags: 'hidden xl:table-cell', folded: 'hidden' };
+			? {
+					date: 'hidden xl:table-cell',
+					// The assistant beside the page takes the room of one more column.
+					tags: 'max-[80rem]:in-data-assistant-open:hidden',
+					folded: 'xl:hidden'
+				}
+			: {
+					date: 'max-[80rem]:in-data-assistant-open:hidden',
+					tags: 'hidden xl:table-cell',
+					folded: 'hidden max-[80rem]:in-data-assistant-open:block'
+				};
 	});
 
 	type ListedTransaction = (typeof data.transactions)[number];
@@ -3886,7 +3895,7 @@
 					/>
 				{/if}
 				{#if data.pagination.hasPrevious || data.pagination.hasNext}
-					{@render pageControls()}
+					<div class="flex items-center gap-2">{@render pageControls()}</div>
 				{/if}
 			</div>
 		</div>

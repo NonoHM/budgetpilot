@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as routes from './+server';
 
 /**
  * The assistant's route (#1995, A3): what reaches the model, in which order, and what is sent back.
@@ -53,7 +54,6 @@ async function send(
 		signal,
 		headers: { 'content-type': type, 'content-length': String(new Blob([raw]).size) }
 	});
-	const routes = await import('./+server');
 	return routes[method](event(request, signedIn));
 }
 
@@ -121,6 +121,20 @@ describe('a question', () => {
 		remote();
 		user.findUnique.mockResolvedValue({ assistantChoice: `host:${REMOTE}` });
 		expect(await lines(await send('POST', body()))).toEqual([{ answer: text }]);
+	});
+
+	it('reminds a remote host only of what was asked of it, whoever agreed to it since', async () => {
+		remote();
+		user.findUnique.mockResolvedValue({ assistantChoice: `host:${REMOTE}` });
+		const history = [{ question: 'Before?', calls: [] }];
+		for (const [host, reminded] of [
+			[{}, undefined],
+			[{ host: 'old.example.test' }, undefined],
+			[{ host: REMOTE }, history]
+		]) {
+			await lines(await send('POST', body({ history, ...host })));
+			expect(answer.answerQuestion.mock.lastCall![0].history).toEqual(reminded);
+		}
 	});
 
 	it("takes the operator's word for a host declared local, and asks nobody (#967)", async () => {

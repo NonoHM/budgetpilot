@@ -12,6 +12,7 @@
 	import { motionDuration } from '$lib/motion';
 	import { createFocusRestore, focusFirst, trapTabKey } from '$lib/focus';
 	import * as m from '$lib/paraglide/messages';
+	import { visibleBox } from '$lib/visibleBox.svelte';
 	import Icon from './ui/Icon.svelte';
 	import IconButton from './ui/IconButton.svelte';
 
@@ -108,36 +109,8 @@
 	// either: it tracks browser-chrome changes, not the on-screen keyboard, on
 	// every engine this app targets.
 	//
-	// `viewportBox` is null in two cases that must both fall back to today's
-	// static behaviour: `visualViewport` doesn't exist (jsdom, older browsers),
-	// or the sheet is closed (no listeners attached, nothing to compute from).
-	let viewportBox = $state<{ top: number; height: number } | null>(null);
-
-	function readViewportBox(vv: VisualViewport): { top: number; height: number } {
-		return { top: vv.offsetTop, height: vv.height };
-	}
-
-	$effect(() => {
-		if (!open) {
-			viewportBox = null;
-			return;
-		}
-		const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-		if (!vv) {
-			viewportBox = null;
-			return;
-		}
-		const update = () => {
-			viewportBox = readViewportBox(vv);
-		};
-		update();
-		vv.addEventListener('resize', update);
-		vv.addEventListener('scroll', update);
-		return () => {
-			vv.removeEventListener('resize', update);
-			vv.removeEventListener('scroll', update);
-		};
-	});
+	const box = visibleBox(() => open);
+	const viewportBox = $derived(box.current);
 
 	// Never leave a focused field under the keyboard: scroll it into the
 	// scrolling body's own visible area (never past the sticky footer, since
