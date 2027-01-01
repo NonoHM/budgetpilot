@@ -3,30 +3,31 @@
 For operators and security reviewers. Members have nothing to set up: see
 [your account and settings](../using/account.md).
 
-BudgetPilot makes **no call to a model**. The dashboard's AI advice was
-removed in 1.3 ([#1010](https://github.com/NonoHM/budgetpilot/issues/1010)), and the
-decision record says why and what comes next
-([#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). The rule-based
+One thing calls a model: the assistant, when a member asks it a question
+([#1995](https://github.com/NonoHM/budgetpilot/issues/1995)). It is off until an operator sets
+`LLM_ENABLED=true`, and **no screen offers it yet**. The dashboard's AI advice was removed in 1.3
+([#1010](https://github.com/NonoHM/budgetpilot/issues/1010)), for the reasons the decision record
+gives ([#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). The rule-based
 Insights card on the dashboard never used a model and is unchanged.
 
-What stays is the connection to a model server, as a part no feature uses: Ollama, or
-a server that speaks the OpenAI-compatible protocol, such as vLLM or llama.cpp. The part is its
-settings, its host allowlist and the model pin. This page describes that part,
+The model runs on a server the operator chooses: Ollama, or
+a server that speaks the OpenAI-compatible protocol, such as vLLM or llama.cpp. The connection is its
+settings, its host allowlist and the model pin. This page describes it,
 for an operator reading an `.env` and for a reviewer checking what the
 repository still holds.
 
-The code that will answer a member's question is in `src/lib/server/assistant/`
-([#1995](https://github.com/NonoHM/budgetpilot/issues/1995)). It is the one module allowed to use the
-connection, and no page or API route reaches it yet. What it holds and what it does not is in the
+The code that answers a member's question is in `src/lib/server/assistant/`, the one module allowed to
+use the connection. The route `/assistant` reaches it, for a signed-in member. An access token does
+not open that route. What it holds and what it does not is in the
 [AISVS map](./aisvs-map.md#the-assistant-before-its-screen).
 
 ## What an operator sees
 
 - **Settings.** Every `LLM_*` and `BP_LLM_*` setting is still accepted and
   still checked at start, so an `.env` written for 1.2 starts the same way.
-  None of them changes anything a member sees. The
+  They decide how the assistant reaches its model. The
   [configuration reference](../configuration-reference.md#ai-connection) lists
-  them, each marked as read by no feature.
+  them.
 - **Settings page.** The AI switches and the « Local AI » status are gone.
 - **Database.** The two columns that held each member's AI switches stayed in
   1.3, read by nothing. 1.4 stopped writing them
@@ -36,8 +37,29 @@ connection, and no page or API route reaches it yet. What it holds and what it d
   [rolling back a bad release](../operations.md#rolling-back-a-bad-release)
   describes.
 - **Compose overlay.** `docker-compose.ai.yml` still starts an Ollama service
-  and turns the connection on. Nothing asks that service anything, so
-  there is no reason to add the overlay.
+  and turns the connection on. Until a screen offers the assistant, there is
+  no reason to add the overlay.
+
+## Who decides what reaches the model
+
+| Who          | Decides                                                                                       | Default                                                      |
+| ------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| The operator | Whether there is an assistant, and which server runs its model: `LLM_ENABLED`, `LLM_BASE_URL` | Off                                                          |
+| Each member  | Whether their own questions are answered                                                      | On when the model runs on this machine, off when it does not |
+
+When the model server is not on this machine, a member agrees before the first question, and the
+server is named. **A server named without a dot is the exception**: listed in `LLM_HTTP_PERMITTED_HOSTS`, it
+counts as this machine, even if it is another one on your network, and nobody is asked. That agreement is for that host name alone: if `LLM_BASE_URL` later names another host,
+the member is asked again. What counts as this machine is in
+[A model server on another machine](#a-model-server-on-another-machine).
+
+- **Stored.** One column, `User.assistantChoice`: empty, `off`, or the host agreed to. No question and
+  no answer is stored. The backup a member exports does not hold the choice, so restoring it changes nothing
+  about it. Restoring the operator's copy of the database brings back the choices it held.
+- **Turning it off** stops the question being answered at that moment. So does deleting the account.
+  Signing out elsewhere or replacing the password does not: that question finishes, in the browser that
+  asked it.
+- **Attempts.** A member may try twelve times a minute, counted from their first try, and ask `BP_LLM_USER_HOURLY` questions an hour.
 
 ## What the connection asks of a model
 
@@ -377,8 +399,7 @@ switch off.
 
 ## What this does not promise
 
-- **No feature.** The connection is a part. The measurement above is on invented
-  data, and says nothing of another model.
+- **Nothing about another model.** The measurement above is on invented data.
 - **Nothing about a model that ignores `think: false`.** No model measured here
   does. One that did would reason anyway and could overrun the caller's
   ceiling, and its reasoning text would count against the read bound, so its
@@ -397,7 +418,7 @@ switch off.
 - **No measurement that Ollama stops generating on an abort.** The connection
   closes its request, which a test server sees. Whether Ollama then stops the
   generation on its side was not measured.
-- **No warning for a machine named without a dot.** A host listed in
+- **No warning for a machine named without a dot, and no agreement asked.** A host listed in
   `LLM_HTTP_PERMITTED_HOSTS` with a single-label name is taken to be a container
   on this machine.
 
@@ -406,4 +427,4 @@ switch off.
 - [Configuration reference](../configuration-reference.md#ai-connection), for
   every setting of the connection with its accepted values.
 - [AISVS map of the AI path](./aisvs-map.md), for what each AISVS requirement
-  reads in a release with no AI use.
+  reads.

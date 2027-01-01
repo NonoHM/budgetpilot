@@ -212,13 +212,14 @@ rows of the read API, made by the same functions (`src/lib/server/api/rows.ts`),
 only with the other, and imported notes are masked in both. With its receipts, a transaction export is a ZIP (`src/lib/server/export/receipts.ts`): only files of the
 member's own transactions, and never the random name a file has on the disk. The labels in its file names and its list are masked as in the PDF. The backup is plaintext JSON (#834), in a zip with the receipts when there are any.
 
-**The model.** Release 1.3 sends nothing to a model: the dashboard advice was removed
-([#1010](https://github.com/NonoHM/budgetpilot/issues/1010), decision record
-[#1009](https://github.com/NonoHM/budgetpilot/issues/1009)). The connection
-(`src/lib/server/insights/local-llm.ts`) is kept with no caller, and sends only what a caller hands
-it, to the host on `LLM_ALLOWED_HOSTS`, `localhost` by default. The payload builder and its refusal
-of identifier-shaped keys left with the advice; the next caller builds and classifies its own
-payload ([#1016](https://github.com/NonoHM/budgetpilot/issues/1016)).
+**The model.** Nothing is sent unless an operator sets `LLM_ENABLED=true` and a member asks the assistant
+a question ([#1995](https://github.com/NonoHM/budgetpilot/issues/1995)). Then the host in `LLM_BASE_URL`,
+which must be on `LLM_ALLOWED_HOSTS`, receives the question, up to three questions before it with what was looked up for them, the names of
+the member's categories, and what read-only tools found for it: amounts, dates and names, all of that
+member. A payee, an account, and any name that is not short and plain go as a reference such as « REF1 » (`src/lib/server/assistant/card.ts`).
+When that host is not on this machine, the member agreed to it by name first
+(`src/lib/server/assistant/access.ts`). A host named without a dot in `LLM_HTTP_PERMITTED_HOSTS` counts as this
+machine, on the operator's word. No question and no answer is stored or logged.
 
 **Deletion.** There are two doors. `deleteAccount` (`src/routes/settings/+page.server.ts`) and the
 admin `deleteUser` (`src/routes/admin/+page.server.ts`) each remove the user's sessions and
@@ -287,7 +288,7 @@ is a column type, so a column typed by an enum is a column.
 
 | Model                           | Secret                                  | Financial                                                                                                                                                                                                                                                           | Personal                                      | Pseudonymous          | Operational                                                                                                                                                                                                                                             |
 | ------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `User` (19)                     | `passwordHash`, `totpSecretEncrypted`   |                                                                                                                                                                                                                                                                     | `email`, `firstName`, `lastName`, `birthDate` |                       | `id`, `role`, `forcePasswordChange`, `defaultsSeededAt`, `defaultRulesSeededAt`, `totpEnabled`, `totpEnabledAt`, `totpLastUsedStep`, `categoryRenamePromptDismissedAt`, `baseCurrency`, `createdAt`, `updatedAt`, `dashboardLayout`                     |
+| `User` (20)                     | `passwordHash`, `totpSecretEncrypted`   |                                                                                                                                                                                                                                                                     | `email`, `firstName`, `lastName`, `birthDate` |                       | `id`, `role`, `forcePasswordChange`, `defaultsSeededAt`, `defaultRulesSeededAt`, `totpEnabled`, `totpEnabledAt`, `totpLastUsedStep`, `categoryRenamePromptDismissedAt`, `baseCurrency`, `createdAt`, `updatedAt`, `dashboardLayout`, `assistantChoice`  |
 | `RecoveryCode` (5)              | `codeHash`                              |                                                                                                                                                                                                                                                                     |                                               |                       | `id`, `userId`, `usedAt`, `createdAt`                                                                                                                                                                                                                   |
 | `PendingMfaChallenge` (5)       | `tokenHash`                             |                                                                                                                                                                                                                                                                     |                                               |                       | `id`, `userId`, `expiresAt`, `createdAt`                                                                                                                                                                                                                |
 | `Session` (10)                  | `tokenHash`                             |                                                                                                                                                                                                                                                                     |                                               |                       | `id`, `userId`, `expiresAt`, `createdAt`, `lastSeenAt`, `revokedAt`, `accessConfirmedUntil`, `browser`, `os`                                                                                                                                            |
@@ -435,7 +436,7 @@ the real address) beside a commented `ip_mask` block that masks it. Its error lo
 The sweep for outbound HTTP found two production callers of `fetchWithRedirectGuard`
 (`src/lib/server/net/redirectGuard.ts`) and three call sites: the Enable Banking client
 (`src/lib/server/banking/enablebanking/http.ts`) and, in `local-llm.ts`, the reachability probe and
-the two model protocols, which have no caller in 1.3 (#1010). Both refuse a host that is not on their allowlist and a redirect to one
+the two model protocols, which the assistant calls (#1995). Both refuse a host that is not on their allowlist and a redirect to one
 (`BANK_SYNC_ALLOWED_HOSTS`, `LLM_ALLOWED_HOSTS`). The three client-side `fetch` calls (`src/lib/import/createAccountRequest.ts`,
 `src/routes/import/+page.svelte`, `src/routes/import/columns/+page.svelte`) post to the
 application's own origin.
@@ -454,9 +455,9 @@ application's own origin.
 | Mail server            | SMTP, one per message             | the account's name and password; the sender's and the recipient's address; a test, a code, or the alerts as for the push service                                                    | Secret, Personal, Operational                |
 | Price source           | `GET`, one per code or search     | the code of a security, or the code a member looks for; for CoinGecko, up to 100 codes of coins; for EODHD and CoinGecko, the instance's key                                        | Financial, Secret                            |
 | Ollama                 | `GET /api/version`                | nothing: no body and no query string                                                                                                                                                | none                                         |
-| Ollama                 | `POST /api/chat`                  | what a caller hands over: messages, the model name, a JSON schema or tools, `temperature` and `num_predict`; no caller                                                              | none in 1.3                                  |
+| Ollama                 | `POST /api/chat`                  | what « The model » above lists, as messages; the model name, the tools, `temperature` and `num_predict`                                                                             | Financial, Personal                          |
 | Other model server     | `GET /v1/models`                  | nothing in the body; the operator's key as `Authorization`, when one is set                                                                                                         | Secret                                       |
-| Other model server     | `POST /v1/chat/completions`       | what a caller hands over: messages, the model name, a JSON schema or tools, `temperature` and `max_tokens`; the same key; no caller                                                 | Secret; none of a member's data              |
+| Other model server     | `POST /v1/chat/completions`       | the same, with `max_tokens` and the same key                                                                                                                                        | Secret, Financial, Personal                  |
 
 The Enable Banking requests carry Secret values the application or the bank issued for the flow
 (the signed token, the code and the `state`), Personal identifiers the bank issued (the session id
@@ -511,8 +512,9 @@ Article 25(2) adds that "by default, only personal data which are necessary for 
 purpose of the processing are processed", and that the obligation applies to "the amount of
 personal data collected, the extent of their processing, the period of their storage and their
 accessibility". The opt-in for labels (the `User` column `aiIncludeLabels`, default false) was that default while
-the advice existed. 1.3 sends nothing to a model, 1.4 stopped reading and writing the column (#1011),
-and 1.5 drops it (#1195).
+the advice existed. 1.4 stopped reading and writing the column (#1011),
+and 1.5 drops it (#1195). For the assistant, a member agrees before anything goes to a host the app knows to be
+another machine.
 
 For logs, the CNIL's recommendation on logging (Deliberation 2021-122 of 14 October 2021,
 `https://www.cnil.fr/sites/default/files/atoms/files/recommandation_-_journalisation.pdf`, read

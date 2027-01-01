@@ -1242,7 +1242,7 @@ start and names the variable.
 Both are off by default, and neither makes a single network call while off.
 
 ```dotenv
-LLM_ENABLED=false         # model connection, no feature calls it: docs/reference/ai-model.md
+LLM_ENABLED=false         # the assistant's model, no screen yet: docs/reference/ai-model.md
 BANK_SYNC_ENABLED=false   # automatic bank sync, see docs/bank-sync.md
 ```
 
