@@ -1,7 +1,6 @@
 import { UNCLASSIFIED_CATEGORY } from '$lib/domain/categories';
 import type { DeletableKind } from '$lib/domain/apiDeletions';
 import type { Denomination } from '$lib/domain/money';
-import type { TransactionSource } from '$lib/domain/transaction';
 import { lockedBy, LOCK_SELECT } from '$lib/server/accounts/statementLock';
 import type { TransactionClient } from '$lib/server/auth';
 import { deleteBudget } from '$lib/server/budget/dashboard';
@@ -70,8 +69,6 @@ interface Deletable<Id extends RouteWith<'DELETE'> = RouteWith<'DELETE'>> {
 	prepare?(userId: string): Promise<string>;
 }
 
-const BY_HAND: readonly string[] = ['manual', 'adjustment'] satisfies TransactionSource[];
-
 const define = <Id extends RouteWith<'DELETE'>>(entry: Deletable<Id>) => entry;
 
 export const DELETABLE = {
@@ -83,7 +80,6 @@ export const DELETABLE = {
 				select: {
 					id: true,
 					label: true,
-					source: true,
 					...WHICH,
 					account: { select: LOCK_SELECT },
 					_count: { select: { splits: true, receipts: true } }
@@ -97,11 +93,9 @@ export const DELETABLE = {
 				transaction: row,
 				weigh: async () => ({
 					affected: { splits: row._count.splits, receipts: row._count.receipts },
-					refused: !BY_HAND.includes(row.source)
-						? 'A bank or a file brought this transaction: the next sync or import could add it again.'
-						: locked
-							? `The statement of ${locked} covers this transaction. Delete it in the app.`
-							: undefined
+					refused: locked
+						? `The statement of ${locked} covers this transaction. Delete it in the app.`
+						: undefined
 				})
 			};
 		},

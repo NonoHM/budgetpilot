@@ -108,6 +108,8 @@ const UPDATE_SCOPE: { [O in SensitiveUpdateOperation]: DataScope } = {
 	reset_reconciliation: 'statement_account',
 	// Rows a checked statement covers, deleted after the member unlocked them.
 	unlock_reconciled: 'statement_account',
+	// #1870: deleted transactions the next sync or import may add again.
+	bring_back_deleted: 'transaction',
 	// #1731: its category, tags or note, through the API.
 	update_transaction: 'transaction',
 	// #1731: a limit or its carry, a name or a balance, through the API.

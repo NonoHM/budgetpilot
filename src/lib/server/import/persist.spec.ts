@@ -32,6 +32,7 @@ const prismaMock = vi.hoisted(() => ({
 		findFirst: vi.fn(),
 		upsert: vi.fn()
 	},
+	deletedTransaction: { findFirst: vi.fn(async () => null) },
 	transaction: {
 		findFirst: vi.fn(),
 		create: vi.fn(),

@@ -12,6 +12,7 @@
 	import CreateAccountSheet from '$lib/components/import/CreateAccountSheet.svelte';
 	import AccountStep from '$lib/components/import/AccountStep.svelte';
 	import { requestAccountCreation } from '$lib/import/createAccountRequest';
+	import DeletedLeftOut from '$lib/components/import/DeletedLeftOut.svelte';
 	import DateReadingStep from '$lib/components/import/DateReadingStep.svelte';
 	import { formatReadingDate } from '$lib/domain/dateFormat';
 	import type { DateOrder } from '$lib/domain/dateReading';
@@ -108,6 +109,10 @@
 	});
 
 	const importResult = $derived(form?.importResult ?? carriedImport?.importResult);
+	/** Less the deleted ones, which have their own line (#1870). */
+	const duplicatesShown = $derived(
+		(importResult?.duplicateRows ?? 0) - (importResult?.leftOutIds?.length ?? 0)
+	);
 
 	/**
 	 * The chosen statement, held ONCE for the two mounts of this form.
@@ -240,6 +245,10 @@
 				? m.import_other_currency_one({ currency })
 				: m.import_other_currency_many({ count: rows, currency })
 		)
+	);
+	/** #1870. Only the success summary carries them. */
+	const leftOutIds = $derived(
+		importResult && 'leftOutIds' in importResult ? (importResult.leftOutIds ?? []) : []
 	);
 	const mirrorLine = $derived.by(() => {
 		const count = importResult?.mirrorRows ?? 0;
@@ -2214,11 +2223,8 @@
 						</div>
 						<div class="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
 							<p class="text-xs text-zinc-500 uppercase">{m.import_stat_duplicates()}</p>
-							<p
-								class="mt-1 text-xl font-semibold"
-								class:text-amber-700={importResult.duplicateRows > 0}
-							>
-								{importResult.duplicateRows}
+							<p class="mt-1 text-xl font-semibold" class:text-amber-700={duplicatesShown > 0}>
+								{duplicatesShown}
 							</p>
 						</div>
 						<div class="rounded-xl border border-zinc-200 bg-zinc-50 p-3">
@@ -2259,6 +2265,9 @@
 				{#each otherCurrencyLines as line (line)}
 					<p class="mt-3 text-sm text-zinc-600">{line}</p>
 				{/each}
+				{#if leftOutIds.length > 0}
+					<div class="mt-1"><DeletedLeftOut ids={leftOutIds} from="file" /></div>
+				{/if}
 
 				{#if importResult.period}
 					<p class="mt-4 text-sm text-zinc-600">
@@ -2575,11 +2584,8 @@
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
 							<p class="text-[11px] text-zinc-500 uppercase">{m.import_stat_duplicates()}</p>
-							<p
-								class="mt-1 text-lg font-bold"
-								class:text-amber-700={importResult.duplicateRows > 0}
-							>
-								{importResult.duplicateRows}
+							<p class="mt-1 text-lg font-bold" class:text-amber-700={duplicatesShown > 0}>
+								{duplicatesShown}
 							</p>
 						</div>
 						<div class="rounded-xl bg-zinc-50 p-3">
@@ -2612,6 +2618,9 @@
 				{#each otherCurrencyLines as line (line)}
 					<p class="mt-3 text-xs text-zinc-600">{line}</p>
 				{/each}
+				{#if leftOutIds.length > 0}
+					<div class="mt-1"><DeletedLeftOut ids={leftOutIds} from="file" /></div>
+				{/if}
 
 				{#if importResult.period}
 					<p class="mt-4 text-xs text-zinc-500">

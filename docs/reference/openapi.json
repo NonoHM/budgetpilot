@@ -789,7 +789,7 @@
 			},
 			"delete": {
 				"operationId": "deleteTransactions",
-				"summary": "Delete a transaction that no bank or file brought. In a few days, unless the member keeps it.",
+				"summary": "Delete a transaction. In a few days, unless the member keeps it.",
 				"security": [{ "accessToken": ["transactions:delete"] }],
 				"parameters": [
 					{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },

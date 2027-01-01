@@ -1,3 +1,4 @@
+import { accountlessKeyHash } from '$lib/server/import/dedupeRecompute';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6038,6 +6039,39 @@ describe('deleting', () => {
 		expect(await prisma.receipt.count({ where: { userId: e.id, transactionId: null } })).toBe(1);
 	});
 
+	const coverByStatement = async (e: Member) => {
+		await prisma.account.update({
+			where: { id: e.accountId },
+			data: {
+				openingDate: new Date('2020-01-01T00:00:00.000Z'),
+				statementDate: new Date(`${today}T00:00:00.000Z`)
+			}
+		});
+		// An adjustment, the one row a person adds to an account that has statements.
+		await prisma.transaction.update({
+			where: { id: e.ids[2] },
+			data: { source: 'adjustment' }
+		});
+	};
+
+	it.each([
+		['forced', '?force=true'],
+		['after its days', '']
+	])('deletes what a bank or a file brought, %s, and remembers it (#1870)', async (_, query) => {
+		const e = await member('Rowan');
+		const dedupeKey = `v3|${today}|Rowan market|-1250|expense|${e.accountId}|EUR|2|0`;
+		await prisma.transaction.update({
+			where: { id: e.ids[2] },
+			data: { source: 'csv', dedupeKey }
+		});
+		await ask('/api/v1/transactions/[id]', e.ids[2], e.token, query);
+		if (!query) await afterTheWait(e.id);
+		expect(await exists['/api/v1/transactions/[id]'](e.ids[2])).toBeNull();
+		expect(await prisma.deletedTransaction.findMany({ where: { userId: e.id } })).toMatchObject([
+			{ accountId: e.accountId, keyHash: accountlessKeyHash(dedupeKey) }
+		]);
+	});
+
 	describe('what it refuses, forced or not', () => {
 		const refused = async (e: Member, route: ApiRouteId, id: string, because: RegExp) => {
 			const before = await rows(e.id);
@@ -6050,29 +6084,9 @@ describe('deleting', () => {
 			expect(await waiting(e.id)).toBe(0);
 		};
 
-		it.each(['csv', 'enablebanking', 'a later one'])(
-			'a transaction from « %s », which the next sync or import would add again',
-			async (source) => {
-				const e = await member('Rowan');
-				await prisma.transaction.update({ where: { id: e.ids[2] }, data: { source } });
-				await refused(e, '/api/v1/transactions/[id]', e.ids[2], /bank or a file/);
-			}
-		);
-
 		it('a transaction that a checked statement covers', async () => {
 			const e = await member('Sage');
-			await prisma.account.update({
-				where: { id: e.accountId },
-				data: {
-					openingDate: new Date('2020-01-01T00:00:00.000Z'),
-					statementDate: new Date(`${today}T00:00:00.000Z`)
-				}
-			});
-			// An adjustment, the one row a person adds to an account that has statements.
-			await prisma.transaction.update({
-				where: { id: e.ids[2] },
-				data: { source: 'adjustment' }
-			});
+			await coverByStatement(e);
 			await refused(e, '/api/v1/transactions/[id]', e.ids[2], /statement/);
 		});
 
@@ -6099,7 +6113,7 @@ describe('deleting', () => {
 		await ask('/api/v1/transactions/[id]', e.ids[2], e.token);
 		await ask('/api/v1/tags/[id]', e.ids[7], e.token);
 		await ask('/api/v1/budgets/[id]', e.ids[4], e.token);
-		await prisma.transaction.update({ where: { id: e.ids[2] }, data: { source: 'csv' } });
+		await coverByStatement(e);
 		await prisma.tag.delete({ where: { id: e.ids[7] } });
 		await afterTheWait(e.id);
 		expect(await exists['/api/v1/transactions/[id]'](e.ids[2])).not.toBeNull();
