@@ -259,7 +259,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/backup/import.ts': {
-		sites: 54,
+		sites: 56,
 		decisions: [
 			'logged: sensitive_delete',
 			'covered: #1080, the base currency a restore puts back (#1483)',
@@ -271,7 +271,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		decisions: ['exempt: the id a bank account is matched by, changed for the same account (#1996)']
 	},
 	'src/lib/server/banking/sync/service.ts': {
-		sites: 15,
+		sites: 16,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_update',
@@ -387,6 +387,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: the account this import just created takes the file fragment (#1578), part of the create persist.ts logs'
 		]
 	},
+	'src/lib/server/import/bringBackDeleted.ts': {
+		sites: 1,
+		decisions: ['logged: sensitive_update']
+	},
 	'src/lib/server/import/dedupeBackfill.ts': {
 		sites: 1,
 		decisions: ['logged: budgetpilot.backfill.completed']
@@ -394,6 +398,10 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/import/dedupeRecomputeBackfill.ts': {
 		sites: 1,
 		decisions: ['logged: budgetpilot.backfill.completed']
+	},
+	'src/lib/server/import/deletedTransactions.ts': {
+		sites: 1,
+		decisions: ['logged: sensitive_delete']
 	},
 	'src/lib/server/import/deleteBatch.ts': {
 		sites: 2,
@@ -420,7 +428,7 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 		]
 	},
 	'src/lib/server/naming/backfill.ts': {
-		sites: 20,
+		sites: 21,
 		decisions: ['logged: budgetpilot.backfill.completed']
 	},
 	'src/lib/server/import/providerKeys.ts': {
@@ -711,7 +719,7 @@ describe('every database write has a logging decision', () => {
 	it('reads the tree and every model of the schema', () => {
 		expect([files.length > 300, MODELS.length, MODELS.includes('transaction')]).toEqual([
 			true,
-			46,
+			47,
 			true
 		]);
 	});
@@ -720,7 +728,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(420);
+		).toBe(426);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -750,6 +758,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([96, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([98, []]);
 	});
 });

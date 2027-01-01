@@ -148,6 +148,7 @@ model User {
   personalAccessTokens            PersonalAccessToken[]
   apiCreations                    ApiCreation[]
   apiDeletions                    ApiDeletion[]
+  deletedTransactions             DeletedTransaction[]
   receipts                        Receipt[]
   invitationsCreated              Invitation[]               @relation("InvitationCreatedBy")
   invitationsUsed                 Invitation[]               @relation("InvitationUsedBy")
@@ -494,6 +495,7 @@ model Account {
   importBatches           ImportBatch[]
   rememberedAccounts      RememberedAccount[]
   categoryRules           CategoryRule[]
+  deletedTransactions     DeletedTransaction[]
 
   // The one uniqueness rule in this schema still read through a collation, and therefore the
   // one place where MySQL can answer differently from SQLite and PostgreSQL. `utf8mb4_unicode_ci`
@@ -957,6 +959,27 @@ model Transaction {
   /// #1900. The newest rows the member filed by hand, which the transactions page reads for its
   /// suggestions: without it, few such rows meant going through the whole history to find them.
   @@index([userId, manualCategorySource, date])
+}
+
+/// A transaction from a bank or a file that the member deleted, so that the next sync or import leaves
+/// it out (#1870). Written by `deleteTransactionWithin`, never for a whole import that is deleted. It
+/// stays until the member brings the transaction back, or its account goes.
+model DeletedTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  /// The account the transaction was in when it was deleted.
+  accountId String
+  /// SHA-256 of its deduplication key without the account (`accountlessKeyHash`,
+  /// server/import/dedupeRecompute.ts): a renewed bank consent and a restore both change the account's
+  /// part. Never the key itself, which holds the label and the amount.
+  keyHash   String
+  /// The day of the transaction: how far back a bank has to be read to bring it again.
+  date      DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, keyHash])
+  @@index([userId])
 }
 
 model ImportBatch {

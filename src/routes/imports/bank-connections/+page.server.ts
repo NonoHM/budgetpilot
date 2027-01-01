@@ -171,9 +171,11 @@ export const actions: Actions = {
 					return {
 						success: m.bank_connections_sync_success({
 							imported: String(result.importedRows),
-							duplicates: String(result.duplicateRows)
+							// Less the deleted ones, which have their own line (#1870).
+							duplicates: String(result.duplicateRows - (result.leftOutIds?.length ?? 0))
 						}),
-						warnings: leftOutOfSync(result)
+						warnings: leftOutOfSync(result),
+						leftOutIds: result.leftOutIds ?? []
 					};
 				case 'throttled':
 					// Informational for the member, and still a refused repeat, so logged like the

@@ -22,6 +22,7 @@ import { readIntegerSetting } from '$lib/server/env/readSetting';
 import { SETTINGS } from '$lib/server/env/settings';
 import { EVENT } from '$lib/server/logging/names';
 import type { TransactionSource } from '$lib/domain/transaction';
+import type { TransactionClient } from '$lib/server/database/types';
 import type {
 	BankAspsp,
 	BankConnector,
@@ -135,6 +136,23 @@ function syncFetchRange(
 	const cursorFrom = toIsoDate(new Date(cursor.getTime() - RESYNC_OVERLAP_DAYS * DAY_MS));
 	// ISO calendar dates compare correctly as strings.
 	return { from: cursorFrom > lookbackFrom ? cursorFrom : lookbackFrom, to };
+}
+
+/**
+ * Moves the cursor back so that the next sync reads `day` again (#1870), and never forward. No sync
+ * starts here: the interval between two of them holds.
+ */
+export async function readAgainFrom(
+	tx: TransactionClient,
+	userId: string,
+	connectionId: string,
+	day: Date
+): Promise<void> {
+	const lastCompleteSyncAt = new Date(day.getTime() + RESYNC_OVERLAP_DAYS * DAY_MS);
+	await tx.bankConnection.updateMany({
+		where: { id: connectionId, userId, lastCompleteSyncAt: { gt: lastCompleteSyncAt } },
+		data: { lastCompleteSyncAt }
+	});
 }
 
 export type BankSyncErrorCode =
@@ -540,6 +558,8 @@ export type SyncOutcome =
 			outcome: 'synced';
 			importedRows: number;
 			duplicateRows: number;
+			/** #1870: the deletions that kept a row out, counted in `duplicateRows`. Absent when none. */
+			leftOutIds?: string[];
 			/** #695: rows fetched in another currency than their account's, not written. Absent when none. */
 			otherCurrency?: (OtherCurrencyRows & { account: string; accountName: string })[];
 			/** #1996: accounts of the connection the consent leaves out, by name. Absent when none. */
@@ -641,6 +661,7 @@ export async function syncBankConnection(
 	let rowsLogged = false;
 	try {
 		let duplicateRows = 0;
+		const leftOutIds: string[] = [];
 		const otherCurrency = new Map<
 			string,
 			OtherCurrencyRows & { account: string; accountName: string }
@@ -702,6 +723,7 @@ export async function syncBankConnection(
 				});
 				importedRows += result.importedRows;
 				duplicateRows += result.duplicateRows;
+				leftOutIds.push(...result.leftOutIds);
 			}
 
 			// Balance enrichment, best-effort: never blocks or fails the transaction sync above.
@@ -769,6 +791,7 @@ export async function syncBankConnection(
 			outcome: 'synced',
 			importedRows,
 			duplicateRows,
+			...(leftOutIds.length > 0 && { leftOutIds }),
 			...(otherCurrency.size > 0 && {
 				otherCurrency: [...otherCurrency.values()]
 			}),

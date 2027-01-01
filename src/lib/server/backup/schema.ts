@@ -101,7 +101,8 @@ export const RESTORE_DATE_KINDS = [
 	'savingsGoals',
 	'recurringStreamActions',
 	'scheduledTransactions',
-	'memberRates'
+	'memberRates',
+	'deletedTransactions'
 ] as const;
 export type RestoreDateKind = (typeof RESTORE_DATE_KINDS)[number];
 
@@ -1070,6 +1071,15 @@ const backupPdfStyleSchema = z
 	})
 	.strict();
 
+/** A bank or file transaction the member deleted (#1870): what keeps it out, and its day. */
+const backupDeletedTransactionSchema = z
+	.object({
+		accountId: z.string().min(1),
+		keyHash: z.string().regex(/^[0-9a-f]{64}$/),
+		date: isoDateString
+	})
+	.strict();
+
 const backupRecurringStreamActionSchema = z
 	.object({
 		id: z.string().min(1),
@@ -1149,6 +1159,14 @@ export const backupExportSchema = z
 		// Making it required was the first attempt and the suite refused it by name.
 		columnMappings: z.array(backupColumnMappingSchema).default([]),
 		transactions: z.array(backupTransactionSchema),
+		// Absent from exports predating it (#1870): empty, so what was deleted can come back. One per
+		// account and key, as the unique key stores it. No cap, like the transactions: written in slices.
+		deletedTransactions: z
+			.array(backupDeletedTransactionSchema)
+			.refine(
+				(rows) => new Set(rows.map((r) => `${r.accountId}|${r.keyHash}`)).size === rows.length
+			)
+			.default([]),
 		monthlyBudgets: z.array(backupMonthlyBudgetSchema),
 		categoryRules: z.array(backupCategoryRuleSchema).max(MAX_RESTORED.categoryRules),
 		categorizationRules: z.array(backupCategorizationRuleSchema),
@@ -1266,6 +1284,15 @@ export const backupExportSchema = z
 	})
 	.strict()
 	.superRefine((payload, ctx) => {
+		const accountIds = new Set(payload.accounts.map(({ id }) => id));
+		if (payload.deletedTransactions.some(({ accountId }) => !accountIds.has(accountId))) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['deletedTransactions'],
+				message: 'a deleted transaction names an account missing from the file'
+			});
+		}
+
 		const ceiling = payload.transactions.length * MAX_TAGS_PER_TRANSACTION;
 		if (payload.transactionTags.length > ceiling) {
 			ctx.addIssue({

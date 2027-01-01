@@ -740,6 +740,7 @@ export const actions: Actions = {
 				duplicateRows: persisted.duplicateRows,
 				autoCategorizedRows: persisted.autoCategorizedRows,
 				mirrorRows: persisted.mirrorRows,
+				leftOutIds: persisted.leftOutIds,
 				...(persisted.mirrorRows > 0 && amountSign
 					? { mirrorStoredAs: amountSign === 'out' ? ('in' as const) : ('out' as const) }
 					: {}),

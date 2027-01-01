@@ -6,6 +6,7 @@
 	import AlertBanner from '$lib/components/AlertBanner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import BankAccounts from '$lib/components/import/BankAccounts.svelte';
+	import DeletedLeftOut from '$lib/components/import/DeletedLeftOut.svelte';
 	import BannerLines from '$lib/components/ui/BannerLines.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import OutcomeList from '$lib/components/ui/OutcomeList.svelte';
@@ -385,6 +386,13 @@
 			{#each form.warnings as group (group)}
 				<BannerLines lines={group.lines} help={group.help} variant="warning" />
 			{/each}
+		{/if}
+		{#if form && 'leftOutIds' in form && form.leftOutIds?.length}
+			{#key form}
+				<div class="{cardBase} px-4 py-1.5">
+					<DeletedLeftOut ids={form.leftOutIds} from="bank" />
+				</div>
+			{/key}
 		{/if}
 		{#if form?.error && !pendingDelete}
 			<AlertBanner variant="error">{form.error}</AlertBanner>

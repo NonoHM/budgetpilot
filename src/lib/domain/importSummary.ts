@@ -81,6 +81,8 @@ export interface ImportSummaryResult {
 	 */
 	mirrorRows: number;
 	mirrorStoredAs?: AmountSign;
+	/** #1870: the deletions that kept rows out, for « Bring back ». Also counted in `duplicateRows`. */
+	leftOutIds?: string[];
 	totalDebitCents: number;
 	totalCreditCents: number;
 	/**

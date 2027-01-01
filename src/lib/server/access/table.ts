@@ -292,7 +292,13 @@ export const ACCESS: Readonly<Record<string, PageAccess | EndpointAccess>> = {
 	// write without deleting: the form says which of the two it is, and the table cannot.
 	'/import/columns': { view: READ, actions: { default: IMPORT } },
 	'/import/accounts': { POST: ['imports:write', 'accounts:write'] },
-	'/imports': { view: READ, actions: { cancel: ['imports:write', 'transactions:delete'] } },
+	'/imports': {
+		view: READ,
+		actions: {
+			cancel: ['imports:write', 'transactions:delete'],
+			bringBackDeleted: ['imports:write', 'transactions:write']
+		}
+	},
 	'/imports/[batchId]/columns': { view: READ },
 	'/settings/remembered-accounts': {
 		view: READ,

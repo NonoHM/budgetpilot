@@ -322,6 +322,8 @@ const COLUMNS: Record<string, Column> = {
 	'AlertMail.codeExpiresAt': CLOCK,
 	'AlertSent.sentAt': CLOCK
 };
+// Copied from the row the member deletes (`rememberDeletion`, #1870).
+COLUMNS['DeletedTransaction.date'] = COLUMNS['Transaction.date'];
 
 /**
  * Where a restore writes each column from, as a path into the backup schema (`[]` is an array's
@@ -350,7 +352,8 @@ const RESTORED_FROM: Record<string, string> = {
 	'ScheduledTransaction.firstDate': 'scheduledTransactions.[].firstDate',
 	'ScheduledTransaction.createdAt': 'scheduledTransactions.[].createdAt',
 	'Receipt.createdAt': 'receipts.[].createdAt',
-	'MemberRate.date': 'memberRates.[].date'
+	'MemberRate.date': 'memberRates.[].date',
+	'DeletedTransaction.date': 'deletedTransactions.[].date'
 };
 const FILE_STAMP = 'exportedAt';
 

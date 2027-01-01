@@ -653,6 +653,8 @@ const db = vi.hoisted(() => {
 					return category;
 				})
 			},
+			// Nothing was deleted in these fixtures; `deletedStaysOut.db-smoke.ts` has the real table.
+			deletedTransaction: { findFirst: vi.fn(async () => null) },
 			transaction: {
 				/**
 				 * T3 of the collision rule: how many incoming fingerprints already exist.

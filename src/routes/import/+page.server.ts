@@ -1193,6 +1193,7 @@ export const actions: Actions = {
 				// Rows answered by the KEPT sign answer (#1294) are checked for a stored mirror as on the
 				// designation door, and said the same way (note pass N3).
 				mirrorRows: persisted.mirrorRows,
+				leftOutIds: persisted.leftOutIds,
 				...(persisted.mirrorRows > 0 && result.summary.amountSignApplied
 					? {
 							mirrorStoredAs:

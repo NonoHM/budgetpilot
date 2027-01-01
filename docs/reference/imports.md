@@ -292,7 +292,8 @@ than a reordering, and reading it needs a rule about which column is negative.
 **The identity is conditional, and the condition is the interesting half:**
 
 `rows read = imported + duplicates skipped + invalid rows`, **when the rows were
-read at all** and each row gives one transaction. A Revolut row with a
+read at all** and each row gives one transaction. Transactions [you deleted](#a-transaction-you-deleted) have a line of
+their own on the result; the history counts them with the duplicates. A Revolut row with a
 [fee on top](#revolut-fees) gives two, so imported and duplicates skipped can add
 up to more than the rows read.
 
@@ -505,6 +506,34 @@ statement is not.
 
 **View** opens `/transactions?importBatch=<id>`, the list filtered to that
 run.
+
+## A transaction you deleted
+
+**It stays deleted.** Importing the same file, or the next sync, leaves it out. The result says how many
+were left out, and **Bring back** lets them in again: import the file once more, or wait for the next sync.
+A sync reads the last days only, so for an older bank transaction nothing is left out and nothing can be
+brought back.
+
+It comes back as the bank or the file gives it, without your note, parts or receipts.
+
+The app keeps a hash of what identifies the transaction, and its day, not its label or its amount. Someone
+who holds your backup can still check a guess against it. That lasts as long as the account, and a backup
+carries it.
+
+When you correct an import by choosing its columns again, a transaction left out can make the new import
+smaller than the one it corrects. Both are then kept, and the screen says so.
+
+It can still come back:
+
+- deleted before the version that brought this;
+- with a whole import: [deleting one](#deleting-an-import) is how you import its file again;
+- from another source: a file for what the bank synced, or the reverse, or your own export for a
+  transaction that came from a bank;
+- with another date, label or amount, because you choose other columns or the bank changed it;
+- into another account, or after the account was deleted.
+
+A second payment that is the same in every field can be left out in place of the one you deleted, when a
+later file holds it alone. **Bring back** adds it.
 
 ## Deleting an import
 

@@ -231,6 +231,22 @@ export function buildProviderRowKey(row: KeyableRow): string | null {
 }
 
 /**
+ * What a key says of its transaction whatever the account: its hash with the account's field left
+ * empty, for a deleted transaction (#1870). The account changes its id at a restore and, in a provider
+ * key, at a new bank consent. Null for no key, or one from before this version.
+ *
+ * Splitting is exact: `encodeKeyField` leaves no delimiter in a field. The two shapes have 9 fields
+ * (`contentFieldsOf` and the ordinal) and 4 (`buildProviderRowKey`).
+ */
+export function accountlessKeyHash(dedupeKey: string | null | undefined): string | null {
+	const fields = dedupeKey?.split('|') ?? [];
+	const account = { 9: 5, 4: 2 }[fields.length];
+	if (fields[0] !== DEDUPE_KEY_MARKER || account === undefined) return null;
+	fields[account] = '';
+	return computeDedupeKeyHash(fields.join('|'));
+}
+
+/**
  * Every row's key, by id, with ordinals dense-numbered within each group in `rows` order.
  *
  * **The caller decides the order and gets a deterministic answer**, which is what makes a second
@@ -242,12 +258,12 @@ export function buildProviderRowKey(row: KeyableRow): string | null {
  * about a v1 row, which has no ordinal at all, and v1 rows are most of what is stored on a real
  * install.
  *
- * `takenKeyHashes` are ordinals held by stored rows this batch must not number on
- * (`storedExportRows.ts`); empty for every other caller.
+ * `isTaken` names the keys no row may be numbered on: those of stored rows a batch leaves out
+ * (`storedExportRows.ts`), and at a restore those of deleted transactions (#1870).
  */
 export function assignDedupeKeys(
 	rows: KeyableRow[],
-	takenKeyHashes: ReadonlySet<string> = new Set()
+	isTaken: (key: string, row: KeyableRow) => boolean = () => false
 ): Map<string, string | null> {
 	const keys = new Map<string, string | null>();
 	const seenPerGroup = new Map<string, number>();
@@ -269,12 +285,7 @@ export function assignDedupeKeys(
 		// the group is a literal PREFIX of the key: one expression builds both and there is no
 		// second copy of the group to drift from it.
 		let occurrence = seenPerGroup.get(content) ?? 0;
-		while (
-			takenKeyHashes.size > 0 &&
-			takenKeyHashes.has(computeDedupeKeyHash(`${content}|${occurrence}`))
-		) {
-			occurrence += 1;
-		}
+		while (isTaken(`${content}|${occurrence}`, row)) occurrence += 1;
 		seenPerGroup.set(content, occurrence + 1);
 		keys.set(row.id, `${content}|${occurrence}`);
 	}
@@ -343,7 +354,7 @@ export function assignDedupeKeysForBatch(
 			entryReference: transaction.metadata.reference || null,
 			keyed: true
 		})),
-		takenKeyHashes
+		takenKeyHashes?.size ? (key) => takenKeyHashes.has(computeDedupeKeyHash(key)) : undefined
 	);
 	return transactions.map((_, index) => keys.get(String(index)) ?? null);
 }

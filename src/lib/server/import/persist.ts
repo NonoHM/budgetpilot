@@ -14,6 +14,7 @@ import { institutionForSource } from '$lib/server/import/accountBackfill';
 import type { DateOrder } from './dateOrder';
 import { GENERIC_BUCKET_STORED_NAME, MAX_ACCOUNT_NAME_LENGTH } from '$lib/domain/account';
 import { computeDedupeKeyHash, dedupeKeyUpdate } from '$lib/server/import/dedupeKey';
+import { findDeletion } from '$lib/server/import/deletedTransactions';
 import { followProviderAccount } from '$lib/server/import/providerKeys';
 import { assignDedupeKeysForBatch } from '$lib/server/import/dedupeRecompute';
 import { withMemberLock } from '$lib/server/database/memberTransaction';
@@ -765,6 +766,11 @@ export interface PersistImportedTransactionsResult {
 	 * rewriting the stored row; the member changes the stored one on Transactions if it is wrong.
 	 */
 	mirrorRows: number;
+	/**
+	 * The deletions that kept a row out (#1870): the member deleted it, and can bring it back with these
+	 * ids (`bringBackDeleted`). Also counted in `duplicateRows`.
+	 */
+	leftOutIds: string[];
 	importedDebitCents: number;
 	importedCreditCents: number;
 	importedTransactionIds: string[];
@@ -829,6 +835,7 @@ export async function persistImportedTransactions(
 	let importedDebitCents = 0;
 	let importedCreditCents = 0;
 	const importedTransactionIds: string[] = [];
+	const leftOutIds: string[] = [];
 
 	// The loop's own failure is HELD rather than thrown, because the count below has to be written
 	// whatever happened here. That write used to sit after the loop with nothing around it, so any
@@ -847,21 +854,23 @@ export async function persistImportedTransactions(
 				duplicateRows += 1;
 				continue;
 			}
-			const importedTransactionId = await persistTransaction(
+			const written = await persistTransaction(
 				input.userId,
 				transaction,
 				input.accountId,
 				input.importBatchId,
 				input.source,
 				denomination,
-				dedupeKeys[index]
+				dedupeKeys[index],
+				mirrorKey
 			);
-			if (!importedTransactionId) {
+			if (!written || 'deletionId' in written) {
 				duplicateRows += 1;
+				if (written) leftOutIds.push(written.deletionId);
 				continue;
 			}
 
-			importedTransactionIds.push(importedTransactionId);
+			importedTransactionIds.push(written.id);
 			if (transaction.metadata.type === 'expense')
 				importedDebitCents += Math.abs(transaction.amountCents);
 			if (transaction.metadata.type === 'income')
@@ -914,6 +923,7 @@ export async function persistImportedTransactions(
 		importedRows,
 		duplicateRows,
 		mirrorRows,
+		leftOutIds,
 		importedDebitCents,
 		importedCreditCents,
 		importedTransactionIds,
@@ -1079,7 +1089,7 @@ async function storedKeyExists(
 }
 
 /**
- * Returns the created transaction id, or null when the row is a duplicate.
+ * Returns the created transaction, null when the row is a duplicate, or the deletion that keeps it out.
  *
  * Must never run inside a `prisma.$transaction` of its caller's. It relies on catching a unique
  * violation and carrying on with the next row, and on PostgreSQL a constraint violation aborts the
@@ -1094,8 +1104,9 @@ async function persistTransaction(
 	importBatchId: string,
 	source: string,
 	denomination: { currency: string; exponent: number },
-	dedupeKey: string | null
-): Promise<string | null> {
+	dedupeKey: string | null,
+	mirrorKey?: string | null
+): Promise<{ id: string } | { deletionId: string } | null> {
 	if (dedupeKey) {
 		// Matched on the hash, never on the raw key: the raw comparison is the database's
 		// opinion, and on an accent-insensitive collation it treats two different transactions
@@ -1104,6 +1115,12 @@ async function persistTransaction(
 			where: { userId, dedupeKeyHash: computeDedupeKeyHash(dedupeKey) }
 		});
 		if (existing) return null;
+		// After the stored row, never before: one deleted in between is then seen as deleted.
+		// Deleted under the other answer on its amounts, it stays out like its siblings above do.
+		const deletionId =
+			(await findDeletion(userId, accountId, dedupeKey)) ??
+			(mirrorKey ? await findDeletion(userId, accountId, mirrorKey) : null);
+		if (deletionId) return { deletionId };
 	}
 
 	const category = await resolveCategoryByName(userId, transaction.category);
@@ -1149,7 +1166,10 @@ async function persistTransaction(
 		// Together or not at all (#1751): a transaction left without its parts is a duplicate for the
 		// next import, which then never brings them. Under the member's lock: two files imported at once
 		// block each other's rows on MariaDB.
-		return await (parts ? withMemberLock(userId, write, isTransientWriteConflict) : write(prisma));
+		const id = await (parts
+			? withMemberLock(userId, write, isTransientWriteConflict)
+			: write(prisma));
+		return { id };
 	} catch (caught) {
 		if (!isUniqueConstraintViolation(caught)) throw caught;
 

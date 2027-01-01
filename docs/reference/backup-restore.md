@@ -15,11 +15,11 @@ What a backup holds, what restoring does, and what is refused. For the steps, se
 
 ## What it contains
 
-Twenty-nine top-level keys:
+Thirty top-level keys:
 
 `formatVersion`, `exportedAt`, `userEmail`, `baseCurrency`, `profile`, `dashboardLayout`, `accounts`,
 `categories`, `importBatches`, `columnMappings`, `importSourceSignatures`, `transactions`,
-`monthlyBudgets`, `categoryRules`, `categorizationRules`,
+`deletedTransactions`, `monthlyBudgets`, `categoryRules`, `categorizationRules`,
 `categoryNatureMappings`, `netWorthAccounts`, `netWorthSnapshots`,
 `savingsGoals`, `bankConnections`, `recurringStreamActions`,
 `scheduledTransactions`, `tags`, `transactionTags`, `transactionSplits`, `memberRates`,
@@ -30,6 +30,11 @@ none. Version 1.6 and earlier refuse a backup written since, which always holds 
 date and rate. `scheduledTransactions` holds the recurring payments you
 declared on **Upcoming bills**. `alertSettings` holds the alerts you chose, with
 their amounts. `pdfStyles` holds the look you chose for your PDFs, with your logo and your font.
+
+`deletedTransactions` holds what keeps a deleted bank or file transaction from coming back: its account,
+its day and a SHA-256 of what identifies it, never its label or amount. Version 1.7 and earlier refuse a
+backup that holds this key. In a backup from before it, nothing says what was deleted, so the next sync or
+import can add it again.
 
 In `netWorthAccounts`, an investment account that holds positions also has `positions` and
 `cashCents`, the cash beside them. An account without positions has neither. A position whose

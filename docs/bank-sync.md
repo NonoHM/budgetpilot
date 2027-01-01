@@ -495,7 +495,8 @@ Most syncs fetch only the days since the last finished sync, plus 7 days of
 overlap. Some fetch the whole window again, 90 days by default. Transactions
 already imported are skipped, so this is usually invisible, with two exceptions:
 
-- **A bank transaction deleted inside the window reappears.** Delete it again.
+- **A whole import deleted inside the window reappears.** A transaction deleted on its own
+  [stays deleted](./reference/imports.md#a-transaction-you-deleted).
 - **A transaction the bank sends again with a changed label or amount can
   appear twice.** Delete the extra copy.
 

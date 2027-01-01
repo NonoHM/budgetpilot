@@ -39,6 +39,7 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		importBatches,
 		columnMappings,
 		transactions,
+		deletedTransactions,
 		monthlyBudgets,
 		categoryRules,
 		categorizationRules,
@@ -156,6 +157,11 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 				metadataJson: true,
 				transferPairId: true
 			}
+		}),
+		prisma.deletedTransaction.findMany({
+			where: { userId },
+			orderBy: { id: 'asc' },
+			select: { accountId: true, keyHash: true, date: true }
 		}),
 		prisma.monthlyBudget.findMany({
 			where: { userId },
@@ -538,6 +544,10 @@ export async function buildBackupExport(userId: string): Promise<BackupExport> {
 		})),
 		transactionTags,
 		transactionSplits,
+		deletedTransactions: deletedTransactions.map((row) => ({
+			...row,
+			date: row.date.toISOString()
+		})),
 		memberRates: memberRates.map((rate) => ({ ...rate, date: rate.date.toISOString() })),
 		receipts: receipts.map(({ createdAt, ...receipt }) =>
 			receipt.transactionId ? receipt : { ...receipt, createdAt: createdAt.toISOString() }

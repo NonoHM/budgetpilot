@@ -214,6 +214,7 @@ const NOT_CARRIED: Record<string, string> = {
 	'MemberRate.id': 'referenced by nothing; the row is keyed by currency and date',
 	'MemberRate.createdAt': 'restore time, see #1178',
 	'MemberRate.updatedAt': 'set by Prisma on the write, and the restore is that write',
+	'DeletedTransaction.id': 'referenced by nothing; the row is keyed by account and key',
 	'AlertSettings.updatedAt': 'set by Prisma on the write, and the restore is that write',
 	'PdfStyle.id': 'a new row; nothing references it',
 	'PdfStyle.updatedAt': 'set by Prisma on the write, and the restore is that write'
@@ -340,7 +341,7 @@ describe('the backup reference page', () => {
 		// twenty-first key arrived: the page had been corrected and this test still failed,
 		// naming 20 against 21.
 		const spelled =
-			/\b(Nineteen|Twenty-nine|Twenty-eight|Twenty-seven|Twenty-six|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
+			/\b(Nineteen|Thirty|Twenty-nine|Twenty-eight|Twenty-seven|Twenty-six|Twenty-five|Twenty-four|Twenty-three|Twenty-two|Twenty-one|Twenty)\b/.exec(
 				page
 			);
 		expect(spelled, `${REFERENCE} should spell its key count`).not.toBeNull();
@@ -355,7 +356,8 @@ describe('the backup reference page', () => {
 			'Twenty-six': 26,
 			'Twenty-seven': 27,
 			'Twenty-eight': 28,
-			'Twenty-nine': 29
+			'Twenty-nine': 29,
+			Thirty: 30
 		};
 		expect(asNumber[spelled![1]]).toBe(exportKeys.size);
 	});

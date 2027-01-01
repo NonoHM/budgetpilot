@@ -361,6 +361,7 @@ export type SensitiveUpdateOperation =
 	| 'reconcile_account'
 	| 'reset_reconciliation'
 	| 'unlock_reconciled'
+	| 'bring_back_deleted'
 	| 'update_transaction'
 	| 'update_budget'
 	| 'update_net_worth_account'

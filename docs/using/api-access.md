@@ -694,8 +694,8 @@ Nothing is deleted yet. The answer gives the first day it can be, and what else 
 ```
 
 The same works for `transactions`, `receipts`, `categories`, `budgets`, `net-worth/accounts`, `goals`,
-`rules`, `recurring/schedules` and `exchange-rates`. A transaction that your bank or a file brought cannot be
-deleted this way, because the next sync or import could add it again.
+`rules`, `recurring/schedules` and `exchange-rates`. A transaction that your bank or a file brought
+[stays deleted](../reference/imports.md#a-transaction-you-deleted).
 
 ### Keep what a script asked to delete
 
