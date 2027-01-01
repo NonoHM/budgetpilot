@@ -1,8 +1,9 @@
 name: Install tests
 
 # Each documented way to reach the app, on each database, in three browsers (#2019): what it proves
-# is in docs/explanation/release-testing.md. Twenty minutes of runner, so not on every pull request:
-# before an image gets its version tag (docker-publish.yml), by hand, and when an install file moves.
+# is in docs/explanation/release-testing.md. Three runners for over ten minutes, so not on every pull
+# request: before an image gets its version tag (docker-publish.yml), by hand, and when an install
+# file moves.
 on:
   workflow_call:
     inputs:
