@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -55,6 +57,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -75,15 +79,15 @@ jobs:
   # tests and the build are cheap and fail fast, so a broken build never triggers the much
   # pricier e2e run (which does its own separate build internally, isolated from this smoke
   # build's env/DB, against a dedicated throwaway DB — see e2e/config.ts).
-  # The unit suite and the browser suite, on four runners side by side: one after the other they
-  # took 15 to 18 minutes. The browser specs share one server and one database, so a part is a
-  # runner of its own, never a second worker. Playwright puts every spec file in exactly one part.
-  # `test-and-build` below is the check the branch ruleset requires, and it answers for all four.
+  # The unit suite and the browser suite, on runners side by side: one after the other they took
+  # 15 to 18 minutes. The browser specs share one server and one database, so a part is a runner of
+  # its own, never a second worker. Vitest and Playwright put every spec file in exactly one part.
+  # `test-and-build` below is the check the branch ruleset requires, and it answers for every part.
   test-parts:
     strategy:
       fail-fast: false
       matrix:
-        part: [unit, e2e 1/3, e2e 2/3, e2e 3/3]
+        part: [build, unit 1/2, unit 2/2, e2e 1/4, e2e 2/4, e2e 3/4, e2e 4/4]
     runs-on: ubuntu-latest
     # 25 rather than something near the 5 minutes a part normally takes, because the Playwright step
     # below is allowed 15 on its own: the step timeout has to be the one that fires, so a
@@ -91,6 +95,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -140,11 +146,13 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Unit tests
-        if: matrix.part == 'unit'
-        run: npm run test:unit -- --run
+        if: startsWith(matrix.part, 'unit')
+        env:
+          PART: ${{ matrix.part }}
+        run: npm run test:unit -- --run --shard="${PART#unit }"
 
       - name: Build
-        if: matrix.part == 'unit'
+        if: matrix.part == 'build'
         run: npm run build
         env:
           # SvelteKit's postbuild analysis step imports every server module to find
@@ -168,16 +176,16 @@ jobs:
 
       # GHSA-27mw-82g8-phjj (kit 2, #1148) needs a prerendered page; read what this build produced.
       - name: Nothing is prerendered
-        if: matrix.part == 'unit'
+        if: matrix.part == 'build'
         run: node scripts/assert-nothing-prerendered.mjs
 
       # The two files a release carries (#1636); the script also starts the one it built.
       - name: Build the MCP server
-        if: matrix.part == 'unit'
+        if: matrix.part == 'build'
         run: npm run build:mcp
 
       - name: E2E tests
-        if: matrix.part != 'unit'
+        if: startsWith(matrix.part, 'e2e')
         env:
           PART: ${{ matrix.part }}
         run: npm run test:e2e -- --shard="${PART#e2e }"
@@ -211,13 +219,19 @@ jobs:
   # A plain `docker run`, not `services:`, because a service pulls from Docker Hub with no
   # fallback, and Docker Hub's pull limit failed both legs on a change that touched nothing they
   # test (#980). The image is pulled by digest instead, mirror first and Docker Hub last.
-  db-matrix:
+  #
+  # Two runners per engine, and `db-matrix` below answers for them under the names the branch
+  # ruleset requires.
+  db-parts:
+    name: db-parts (${{ matrix.provider }}, ${{ matrix.part }} of 2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     strategy:
       fail-fast: false
       matrix:
+        provider: [postgresql, mysql]
+        part: [1, 2]
         include:
           - provider: postgresql
             image: postgres:17-alpine
@@ -243,10 +257,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # The digest comes from .github/actions/pull-pinned/images.txt, keyed by this leg's tag, and
-      # not from a matrix key: a new key renames both required checks (see the migration-diff step
-      # below). That file says how to refresh a digest, since no Dependabot ecosystem reads it.
+      # not from a matrix key, so each tag has one digest in the repository. That file says how to
+      # refresh it, since no Dependabot ecosystem reads it.
       - name: Resolve the pinned digest of this leg's database image
         id: db-image
         env:
@@ -350,63 +366,90 @@ jobs:
       # engine an operator happens to run. `db:schemas:check` proves the three *schemas* stay in
       # sync with the source; nothing until now proved the three *migration histories* converge on
       # them.
-      #
-      # The path is derived from DATABASE_PROVIDER rather than carried as a matrix key on
-      # purpose: GitHub builds a matrix job's name from every value in its `include` entry, so
-      # adding one renames both legs — and the branch ruleset requires them by name. A new key
-      # here silently retires two required status checks and blocks every merge until someone
-      # notices. Same rule for anything added to this matrix later.
       - name: Check the migration history reaches the schema
         run: npx prisma migrate diff --from-config-datasource --to-schema "prisma/schema.$DATABASE_PROVIDER.prisma" --exit-code
 
-      # One suite, four parts side by side. Its files run one at a time because they share a
-      # database, so a single run leaves most of the runner idle and reached the job's limit (#2040).
-      # Each part gets a database of its own on the same server, and the app's advisory locks
-      # already carry the database name. Vitest puts every file in exactly one part, and a part with
-      # no file fails. Inside the job rather than in the matrix, which would rename the required
-      # checks (see above).
+      # One suite, eight shards: four side by side on each of this engine's two runners. Its files
+      # run one at a time because they share a database, so a single run leaves most of the runner
+      # idle and reached the job's limit (#2040). Each shard gets a database of its own on the same
+      # server, and the app's advisory locks already carry the database name. Vitest puts every file
+      # in exactly one shard, and a shard with no file fails.
       - name: Cross-provider suite
         env:
-          PARTS: 4
+          PART: ${{ matrix.part }}
+          SHARDS: 8
         run: |
-          run_part() {
+          shards=$(seq $(((PART - 1) * SHARDS / 2 + 1)) $((PART * SHARDS / 2)))
+
+          run_shard() {
             export DATABASE_URL="${DATABASE_URL}_$1"
             npx prisma migrate deploy &&
-              npm run test:db -- --shard="$1/$PARTS"
+              npm run test:db -- --shard="$1/$SHARDS"
           }
-          export -f run_part
+          export -f run_shard
 
-          for part in $(seq "$PARTS"); do
+          for shard in $shards; do
             if [ "$DATABASE_PROVIDER" = mysql ]; then
               docker exec db mariadb -uroot -pbudgetpilot-root -e \
-                "CREATE DATABASE budgetpilot_$part; GRANT ALL ON budgetpilot_$part.* TO budgetpilot;"
+                "CREATE DATABASE budgetpilot_$shard; GRANT ALL ON budgetpilot_$shard.* TO budgetpilot;"
             else
-              docker exec db createdb -U budgetpilot "budgetpilot_$part"
+              docker exec db createdb -U budgetpilot "budgetpilot_$shard"
             fi
           done
 
-          # The limit is below the job's, so a part that hangs is red with its log, not « cancelled ».
-          pids=()
-          for part in $(seq "$PARTS"); do
-            timeout --kill-after=10s 12m bash -c "run_part $part" > "$RUNNER_TEMP/part-$part.log" 2>&1 &
-            pids+=("$!")
+          # The limit is below the job's, so a shard that hangs is red with its log, not « cancelled ».
+          declare -A pids
+          for shard in $shards; do
+            timeout --kill-after=10s 12m bash -c "run_shard $shard" > "$RUNNER_TEMP/shard-$shard.log" 2>&1 &
+            pids[$shard]=$!
           done
 
           failed=0
-          for part in $(seq "$PARTS"); do
+          for shard in $shards; do
             status=0
-            wait "${pids[part - 1]}" || status=$?
-            echo "::group::Part $part of $PARTS (exit $status)"
-            cat "$RUNNER_TEMP/part-$part.log"
+            wait "${pids[$shard]}" || status=$?
+            echo "::group::Shard $shard of $SHARDS (exit $status)"
+            cat "$RUNNER_TEMP/shard-$shard.log"
             echo '::endgroup::'
             if [ "$status" -ne 0 ]; then
-              echo "::error::Part $part of $PARTS failed (exit $status; 124 means it ran over 12 minutes)."
+              echo "::error::Shard $shard of $SHARDS failed (exit $status; 124 means it ran over 12 minutes)."
               failed=1
             fi
           done
           exit "$failed"
 
-  # SQLite's own migration history, checked the same way the db-matrix legs check theirs.
+  # The two checks the branch ruleset requires, whatever the jobs that do the work are called.
+  # GitHub builds these names from every value below, so a key or a value changed here retires a
+  # required check and blocks every merge until someone notices. Both read the result of the four
+  # parts, so one red part turns both red. `always()`: see `test-and-build`.
+  db-matrix:
+    needs: db-parts
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - provider: postgresql
+            image: postgres:17-alpine
+            port: 5432
+            health-cmd: pg_isready -U budgetpilot -d budgetpilot
+            url: postgresql://budgetpilot:budgetpilot@127.0.0.1:5432/budgetpilot
+          - provider: mysql
+            image: mariadb:11
+            port: 3306
+            health-cmd: healthcheck.sh --connect --innodb_initialized
+            url: mysql://budgetpilot:budgetpilot@127.0.0.1:3306/budgetpilot
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.db-parts.result }}
+        run: |
+          echo "db-parts: $RESULT"
+          [ "$RESULT" = success ]
+
+  # SQLite's own migration history, checked the same way the db-parts legs check theirs.
   #
   # It gets its own job because it needs no service container, and it needs checking most: it is
   # by far the longest of the three (it predates multi-provider support, where the other two start
@@ -424,6 +467,8 @@ jobs:
       DATABASE_URL: file:/tmp/ci-migration-check.db
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -454,6 +499,8 @@ jobs:
       DATABASE_URL: file:/tmp/ci-documented-setup.db
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -474,6 +521,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Validate every documented Compose combination
         run: ./scripts/check-compose-combinations.sh
@@ -528,6 +577,8 @@ jobs:
       # working directory. The gate below opts out of it explicitly, but the SARIF-free scan here
       # would otherwise silently change meaning when that file is edited.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # The Dockerfile's node base comes from Docker Hub through the daemon, so the daemon tries a
       # mirror first and falls back to Docker Hub by itself (#980). Same action as docker-smoke.

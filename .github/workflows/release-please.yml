@@ -1,8 +1,14 @@
 name: release-please
 
+# Every push to the release pull request runs the whole CI, so it is refreshed hourly rather than on
+# each merge. A merged release pull request is published at once. To prepare a release right after a
+# merge, run this workflow by hand.
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '23 * * * *' # hourly; the odd minute avoids the top-of-hour crush
+  workflow_dispatch:
 
 # Least privilege: read-only by default, writes scoped to the one job (OpenSSF Token-Permissions).
 permissions:
@@ -10,6 +16,10 @@ permissions:
 
 jobs:
   release-please:
+    # By its title only. If that title ever changes, the next hourly run publishes the release.
+    if: >-
+      github.event_name != 'push' ||
+      startsWith(github.event.head_commit.message, 'chore(main): release')
     runs-on: ubuntu-latest
     permissions:
       contents: write
