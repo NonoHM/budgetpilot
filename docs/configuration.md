@@ -216,13 +216,14 @@ listens on 3000 internally, that never changes.
 ### `PUBLIC_INSTANCE` and the session cookie
 
 `PUBLIC_INSTANCE` is the switch for the `Secure` flag on the session cookie,
-and it is fail-secure: unset, empty, `true` or a typo all mean `Secure`. Only
+and it is fail-secure: unset, empty, `true` or a typo all leave it on. Only
 the literal value `false` turns it off. `NODE_ENV` plays no part in the
 decision.
 
 One address never gets the flag, whatever the switch says: an `ORIGIN` that
-is `http://` on `localhost`, `127.0.0.1` or `[::1]`. The cookie stays on that
-machine, and Safari before version 27 refuses a `Secure` cookie there.
+is `http://` on `localhost`, `127.0.0.1` or `[::1]`. The browser sends that
+cookie to its own machine only, and Safari before version 27 refuses a
+`Secure` cookie there.
 
 Anywhere else, browsers accept a `Secure` cookie only over HTTPS. They
 refuse it over `http://192.168.1.42:3000` or `http://budget.lan`. On those, login appears to work and then bounces you
@@ -261,8 +262,9 @@ active, on purpose.
 `http://localhost:3000` and `PUBLIC_INSTANCE` stays `true`. The `sys_startup`
 line reads `"budgetpilot.config.public_instance":"local"`, with no warning.
 
-**Or a tunnel**, so the browser still talks to localhost. A Tailscale
-tailnet with its HTTPS certificates, or plain SSH port forwarding:
+**Or a tunnel.** With a Tailscale tailnet and its HTTPS certificates, set
+`ORIGIN` to the `https://` address you open. With plain SSH port forwarding,
+the browser still talks to localhost:
 
 ```bash
 ssh -L 3000:localhost:3000 you@your-server

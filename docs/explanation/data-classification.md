@@ -106,6 +106,8 @@ Each is an operator choice or a protocol fact, recorded here so that none passes
 - `PUBLIC_INSTANCE=false` serves the whole application over plain http and drops the Secure flag
   from the session cookie. It is meant for a LAN instance, and the application prints a warning at
   boot (`src/hooks.server.ts`).
+- An `ORIGIN` over http on `localhost`, `127.0.0.1` or `[::1]` also drops the Secure flag, with no
+  warning: the browser sends the cookie to its own machine only (`src/lib/server/cookieTransport.ts`).
 - The prompt travels over plain http to `localhost`, `127.0.0.1`, `[::1]` and `host.docker.internal`,
   and to any host added to `LLM_HTTP_PERMITTED_HOSTS`. Every other allowlisted host must use https
   (`getLocalBaseUrl`, `src/lib/server/insights/modelHostConfig.ts`).

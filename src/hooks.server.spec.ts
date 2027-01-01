@@ -387,11 +387,12 @@ describe('hooks auth: session.invalid (L3)', () => {
 //     are pinned in the 'CSP directives' block below and its EMISSION in the same e2e spec.
 //   - Cookie attributes (v5.0.0-3.3.1 through 3.3.4) are set by the functions that create the
 //     cookies, and are pinned beside them: src/lib/server/auth.spec.ts for the session cookie,
-//     src/lib/server/auth/mfaChallenge.spec.ts for the MFA challenge cookie.
+//     src/lib/server/auth/mfaChallenge.spec.ts for the MFA challenge cookie. When the
+//     Secure flag goes: src/lib/server/cookieTransport.spec.ts.
 //   - `Content-Disposition: attachment` (v5.0.0-3.2.1) is pinned in each export endpoint's own
 //     spec: routes/transactions/export/server.spec.ts, routes/settings/export/server.spec.ts.
 //
-// handleSecurityHeaders captures `secureCookies` in a module-level const, evaluated once
+// handleSecurityHeaders captures `transport` in a module-level const, evaluated once
 // at import time from cookieTransport() — so each case needs a fresh module
 // instance (vi.resetModules) with the mock's return value set beforehand, same pattern as
 // bootstrapToken.spec.ts's boot guard. The pre-imported `handle`/`handleAuth` above stay

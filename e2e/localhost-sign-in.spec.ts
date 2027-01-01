@@ -61,6 +61,35 @@ async function arrivesAt(context: BrowserContext): Promise<string> {
 	return pathname;
 }
 
+/** Posts a form from a page of the app, as the browser itself would. */
+async function postForm(
+	context: BrowserContext,
+	action: string,
+	fields: Record<string, string>
+): Promise<void> {
+	const page = await context.newPage();
+	await page.goto(`${instance.baseUrl}/transactions`);
+	const answered = page.waitForResponse(
+		(response) =>
+			response.request().method() === 'POST' && new URL(response.url()).pathname === action
+	);
+	await page.evaluate(
+		([target, values]) => {
+			const form = document.createElement('form');
+			Object.assign(form, { method: 'post', action: target });
+			for (const [name, value] of Object.entries(values)) {
+				form.append(Object.assign(document.createElement('input'), { name, value }));
+			}
+			document.body.append(form);
+			form.submit();
+		},
+		[action, fields] as const
+	);
+	await answered;
+	await page.waitForLoadState();
+	await page.close();
+}
+
 test('the session cookie on http://localhost is one every browser keeps', async ({ browser }) => {
 	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 	expect(await arrivesAt(context)).toBe('/login');
@@ -90,13 +119,9 @@ test('a session opened before the update goes on, and can be ended and replaced'
 	expect((await sessionCookie(context))?.secure).toBe(true);
 	expect(await arrivesAt(context)).toBe('/transactions');
 
-	// A sign-in over the live Secure cookie replaces it: one session cookie, the new one.
-	const replaced = await context.request.post(`${instance.baseUrl}/login`, {
-		form: { email: EMAIL, password: OWNER_PASSWORD },
-		headers: { Origin: instance.baseUrl, Accept: 'application/json' },
-		maxRedirects: 0
-	});
-	expect(((await replaced.json()) as { type: string }).type).toBe('redirect');
+	// A sign-in over the live Secure cookie replaces it: one session cookie, the new one. Sent as a
+	// form by the page, so the browser applies its own rule on replacing a Secure cookie.
+	await postForm(context, '/login', { email: EMAIL, password: OWNER_PASSWORD });
 	const after = (await context.cookies(instance.baseUrl)).filter(
 		({ name }) => name === SESSION_COOKIE
 	);
@@ -108,17 +133,7 @@ test('a session opened before the update goes on, and can be ended and replaced'
 	// Sign-out removes a Secure one too.
 	await context.clearCookies({ name: SESSION_COOKIE });
 	await context.addCookies([{ ...after[0], secure: true }]);
-	const page = await context.newPage();
-	await page.goto(`${instance.baseUrl}/transactions`);
-	await page.evaluate(() => {
-		const form = Object.assign(document.createElement('form'), {
-			method: 'post',
-			action: '/logout'
-		});
-		document.body.append(form);
-		form.submit();
-	});
-	await page.waitForURL(/\/login/);
+	await postForm(context, '/logout', {});
 	expect(await sessionCookie(context)).toBeUndefined();
 	await context.close();
 });

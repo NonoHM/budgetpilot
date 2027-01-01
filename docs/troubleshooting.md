@@ -81,7 +81,7 @@ default do it. Restart after editing.
 You're reaching the app over plain HTTP at something that isn't localhost:
 a LAN address like `http://192.168.1.42:3000`, or a bare hostname.
 
-Anywhere but on `localhost`, the session cookie carries the `Secure` flag by
+Anywhere but on `http://localhost` or `http://127.0.0.1`, the session cookie carries the `Secure` flag by
 default, and browsers refuse to store a `Secure` cookie over plain HTTP. So the login itself works, the cookie is thrown away, and the
 next page load looks logged-out.
 

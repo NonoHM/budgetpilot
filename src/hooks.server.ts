@@ -191,7 +191,7 @@ export function startupEvents(
 	if (facts.trustedProxyRanges === 0) {
 		events.push({ event: E.configTrustedProxiesUnset, attributes: {} });
 	}
-	// Not for `local`: the cookie stays on this machine, so there is nothing to act on (#2020).
+	// Not for `local`: the browser sends the cookie to its own machine only, so nothing to act on (#2020).
 	if (facts.cookieTransport === 'lan')
 		events.push({ event: E.configInsecureCookies, attributes: {} });
 	if (facts.exposedEnvFileMode !== null) {

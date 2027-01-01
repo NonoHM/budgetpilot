@@ -52,8 +52,9 @@ highest priority.
   must be explicitly opted into.
 - **Cookies**: the session cookie is `Secure` unless the operator sets
   `PUBLIC_INSTANCE=false`, independent of `NODE_ENV`. One exception: an
-  `ORIGIN` over http on `localhost`, `127.0.0.1` or `[::1]`, where the cookie
-  never leaves the machine and Safari before version 27 refuses the flag.
+  `ORIGIN` over http on `localhost`, `127.0.0.1` or `[::1]`, where the
+  browser sends the cookie to its own machine only, and Safari before version 27
+  refuses the flag.
 - **Sensitive data at rest**: banking connection credentials and MFA secrets
   are encrypted (AES-256-GCM); raw metadata and banking payloads are never
   logged.
