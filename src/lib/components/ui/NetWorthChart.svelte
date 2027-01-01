@@ -80,8 +80,9 @@
 	const HEIGHT = 200;
 	const PADDING = 8;
 
-	// crypto.randomUUID() avoids gradient id collisions if several charts render at once.
-	const gradientId = `net-worth-gradient-${crypto.randomUUID().slice(0, 8)}`;
+	// Its own id per chart, so several on one page never share a gradient.
+	const uid = $props.id();
+	const gradientId = `net-worth-gradient-${uid}`;
 
 	/**
 	 * The DAY, never a time (#204). Used by all four readings of a point: the sr-only table, the
