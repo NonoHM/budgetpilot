@@ -272,7 +272,12 @@ describe('EnableBankingConnector — completeAuthorization', () => {
 				session_id: 'sess-123',
 				access: { valid_until: '2027-01-14T00:00:00.000Z' },
 				accounts: [
-					{ uid: 'acc-1', name: 'Compte courant', currency: 'EUR' },
+					{
+						uid: 'acc-1',
+						identification_hash: 'hash-of-acc-1',
+						name: 'Compte courant',
+						currency: 'EUR'
+					},
 					{ uid: 'acc-2', name: null, currency: 'EUR' }
 				]
 			})
@@ -296,6 +301,7 @@ describe('EnableBankingConnector — completeAuthorization', () => {
 		expect(established.accounts).toEqual([
 			{
 				id: 'acc-1',
+				stableId: 'hash-of-acc-1',
 				name: 'Compte courant',
 				currency: 'EUR',
 				cashAccountType: null,
@@ -303,6 +309,7 @@ describe('EnableBankingConnector — completeAuthorization', () => {
 			},
 			{
 				id: 'acc-2',
+				stableId: null,
 				name: 'Compte bancaire',
 				currency: 'EUR',
 				cashAccountType: null,
@@ -366,7 +373,14 @@ describe('EnableBankingConnector — completeAuthorization', () => {
 		});
 
 		expect(established.accounts).toEqual([
-			{ id: 'acc-4', name: 'Carte', currency: 'EUR', cashAccountType: 'CARD', hasCreditLimit: true }
+			{
+				id: 'acc-4',
+				stableId: null,
+				name: 'Carte',
+				currency: 'EUR',
+				cashAccountType: 'CARD',
+				hasCreditLimit: true
+			}
 		]);
 	});
 
@@ -394,6 +408,7 @@ describe('EnableBankingConnector — completeAuthorization', () => {
 		expect(established.accounts).toEqual([
 			{
 				id: 'acc-3',
+				stableId: null,
 				name: 'Compte ****0123',
 				currency: 'EUR',
 				cashAccountType: null,
@@ -422,9 +437,48 @@ describe('EnableBankingConnector — listAccounts', () => {
 		expect(String(url)).toContain('/sessions/sess-123');
 		expect(requestInit.method ?? 'GET').toBe('GET');
 		expect(accounts).toEqual([
-			{ id: 'acc-a', name: 'Compte 1', currency: null },
-			{ id: 'acc-b', name: 'Compte 2', currency: null }
+			{ id: 'acc-a', stableId: null, name: 'Compte 1', currency: null },
+			{ id: 'acc-b', stableId: null, name: 'Compte 2', currency: null }
 		]);
+	});
+
+	it('takes the stable id of each account from accounts_data, by uid and not by position (#1996)', async () => {
+		const { connector } = makeConnector({
+			fetchImpl: vi.fn().mockResolvedValue(
+				jsonResponse({
+					status: 'AUTHORIZED',
+					accounts: ['acc-a', 'acc-b', 'acc-c'],
+					accounts_data: [
+						{ uid: 'acc-c', identification_hash: null },
+						{ uid: 'acc-b', identification_hash: 'hash-b', identification_hashes: ['hash-b'] },
+						{ uid: 'acc-a', identification_hash: 'hash-a' }
+					]
+				})
+			)
+		});
+		const accounts = await connector.listAccounts({
+			providerSessionId: 'sess-123',
+			credentialsEncrypted: null,
+			consentExpiresAt: null
+		});
+		expect(accounts.map(({ id, stableId }) => [id, stableId])).toEqual([
+			['acc-a', 'hash-a'],
+			['acc-b', 'hash-b'],
+			['acc-c', null]
+		]);
+	});
+
+	it('throws when the session carries no account list, never an empty consent (#1438)', async () => {
+		const { connector } = makeConnector({
+			fetchImpl: vi.fn().mockResolvedValue(jsonResponse({ status: 'AUTHORIZED' }))
+		});
+		await expect(
+			connector.listAccounts({
+				providerSessionId: 'sess-123',
+				credentialsEncrypted: null,
+				consentExpiresAt: null
+			})
+		).rejects.toThrow('Enable Banking session without an account list');
 	});
 
 	it('rejette sans providerSessionId, sans appeler fetch', async () => {

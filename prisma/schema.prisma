@@ -414,8 +414,9 @@ model Account {
   /// delete, same principle as netWorthAccountId: losing the connection must never
   /// delete transactions.
   bankConnectionId        String?
-  /// Provider-side account identifier (opaque uid) for bank-sync buckets — the stable
-  /// mapping between a provider account and its bucket, independent of display name.
+  /// Which provider account a bank-sync bucket is, independent of display name. `stable:<digest>`
+  /// of the identifier the provider keeps across consents, or the id of one session when there is
+  /// none to rely on (#1996, `banking/sync/accountIdentity.ts`).
   /// NULL for every non-bank-sync bucket. Never displayed raw to the user.
   providerAccountId       String?
   /// Provider-side cash account type (Enable Banking's `cash_account_type`, e.g.

@@ -59,8 +59,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			asksCode
 		},
 		inferenceHalt,
-		// Whether the connection is turned on in the configuration (`LLM_ENABLED=true` and the
-		// `ollama` provider): the badge reads « Enabled » or « Off » from it, and the halt applies
+		// Whether the connection is turned on in the configuration (`LLM_ENABLED=true` and a
+		// provider it knows): the badge reads « Enabled » or « Off » from it, and the halt applies
 		// either way. Not whether a call would succeed: an address the allowlist refuses still reads
 		// « Enabled », which is why the badge does not say « Running ».
 		aiConfigured: isLocalLlmEnabled()

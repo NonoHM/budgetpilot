@@ -433,7 +433,8 @@ tokens are wider and each size reads as the one named here. Pills stay round.
   row shows the result, never the controls (nine swatches on each of 200 tags made 24,000 px, #1909). A dialog's
   fields are bound to a draft that is never null: a saved form is reset after its dialog closed.
 - **One action, one message** (owner 2026-12-30): fifty rows done at once say it once, with the count. Files
-  refused together share one banner, three lines and « See all (50) » (`RefusedFiles`, #1912).
+  refused together share one banner, three lines and « See all (50) » (`BannerLines`, #1912), and so do the accounts
+  a sync skipped: what to do about them sits behind its info icon (owner 2027-01-01, #1996).
 - **Pressed state** (`src/lib/press.ts`): held for at least 120 ms so a quick tap is still seen.
 - **Motion** (`src/lib/motion.ts`): enter eases out, exit eases in, never a bounce; reduced motion
   sets every duration to exactly 0 s (`src/routes/layout.css`). The one longer movement is the

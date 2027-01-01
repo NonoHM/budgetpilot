@@ -13,6 +13,7 @@ import { institutionForSource } from '$lib/server/import/accountBackfill';
 import type { DateOrder } from './dateOrder';
 import { GENERIC_BUCKET_STORED_NAME, MAX_ACCOUNT_NAME_LENGTH } from '$lib/domain/account';
 import { computeDedupeKeyHash, dedupeKeyUpdate } from '$lib/server/import/dedupeKey';
+import { followProviderAccount } from '$lib/server/import/providerKeys';
 import { assignDedupeKeysForBatch } from '$lib/server/import/dedupeRecompute';
 import { isUniqueConstraintViolation, withConcurrentWriteRetry } from '$lib/server/database/upsert';
 import { replaceSplits } from '$lib/server/transactions/splits';
@@ -269,11 +270,17 @@ export async function resolveImportBucketAccount(
 			input.providerAccountId
 		);
 		if (byProviderAccount) {
-			// Exception to the create-only rule, and the ONLY allowed relink: a bucket
-			// orphaned by a connection deletion (onDelete: SetNull) is re-attached when the
-			// same provider account comes back through a new/renewed connection. A non-null
-			// link is still never overwritten.
-			if (input.bankConnectionId && byProviderAccount.bankConnectionId === null) {
+			// Exception to the create-only rule, and the ONLY allowed relink: the bucket
+			// orphaned by a connection deletion (onDelete: SetNull), or held by a connection that can
+			// no longer sync, is attached to the consent that covers its bank account now. The second
+			// is a member who connects the bank again instead of renewing (#1996): left where it was,
+			// the bucket would stay on a dead consent and the new connection would feed nothing. A
+			// link to a connection that still works is never overwritten.
+			if (
+				input.bankConnectionId &&
+				byProviderAccount.bankConnectionId !== input.bankConnectionId &&
+				!(await canStillSync(input.userId, byProviderAccount.bankConnectionId))
+			) {
 				const { bankConnectionId } = input;
 				await prisma.$transaction(async (tx) => {
 					await lockMember(tx, input.userId);
@@ -324,6 +331,19 @@ export async function resolveImportBucketAccount(
 		}
 	}
 	return { accountId: account.id, created: true };
+}
+
+/** False for no connection at all, and for one whose consent is over or refused by the bank. */
+async function canStillSync(userId: string, bankConnectionId: string | null): Promise<boolean> {
+	if (bankConnectionId === null) return false;
+	const connection = await prisma.bankConnection.findFirst({
+		where: { id: bankConnectionId, userId },
+		select: { status: true, consentExpiresAt: true }
+	});
+	return (
+		connection?.status === 'active' &&
+		(connection.consentExpiresAt === null || connection.consentExpiresAt > new Date())
+	);
 }
 
 function upsertBucket(input: ImportBucketInput, name: string) {
@@ -794,7 +814,7 @@ export async function persistImportedTransactions(
 		}
 		throw new ImportWriteError({ kind: 'failed', landedRows: 0 }, { cause: caught });
 	}
-	const { dedupeKeys, mirrorKeys, denomination, transactions } = prepared;
+	const { dedupeKeys, mirrorKeys, denomination, transactions, providerAccountId } = prepared;
 
 	// A line paired with a transaction already stored is a duplicate like any other (#1183).
 	let duplicateRows =
@@ -843,6 +863,14 @@ export async function persistImportedTransactions(
 		}
 	} catch (caught) {
 		interrupted = { cause: caught };
+	}
+	// The keys were built before the loop. Also after a failure: the rows that landed stay.
+	if (providerAccountId) {
+		try {
+			await followProviderAccount(input.userId, input.accountId, providerAccountId);
+		} catch (caught) {
+			interrupted ??= { cause: caught };
+		}
 	}
 
 	let importedRows: number;
@@ -994,7 +1022,8 @@ async function prepareWrite(input: PersistImportedTransactionsInput) {
 	// mock has no column list to disagree with. An e2e import found it.
 	const denomination = { currency: bucket.currency, exponent: bucket.exponent };
 
-	return { dedupeKeys, mirrorKeys, denomination, transactions };
+	const { providerAccountId } = bucket;
+	return { dedupeKeys, mirrorKeys, denomination, transactions, providerAccountId };
 }
 
 /**

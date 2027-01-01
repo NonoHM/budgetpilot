@@ -36,6 +36,12 @@ export interface BankAspsp {
 export interface BankConnectorAccount {
 	/** Provider-side account identifier — opaque, never displayed raw to the user. */
 	id: string;
+	/**
+	 * What the provider calls the account from one consent to the next, when `id` only lives as long
+	 * as its session (#1996). Null or absent when the provider gives none. Two accounts can share
+	 * one, so it names an account only when a single account of the session carries it.
+	 */
+	stableId?: string | null;
 	name: string;
 	/**
 	 * ISO 4217 code off the repository's table, or null when the provider did not say (#695). The
@@ -166,6 +172,11 @@ export interface BankConnector {
 	 */
 	completeAuthorization(input: AuthorizationCallbackInput): Promise<EstablishedConnection>;
 
+	/**
+	 * The accounts this connection's own session covers, by the ids `fetchTransactions` takes. The
+	 * sync service reads no account outside this list (#1438), so an implementation asks the
+	 * provider about the session, and throws rather than answering empty when it cannot tell.
+	 */
 	listAccounts(connection: ConnectionContext): Promise<BankConnectorAccount[]>;
 
 	/**

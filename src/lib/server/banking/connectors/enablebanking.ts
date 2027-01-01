@@ -175,8 +175,14 @@ export class EnableBankingConnector implements BankConnector {
 		// Bare uids only at this endpoint — names/currencies were captured at
 		// authorization time (EstablishedConnection.accounts) and live in step-4b's
 		// persistence; this fallback keeps the contract honest without inventing names.
-		return (parsed.accounts ?? []).map((uid, index) => ({
+		// A missing list is not an empty consent: the sync reads the second as « renew » (#1438).
+		if (!parsed.accounts) throw new Error('Enable Banking session without an account list');
+		const hashes = new Map(
+			(parsed.accounts_data ?? []).map((account) => [account.uid, account.identification_hash])
+		);
+		return parsed.accounts.map((uid, index) => ({
 			id: uid,
+			stableId: hashes.get(uid) ?? null,
 			name: `Compte ${index + 1}`,
 			currency: null
 		}));
@@ -351,6 +357,7 @@ function toConnectorAccount(account: EnableBankingAccountResource): BankConnecto
 	const explicitName = sanitizeImportedText(account.name ?? account.product ?? '');
 	return {
 		id: account.uid,
+		stableId: account.identification_hash ?? null,
 		// IBAN fallback is masked to its last 4 characters (security review L2): a full
 		// IBAN must never become a displayed/persisted account name.
 		name: explicitName || maskIbanTail(account.account_id?.iban) || 'Compte bancaire',

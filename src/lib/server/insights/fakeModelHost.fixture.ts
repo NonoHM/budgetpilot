@@ -22,6 +22,8 @@ export interface FakeHost {
 	bytesAccepted: Record<string, number>;
 	/** How many requests reached each path. */
 	hits: Record<string, number>;
+	/** What each request carried, in order: the headers, and the body as sent. */
+	requests: { path: string; authorization: string | undefined; body: string }[];
 	close: () => Promise<void>;
 }
 
@@ -78,16 +80,19 @@ export function goJson(value: unknown) {
 export async function fakeHost(routes: Record<string, Route>): Promise<FakeHost> {
 	const bytesAccepted: Record<string, number> = {};
 	const hits: Record<string, number> = {};
+	const requests: FakeHost['requests'] = [];
 	const server = createServer((req, res) => {
 		const path = new URL(req.url ?? '/', 'http://x').pathname;
 		hits[path] = (hits[path] ?? 0) + 1;
+		const request = { path, authorization: req.headers.authorization, body: '' };
+		requests.push(request);
 		const route = routes[path];
 		if (!route) {
 			res.writeHead(404).end();
 			return;
 		}
 		// Every route reads its request body first, so a POST never races its own answer.
-		req.resume();
+		req.on('data', (chunk: Buffer) => (request.body += chunk.toString()));
 		req.on('end', () => void route(req, res));
 	});
 	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -96,6 +101,7 @@ export async function fakeHost(routes: Record<string, Route>): Promise<FakeHost>
 		baseUrl: `http://127.0.0.1:${port}`,
 		bytesAccepted,
 		hits,
+		requests,
 		close: () =>
 			new Promise<void>((resolve) => {
 				server.closeAllConnections();

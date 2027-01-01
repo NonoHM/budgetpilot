@@ -260,15 +260,19 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 			'exempt: the name and date of birth a restore puts back; they open nothing (#1905)'
 		]
 	},
+	'src/lib/server/banking/sync/accountIdentity.ts': {
+		sites: 1,
+		decisions: ['exempt: the id a bank account is matched by, changed for the same account (#1996)']
+	},
 	'src/lib/server/banking/sync/service.ts': {
-		sites: 14,
+		sites: 15,
 		decisions: [
 			'logged: sensitive_create',
 			'logged: sensitive_update',
 			'logged: sensitive_delete',
 			'exempt: the balance the bank last sent, kept to prefill a form and cleared with the connection (#187)',
 			'exempt: a bank authorization that has not completed grants no access (docs/logging.md, « What is not logged »)',
-			'exempt: the bookkeeping of a sync: its start time, the expired status and the point the next sync fetches from'
+			'exempt: the bookkeeping of a sync: its start time, the expired or error status and the point the next sync fetches from'
 		]
 	},
 	'src/lib/server/budget/dashboard.ts': {
@@ -406,6 +410,12 @@ const DECISIONS: Record<string, { sites: number; decisions: Decision[] }> = {
 	'src/lib/server/naming/backfill.ts': {
 		sites: 20,
 		decisions: ['logged: budgetpilot.backfill.completed']
+	},
+	'src/lib/server/import/providerKeys.ts': {
+		sites: 1,
+		decisions: [
+			'exempt: the duplicate check keys that follow that id, never what a row says (#1996)'
+		]
 	},
 	'src/lib/server/instance/settings.ts': {
 		sites: 3,
@@ -687,7 +697,7 @@ describe('every database write has a logging decision', () => {
 		expect(
 			Object.values(measured).reduce((total, sites) => total + sites, 0),
 			QUESTION
-		).toBe(406);
+		).toBe(409);
 	});
 
 	it('pins every file holding a write, with its number of sites', () => {
@@ -717,6 +727,6 @@ describe('every database write has a logging decision', () => {
 				.filter((decision) => !wellFormed(decision))
 				.map((decision) => `${path}: ${decision}`)
 		);
-		expect([Object.keys(DECISIONS).length, malformed]).toEqual([90, []]);
+		expect([Object.keys(DECISIONS).length, malformed]).toEqual([92, []]);
 	});
 });

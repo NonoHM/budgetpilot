@@ -33,6 +33,7 @@ const prismaMock = vi.hoisted(() => ({
 		deleteMany: vi.fn()
 	},
 	account: {
+		findFirst: vi.fn(),
 		findMany: vi.fn(),
 		updateMany: vi.fn()
 	},
@@ -109,7 +110,12 @@ function fakeConnector(overrides: Partial<BankConnector> = {}): BankConnector {
 		displayName: 'Mock Bank',
 		createConnection: vi.fn(),
 		completeAuthorization: vi.fn(),
-		listAccounts: vi.fn(),
+		// The consent covers every account the buckets below name, unless a test says otherwise.
+		listAccounts: vi
+			.fn()
+			.mockResolvedValue(
+				['acc-1', 'acc-2', 'p1', 'p2'].map((id) => ({ id, name: id, currency: null }))
+			),
 		fetchTransactions: vi.fn(),
 		getConnectionStatus: vi.fn(),
 		...overrides
@@ -308,7 +314,8 @@ describe('startBankAuthorization', () => {
 		it('loads the stored aspsp from the target connection, ignoring client-supplied aspsp fields', async () => {
 			prismaMock.bankConnection.findFirst.mockResolvedValueOnce({
 				aspspName: 'Stored Bank',
-				aspspCountry: 'DE'
+				aspspCountry: 'DE',
+				accounts: []
 			});
 			const connector = fakeConnector({
 				listBanks: vi.fn().mockResolvedValue([{ name: 'Stored Bank', country: 'DE' }]),
@@ -332,7 +339,7 @@ describe('startBankAuthorization', () => {
 
 			expect(prismaMock.bankConnection.findFirst).toHaveBeenCalledWith({
 				where: { id: 'conn-1', userId: 'user-1', provider: 'mock' },
-				select: { aspspName: true, aspspCountry: true }
+				select: expect.objectContaining({ aspspName: true, aspspCountry: true })
 			});
 			// The bank list lookup and the persisted row both use the STORED bank, not the client input.
 			expect(connector.listBanks).toHaveBeenCalledWith('DE');
@@ -1569,12 +1576,12 @@ describe('syncBankConnection', () => {
 
 		expect(prismaMock.bankConnection.update).toHaveBeenCalledWith({
 			where: { id: 'conn-1' },
-			data: {
-				lastSyncAt: NOW,
-				lastSyncStatus: 'error',
-				lastSyncError: 'http_401',
-				status: 'error'
-			}
+			data: { lastSyncAt: NOW, lastSyncStatus: 'error', lastSyncError: 'http_401' }
+		});
+		// Only the session that was refused: one renewed during the sync keeps its `active`.
+		expect(prismaMock.bankConnection.updateMany).toHaveBeenLastCalledWith({
+			where: { id: 'conn-1', userId: 'user-1', providerSessionId: 'sess-1' },
+			data: { status: 'error' }
 		});
 	});
 
@@ -1600,6 +1607,120 @@ describe('syncBankConnection', () => {
 		expect(updateCall.data.lastSyncError).toBe('sync_failed');
 		expect(updateCall.data.lastSyncError).not.toContain('database is on fire');
 		expect(updateCall.data).not.toHaveProperty('status');
+	});
+
+	describe('an account outside the consent (#1438)', () => {
+		const syncWith = async (
+			listAccounts: BankConnector['listAccounts'],
+			buckets = [
+				{ id: 'account-1', providerAccountId: 'acc-1' },
+				{ id: 'account-2', providerAccountId: 'not-consented' }
+			]
+		) => {
+			logged.length = 0;
+			prismaMock.bankConnection.findFirst.mockResolvedValueOnce(activeConnection);
+			prismaMock.account.findMany.mockResolvedValue(buckets);
+			prismaMock.bankConnection.update.mockResolvedValue({});
+			const connector = fakeConnector({
+				listAccounts,
+				fetchTransactions: vi.fn().mockResolvedValue([]),
+				fetchAccountBalance: vi.fn().mockResolvedValue(null)
+			});
+			const result = await syncBankConnection(
+				{ userId: 'user-1', connectionId: 'conn-1', force: true },
+				{ env: ENABLED_ENV, now: () => NOW, getConnector: () => connector }
+			);
+			return {
+				result,
+				read: [
+					...vi.mocked(connector.fetchTransactions).mock.calls,
+					...vi.mocked(connector.fetchAccountBalance!).mock.calls
+				].map((call) => call[1]),
+				stored: prismaMock.bankConnection.update.mock.calls.at(-1)![0].data,
+				// A forced sync claims no throttle slot, so the one guarded write is the status.
+				statusWrites: prismaMock.bankConnection.updateMany.mock.calls.map(([call]) => call),
+				refusals: logged
+					.filter(({ event }) => event === E.authzFail)
+					.map(({ attributes }) => attributes)
+			};
+		};
+		const consent = (...ids: string[]) =>
+			vi.fn().mockResolvedValue(ids.map((id) => ({ id, name: id, currency: null })));
+		const refusal = {
+			[A.userPseudonym]: logUserPseudonym('user-1'),
+			[A.authzReason]: 'not_found_or_not_owned',
+			[A.authzReference]: 'account'
+		};
+
+		const askForRenewal = {
+			where: { id: 'conn-1', userId: 'user-1', providerSessionId: 'sess-1' },
+			data: { status: 'error' }
+		};
+
+		it('reads none of the accounts when one is outside, and logs one refusal', async () => {
+			const sync = await syncWith(consent('acc-1'));
+			expect(sync.result).toEqual({ outcome: 'error' });
+			expect(sync.read).toEqual([]);
+			// No cursor, and no status: the consent still covers another account of the connection.
+			expect(sync.stored).toEqual({
+				lastSyncAt: NOW,
+				lastSyncStatus: 'error',
+				lastSyncError: 'account_outside_consent'
+			});
+			expect(sync.statusWrites).toEqual([]);
+			expect(sync.refusals).toEqual([refusal]);
+		});
+
+		it('asks for a renewal when the consent covers no account of the connection', async () => {
+			const sync = await syncWith(consent());
+			expect(sync.read).toEqual([]);
+			expect(sync.stored).toMatchObject({ lastSyncError: 'account_outside_consent' });
+			expect(sync.statusWrites).toEqual([askForRenewal]);
+		});
+
+		it('reads a session that the bank no longer knows as covering nothing', async () => {
+			const sync = await syncWith(
+				vi.fn().mockRejectedValue(new EnableBankingApiError(404, null, 'not found'))
+			);
+			expect(sync.read).toEqual([]);
+			expect(sync.stored).toMatchObject({ lastSyncError: 'account_outside_consent' });
+			expect(sync.statusWrites).toEqual([askForRenewal]);
+		});
+
+		it('reads nothing when the consent cannot be read, and refuses no account for it', async () => {
+			const sync = await syncWith(
+				vi.fn().mockRejectedValue(new EnableBankingApiError(503, null, 'unavailable'))
+			);
+			expect(sync.result).toEqual({ outcome: 'error' });
+			expect(sync.read).toEqual([]);
+			expect(sync.stored).toEqual({
+				lastSyncAt: NOW,
+				lastSyncStatus: 'error',
+				lastSyncError: 'http_503'
+			});
+			expect(sync.statusWrites).toEqual([]);
+			expect(sync.refusals).toEqual([]);
+		});
+
+		it("asks about this connection's session, once, and reads every account it covers", async () => {
+			const listAccounts = consent('acc-2', 'acc-1', 'acc-3');
+			const sync = await syncWith(listAccounts, [
+				{ id: 'account-1', providerAccountId: 'acc-1' },
+				{ id: 'account-2', providerAccountId: 'acc-2' }
+			]);
+			expect(sync.result).toMatchObject({ outcome: 'synced' });
+			expect(listAccounts.mock.calls).toEqual([
+				[expect.objectContaining({ providerSessionId: activeConnection.providerSessionId })]
+			]);
+			expect(sync.read).toEqual(['acc-1', 'acc-2', 'acc-1', 'acc-2']);
+			expect(sync.refusals).toEqual([]);
+		});
+
+		it('asks the bank nothing for a connection with no account', async () => {
+			const listAccounts = consent();
+			expect((await syncWith(listAccounts, [])).result).toMatchObject({ outcome: 'synced' });
+			expect(listAccounts).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('balance enrichment', () => {

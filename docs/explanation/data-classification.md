@@ -347,6 +347,9 @@ Nine readings the table needs.
 - **`BankConnection.providerSessionId` is Personal, like `providerAccountId`.** It is an identifier
   the bank issued for this person's consent, and it grants nothing without the application's own
   private key.
+- **`Account.providerAccountId` can outlive a consent.** It is either the ID of one consent or a
+  digest of the identifier the bank keeps from one consent to the next, which stays the same for as
+  long as the account does.
 - **`ImportBatch` row counts and period are Financial.** A count unusual enough to fingerprint a
   file identifies the statement it came from (AGENTS.md, "Never publish anything derived from a
   real statement").
@@ -432,7 +435,7 @@ the real address) beside a commented `ip_mask` block that masks it. Its error lo
 The sweep for outbound HTTP found two production callers of `fetchWithRedirectGuard`
 (`src/lib/server/net/redirectGuard.ts`) and three call sites: the Enable Banking client
 (`src/lib/server/banking/enablebanking/http.ts`) and, in `local-llm.ts`, the reachability probe and
-the Ollama client, which have no caller in 1.3 (#1010). Both refuse a host that is not on their allowlist and a redirect to one
+the two model protocols, which have no caller in 1.3 (#1010). Both refuse a host that is not on their allowlist and a redirect to one
 (`BANK_SYNC_ALLOWED_HOSTS`, `LLM_ALLOWED_HOSTS`). The three client-side `fetch` calls (`src/lib/import/createAccountRequest.ts`,
 `src/routes/import/+page.svelte`, `src/routes/import/columns/+page.svelte`) post to the
 application's own origin.
@@ -451,7 +454,9 @@ application's own origin.
 | Mail server            | SMTP, one per message             | the account's name and password; the sender's and the recipient's address; a test, a code, or the alerts as for the push service                                                    | Secret, Personal, Operational                |
 | Price source           | `GET`, one per code or search     | the code of a security, or the code a member looks for; for CoinGecko, up to 100 codes of coins; for EODHD and CoinGecko, the instance's key                                        | Financial, Secret                            |
 | Ollama                 | `GET /api/version`                | nothing: no body and no query string                                                                                                                                                | none                                         |
-| Ollama                 | `POST /api/chat`                  | a caller's prompt, the model name, the caller's JSON schema, `temperature` and `num_predict`; no caller in 1.3                                                                      | none in 1.3                                  |
+| Ollama                 | `POST /api/chat`                  | what a caller hands over: messages, the model name, a JSON schema or tools, `temperature` and `num_predict`; no caller                                                              | none in 1.3                                  |
+| Other model server     | `GET /v1/models`                  | nothing in the body; the operator's key as `Authorization`, when one is set                                                                                                         | Secret                                       |
+| Other model server     | `POST /v1/chat/completions`       | what a caller hands over: messages, the model name, a JSON schema or tools, `temperature` and `max_tokens`; the same key; no caller                                                 | Secret; none of a member's data              |
 
 The Enable Banking requests carry Secret values the application or the bank issued for the flow
 (the signed token, the code and the `state`), Personal identifiers the bank issued (the session id

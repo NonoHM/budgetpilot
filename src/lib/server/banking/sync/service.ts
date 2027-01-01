@@ -24,9 +24,17 @@ import type { TransactionSource } from '$lib/domain/transaction';
 import type {
 	BankAspsp,
 	BankConnector,
+	BankConnectorAccount,
 	ConnectionContext,
 	FetchedAccountBalance
 } from '$lib/server/banking/connectors/types';
+import {
+	adoptStableIds,
+	findInSession,
+	namesAnotherAccount,
+	needsStableIds,
+	storedIdFor
+} from './accountIdentity';
 import { logReferenceRefused } from '$lib/server/logging/authz';
 import { logSensitiveCreate, logSensitiveUpdate } from '$lib/server/logging/data';
 
@@ -43,6 +51,8 @@ import { logSensitiveCreate, logSensitiveUpdate } from '$lib/server/logging/data
  * - redirectUrl is validated against BANK_SYNC_REDIRECT_ALLOWED_ORIGINS server-side
  *   (getBankSyncRedirectUrl), never trusted from provider-side registration alone;
  * - the bank (ASPSP) is validated against the provider-supplied list, never free-text;
+ * - a sync reads only the accounts of its connection's own consent
+ *   (accountsToRead): a stored providerAccountId is a claim, a restore writes it;
  * - callback params (code/state) are never logged and never interpolated into errors;
  * - lastSyncError only ever stores a sanitized machine summary (HTTP status + provider
  *   code), never a raw provider message/body, and is never returned to callers.
@@ -233,7 +243,15 @@ export async function startBankAuthorization(
 	if (input.renewConnectionId) {
 		const existing = await prisma.bankConnection.findFirst({
 			where: { id: input.renewConnectionId, userId: input.userId, provider: input.provider },
-			select: { aspspName: true, aspspCountry: true }
+			select: {
+				id: true,
+				aspspName: true,
+				aspspCountry: true,
+				providerSessionId: true,
+				credentialsEncrypted: true,
+				consentExpiresAt: true,
+				accounts: { select: { providerAccountId: true } }
+			}
 		});
 		if (!existing?.aspspName || !existing.aspspCountry) {
 			logReferenceRefused(input.userId, 'bank_connection');
@@ -241,6 +259,13 @@ export async function startBankAuthorization(
 		}
 		aspspName = existing.aspspName;
 		aspspCountry = existing.aspspCountry;
+		if (needsStableIds(existing.accounts)) {
+			// The last chance to ask the session being replaced which account each old id is (#1996).
+			// A session that no longer answers stops no renewal: the next sync refuses what it cannot
+			// match, and stores nothing twice.
+			const session = await connector.listAccounts(existing).catch(() => []);
+			await adoptStableIds(input.userId, existing.id, session);
+		}
 	}
 
 	// The picked bank must exist in the provider's own list (exact name + country match).
@@ -376,6 +401,8 @@ export async function completeBankAuthorization(
 		request.renewsConnectionId === connectionId
 			? await linkedBucketIds(input.userId, connectionId)
 			: null;
+	// An account still under the id of a session, when the new one lists that same id (#1996).
+	if (linkedBefore) await adoptStableIds(input.userId, connectionId, accounts);
 	let fallback: Denomination | undefined;
 	for (const account of accounts) {
 		// #695. The provider names a code, never an exponent. A code on the ISO 4217 table is the
@@ -384,14 +411,21 @@ export async function completeBankAuthorization(
 		// listed at each sync (`sortSyncedRowsByCurrency`), never stored.
 		const declared = account.currency ? denominationOf(account.currency) : null;
 		const denomination = declared ?? (fallback ??= await totalsCurrency(input.userId));
+		const cashAccountType = account.cashAccountType ?? null;
+		const stableId = storedIdFor(account, accounts);
+		// Under its session's id instead, the next sync finds two accounts for one and stops.
+		const anothers = await namesAnotherAccount(input.userId, source, stableId, {
+			currency: declared?.currency ?? null,
+			cashAccountType
+		});
 		await resolveImportBucketAccount({
 			userId: input.userId,
 			name: account.name,
 			source,
 			denomination,
 			bankConnectionId: connectionId,
-			providerAccountId: account.id,
-			providerCashAccountType: account.cashAccountType ?? null
+			providerAccountId: anothers ? account.id : stableId,
+			providerCashAccountType: cashAccountType
 		});
 	}
 
@@ -506,6 +540,8 @@ export type SyncOutcome =
 			duplicateRows: number;
 			/** #695: rows fetched in another currency than their account's, not written. Absent when none. */
 			otherCurrency?: (OtherCurrencyRows & { account: string; accountName: string })[];
+			/** #1996: accounts of the connection the consent leaves out, by name. Absent when none. */
+			skippedAccounts?: string[];
 	  }
 	| { outcome: 'throttled' }
 	| { outcome: 'consent_expired' }
@@ -607,11 +643,18 @@ export async function syncBankConnection(
 			string,
 			OtherCurrencyRows & { account: string; accountName: string }
 		>();
-		for (const bucket of buckets) {
+		const { covered, leftOut } = await accountsToRead(
+			connector,
+			context,
+			input.userId,
+			connection.id,
+			buckets
+		);
+		for (const { bucket, sessionId } of covered) {
 			const fetched = await fetchWithinBankHistory(
 				connector,
 				context,
-				bucket.providerAccountId as string,
+				sessionId,
 				range,
 				currentTime
 			);
@@ -665,11 +708,7 @@ export async function syncBankConnection(
 			// NetWorthAccount (see linkBankAccountToNetWorth).
 			if (connector.fetchAccountBalance) {
 				try {
-					const balance = await connector.fetchAccountBalance(
-						context,
-						bucket.providerAccountId as string,
-						bucket.currency
-					);
+					const balance = await connector.fetchAccountBalance(context, sessionId, bucket.currency);
 					if (balance) {
 						await keepBookedBalance(input.userId, connection.id, bucket, balance, currentTime);
 					}
@@ -709,7 +748,10 @@ export async function syncBankConnection(
 		// bucket after the read above; the cursor would then vouch for a bucket nothing fetched, and
 		// undo the clear that renewal made (#769). So the set is read again, and the cursor is
 		// written only when it is still the set that was fetched.
-		const fetched = new Set(buckets.map((bucket) => bucket.id));
+		//
+		// An account the consent leaves out was not fetched either, so the cursor waits for it: the
+		// days it misses are asked for once the member agrees to it again (#1996).
+		const fetched = new Set(covered.map(({ bucket }) => bucket.id));
 		const linkedNow = await linkedBucketIds(input.userId, connection.id);
 		const fetchedEveryBucket = [...linkedNow].every((id) => fetched.has(id));
 		await prisma.bankConnection.update({
@@ -727,7 +769,8 @@ export async function syncBankConnection(
 			duplicateRows,
 			...(otherCurrency.size > 0 && {
 				otherCurrency: [...otherCurrency.values()]
-			})
+			}),
+			...(leftOut.length > 0 && { skippedAccounts: leftOut.map(({ name }) => name) })
 		};
 	} catch (caught) {
 		// The rows committed before the failure: the failing bucket's are read back from the ledger by
@@ -751,16 +794,92 @@ export async function syncBankConnection(
 			data: {
 				lastSyncAt: currentTime,
 				lastSyncStatus: 'error',
-				lastSyncError: toSafeSyncErrorSummary(caught),
-				// 401/403 = the provider no longer honors this session: surface as error
-				// (a re-authorization is required); anything else stays a transient failure.
-				...(isAuthRejection(caught) ? { status: 'error' as const } : {})
+				lastSyncError: toSafeSyncErrorSummary(caught)
 			}
 		});
+		// The provider no longer honors this session: surface as error (a re-authorization is
+		// required); anything else stays a transient failure. Only for the session this sync used:
+		// one renewed meanwhile is not the one that was refused.
+		if (needsRenewal(caught)) {
+			await prisma.bankConnection.updateMany({
+				where: {
+					id: connection.id,
+					userId: input.userId,
+					providerSessionId: connection.providerSessionId
+				},
+				data: { status: 'error' }
+			});
+		}
 		// The one failure the operator can fix and the user cannot: the bank refuses even the
 		// default window, so the setting has to be lowered. Said as such rather than « try again »,
 		// which would never work.
 		return isHistoryRefusal(caught) ? { outcome: 'window_refused' } : { outcome: 'error' };
+	}
+}
+
+/** An account of the connection is not one the member consented to (#1438). */
+class AccountOutsideConsentError extends Error {
+	constructor(readonly coversNone: boolean) {
+		super('Account outside the consent');
+		this.name = 'AccountOutsideConsentError';
+	}
+}
+
+/**
+ * The accounts this sync reads, each with the id the connection's own session gives it, and the ones
+ * the member left out of the consent. Refuses the sync, before anything is fetched, when it cannot
+ * tell (#1438).
+ *
+ * A bucket's `providerAccountId` is a claim: a member writes it through the backup they restore.
+ * The provider's account endpoints are signed for the instance, not the member, so the session is
+ * the only thing that says whose account it is, and only an id the session lists is ever read.
+ *
+ * One account nobody can place refuses the WHOLE sync. Its bank account may be there under a new
+ * id, beside a second bucket: filling that one would store the same transactions twice (#1996).
+ */
+async function accountsToRead<Bucket extends { providerAccountId: string | null }>(
+	connector: BankConnector,
+	context: ConnectionContext,
+	userId: string,
+	connectionId: string,
+	buckets: Bucket[]
+): Promise<{ covered: { bucket: Bucket; sessionId: string }[]; leftOut: Bucket[] }> {
+	if (buckets.length === 0) return { covered: [], leftOut: [] };
+	const session = await consentedAccounts(connector, context);
+	// Before the refusal, so that an account the session does list is known for good even when another
+	// one stops the sync. Before the first fetch too: a row written under the old id afterwards would
+	// be stored again by the next sync.
+	if (needsStableIds(buckets)) await adoptStableIds(userId, connectionId, session);
+	const covered: { bucket: Bucket; sessionId: string }[] = [];
+	const leftOut: Bucket[] = [];
+	let unknown = 0;
+	for (const bucket of buckets) {
+		const found = findInSession(bucket.providerAccountId as string, session);
+		// Two buckets for one bank account would each store its rows.
+		const taken =
+			found.kind === 'covered' && covered.some(({ sessionId }) => sessionId === found.sessionId);
+		if (taken) unknown += 1;
+		else if (found.kind === 'covered') covered.push({ bucket, sessionId: found.sessionId });
+		else if (found.kind === 'left-out') leftOut.push(bucket);
+		else unknown += 1;
+	}
+	if (unknown > 0 || covered.length === 0) {
+		logReferenceRefused(userId, 'account');
+		throw new AccountOutsideConsentError(covered.length === 0);
+	}
+	return { covered, leftOut };
+}
+
+/** The accounts the session covers. One the provider no longer knows covers none. */
+async function consentedAccounts(
+	connector: BankConnector,
+	context: ConnectionContext
+): Promise<BankConnectorAccount[]> {
+	try {
+		return await connector.listAccounts(context);
+	} catch (caught) {
+		if (caught instanceof EnableBankingApiError && caught.status === 404) return [];
+		throw caught;
 	}
 }
 
@@ -888,7 +1007,9 @@ async function keepBookedBalance(
 	});
 }
 
-function isAuthRejection(caught: unknown): boolean {
+/** This session is of no more use: the provider rejects it, or it covers no account here. */
+function needsRenewal(caught: unknown): boolean {
+	if (caught instanceof AccountOutsideConsentError) return caught.coversNone;
 	return (
 		caught instanceof EnableBankingApiError && (caught.status === 401 || caught.status === 403)
 	);
@@ -925,5 +1046,6 @@ function toSafeSyncErrorSummary(caught: unknown): string {
 		const code = caught.providerCode ? `:${caught.providerCode}` : '';
 		return `http_${caught.status}${code}`.slice(0, LAST_SYNC_ERROR_MAX_LENGTH);
 	}
+	if (caught instanceof AccountOutsideConsentError) return 'account_outside_consent';
 	return 'sync_failed';
 }
