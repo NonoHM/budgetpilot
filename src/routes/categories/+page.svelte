@@ -293,7 +293,7 @@
 					<form
 						method="POST"
 						action={actionHere(page.url, 'adoptDefaultNames')}
-						class="shrink-0"
+						class="max-w-full shrink-0"
 						use:enhance={() => {
 							adoptSubmitting = true;
 							return async ({ update }) => {

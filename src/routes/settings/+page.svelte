@@ -1005,7 +1005,7 @@
 						</div>
 						<button
 							type="button"
-							class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:h-auto"
+							class="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 lg:min-h-0"
 							aria-expanded={restoreOpen}
 							onclick={() => (restoreOpen = !restoreOpen)}
 						>

@@ -187,10 +187,13 @@
 				<Icon name="info" class="{svgSizeClasses[size]} stroke-[2.25]" />
 			{/if}
 		</span>
-		<span class="min-w-0 flex-1 wrap-break-word">{@render children()}</span>
-		{#if action}
-			{@render action()}
-		{/if}
+		<!-- The action goes under the message once both no longer fit, large text included. -->
+		<div class="flex min-w-0 flex-1 flex-wrap items-start gap-x-2.5 gap-y-1">
+			<span class="min-w-0 flex-[1_1_6rem] wrap-break-word">{@render children()}</span>
+			{#if action}
+				{@render action()}
+			{/if}
+		</div>
 		<!-- -my-2.5 keeps the 44px close button from inflating the banner and
 		     centers its glyph on the first text line (items-start container). -->
 		<IconButton

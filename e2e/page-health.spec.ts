@@ -4,7 +4,12 @@ import { E2E_BASE_URL } from './config';
 import { SHOWS_AMOUNTS, SHOWS_NONE_HERE } from './pages';
 
 /** What holds on every page whatever it is for (#2024). */
-const PAGES = [...SHOWS_AMOUNTS, ...SHOWS_NONE_HERE, '/settings?view=account'];
+const PAGES = [
+	...SHOWS_AMOUNTS,
+	...SHOWS_NONE_HERE,
+	'/settings?view=account',
+	'/settings?view=data'
+];
 const SIGNED_OUT = ['/login', '/register'];
 
 /**
@@ -55,23 +60,25 @@ test('text set to twice its size in the browser still fits a phone', async () =>
 	test.setTimeout(120_000);
 	const browser = await chromium.launch({ args: ['--blink-settings=defaultFontSize=32'] });
 	try {
-		for (const [paths, storageState] of [
-			[PAGES, 'e2e/.auth/user.json'],
-			[SIGNED_OUT, undefined]
+		// English has the offer to rename the categories, French the longer words.
+		for (const [paths, storageState, locale] of [
+			[PAGES, 'e2e/.auth/user.json', 'fr'],
+			[PAGES, 'e2e/.auth/user.json', 'en'],
+			[SIGNED_OUT, undefined, 'fr']
 		] as const) {
 			const context = await browser.newContext({
 				baseURL: E2E_BASE_URL,
 				viewport: { width: 390, height: 844 },
 				storageState
 			});
-			await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: 'fr', url: E2E_BASE_URL }]);
+			await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: E2E_BASE_URL }]);
 			const page = await context.newPage();
 			for (const path of paths) {
 				await page.goto(path, { waitUntil: 'networkidle' });
 				expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
 					'32px'
 				);
-				expect.soft(await overflow(page), path).toBe(0);
+				expect.soft(await overflow(page), `${path} ${locale}`).toBe(0);
 			}
 			await context.close();
 		}
