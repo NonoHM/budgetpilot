@@ -156,8 +156,8 @@ export const transitionColumn =
 // press rather than revalidated:
 //
 //   press-neutral   #f4f4f5   EXISTS (zinc-100)          neutral fills, list rows, checkbox rows
-//   press-danger    #fff1f2 / #be123c
-//                             EXISTS (brique 1's hover pair, 5.4:1, already measured)
+//   press-danger    #fff1f2 / `negative`
+//                             EXISTS (the hover pair, 4.65:1, held by themeRamp.spec.ts)
 //   rose-800        #9f1239   ADDITION                   filled-rose pressed, TapLink danger
 //                                                        pressed. White on it 7.6:1, it on
 //                                                        white 6.8:1.
@@ -202,7 +202,7 @@ export const pressSurface = 'data-[pressed]:bg-zinc-100';
 /** Neutral fills, checkbox and switch rows: brique 1's hover pair moved onto the press. */
 export const pressNeutral = `${pressSurface} data-[pressed]:text-zinc-900`;
 
-/** IconButton danger. #be123c on #fff1f2 = 5.4:1, measured by brique 1 for its hover state. */
+/** IconButton danger: `negative` on its own tint, 4.65:1, as on hover. */
 export const pressDanger = 'data-[pressed]:bg-rose-50 data-[pressed]:text-negative';
 
 /**

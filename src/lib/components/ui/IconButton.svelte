@@ -114,7 +114,7 @@
 
 	// The pressed pair, per tone. Brique 1's own hover pair moved onto the press in both cases, so
 	// neither contrast ratio needs revalidating: zinc-100 under a zinc-900 glyph, and rose-50 under
-	// #be123c at 5.4:1. The toggle shape keeps its own fill and takes no press pair: it is already
+	// `negative` at 4.65:1. The toggle shape keeps its own fill and takes no press pair: it is already
 	// a filled black surface at rest, which zinc-100 would lighten rather than darken.
 	const pressClasses = $derived(pressed ? '' : tone === 'danger' ? pressDanger : pressNeutral);
 </script>
