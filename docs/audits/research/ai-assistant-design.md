@@ -15,7 +15,9 @@ Tags: **MEASURED** (run for this note, command given), **READ** (at the named so
 3. **The figures come first, from the app.** The model's sentences come second, and only if every
    amount in them is one the app gave.
 4. **Nothing is written and nothing is stored**: no tool changes data, no conversation is kept.
-5. **The owner picks the entry** from the mockups: a floating bubble, or a column on the right.
+5. **One column on the right, two ways in**: a floating bubble and the search (Ctrl+K). On a phone it is
+   the whole screen. Chosen by the owner from the mockups, 2027-01-01.
+6. **Each kind of question has its own visual**, chosen by the app, never by the model.
 
 ## The model
 
@@ -154,34 +156,105 @@ likely. It would come with its own issue.
 
 ## The screen
 
-Two entries were drawn in the real application, at 390 and 1280 pixels, light and dark. The choice is
-the owner's, and will be recorded on #1575.
+Chosen by the owner on 2027-01-01, from three rounds of mockups drawn in the real application at 390 and
+1280 pixels, light and dark.
 
-- **A, a floating bubble** on every page. On a computer it opens a window over the page. On a phone it
-  sits above the navigation bar, where it covers the right end of a row: an amount, or « Select ».
-- **B, no bubble** (recommended). On a computer, an « AI assistant » line under the search opens a
-  column on the right, the place `SidePanel` already has, and the page makes room. A link opens its
-  page beside the answer. On a phone, the assistant opens from the search window (the magnifier): what
-  is typed there as a question is offered to the AI first.
+**One place, two ways in.** A floating bubble on every page, and the search: a question typed there is
+offered to the AI first, and « No result » is then not shown.
 
-On a phone both open full screen. What B still has to solve at 1280: the left column folds to make
-room, and the Transactions table then needs its amount column to stay in view.
+- On a computer, both open a column of 360 px on the right. The page makes room, and the left
+  navigation folds while the column is open.
+- On a phone, both open the full screen. The bubble stands beside the navigation bar, on the same line,
+  so it covers no amount.
 
-Rules for either entry:
+Left for A3: on a computer the bubble can cover the end of a row at the bottom of a page; at 1280 the
+Transactions table must keep its amount column in view beside the open column; below 360 px of width the
+navigation bar has no room for the bubble.
 
-- **« AI assistant » stays in the title**, and « An AI writes the answers » stands above the first
-  question. « Assistant » alone is not enough under the guidelines quoted in #1575, which also expect a
-  reminder where the subject is money: « An AI can be wrong » stays under the field.
-- **Where the data goes is said in the same place**: « Nothing leaves this server » with a local
-  model. With a remote one, a consent screen first names the host, what is sent and what never is, with
-  two buttons of equal weight. No consent, no call.
+**Little text.** The title is « AI assistant », with an info icon that says an AI can be wrong, that the
+figures and charts come from the accounts, and that the AI writes only the sentence. The guidelines quoted
+in #1575 expect a reminder where the subject is money: it is there, one tap away, and no longer under the
+field. Nothing says where the answers are made, since the provider may be local or remote. The
+sentence under a visual says what the visual does not, in one short line: that is what A2 asks of the
+model, which the measures above let write up to three.
+
+Rules:
+
+- **A remote provider asks first**: a consent screen names the host, what is sent and what never is,
+  with two buttons of equal weight. No consent, no call.
 - **The link to the transactions is the app's**, built from the tool's own filter. Nothing the model
   writes becomes a link, an image or markup: its text is shown as plain text.
 - **A failure keeps the question** and offers to try again. A halted assistant
   (`docs/using/admin.md`) says so.
-- **Discreet mode** masks the card and the amounts in the sentences. They are known, since step 4
+- **Discreet mode** masks the visual and the amounts in the sentence. They are known, since step 4
   matched them.
 - The send button is ink, not the brand colour: the page beside it keeps its one primary action.
+
+### The visuals
+
+The app picks the visual from the tool that ran and its parameters. All have the same order: what and
+which period, one key figure, one drawing, three rows at most, one link. They sit in the conversation
+without a card around them. If several tools ran, the last one that returned data is drawn.
+
+| Visual     | Question                       | Tool                                    | Drawing                                                                      |
+| ---------- | ------------------------------ | --------------------------------------- | ---------------------------------------------------------------------------- |
+| `figure`   | How much did I spend           | `get_totals`, one total                 | The figure, and the gap with the period before                               |
+| `split`    | Where does the money go        | `get_totals`, by category               | A bar each for the 4 largest categories, in their colours, and the rest      |
+| `months`   | And over six months            | `get_totals`, by month                  | One bar a month, the budget as a dashed line, the months above it in red     |
+| `cash`     | How much was put aside         | `get_totals`, income and expenses       | Two bars, received and spent                                                 |
+| `compare`  | What changed since             | `compare_periods`                       | The 3 largest differences, two bars each. The caption says the days compared |
+| `list`     | Largest or latest spending     | `find_transactions`                     | 3 rows                                                                       |
+| `budget`   | Why is this budget over        | `get_budgets`, one category             | The progress bar and the 3 largest rows                                      |
+| `budgets`  | Which budgets to watch         | `get_budgets`, all                      | The 3 tightest, a progress bar each                                          |
+| `bills`    | What is left to pay            | `get_recurring_payments`, still to come | The days left in the month, a dot for each bill, and the next 3              |
+| `subs`     | How to lower the bills         | `get_recurring_payments`, subscriptions | The 3 dearest over a year, a bar each                                        |
+| `forecast` | Will the account go below zero | `get_forecast`                          | The curve, its lowest point marked                                           |
+| `networth` | Did net worth grow             | `get_net_worth`                         | The curve over the period                                                    |
+| `goal`     | Is this goal on track          | `get_goals`                             | The progress bar and the expected month                                      |
+| none       | What is an internal transfer   | none                                    | Text only                                                                    |
+
+- With nothing to draw (one month, one category, no row), the visual is `figure`, or text if there is no
+  figure.
+- Charts go through `ChartReader`, as on the other pages: pointer, finger and arrow keys.
+- Hover, tap or arrow keys say what the drawing does not: for `months` the amount, the gap with the budget
+  and the number of transactions; for `forecast` the balance and what is planned that day; for `networth`
+  the value and its change over the month. That card never hides the sentence of the answer.
+- Where the figures are already written there is no card. A row of `split`, `compare`, `budgets` or `subs`
+  takes a ground and opens its transactions. In `bills`, a dot and its row light each other.
+- Two follow-up questions stand under the answer. They come from a fixed list in the app, without the
+  ones already asked. The model does not write them.
+- Still missing from the tools: the monthly series of `get_totals`, which is a new choice for the model and
+  has to be measured, the daily points of `get_forecast`, the monthly points of `get_net_worth`, the total of
+  the period before, the 3 largest rows of a budget, the number of transactions per month, and the payments
+  and income planned on each day of the forecast. Series go to the app only, outside what the model
+  reads.
+
+**Why this shape** (READ, outside pages to verify). The guides for apps inside
+[ChatGPT](https://developers.openai.com/plugins/concepts/ui-guidelines) and
+[Microsoft Copilot](https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/plugin-mcp-apps-ui-guidelines)
+agree: at most two actions in a card, no scrolling or tabs inside it, and no text that repeats it.
+[Monarch's assistant](https://help.monarch.com/hc/en-us/articles/16116906962452) draws charts too; its page does
+not say which.
+
+### Motion
+
+Every movement eases out on `cubic-bezier(0.23, 1, 0.32, 1)` and answers an action. No bounce, no figure
+that counts up, and nothing moves when the member asks for reduced motion.
+
+| Moment                | What moves                                                                                                                               | Time                       |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Bubble, on a phone    | The screen opens as a circle from the bubble, and closes back into it                                                                    | 340 ms, 200 ms to close    |
+| Bubble, on a computer | The column slides in from the edge, opaque, while the page makes room                                                                    | 250 ms                     |
+| Search, on a phone    | The screen fades in                                                                                                                      | 250 ms                     |
+| Send button           | Round, 36 px drawn and 44 px to touch. Grey when the field is empty, ink with text. The arrow becomes the stop square in the same button | 180 ms                     |
+| Question sent         | It rises from the field, then goes to the top, so its answer has the whole screen                                                        | 240 ms                     |
+| Waiting               | A light crosses « Reading the accounts… », then « The AI is writing… ». The only loop                                                    | 1.6 s                      |
+| Visual                | Figure, then bars or curve, then rows one by one, then the link                                                                          | 420 to 600 ms, 45 ms apart |
+| Sentence              | Word by word, only once the whole text has passed step 4                                                                                 | 18 ms a word               |
+| Follow-up questions   | They rise after the sentence                                                                                                             | 240 ms                     |
+
+The waiting light is an exception to « Motion answers an action, once » in `DESIGN.md`. A3 writes it
+there with the component.
 
 ## Limits and threats
 
@@ -247,7 +320,7 @@ plain words (Revolut, Monarch). What is not: history by default, and a model tha
 - **A2, the answer on the server.** The eight tools, the references in place of labels, the loop, the comparison of amounts, the limits,
   the log line. No screen. The qualification file moves to the new default model, with its digest, and
   this note's questions become its qualification.
-- **A3, the screen.** Off by default, the entry chosen from the mockups, the consent screen, the texts
+- **A3, the screen.** Off by default, the column and its two ways in, the visuals, the motion, the consent screen, the texts
   in every language of the app.
 - **A4, the attack** ([#1363](https://github.com/NonoHM/budgetpilot/issues/1363)) with a real model,
   before A2 and A3 merge.
