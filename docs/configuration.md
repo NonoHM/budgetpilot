@@ -289,7 +289,8 @@ An administrator can change these settings in **Administration** >
 | Currency of a new member                                                                                                        | `BP_DEFAULT_CURRENCY`                                                                                                                                                   |
 | Two-factor authentication                                                                                                       | `BP_REQUIRE_TWO_FACTOR`                                                                                                                                                 |
 | Session length, Sign out when inactive                                                                                          | `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`                                                                                                                     |
-| Access confirmed for, Security history kept                                                                                     | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                                                   |
+| Forgotten password by email                                                                                                     | `BP_PASSWORD_RESET_MAIL`                                                                                                                                                |
+| Access confirmed for, Temporary password, Security history kept                                                                 | `BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`, `BP_SECURITY_EVENTS_RETENTION_DAYS`                                                                    |
 | Exchange rates (ECB)                                                                                                            | `BP_EXCHANGE_RATES`                                                                                                                                                     |
 | Prices of investments                                                                                                           | `BP_SECURITY_PRICES`                                                                                                                                                    |
 | Prices of crypto (CoinGecko)                                                                                                    | `BP_CRYPTO_PRICES`                                                                                                                                                      |
@@ -327,7 +328,8 @@ The settings that decide who gets in, and for how long, ask for the password
 every time, and for the code when two-factor authentication is on:
 `REGISTRATION_MODE`, `BP_PASSWORD_MIN_LENGTH`, `BP_REQUIRE_TWO_FACTOR`,
 `SESSION_TTL_DAYS`, `BP_SESSION_IDLE_TIMEOUT_HOURS`,
-`BP_ACCESS_CONFIRMATION_MINUTES`, `BP_SECURITY_EVENTS_RETENTION_DAYS`, `BP_API`,
+`BP_ACCESS_CONFIRMATION_MINUTES`, `BP_TEMPORARY_PASSWORD_HOURS`,
+`BP_PASSWORD_RESET_MAIL`, `BP_SECURITY_EVENTS_RETENTION_DAYS`, `BP_API`,
 `BP_API_ASSISTANT` and `BP_API_TOKEN_MAX_DAYS`. The other settings accept a
 [recent confirmation](#passwords-and-sessions). Each change is written to the
 [log](logging.md#budgetpilotconfigsetting_changed) with the previous value.
@@ -397,6 +399,8 @@ SESSION_TTL_DAYS=30                # how long a sign-in lasts: 1 to 400 days
 BP_SESSION_IDLE_TIMEOUT_HOURS=168  # how long a sign-in can go unused: 1 to 720 hours
 BP_ACCESS_CONFIRMATION_MINUTES=15  # how long a confirmed access lasts: 1 to 120 minutes
 INVITATION_TTL_HOURS=72            # how long an invitation link stays valid: 1 to 720 hours
+BP_TEMPORARY_PASSWORD_HOURS=24     # how long a temporary password can be used: 1 to 168 hours
+BP_PASSWORD_RESET_MAIL=on          # a forgotten password is chosen again by email: on or off
 ```
 
 A value outside its range stops the app at startup with a message naming the
@@ -495,6 +499,20 @@ requirements ». To apply NIST's two-factor figures to every account, set
 holding the link can create an account with it, so it stays short. The ceiling,
 720 hours (30 days), is the longest validity NIST SP 800-63B-4 gives a recovery
 code, for one sent by post abroad.
+
+**`BP_TEMPORARY_PASSWORD_HOURS`** bounds how long the temporary password of a
+[reset](./using/admin.md#resetting-a-password-or-deleting-an-account) can be used
+to sign in. It works once: two minutes after its first sign-in, it is refused.
+A new value applies to the next reset.
+
+**`BP_PASSWORD_RESET_MAIL`** lets a member who forgot their password receive a
+link by email to choose a new one. It needs [a mail server](#mail) and `ORIGIN`,
+the address the link is built on. Without them, or at `off`, the sign-in page
+says to ask an administrator. The link works once, for one hour, and changing the
+password in any way ends it. Whoever reads the mailbox can then open the account,
+unless it uses two-factor authentication, which a link never turns off. The app
+never checked that an account's address exists or belongs to its member: look at
+the list in **Admin** before you set a mail server up.
 
 Two-factor authentication (TOTP) is turned on by each user, in Settings, unless
 you [require it](#require-two-factor-authentication). No admin action exists to disable someone else's second factor,
@@ -1176,9 +1194,9 @@ start.
 ## Mail
 
 BudgetPilot can send mail through a mail server you already have. It is
-optional: every feature works without it. It sends
-[alerts by email](#alerts-by-email) to the members who ask for them, and a test
-when you want one.
+optional: without it, an administrator resets a forgotten password. It sends
+[alerts by email](#alerts-by-email) to the members who ask for them, a link to
+whoever [forgot their password](#passwords-and-sessions), and a test when you want one.
 
 1. Add the server to `.env`:
 

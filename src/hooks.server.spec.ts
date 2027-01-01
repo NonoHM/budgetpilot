@@ -639,8 +639,8 @@ describe('anti-caching headers (v5.0.0-14.3.2)', () => {
 			[join('src', 'lib', 'server', 'auth', 'signInRefusal.ts')]: 2,
 			// The specs' stand-in event, whose `setHeaders` does nothing. No route imports it.
 			[join('src', 'lib', 'testing', 'requestEvent.ts')]: 2,
-			[join('src', 'routes', 'login', '+page.server.ts')]: 3,
-			[join('src', 'routes', 'login', 'verify-totp', '+page.server.ts')]: 3,
+			[join('src', 'routes', 'login', '+page.server.ts')]: 4,
+			[join('src', 'routes', 'login', 'verify-totp', '+page.server.ts')]: 4,
 			[join('src', 'routes', 'logout', '+server.ts')]: 2,
 			[join('src', 'routes', 'settings', '+page.server.ts')]: 2
 		});

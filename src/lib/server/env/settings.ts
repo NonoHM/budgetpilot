@@ -670,6 +670,32 @@ export const SETTINGS = {
 		summary: 'How long an invitation link stays valid.',
 		page: 'configuration.md#passwords-and-sessions'
 	},
+	BP_TEMPORARY_PASSWORD_HOURS: {
+		kind: 'integer',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		default: 24,
+		min: 1,
+		max: 168,
+		unit: 'hours',
+		ceiling:
+			'A temporary password opens the account to anyone who reads it where it was sent, and ASVS 5.0.0 (v5.0.0-6.4.1) asks for a short life. 168 hours is a week.',
+		summary: 'How long a temporary password can be used to sign in, after a reset.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
+	BP_PASSWORD_RESET_MAIL: {
+		kind: 'choice',
+		tier: 'common',
+		group: 'Accounts and sessions',
+		readBy: 'app',
+		values: ['on', 'off'],
+		default: 'on',
+		otherwise: 'refused',
+		summary:
+			'Whether a member can receive a link by email to choose a new password, once a mail server is set. off leaves the reset to an administrator.',
+		page: 'configuration.md#passwords-and-sessions'
+	},
 	BP_RATE_LIMIT_IPV6_PREFIX: {
 		kind: 'integer',
 		tier: 'advanced',

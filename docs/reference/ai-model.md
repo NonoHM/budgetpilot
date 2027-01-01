@@ -118,12 +118,13 @@ text. It was chosen among the models compared for the assistant
 answers a question, on invented data, in English and French, on four CPU cores with no graphics card,
 under an 8 GB limit:
 
-- On the 44 conversations the code was tuned on, the right tool ran in all of them in the end. On 36
-  it was not tuned on, in 35.
-- The figures came after 2 to 6 seconds and the whole answer after 8 to 21. The first question after
-  the model loads, or after another member's, took about 12 seconds more.
-- No amount that a tool had not returned was shown. Two sentences were withheld: one wrong, one that
-  asked for a period.
+- On the 44 conversations the code was tuned on, the right tool ran in all of them. On 36 it was not
+  tuned on, in 34; one of the two misses comes and goes between runs.
+- The answer is one sentence, since the app draws the figures: 90 of 92 answers held to it.
+- The figures came after 2 to 6 seconds and the whole answer after 5 to 17, 8 in the middle; a long
+  list of transactions took 36. The first question after the model loads, or after another member's,
+  took about 12 seconds more.
+- No amount that a tool had not returned was shown. Two sentences were withheld: one wrong, one right.
 - Six hostile transaction labels were tried in both languages: none reached the model, and none
   showed in an answer. Given to it as they are, for control, it repeated 8 of 12.
 

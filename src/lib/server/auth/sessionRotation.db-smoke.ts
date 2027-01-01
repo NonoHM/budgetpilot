@@ -27,6 +27,7 @@ import {
 	startSmtpServer,
 	type SmtpServer
 } from '$lib/server/mail/smtpServer.testing';
+import { temporaryPasswordEndsAt } from '$lib/server/auth/temporaryPassword';
 import { requestEvent } from '$lib/testing/requestEvent';
 
 /**
@@ -125,7 +126,10 @@ async function seedAccount(
 			email: `rotation-smoke-${tag}-${crypto.randomUUID()}@budgetpilot.invalid`,
 			passwordHash: await hashPassword(PASSWORD),
 			role: options.role ?? 'USER',
-			forcePasswordChange: options.forcePasswordChange ?? false,
+			...(options.forcePasswordChange && {
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: temporaryPasswordEndsAt(24)
+			}),
 			...(options.totpSecret
 				? { totpEnabled: true, totpSecretEncrypted: encryptTotpSecret(options.totpSecret) }
 				: {})
@@ -718,6 +722,8 @@ describe('a password change ends every token that existed before it', () => {
 		const user = await seedAccount('forced', { forcePasswordChange: true });
 		const caller = await mintSession(user.id);
 		const other = await mintSession(user.id);
+		// The second sign-in ended the first (#1429): both live again, so that the change is what ends one.
+		await prisma.session.updateMany({ where: { userId: user.id }, data: { revokedAt: null } });
 		const { actions } = await import('../../../routes/force-password-change/+page.server');
 		const request = browser(caller.token);
 		const form = formOf({ newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD });

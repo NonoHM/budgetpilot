@@ -14,6 +14,7 @@ import {
 	hashRecoveryCode
 } from './totp';
 import { prisma } from '$lib/server/db';
+import { temporaryPasswordEndsAt } from '$lib/server/auth/temporaryPassword';
 import { readSecurityActivity } from './securityEvents';
 import { requestEvent } from '$lib/testing/requestEvent';
 
@@ -68,7 +69,10 @@ async function seedAccount(
 				? { totpEnabled: true, totpSecretEncrypted: encryptTotpSecret(options.totpSecret) }
 				: {}),
 			...(options.role ? { role: options.role } : {}),
-			...(options.forcePasswordChange ? { forcePasswordChange: true } : {})
+			...(options.forcePasswordChange && {
+				forcePasswordChange: true,
+				temporaryPasswordExpiresAt: temporaryPasswordEndsAt(24)
+			})
 		},
 		select: { id: true, email: true }
 	});

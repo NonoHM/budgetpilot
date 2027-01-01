@@ -125,6 +125,19 @@ afterEach(async () => {
 	await closeFakeHosts();
 });
 
+it('hands the chart to the app, and none of it to the model', async () => {
+	const chart = { kind: 'balance', days: [{ date: '2031-03-04', balance: amount(98765_43, EUR) }] };
+	tools.run.mockResolvedValue({ ...CARD, chart });
+	const host = await model({ calls: [TOTALS] }, { content: 'It ends at 98765.43 EUR.' });
+	const { answer, cards } = await ask(host);
+	expect(cards).toMatchObject([{ tool: 'get_totals', chart }]);
+	expect(bodies(host)).toHaveLength(2);
+	const told = bodies(host).map(({ messages }) => messages);
+	expect(JSON.stringify(told)).not.toMatch(/98765|2031|"chart/);
+	// And so a figure only the chart holds is one the model made up.
+	expect(answer).toEqual({ kind: 'withheld' });
+});
+
 describe('a question answered', () => {
 	it('gives the card, then the sentence with the figure and the label the app puts back', async () => {
 		const host = await model({ calls: [TOTALS] }, { content: 'You spent 1,234.50 EUR at REF1.' });

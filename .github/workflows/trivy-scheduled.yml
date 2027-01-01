@@ -40,6 +40,8 @@ jobs:
       # auto-detects it in the working directory, which is this checkout. Drop the checkout
       # and the suppressions silently stop applying while every scan still passes.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # The package is public today (verified by an anonymous pull), so this is not strictly
       # needed — but if its visibility ever flips, an unauthenticated scan would fail on the

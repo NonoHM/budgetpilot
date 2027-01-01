@@ -97,6 +97,7 @@ const COLUMNS: Record<string, Column> = {
 	'User.defaultsSeededAt': CLOCK,
 	'User.defaultRulesSeededAt': CLOCK,
 	'User.totpEnabledAt': CLOCK,
+	'User.temporaryPasswordExpiresAt': CLOCK,
 	'User.categoryRenamePromptDismissedAt': CLOCK,
 	'User.birthDate': {
 		kind: 'parsed',

@@ -80,6 +80,10 @@ model User {
   passwordHash                    String
   role                            Role                       @default(USER)
   forcePasswordChange             Boolean                    @default(false)
+  /// Until when a temporary password opens a session (#1429). NULL: it opens none, which is what an
+  /// account waiting for a new password since before this column holds. Written by
+  /// `setTemporaryPassword`, brought closer by the first sign-in, cleared with the password chosen.
+  temporaryPasswordExpiresAt      DateTime?
   defaultsSeededAt                DateTime?
   defaultRulesSeededAt            DateTime?
   /// TOTP secret encrypted at rest (AES-256-GCM, iv:authTag:ciphertext format in base64url).

@@ -34,6 +34,22 @@ Closes #832. The letters do not move.
 | `v5.0.0-14.2.4` | `C`    | The data classification said a deleted account's bank consent is revoked at the bank, and nothing did it. Forgetting a connection, deleting an account or a member, and a restore now ask the provider. `withdrawnConsent.db-smoke.ts` counts the requests on each of the four, three engines. |
 | `v5.0.0-8.2.2`  | `C`    | The consents withdrawn are read by the member's own id, and the same suite leaves another member's connection alone.                                                                                                                                                                           |
 
+## 2027-01-01, a forgotten password is chosen again by email
+
+Closes #2029. The letters are this change's own reading. The Level 3 rows are above the level we are held to,
+and are named because the design follows them. `passwordReset.db-smoke.ts` covers each on three engines.
+
+| Row                 | Letter | Ground                                                                                                                                                                                           |
+| ------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `v5.0.0-6.4.3`      | `C`    | The link replaces the password and nothing else: the next sign-in asks for the second factor as before.                                                                                          |
+| `v5.0.0-6.4.1`      | `C`    | The link works once, for one hour. It is signed over the password in force, so any change of password ends it, and a temporary password cannot be chosen again.                                  |
+| `v5.0.0-7.4.3`      | `C`    | Every session, sign-in under way and access token ends in the transaction that changes the password.                                                                                             |
+| `v5.0.0-14.2.1`     | `C`    | The token is after `#` in the address, which a browser never sends. It reaches the server in the body of a form.                                                                                 |
+| `v5.0.0-2.4.1`      | `C`    | 5 requests in 15 minutes per visitor. An account receives 10 links a day from one visitor and 30 in all.                                                                                         |
+| `v5.0.0-6.1.1`      | `C`    | No limit that one stranger fills keeps the owner from asking. What remains: several addresses together can use up the 30, and behind a proxy that hides visitors the limit is per address typed. |
+| `v5.0.0-6.3.8` (L3) | none   | The answer is the same for an address with no account, and what differs happens a second after it.                                                                                               |
+| `v5.0.0-6.3.7` (L3) | none   | A mail tells the account's address that the password changed. The other changes wait for #2031.                                                                                                  |
+
 ## 2027-01-01, the administrator role is given and taken back
 
 Closes #438 and #1045. The letters do not move. Two rows are Level 3, above the level we are held to, and
@@ -212,8 +228,9 @@ The list is in [account settings](./account.md#password).
 > initially used. These initial secrets must not be permitted to become the long term password.
 
 The forced change accepted the temporary password itself as the new one. It is refused now. A
-temporary password nobody uses still has no expiry, whether an administrator or the
-[command on the server](../troubleshooting.md#i-forgot-my-password) made it.
+temporary password also ends by itself, whether an administrator or the
+[command on the server](../troubleshooting.md#reset-it-on-the-server) made it: 24 hours after the reset
+by default, and two minutes after its first sign-in.
 
 ### `v5.0.0-6.2.12`: `X` unchanged, progress recorded
 
