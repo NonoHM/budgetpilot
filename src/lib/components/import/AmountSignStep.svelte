@@ -98,7 +98,7 @@
 				<span class="text-[17px] font-semibold text-zinc-900">
 					{m.import_designate_amount_sign_out()}
 				</span>
-				<span class="text-[15px] font-semibold break-all text-rose-700 tabular-nums">
+				<span class="text-[15px] font-semibold break-all text-negative tabular-nums">
 					{prompt.outFirst}
 				</span>
 				{#if current === 'out'}
@@ -118,7 +118,7 @@
 				<span class="text-[17px] font-semibold text-zinc-900">
 					{m.import_designate_amount_sign_in()}
 				</span>
-				<span class="text-[15px] font-semibold break-all text-emerald-700 tabular-nums">
+				<span class="text-[15px] font-semibold break-all text-positive tabular-nums">
 					{prompt.inFirst}
 				</span>
 				{#if current === 'in'}

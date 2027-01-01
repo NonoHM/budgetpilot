@@ -115,8 +115,8 @@
 		return () => clearTimeout(timer);
 	});
 
-	const FILL = ['', 'bg-rose-500', 'bg-amber-500', 'bg-emerald-500'];
-	const WORD = ['', 'text-rose-600', 'text-amber-700', 'text-emerald-700'];
+	const FILL = ['', 'bg-negative', 'bg-amber-500', 'bg-positive'];
+	const WORD = ['', 'text-negative', 'text-amber-700', 'text-positive'];
 </script>
 
 <div class="grid gap-2">

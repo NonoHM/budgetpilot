@@ -405,7 +405,7 @@
 				allowZero={false}
 				allowNegative={false}
 				currency={baseUnit.currency}
-				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
+				inputClass="!bg-zinc-50 placeholder:text-zinc-500 lg:!bg-white"
 			/>
 			<CheckboxField name="carry" label={m.budgets_field_carry()} bind:checked={createCarry} />
 			{@render saveError()}
@@ -485,7 +485,7 @@
 				allowZero={false}
 				allowNegative={false}
 				currency={baseUnit.currency}
-				inputClass="!bg-zinc-50 placeholder:text-zinc-400 lg:!bg-white"
+				inputClass="!bg-zinc-50 placeholder:text-zinc-500 lg:!bg-white"
 			/>
 			<CheckboxField
 				name="carry"

@@ -175,7 +175,7 @@
 			class="{fieldClass} cursor-default"
 		/>
 		<span
-			class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-zinc-300"
+			class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-zinc-500"
 			aria-hidden="true"
 		>
 			<Icon name="chevron-down" class="h-4 w-4 shrink-0" />
@@ -211,7 +211,7 @@
 				}}
 			/>
 			<Combobox.Trigger
-				class="absolute inset-y-0 right-0 flex items-center rounded-r-xl pr-3 pl-1 text-zinc-400 hover:text-zinc-600 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none disabled:pointer-events-none"
+				class="absolute inset-y-0 right-0 flex items-center rounded-r-xl pr-3 pl-1 text-zinc-500 hover:text-zinc-600 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:outline-none disabled:pointer-events-none"
 				aria-label={m.common_combobox_open_list_aria()}
 			>
 				<Icon name="chevron-down" class="h-4 w-4 shrink-0" />
@@ -225,7 +225,7 @@
 			>
 				<Combobox.Viewport class="max-h-60 overflow-y-auto p-1">
 					{#if filteredOptions.length === 0}
-						<p class="px-3 py-2 text-sm text-zinc-400" role="status">
+						<p class="px-3 py-2 text-sm text-zinc-500" role="status">
 							{m.common_combobox_no_results()}
 						</p>
 					{:else}

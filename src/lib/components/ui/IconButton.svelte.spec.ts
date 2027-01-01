@@ -22,13 +22,13 @@ describe('IconButton.svelte', () => {
 
 		const button = page.getByRole('button', { name: 'Modifier' }).element();
 		expect(button.className).toContain('text-zinc-500');
-		expect(button.className).not.toContain('text-rose-600');
+		expect([...button.classList]).not.toContain('text-negative');
 	});
 
 	/**
 	 * NEUTRAL AT REST, and this assertion was reversed by Planche 5e rather than relaxed.
 	 *
-	 * It read `toContain('text-rose-600')`. Brique 1's own clause says « tone danger (poubelle) :
+	 * It read `toContain('text-negative')`. Brique 1's own clause says « tone danger (poubelle) :
 	 * neutre au repos, rose seulement au hover/focus », so the resting rose was the code deviating
 	 * from the brick it is registered under, and the test was pinning the deviation.
 	 *
@@ -41,9 +41,9 @@ describe('IconButton.svelte', () => {
 
 		const button = page.getByRole('button', { name: 'Supprimer' }).element();
 		expect(button.className).toContain('text-zinc-700');
-		expect(button.className).not.toContain('text-rose-600');
-		expect(button.className).toContain('hover:text-rose-700');
-		expect(button.className).toContain('data-[pressed]:text-rose-700');
+		expect([...button.classList]).not.toContain('text-negative');
+		expect(button.className).toContain('hover:text-negative');
+		expect(button.className).toContain('data-[pressed]:text-negative');
 	});
 
 	it('sets aria-pressed=true and the active visual state when pressed=true', async () => {

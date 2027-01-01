@@ -432,7 +432,7 @@ describe('UpcomingBillsCard.svelte', () => {
 		const farRelative = farRow.querySelector('.text-xs span:last-child');
 		expect(farDate?.className).toContain('text-zinc-500');
 		expect(farRelative?.className).not.toContain('font-bold');
-		expect(farRelative?.className).toContain('text-zinc-400');
+		expect(farRelative?.className).toContain('text-zinc-500');
 	});
 
 	it('renders an icon in both "no streams" and "streams but none due" empty states', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import LeftOutNotice from './LeftOutNotice.svelte';
+import '../../../routes/layout.css';
 
 /**
  * #313: a total adds one currency; the rows in any other currency are left out and COUNTED, so
@@ -13,6 +14,19 @@ describe('LeftOutNotice.svelte', () => {
 			leftOut: { count: 0, currencies: [] }
 		});
 		expect(container.querySelector('[data-testid="left-out-notice"]')).toBeNull();
+	});
+
+	// WCAG 2.5.8 exempts a link inside a sentence, a thumb does not (#1529). Needs the real styles.
+	it('gives its link the height of a thumb without moving the line', async () => {
+		const { container } = await render(LeftOutNotice, {
+			leftOut: { count: 1, currencies: ['GBP'] }
+		});
+		const link = container.querySelector('a')!;
+		link.style.whiteSpace = 'nowrap';
+		const line = link.parentElement!.getBoundingClientRect().height;
+		expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
+		link.style.padding = '0';
+		expect(link.parentElement!.getBoundingClientRect().height).toBe(line);
 	});
 
 	it('counts one item and names its currency', async () => {

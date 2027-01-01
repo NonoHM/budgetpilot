@@ -196,7 +196,7 @@
 			the next reader finds the reason rather than the difference.
 		-->
 		{#if acceptError}
-			<p class="text-xs text-rose-600">{acceptError}</p>
+			<p class="text-xs text-negative">{acceptError}</p>
 		{/if}
 	</div>
 {:else}
@@ -272,7 +272,7 @@
 			</Button>
 		</div>
 		{#if acceptError}
-			<p class="mt-2 text-xs text-rose-600">{acceptError}</p>
+			<p class="mt-2 text-xs text-negative">{acceptError}</p>
 		{/if}
 	</div>
 {/if}

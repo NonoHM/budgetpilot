@@ -31,7 +31,7 @@
 		{:else}
 			<Icon
 				name="warning-circle"
-				class="h-6 w-6 {tone === 'danger' ? 'text-rose-600' : 'text-zinc-500'}"
+				class="h-6 w-6 {tone === 'danger' ? 'text-negative' : 'text-zinc-500'}"
 			/>
 		{/if}
 	</div>

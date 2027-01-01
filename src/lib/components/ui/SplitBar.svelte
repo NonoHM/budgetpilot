@@ -40,7 +40,7 @@
 		<div class="min-w-0 flex-1 bg-zinc-800"></div>
 		{#if cost > 0}
 			<div
-				class="shrink-0 bg-rose-400 transition-[width] duration-500 {widthClass(costPercent)}"
+				class="shrink-0 bg-negative transition-[width] duration-500 {widthClass(costPercent)}"
 			></div>
 		{/if}
 	</div>

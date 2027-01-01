@@ -8,8 +8,8 @@
 	import { inputBase } from '$lib/styles';
 	import AccessConfirmDialog from './AccessConfirmDialog.svelte';
 	import Button from './Button.svelte';
-	import InfoTip from './ui/InfoTip.svelte';
 	import SentCodeField from './ui/SentCodeField.svelte';
+	import SettingRow from './ui/SettingRow.svelte';
 	import SwitchSetting from './ui/SwitchSetting.svelte';
 	import TapLink from './ui/TapLink.svelte';
 
@@ -92,7 +92,7 @@
 
 {#snippet saidLine()}
 	{#if said}
-		<p id="alert-mail-said" role={error ? 'alert' : 'status'} class="text-sm text-rose-700">
+		<p id="alert-mail-said" role={error ? 'alert' : 'status'} class="text-sm text-negative">
 			{said}
 		</p>
 	{/if}
@@ -138,25 +138,24 @@
 			onchange={stop}
 		/>
 	{:else}
-		<div class="flex min-h-14 items-center gap-1">
-			<span class="text-sm font-medium text-zinc-900">{m.alert_mail_title()}</span>
-			<InfoTip text={m.alert_push_info()} />
-			<span class="flex-1"></span>
-			{#if step === 'closed'}
-				<Button
-					type="submit"
-					variant="secondary"
-					size="field"
-					class="shrink-0"
-					data-setup
-					loading={running === 'mailCode'}
-					busyLabel={m.alert_push_testing()}
-					aria-describedby={error ? 'alert-mail-said' : undefined}
-				>
-					{m.alert_device_on()}
-				</Button>
-			{/if}
-		</div>
+		<SettingRow label={m.alert_mail_title()} info={m.alert_push_info()}>
+			{#snippet control()}
+				{#if step === 'closed'}
+					<Button
+						type="submit"
+						variant="secondary"
+						size="field"
+						class="shrink-0"
+						data-setup
+						loading={running === 'mailCode'}
+						busyLabel={m.alert_push_testing()}
+						aria-describedby={error ? 'alert-mail-said' : undefined}
+					>
+						{m.alert_device_on()}
+					</Button>
+				{/if}
+			{/snippet}
+		</SettingRow>
 	{/if}
 
 	{#if step === 'address'}

@@ -30,7 +30,7 @@
 <AuthCard>
 	{#snippet title()}
 		<p
-			class="mb-4 flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700"
+			class="mb-4 flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-positive"
 		>
 			<Icon name="check-circle" class="h-4 w-4 shrink-0" />
 			{m.force_password_verified_notice()}

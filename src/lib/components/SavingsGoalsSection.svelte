@@ -246,7 +246,7 @@
 		>
 			<p class="text-sm text-zinc-600">{m.savings_goal_delete_confirm_body()}</p>
 			{#if error}
-				<p class="mt-2 text-sm text-rose-600">{error}</p>
+				<p class="mt-2 text-sm text-negative">{error}</p>
 			{/if}
 		</ConfirmDialog>
 	</form>

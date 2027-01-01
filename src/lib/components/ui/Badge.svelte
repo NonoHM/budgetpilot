@@ -19,7 +19,7 @@
 		bordered?: boolean;
 		solid?: boolean;
 		// Escape hatch for the two documented recolourings the upcoming-bills design mandates:
-		// the uncertain confidence tier (zinc-400) and any tier badge sitting on an overdue row
+		// the uncertain confidence tier (zinc-400 border) and any tier badge sitting on an overdue row
 		// (amber-800 on amber-100). Both override a colour this component already sets, so they
 		// must be written with Tailwind's `!` modifier — two utilities of the same property have
 		// equal specificity and stylesheet order, not attribute order, decides the winner.
@@ -40,16 +40,16 @@
 		}
 		if (bordered) {
 			if (tone === 'neutral') return 'border border-zinc-200 text-zinc-600 bg-transparent';
-			if (tone === 'success') return 'border border-emerald-200 text-emerald-700 bg-transparent';
+			if (tone === 'success') return 'border border-emerald-200 text-positive bg-transparent';
 			if (tone === 'warning') return 'border border-amber-200 text-amber-700 bg-transparent';
-			return 'border border-rose-200 text-rose-700 bg-transparent';
+			return 'border border-rose-200 text-negative bg-transparent';
 		}
-		if (isSolidSuccess) return 'bg-emerald-700 text-white';
+		if (isSolidSuccess) return 'bg-positive text-white';
 		if (isSolidNeutral) return 'bg-inverse text-on-inverse';
 		if (tone === 'neutral') return 'bg-zinc-100 text-zinc-600';
-		if (tone === 'success') return 'bg-emerald-50 text-emerald-700';
+		if (tone === 'success') return 'bg-emerald-50 text-positive';
 		if (tone === 'warning') return 'bg-amber-50 text-amber-700';
-		return 'bg-rose-50 text-rose-700';
+		return 'bg-rose-50 text-negative';
 	});
 
 	const shapeClasses = $derived(

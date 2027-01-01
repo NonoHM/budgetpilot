@@ -24,7 +24,7 @@
 	const TOP = 28;
 	const LABEL = 200;
 	const MIN_WIDTH = 640;
-	const INCOME_FILL = '#10b981';
+	const INCOME_FILL = 'var(--role-positive)';
 	const NEUTRAL_FILL = 'var(--color-zinc-400)';
 	const TOTAL_FILL = 'var(--color-zinc-700)';
 
@@ -327,12 +327,12 @@
 		>
 			{#if flow.beyondIncomeCents > 0}
 				<span class="text-zinc-900">{m.reports_cash_flow_beyond()}</span>
-				<span class="text-rose-600">
+				<span class="text-negative">
 					{formatCents(flow.beyondIncomeCents, getLocale(), baseUnit)}
 				</span>
 			{:else}
 				<span class="text-zinc-900">{m.reports_cash_flow_left_over()}</span>
-				<span class="text-emerald-600">
+				<span class="text-positive">
 					{formatCents(flow.leftOverCents, getLocale(), baseUnit)}
 				</span>
 			{/if}
