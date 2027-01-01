@@ -347,6 +347,38 @@ describe('/reports donut centre — formatCents, and whether it still fits', () 
 		} as PageData;
 	}
 
+	// #2016
+	it('moves the ring to another period, not to other figures', async () => {
+		const shares = (first: number, fromDate = '2026-07-01') => {
+			const data = donutData(EXPENSE_CENTS);
+			const topCategories = data.report!.topCategories.map((category, i) => ({
+				...category,
+				percentageOfExpenses: i === 0 ? first : 1 - first
+			}));
+			return {
+				...data,
+				period: { ...data.period, fromDate },
+				report: { ...data.report, topCategories }
+			} as PageData;
+		};
+		const { container, rerender } = await render(Page, { data: shares(0.6) });
+		const ring = () =>
+			[...container.querySelectorAll('circle')].map((c) => c.getAttribute('stroke-dasharray'));
+		const later = () => new Promise((done) => setTimeout(done, 200));
+		const before = ring();
+		await rerender({ data: shares(0.5) });
+		const still = ring();
+		expect(still).not.toEqual(before);
+		await later();
+		expect(ring()).toEqual(still);
+
+		await rerender({ data: shares(0.1, '2026-06-01') });
+		await later();
+		const moving = ring();
+		expect(moving).not.toEqual(still);
+		await expect.poll(ring).not.toEqual(moving);
+	});
+
 	/** The centre value is the second span of the absolutely-positioned inner disc. */
 	function centerValueElement(container: HTMLElement): HTMLElement {
 		const disc = container.querySelector<HTMLElement>('div.absolute.rounded-full');

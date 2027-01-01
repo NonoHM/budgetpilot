@@ -25,6 +25,6 @@
 
 <div data-progress class="h-2 w-full overflow-hidden rounded-full track-remaining {className}">
 	<div
-		class="h-full rounded-full transition-[width] duration-300 {FILL[tone]} {widthClass(percent)}"
+		class="h-full rounded-full transition-[width] duration-500 {FILL[tone]} {widthClass(percent)}"
 	></div>
 </div>

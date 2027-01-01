@@ -319,3 +319,25 @@ describe('NetWorthChart.svelte hands the point being read to the headline (#1295
 		);
 	});
 });
+
+// #2016
+it('moves the curve, its fill and its dot to another period, and nothing that is read', async () => {
+	// Longer than a year, so that shorter periods are offered. The low end is cut by the shorter one.
+	const series = [
+		{ capturedAt: '2025-01-01T12:00:00.000Z', totalCents: 120_000 },
+		{ capturedAt: '2026-05-25T12:00:00.000Z', totalCents: 180_000 },
+		...SERIES.slice(1)
+	];
+	const { container } = await render(NetWorthChart, { series });
+	const paths = () => [...container.querySelectorAll('svg path')].map((p) => p.getAttribute('d'));
+	const before = paths();
+	await page.getByRole('radio').first().click({ timeout: 3000 });
+	// The columns are at their new place at once.
+	const columns = container.querySelectorAll('[data-net-worth-point]').length;
+	expect(columns).toBeLessThan(series.length);
+	const [fill, line] = paths();
+	await expect.poll(() => paths()[1]).not.toBe(line);
+	expect(paths()[0]).not.toBe(fill);
+	expect(before).toHaveLength(2);
+	await expect.poll(() => paths()[1]!.split(' ').length, { timeout: 3000 }).toBe(columns);
+});

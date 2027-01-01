@@ -51,7 +51,7 @@
 	.roll {
 		--from: 30%;
 		display: inline-block;
-		animation: roll cubic-bezier(0.23, 1, 0.32, 1) backwards;
+		animation: roll var(--ease-settle) backwards;
 	}
 	.falls {
 		--from: -30%;

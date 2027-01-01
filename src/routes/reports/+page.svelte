@@ -723,6 +723,7 @@
 						<div class="{cardBase} p-5">
 							<DonutChart
 								segments={categoryDonutSegments}
+								period="{data.period.fromDate}/{data.period.toDate}"
 								othersColor={CATEGORY_PALETTE_OTHERS}
 								title={m.reports_donut_title()}
 								meta={categoryDonutMeta}
