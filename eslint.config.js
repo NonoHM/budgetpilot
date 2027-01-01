@@ -5,6 +5,7 @@ import svelte from 'eslint-plugin-svelte';
 import { defineConfig, includeIgnoreFile } from 'eslint/config';
 import globals from 'globals';
 import ts from 'typescript-eslint';
+import { secureContext } from './scripts/eslint-secure-context.mjs';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
@@ -114,18 +115,6 @@ const AMOUNT_DOOR = {
 const AMOUNT_BY_HAND = {
 	selector: "Property[key.name='style'] > Literal[value='currency']",
 	message: AMOUNT_MESSAGE
-};
-
-/**
- * THE APP RUNS OVER PLAIN HTTP ON A HOME NETWORK (#2014), where browsers leave `crypto.randomUUID`
- * out: a component that calls it turns its page into an error, and localhost never shows it.
- * `plainHttpDoor.spec.ts` lints planted calls against this config.
- */
-const HTTPS_ONLY_UUID = {
-	selector:
-		":matches(MemberExpression[property.name='randomUUID'], MemberExpression[property.value='randomUUID'], ObjectPattern > Property[key.name='randomUUID'])",
-	message:
-		'Browsers have no randomUUID over plain HTTP: use $props.id() for an id of the page, crypto.getRandomValues for a key (#2014).'
 };
 
 export default defineConfig(
@@ -257,7 +246,7 @@ export default defineConfig(
 				'error',
 				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR] }
 			],
-			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH, HTTPS_ONLY_UUID]
+			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH]
 		}
 	},
 	{
@@ -270,14 +259,28 @@ export default defineConfig(
 				'error',
 				{ paths: [KIT_ENHANCE], patterns: [MODEL_CLIENT, MODEL_DOOR, LUCIDE_DOOR, AMOUNT_DOOR] }
 			],
-			'no-restricted-syntax': [
-				'error',
-				...MODEL_DOOR_DYNAMIC,
-				TYPED_GLYPH,
-				AMOUNT_BY_HAND,
-				HTTPS_ONLY_UUID
-			]
+			'no-restricted-syntax': ['error', ...MODEL_DOOR_DYNAMIC, TYPED_GLYPH, AMOUNT_BY_HAND]
 		}
+	},
+	{
+		// What runs in a browser: the components, and the modules they import (#2014).
+		files: ['src/**/*.{ts,js,svelte}'],
+		ignores: [
+			'src/lib/server/**',
+			'src/lib/paraglide/**',
+			'src/**/*.server.ts',
+			'src/**/+server.ts',
+			'src/**/*.spec.ts',
+			'src/**/*.db-smoke.ts',
+			// Each has its answer for plain HTTP: another way to copy, and a screen that says why.
+			'src/lib/copyText.ts',
+			'src/lib/browserPush.ts',
+			// A browser starts it over HTTPS alone.
+			'src/service-worker.ts'
+		],
+		languageOptions: { parserOptions: { projectService: true } },
+		plugins: { budgetpilot: { rules: { 'secure-context': secureContext } } },
+		rules: { 'budgetpilot/secure-context': 'error' }
 	},
 	{
 		// The icons' one holder (#1693).

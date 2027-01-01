@@ -1,0 +1,97 @@
+name: Install tests
+
+# Each documented way to reach the app, on each database, in three browsers (#2019): what it proves
+# is in docs/explanation/release-testing.md. Twenty minutes of runner, so not on every pull request:
+# before an image gets its version tag (docker-publish.yml), by hand, and when an install file moves.
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: 'The published image, without a tag. Its amd64 digest comes from the digests-linux-amd64 artifact of the calling run.'
+        type: string
+        required: true
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'docker-compose*.yml'
+      - 'Caddyfile.example'
+      - 'e2e-installs/**'
+      - '.github/workflows/install-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-tests-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  installs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgresql, mariadb]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Reach Docker Hub through a mirror first
+        uses: ./.github/actions/docker-hub-mirror
+        with:
+          mode: configure
+
+      - name: Build the image
+        if: ${{ !inputs.image }}
+        run: docker build -t budgetpilot:install-candidate .
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: ${{ inputs.image }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: ${{ inputs.image }}
+        with:
+          name: digests-linux-amd64
+          path: ${{ runner.temp }}/digest
+
+      - name: Pull the image by its digest
+        if: ${{ inputs.image }}
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/digest/*)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "expected one amd64 digest, found ${#files[@]}" >&2
+            exit 1
+          fi
+          ref="$IMAGE@sha256:$(basename "${files[0]}")"
+          docker pull "$ref"
+          docker tag "$ref" budgetpilot:install-candidate
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install the three browsers
+        timeout-minutes: 15
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          NEEDRESTART_MODE: a
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Start and open each install
+        env:
+          INSTALL_IMAGE: budgetpilot:install-candidate
+          DATABASE: ${{ matrix.database }}
+        run: npx playwright test --config e2e-installs/playwright.config.ts --grep ", $DATABASE\$"

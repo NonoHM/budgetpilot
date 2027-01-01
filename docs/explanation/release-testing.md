@@ -1,8 +1,8 @@
 # How each release is tested
 
 Every change passes automated checks before it is merged. Before a release, a
-code scan, a penetration test, a blind user test and an update test look for what
-those checks cannot see.
+code scan, a penetration test, a blind user test, an update test and an install test
+look for what those checks cannot see.
 
 No independent third party takes part in any of this. The maintainer runs it
 all, and the scan, the penetration test and the blind testers are AI agents the
@@ -29,7 +29,7 @@ below, not through that pass.
 
 | Check         | What it proves                                                                                                        | Blocks the merge |
 | ------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| Code quality  | Lint, formatting and types are clean                                                                                  | Yes              |
+| Code quality  | Lint, formatting and types are clean, and no page uses a browser feature that needs HTTPS without a fallback          | Yes              |
 | Tests         | Unit and component tests pass, the app builds, and the main journeys work in Chromium                                 | Yes              |
 | Databases     | Migrations apply to an empty SQLite, PostgreSQL 17 and MariaDB 11 database, and a shared suite passes on the last two | Yes              |
 | Docker image  | The image builds, starts on each database, and runs without a shell or root rights                                    | Yes              |
@@ -69,10 +69,72 @@ its fix cannot be installed yet. Every one is listed in
   is updated, compared row by row, then taken back by following
   [operations](../operations.md).
 
+- **Install test.** The image about to be published is started the ways the
+  guide describes, with the Compose files that ship. It runs by itself when a
+  release is published, and an image that fails gets no version tag.
+  [What it covers](#what-the-install-test-covers) is below.
+
 Findings of the blind test become
 [public issues](https://github.com/NonoHM/budgetpilot/issues). A security flaw
 stays private until its fix is available, so this page gives the date of a pass
 and not its result.
+
+## What the install test covers
+
+Each way to open the app is tried on each database, in each browser engine: 18
+installs, each opened in 3 browsers.
+
+| Way to open the app                             | Databases                   | Browser engines           |
+| ----------------------------------------------- | --------------------------- | ------------------------- |
+| `http://localhost`, with a port other than 3000 | SQLite, PostgreSQL, MariaDB | Chromium, Firefox, WebKit |
+| Plain HTTP at the machine's network address     | Same                        | Same                      |
+| Plain HTTP at the machine's name                | Same                        | Same                      |
+| HTTPS with the Caddy overlay, by name           | Same                        | Same                      |
+| HTTPS with the Caddy overlay, by address        | Same                        | Same                      |
+| HTTPS with another proxy (nginx)                | Same                        | Same                      |
+
+On each install, one browser creates the first account. Then every browser signs
+in, opens every page that has no id in its address, adds a transaction, finds it
+in the list and signs out. An error in the browser's console fails the test.
+
+All the combinations run, and not only each pair of values. In one NASA system
+that NIST quotes, one setting alone triggered 67% of the failures, and two
+together 93%
+([SP 800-142](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-142.pdf)).
+The list of values matters most: a value nobody lists is never tried.
+[Testing guides](../reference/testing-guides.md) says where to look for more values.
+
+To run it on any image, on a machine with Docker and no BudgetPilot container:
+
+```bash
+INSTALL_IMAGE=ghcr.io/nonohm/budgetpilot:1.8.0 npm run test:installs
+```
+
+Add `-- --grep "LAN address"` for one way to open the app.
+
+It doesn't cover:
+
+- Safari on an iPhone or a Mac, Samsung Internet, or any phone. The WebKit
+  engine is close to Safari, not the same.
+- A certificate from Let's Encrypt, which needs a public domain. The test uses
+  Caddy's own certificates.
+- The AI overlay, the source build and the setup without Docker. The pull request
+  checks cover their Compose files, the image build and the setup steps.
+- arm64. The published arm64 image is only started, and asked for its sign-in
+  page.
+
+## When a bug reaches a release
+
+The fix comes with two more things:
+
+1. A test for every bug of the same kind, not only for the one that was reported.
+2. A line in this table, which says why the checks let it through.
+
+| Bug                                                                                                                              | Why no check saw it                                                                      | What looks for its kind now                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [#2014](https://github.com/NonoHM/budgetpilot/issues/2014): pages stopped over plain HTTP at a network address                   | Every test opened `localhost` or `127.0.0.1`, which browsers trust as if they were HTTPS | The install test, one browser test on every pull request, and the code quality check |
+| [#2020](https://github.com/NonoHM/budgetpilot/issues/2020): Safari before version 27 didn't stay signed in on `http://localhost` | Every browser test ran in Chromium                                                       | The install test                                                                     |
+| [#2019](https://github.com/NonoHM/budgetpilot/issues/2019): with the Caddy overlay, an address written as an IP never loaded     | The overlay was tried with a name                                                        | The install test                                                                     |
 
 ## When a release is published
 
@@ -97,6 +159,7 @@ known without any change to the code.
   production build. The update test ran on SQLite, PostgreSQL and MariaDB, on
   amd64, in a Docker image built for the test, not the published one. No real
   bank, mail provider, phone or screen reader was part of any of them.
+- The install test is new since 1.7.0: that release did not go through it.
 - MySQL itself is not tested. MariaDB stands in for it.
 
 The security controls, the self-assessment against OWASP ASVS and the known gaps

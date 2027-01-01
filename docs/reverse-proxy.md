@@ -9,6 +9,18 @@ This page covers the bundled option: an optional
 Encrypt certificate on its own. Nothing here is required. If you only ever
 open the app on the machine running it, skip this page entirely.
 
+## What needs HTTPS
+
+Every page works over plain HTTP. Browsers keep a few features for HTTPS, and
+for `localhost`:
+
+| Without HTTPS, at any address but `localhost`                                       | What to do instead                                   |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [Browser notifications](./using/alerts.md) can't be turned on. The page says so     | Use another way to get alerts, such as email or ntfy |
+| [Installing the app](./using/install-app.md) isn't offered, only a bookmark         | Use the bookmark                                     |
+| [Bank sync](./bank-sync.md) can't come back from the bank, on `localhost` either    | Import a statement                                   |
+| The session cookie crosses your network in clear text, with `PUBLIC_INSTANCE=false` | Keep to a network you trust                          |
+
 ## What you need first
 
 - A domain name pointed at the machine, with an `A` (or `AAAA`) record.
@@ -62,6 +74,11 @@ certificate from its own local authority rather than asking Let's Encrypt, so
 HTTPS works on a LAN name or an IP address that no public authority could
 validate. Put that same name on the site address line, and set `ORIGIN` in
 `.env` to the matching `https://` URL.
+
+If you use an IP address rather than a name, also uncomment the `default_sni`
+block at the top of the file and write the same address in it. A browser doesn't
+send the address it asks for, so without this block the page doesn't load:
+Chrome and Firefox say the site can't provide a secure connection.
 
 Every browser warns on the first visit, because nothing trusts that
 authority. That's fine while you're testing on your own network. Don't use it

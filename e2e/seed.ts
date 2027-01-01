@@ -54,35 +54,40 @@ export async function seedE2eData(options: { storageStatePath: string }): Promis
 
 	try {
 		await loginE2eUser(context);
-		await createTransaction(context, {
-			date: '2026-06-05',
-			label: SEEDED_TRANSACTION_LABELS[0],
-			amount: '-42.90',
-			category: SEEDED_BUDGET_CATEGORY
-		});
-		await createTransaction(context, {
-			date: '2026-06-12',
-			label: SEEDED_TRANSACTION_LABELS[1],
-			amount: '-18.50',
-			category: 'Transport'
-		});
-		await createBudget(context, { category: SEEDED_BUDGET_CATEGORY, amount: '250' });
-		await createNetWorthAccount(context, {
-			name: SEEDED_NET_WORTH_ACCOUNT_NAME,
-			type: 'savings',
-			balance: '5000'
-		});
-		await createSavingsGoal(context, {
-			name: SEEDED_SAVINGS_GOAL_NAME,
-			targetAmount: '10000',
-			trackingMode: 'manual',
-			currentAmount: '5000'
-		});
+		await seedMemberData(context);
 
 		await context.storageState({ path: options.storageStatePath });
 	} finally {
 		await context.dispose();
 	}
+}
+
+/** One row of each kind, so every list, chart and dialog has something to draw. */
+export async function seedMemberData(context: APIRequestContext): Promise<void> {
+	await createTransaction(context, {
+		date: '2026-06-05',
+		label: SEEDED_TRANSACTION_LABELS[0],
+		amount: '-42.90',
+		category: SEEDED_BUDGET_CATEGORY
+	});
+	await createTransaction(context, {
+		date: '2026-06-12',
+		label: SEEDED_TRANSACTION_LABELS[1],
+		amount: '-18.50',
+		category: 'Transport'
+	});
+	await createBudget(context, { category: SEEDED_BUDGET_CATEGORY, amount: '250' });
+	await createNetWorthAccount(context, {
+		name: SEEDED_NET_WORTH_ACCOUNT_NAME,
+		type: 'savings',
+		balance: '5000'
+	});
+	await createSavingsGoal(context, {
+		name: SEEDED_SAVINGS_GOAL_NAME,
+		targetAmount: '10000',
+		trackingMode: 'manual',
+		currentAmount: '5000'
+	});
 }
 
 export interface ActionResult {
