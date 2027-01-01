@@ -1227,7 +1227,9 @@ Severity WARN. Summarised when repeated.
 
 `budgetpilot.authz.reason` is `not_found_or_not_owned` when an identifier a signed-in person sent,
 such as a transaction, a rule or an account, resolved to nothing under their account, and
-`budgetpilot.authz.reference` names its kind. It is `role_required`, with no reference, when a
+`budgetpilot.authz.reference` names its kind. A bank sync also writes it, with `account`, when a
+connection holds an account that the consent given at the bank does not cover: it then reads nothing.
+It is `role_required`, with no reference, when a
 member reached a page only an admin may use, and `scope_missing`, with no reference, when an access token, which `budgetpilot.token.id` names, called an API route it was not made for. A missing row, another account's row and a row of
 their own in a state the action refuses are one value on purpose: the person gets the same answer
 for all three, and a log that told them apart would say more than the page does. An identifier
