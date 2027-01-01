@@ -54,8 +54,9 @@
 
 	// Unique per chart instance so several charts on the same page (e.g. dashboard + reports) never
 	// collide on the same SVG def id — same pattern as NetWorthChart's gradientId.
-	const areaGradientId = `cash-flow-forecast-area-${crypto.randomUUID().slice(0, 8)}`;
-	const projectedFadeMaskId = `cash-flow-forecast-projected-fade-${crypto.randomUUID().slice(0, 8)}`;
+	const uid = $props.id();
+	const areaGradientId = `cash-flow-forecast-area-${uid}`;
+	const projectedFadeMaskId = `cash-flow-forecast-projected-fade-${uid}`;
 
 	function formatFullDate(date: string): string {
 		return formatShortDate(date, getLocale());

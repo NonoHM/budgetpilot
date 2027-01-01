@@ -86,8 +86,7 @@
 		children: Snippet;
 	} = $props();
 
-	// crypto.randomUUID() avoids the short-suffix edge case of Math.random().toString(36)
-	const uid = crypto.randomUUID().slice(0, 8);
+	const uid = $props.id();
 	const titleId = `modal-title-${uid}`;
 	const descriptionId = `modal-desc-${uid}`;
 

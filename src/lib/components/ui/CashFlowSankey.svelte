@@ -176,7 +176,8 @@
 		return characters.length > 24 ? `${characters.slice(0, 23).join('')}…` : text;
 	}
 
-	const clipId = `sankey-${crypto.randomUUID().slice(0, 8)}`;
+	const uid = $props.id();
+	const clipId = `sankey-${uid}`;
 
 	let hovered = $state<string | null>(null);
 </script>
