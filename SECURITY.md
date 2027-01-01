@@ -5,7 +5,8 @@ by default, your financial data never leaves your machine: no bank cloud
 sync, no scraping, no mandatory external calls. The optional PSD2 bank
 connection via Enable Banking is opt-in and gated behind explicit
 configuration and a host allowlist. The app makes no call to a model; the
-connection to a local Ollama is kept with no caller, behind the same kind of
+connection to a model server (Ollama, or one that speaks the OpenAI-compatible
+protocol) is kept with no caller, behind the same kind of
 allowlist.
 
 ## Supported versions
@@ -54,8 +55,8 @@ highest priority.
 - **Sensitive data at rest**: banking connection credentials and MFA secrets
   are encrypted (AES-256-GCM); raw metadata and banking payloads are never
   logged.
-- **External calls are opt-in and allowlisted**: neither the local-AI
-  (Ollama) integration nor the optional bank-sync (Enable Banking, PSD2)
+- **External calls are opt-in and allowlisted**: neither the AI
+  (model server) integration nor the optional bank-sync (Enable Banking, PSD2)
   integration will contact any host that isn't on an explicit,
   configurable allowlist. Both are disabled by default. Alerts sent outside the
   app are off until a member turns them on, and go only to the servers the

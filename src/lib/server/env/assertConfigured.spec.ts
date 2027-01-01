@@ -233,7 +233,8 @@ const { assertForwardingConfigSafe } = await import('$lib/server/net/clientAddre
 const { assertLoggingConfigured } = await import('$lib/server/logging');
 const { assertSecretFilesSafe } = await import('./secretFiles');
 const { assertSecretSourcesConfigured } = await import('./secretSources');
-const { assertLlmModelDigestConfigured } = await import('$lib/server/insights/modelHostConfig');
+const { assertLlmApiKeyConfigured, assertLlmModelDigestConfigured } =
+	await import('$lib/server/insights/modelHostConfig');
 const { assertExchangeRatesConfigured } = await import('$lib/server/money/referenceRates');
 const { assertCryptoPricesConfigured, assertSecurityPricesConfigured } =
 	await import('$lib/server/prices/sources');
@@ -259,6 +260,7 @@ const NOT_OPERATOR_BOUNDS = new Map<unknown, string>([
 	[assertSecretFilesSafe, 'a switch, on or off'],
 	[assertSecretSourcesConfigured, 'file paths, read before the server starts'],
 	[assertLlmModelDigestConfigured, 'a model digest, compared exactly'],
+	[assertLlmApiKeyConfigured, 'a key, sent as it is'],
 	[assertExchangeRatesConfigured, 'a closed set of words, ecb or off'],
 	[assertCryptoPricesConfigured, 'a closed set of words, off or coingecko'],
 	[assertSecurityPricesConfigured, 'a closed set of words, off, yahoo or eodhd'],

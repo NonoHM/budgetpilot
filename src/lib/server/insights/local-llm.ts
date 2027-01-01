@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Ollama } from 'ollama';
 import { z, type ZodType } from 'zod';
 import { LOCAL_LLM_FALLBACK_CODE } from '$lib/domain/failureCodes';
@@ -10,9 +11,26 @@ import {
 	DEFAULT_BASE_URL,
 	getLocalBaseUrl,
 	isLocalLlmEnabled,
+	llmApiKey,
+	llmProvider,
 	MODEL_DIGEST,
 	modelDigestPin
 } from './modelHostConfig';
+import {
+	ModelHostStatusError,
+	type ModelMessage,
+	type ModelTool,
+	type ModelToolCall,
+	type ModelTurn,
+	type RawModelAnswer
+} from './modelProtocol';
+import {
+	openAiChatBody,
+	openAiHeaders,
+	openAiUrl,
+	readOpenAiAnswer,
+	readOpenAiModels
+} from './openaiProtocol';
 import type { LocalLlmFailureCode, LocalLlmResult, ModelIdentity } from './types';
 
 /**
@@ -57,8 +75,8 @@ function unavailable(code: LocalLlmFailureCode, noWork = false): LocalLlmResult<
 }
 
 /**
- * Ollama answered on `/api/version`, an endpoint that never touches a model, within the connect
- * budget. ANY HTTP status counts as reachable, deliberately: the question this leg answers is
+ * The server answered on an endpoint that never touches a model (`/api/version` on Ollama,
+ * `/v1/models` on the other protocol), within the connect budget. ANY HTTP status counts as reachable, deliberately: the question this leg answers is
  * whether a socket accepted us and spoke HTTP, not whether that particular path exists. Treating a
  * 404 here as unreachable would report a stopped service on an Ollama build that simply moved the
  * endpoint, which is the comfortable-direction failure AGENTS.md warns about.
@@ -68,14 +86,19 @@ function unavailable(code: LocalLlmFailureCode, noWork = false): LocalLlmResult<
  */
 async function probeLocalLlmReachable(
 	baseUrl: string,
-	connectTimeoutMs: number,
+	env: NodeJS.ProcessEnv,
 	signal?: AbortSignal
 ): Promise<boolean> {
-	const budget = AbortSignal.timeout(connectTimeoutMs);
+	const budget = AbortSignal.timeout(readIntegerSetting('LLM_CONNECT_TIMEOUT_MS', env));
+	const openAi = llmProvider(env) === 'openai-compatible';
 	try {
 		const response = await fetchWithRedirectGuard(
-			`${baseUrl}/api/version`,
-			{ method: 'GET', signal: signal ? AbortSignal.any([budget, signal]) : budget },
+			openAi ? openAiUrl(baseUrl, 'models') : `${baseUrl}/api/version`,
+			{
+				method: 'GET',
+				headers: openAi ? openAiHeaders(llmApiKey(env)) : {},
+				signal: signal ? AbortSignal.any([budget, signal]) : budget
+			},
 			NO_REDIRECT
 		);
 		// Nothing here reads the body, so it is cancelled rather than bounded: zero bytes read is the
@@ -99,34 +122,44 @@ async function probeLocalLlmReachable(
  */
 const recogniseLocalLlmFailure = (caught: unknown): LocalLlmFailureCode | null => {
 	if (isTimeoutError(caught)) return 'cold_start';
-	if (isModelNotFound(caught)) return 'model_unavailable';
-	if (isOllamaBusy(caught)) return 'busy';
+	const status = httpStatusOf(caught);
+	// A gateway whose model took too long: slow, like a budget of ours that ran out.
+	if (status === 408) return 'cold_start';
+	// On either protocol, a 404 on a generation means the model is not there.
+	if (status === 404) return 'model_unavailable';
+	// Ollama answers 503 when its own queue is full (`OLLAMA_MAX_QUEUE`; `ErrMaxQueue` maps to
+	// `http.StatusServiceUnavailable` in its server). The service is up and occupied, so this is
+	// `busy` rather than the fallback's « not running » (#535). 429 is the same answer elsewhere.
+	if (status === 503 || status === 429) return 'busy';
+	if (status === 401 || status === 403) return 'key_refused';
+	if (isClientError(status)) return 'request_refused';
 	return null;
 };
 
 /**
- * Ollama's client throws `ResponseError` with a `status_code`, and 404 on `/api/chat` means the
- * model tag is not pulled. Matched structurally rather than with `instanceof`, because the class is
+ * The HTTP status a generation was refused with, or `null`. Ollama's client throws a `ResponseError`
+ * with a `status_code`, matched structurally rather than with `instanceof`, because the class is
  * internal to the package and not exported from its entry point: importing it would couple us to a
  * path outside the public surface, and the shape is the stable part.
  */
-function isModelNotFound(caught: unknown): boolean {
-	return isResponseError(caught, 404);
+function httpStatusOf(caught: unknown): number | null {
+	if (caught instanceof ModelHostStatusError) return caught.status;
+	if (typeof caught !== 'object' || caught === null) return null;
+	const { name, status_code: status } = caught as { name?: unknown; status_code?: unknown };
+	return name === 'ResponseError' && typeof status === 'number' ? status : null;
+}
+
+function isClientError(status: number | null): boolean {
+	return status !== null && status >= 400 && status < 500;
 }
 
 /**
- * Ollama answers 503 when its own queue is full (`OLLAMA_MAX_QUEUE`; `ErrMaxQueue` maps to
- * `http.StatusServiceUnavailable` in its server). The service is up and occupied, so this is `busy`
- * rather than the fallback's « not running » (#535).
+ * The server refused before the model did any work. A 500 can come after a whole generation (#535),
+ * and so can a 408.
  */
-function isOllamaBusy(caught: unknown): boolean {
-	return isResponseError(caught, 503);
-}
-
-function isResponseError(caught: unknown, status: number): boolean {
-	if (typeof caught !== 'object' || caught === null) return false;
-	const candidate = caught as { name?: unknown; status_code?: unknown };
-	return candidate.name === 'ResponseError' && candidate.status_code === status;
+function refusedBeforeWork(caught: unknown): boolean {
+	const status = httpStatusOf(caught);
+	return status === 503 || (status !== 408 && isClientError(status));
 }
 
 /**
@@ -163,8 +196,7 @@ async function probeModelHost(
 	// Refused by the host allowlist, before any socket is opened. Distinct from "nothing answered":
 	// no amount of waiting fixes a base URL the allowlist will not accept.
 	if (!baseUrl) return unavailable('not_configured', true);
-	const connectTimeoutMs = readIntegerSetting('LLM_CONNECT_TIMEOUT_MS', env);
-	return (await probeLocalLlmReachable(baseUrl, connectTimeoutMs, signal))
+	return (await probeLocalLlmReachable(baseUrl, env, signal))
 		? null
 		: unavailable('unreachable', true);
 }
@@ -331,6 +363,29 @@ function answerByteBound(format: Record<string, unknown>, model: string): number
 }
 
 /**
+ * How many bytes `numPredict` tokens can take, for an answer with no schema to measure, and for the
+ * OpenAI-compatible protocol, whose grammars do not share Ollama's space rule. Generous by design: it
+ * stops a server that sends without end, and never cuts an honest answer.
+ *
+ * - One token is at most `MAX_CHARS_PER_TOKEN` characters: the longest entries of the vocabularies
+ *   measured (Qwen3) are runs of 128 spaces.
+ * - One character costs at most `WORST_BYTES_PER_GRAMMAR_CHAR`, counted above, tool arguments written
+ *   as JSON inside a string included.
+ */
+const MAX_CHARS_PER_TOKEN = 128;
+
+function tokenByteBound(numPredict: number, model: string): number {
+	if (!Number.isSafeInteger(numPredict) || numPredict < 1) {
+		throw new Error('tokenByteBound: numPredict must be a whole number of tokens, 1 or more');
+	}
+	return (
+		numPredict * MAX_CHARS_PER_TOKEN * WORST_BYTES_PER_GRAMMAR_CHAR +
+		CHAT_ENVELOPE_BYTES +
+		Buffer.byteLength(model) * 6
+	);
+}
+
+/**
  * A model name as Ollama reads it, so the configured name and the listed one compare as Ollama
  * compares them: the default registry and the `library` namespace dropped (as `ollama list` prints
  * them), `:latest` added when the LAST path segment carries no tag (a registry port is not a tag),
@@ -357,29 +412,23 @@ const modelListSchema = z.object({
 	)
 });
 
-/**
- * Which model would answer, read from `/api/tags` (the only Ollama endpoint carrying a digest;
- * `/api/show` carries none, measured on 0.32.5). A failure code when it cannot be known. Within the
- * CONNECT budget, because listing loads no model: a list that never comes is a host not answering.
- */
-async function readModelIdentity(
-	baseUrl: string,
-	model: string,
+/** One bounded read of the host's model list, as text, or why it cannot be read. */
+async function readModelList(
+	url: string,
+	headers: Record<string, string>,
 	env: NodeJS.ProcessEnv,
 	signal: AbortSignal | undefined
-): Promise<ModelIdentity | LocalLlmFailureCode> {
+): Promise<{ status: number; text: string } | LocalLlmFailureCode> {
 	const budget = AbortSignal.timeout(readIntegerSetting('LLM_CONNECT_TIMEOUT_MS', env));
 	const overflow = { hit: false };
-	let response: Response;
-	let text: string;
 	try {
-		response = await fetchModelHost(
-			`${baseUrl}/api/tags`,
-			{ method: 'GET', signal: signal ? AbortSignal.any([budget, signal]) : budget },
+		const response = await fetchModelHost(
+			url,
+			{ method: 'GET', headers, signal: signal ? AbortSignal.any([budget, signal]) : budget },
 			MODEL_LIST_MAX_BYTES,
 			overflow
 		);
-		text = await response.text();
+		return { status: response.status, text: await response.text() };
 	} catch (caught) {
 		// Over the bound, or a redirect where the list should be, is an answer that is not a list;
 		// anything else (the budget, a reset) is the host not answering, as the probe reads it.
@@ -387,7 +436,46 @@ async function readModelIdentity(
 			? 'model_unidentified'
 			: 'unreachable';
 	}
-	if (!response.ok) return 'model_unidentified';
+}
+
+/**
+ * Which model would answer, by the protocol in use. The OpenAI-compatible list names models and no
+ * weights, so its digest is `null`: what is checked there is that the model is listed at all.
+ */
+async function readModelIdentity(
+	baseUrl: string,
+	model: string,
+	env: NodeJS.ProcessEnv,
+	signal: AbortSignal | undefined
+): Promise<ModelIdentity | LocalLlmFailureCode> {
+	if (llmProvider(env) !== 'openai-compatible') {
+		return readOllamaIdentity(baseUrl, model, env, signal);
+	}
+	const list = await readModelList(
+		openAiUrl(baseUrl, 'models'),
+		openAiHeaders(llmApiKey(env)),
+		env,
+		signal
+	);
+	if (typeof list === 'string') return list;
+	return readOpenAiModels(list.status, list.text, model) ?? { digest: null, format: '' };
+}
+
+/**
+ * Which model would answer, read from `/api/tags` (the only Ollama endpoint carrying a digest;
+ * `/api/show` carries none, measured on 0.32.5). A failure code when it cannot be known. Within the
+ * CONNECT budget, because listing loads no model: a list that never comes is a host not answering.
+ */
+async function readOllamaIdentity(
+	baseUrl: string,
+	model: string,
+	env: NodeJS.ProcessEnv,
+	signal: AbortSignal | undefined
+): Promise<ModelIdentity | LocalLlmFailureCode> {
+	const list = await readModelList(`${baseUrl}/api/tags`, {}, env, signal);
+	if (typeof list === 'string') return list;
+	const { status, text } = list;
+	if (status < 200 || status > 299) return 'model_unidentified';
 	let parsed: ReturnType<typeof modelListSchema.safeParse>;
 	try {
 		parsed = modelListSchema.safeParse(JSON.parse(text));
@@ -448,52 +536,219 @@ export async function requestLocalModel<T>(
 	const model = localLlmModel(env);
 	// Before any socket: a format the transport cannot bound is the caller's mistake, said as a throw
 	// rather than as a failure code the reader would be told to act on.
-	const answerBound = answerByteBound(request.format, model);
+	const schemaBound = answerByteBound(request.format, model);
+	const answerBound =
+		llmProvider(env) === 'openai-compatible'
+			? tokenByteBound(request.numPredict, model)
+			: schemaBound;
 
-	return throughModelHost(env, model, modelDigestPin(env), answerBound, signal, async (client) => {
-		const response = await client.chat({
+	return throughModelHost(env, model, modelDigestPin(env), answerBound, signal, async (host) => {
+		const answer = await askModelHost(host, {
 			model,
 			messages: [{ role: 'user', content: request.prompt }],
 			format: request.format,
-			// UNCONDITIONAL, and the absence of a capability gate is the decision rather than the
-			// shortcut. A reasoning model spends its reasoning tokens out of the same `num_predict`
-			// budget as the answer, so the ceiling below can be correctly sized for the schema and
-			// still leave nothing for the JSON. Measured in #527 on qwen3.5:4b-q8_0 over a prompt built
-			// from this module's own builders: without this field, `done_reason: length`, 1060 tokens
-			// and ZERO characters of content; with it, `stop`, 282 tokens and complete French JSON.
-			// So on a model that reasons this is not an optimisation, it is the only measured
-			// configuration in which an answer arrives at all.
-			//
-			// Sent to every model because a model with no thinking capability accepts it and generates
-			// normally, measured on qwen2.5:0.5b and ministral-3:3b: HTTP 200, no error field. A gate
-			// is therefore available and buys nothing, at the cost of a request per generation and a
-			// second thing to keep true. Where it would read from was checked against a running server
-			// rather than against the client's types, because the two disagree: Ollama 0.32.5 returns
-			// `capabilities` per model on `/api/tags`, carrying `thinking` for qwen3.5:4b-q8_0 and not
-			// for qwen2.5:0.5b, while `ollama@0.6.3` declares that field only on `ShowResponse`. So the
-			// endpoint sends something the typed client cannot see, and reading the `.d.ts` alone gives
-			// the wrong answer about whether the gate is even buildable.
-			//
-			// It does NOT replace the ceiling. A model that ignores `think` reasons anyway, and no
-			// model measured here ignores it, so that branch is untested rather than handled.
-			think: false,
-			options: {
-				temperature: 0.2,
-				// The caller's, derived from its schema: see `LocalModelRequest.numPredict`.
-				num_predict: request.numPredict
-			}
+			temperature: 0.2,
+			// The caller's, derived from its schema: see `LocalModelRequest.numPredict`.
+			numPredict: request.numPredict
 		});
-		// `done_reason` has always been on this response and nothing read it. It is the one field that
-		// separates "the ceiling cut the answer off" from "the model produced something unreadable",
-		// which are the same broken JSON string and opposite advice to the person reading the card.
-		// `?.` on the envelope too, whatever its type says: a host answering JSON `null` would
-		// otherwise raise here and come out as `unreachable` (#1610).
-		const truncated = response?.done_reason === 'length';
+		if (!answer?.content) return unreadable(answer?.truncated ?? false);
+		return parseLocalLlmContent(answer.content, request.schema, answer.truncated);
+	});
+}
 
-		const content = response?.message?.content;
-		if (!content) return unreadable(truncated);
+/** One turn of a conversation: everything said so far, and the tools the model may ask for. */
+export interface LocalConversation {
+	messages: readonly ModelMessage[];
+	tools: readonly ModelTool[];
+	/** More calls than this in one answer make it `response_unusable`: nothing is run. */
+	maxToolCalls: number;
+	/** The generation ceiling in tokens, and through it the bytes read. */
+	numPredict: number;
+}
 
-		return parseLocalLlmContent(content, request.schema, truncated);
+/** What the model answered: text to show as plain text, tools to run, or both. Never neither. */
+export interface LocalReply {
+	text: string;
+	toolCalls: ModelToolCall[];
+}
+
+/**
+ * THE CONVERSATION CALL (#1995, A1), with no caller yet: tools go out, text or tool calls come back,
+ * on both protocols and through the same door as the call above. The app runs the tools. This only
+ * says which ones were asked for, once each name is one the caller declared and each set of
+ * arguments passed that tool's schema (AISVS 1.0 C7.1.1).
+ *
+ * ONE CUT ANSWER IS REFUSED WHOLE, unlike a schema answer (half 2 of the rule beside `unreadable`):
+ * nothing says free text is complete, and « 1,2 » cut from « 1,234 EUR » is a false amount that reads
+ * like a true one.
+ */
+export async function converseWithLocalModel(
+	conversation: LocalConversation,
+	env: NodeJS.ProcessEnv = process.env,
+	signal?: AbortSignal
+): Promise<LocalLlmResult<LocalReply> | null> {
+	if (!isLocalLlmEnabled(env)) return null;
+
+	const model = localLlmModel(env);
+	const bound = tokenByteBound(conversation.numPredict, model);
+	if (!isCount(conversation.maxToolCalls)) {
+		throw new Error('converseWithLocalModel: maxToolCalls must be a whole number');
+	}
+
+	return throughModelHost(env, model, modelDigestPin(env), bound, signal, async (host) => {
+		const answer = await askModelHost(host, {
+			model,
+			messages: conversation.messages,
+			tools: conversation.tools,
+			temperature: 0,
+			numPredict: conversation.numPredict
+		});
+		if (!answer?.finished) return unreadable(answer?.truncated ?? false);
+		if (answer.toolCalls.length > conversation.maxToolCalls) return unreadable(false);
+
+		const toolCalls: ModelToolCall[] = [];
+		for (const raw of answer.toolCalls) {
+			const call = readToolCall(raw, conversation.tools);
+			if (!call) return unreadable(false);
+			toolCalls.push(call);
+		}
+		// Two calls under one id would let a result be read as the other's: a true figure, misplaced.
+		if (new Set(toolCalls.map(({ id }) => id)).size < toolCalls.length) return unreadable(false);
+		const text = answer.content.trim();
+		return text || toolCalls.length > 0 ? { value: { text, toolCalls } } : unreadable(false);
+	});
+}
+
+const TOOL_CALL_ID_MAX_CHARS = 200;
+
+/** One tool call, or `null` when its name is not declared or its arguments are not the tool's. */
+function readToolCall(
+	raw: RawModelAnswer['toolCalls'][number],
+	tools: readonly ModelTool[]
+): ModelToolCall | null {
+	const tool = tools.find((candidate) => candidate.name === raw.name);
+	if (!tool) return null;
+	let given = raw.arguments;
+	// The OpenAI-compatible protocol writes the arguments as JSON inside a string, Ollama as an object.
+	if (typeof given === 'string') {
+		try {
+			given = JSON.parse(given);
+		} catch {
+			return null;
+		}
+	}
+	const parsed = readAnswer(tool.schema, given);
+	if (!parsed.success) return null;
+	const named =
+		typeof raw.id === 'string' && raw.id.length > 0 && raw.id.length <= TOOL_CALL_ID_MAX_CHARS;
+	return {
+		id: named ? (raw.id as string) : `call_${randomUUID()}`,
+		name: tool.name,
+		arguments: parsed.data
+	};
+}
+
+/** One generation in the protocol in use. `null` when what came back is not an answer at all. */
+function askModelHost(host: ModelHost, turn: ModelTurn): Promise<RawModelAnswer | null> {
+	return host.openAi ? askOpenAi(host, turn) : askOllama(host, turn);
+}
+
+async function askOpenAi(host: ModelHost, turn: ModelTurn): Promise<RawModelAnswer | null> {
+	const response = await host.fetch(openAiUrl(host.baseUrl, 'chat/completions'), {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(openAiChatBody(turn))
+	});
+	if (!response.ok) {
+		// The body can quote the question, so it is dropped unread.
+		await response.body?.cancel();
+		throw new ModelHostStatusError(response.status);
+	}
+	return readOpenAiAnswer(await response.text());
+}
+
+async function askOllama(host: ModelHost, turn: ModelTurn): Promise<RawModelAnswer | null> {
+	const response = await ollamaClient(host).chat({
+		model: turn.model,
+		messages: turn.messages.map((message) => {
+			if (message.role === 'tool') {
+				return { role: 'tool', content: message.content, tool_name: message.name };
+			}
+			if (message.role === 'assistant' && message.toolCalls?.length) {
+				return {
+					role: 'assistant',
+					content: message.content,
+					tool_calls: message.toolCalls.map((call) => ({
+						function: {
+							name: call.name,
+							arguments: call.arguments as Record<string, unknown>
+						}
+					}))
+				};
+			}
+			return { role: message.role, content: message.content };
+		}),
+		...(turn.format && { format: turn.format }),
+		...(turn.tools?.length && {
+			tools: turn.tools.map(({ name, description, parameters }) => ({
+				type: 'function',
+				function: { name, description, parameters }
+			}))
+		}),
+		// UNCONDITIONAL, and the absence of a capability gate is the decision rather than the
+		// shortcut. A reasoning model spends its reasoning tokens out of the same `num_predict`
+		// budget as the answer, so the ceiling below can be correctly sized for the schema and
+		// still leave nothing for the JSON. Measured in #527 on qwen3.5:4b-q8_0 over a prompt built
+		// from this module's own builders: without this field, `done_reason: length`, 1060 tokens
+		// and ZERO characters of content; with it, `stop`, 282 tokens and complete French JSON.
+		// So on a model that reasons this is not an optimisation, it is the only measured
+		// configuration in which an answer arrives at all.
+		//
+		// Sent to every model because a model with no thinking capability accepts it and generates
+		// normally, measured on qwen2.5:0.5b and ministral-3:3b: HTTP 200, no error field. A gate
+		// is therefore available and buys nothing, at the cost of a request per generation and a
+		// second thing to keep true. Where it would read from was checked against a running server
+		// rather than against the client's types, because the two disagree: Ollama 0.32.5 returns
+		// `capabilities` per model on `/api/tags`, carrying `thinking` for qwen3.5:4b-q8_0 and not
+		// for qwen2.5:0.5b, while `ollama@0.6.3` declares that field only on `ShowResponse`. So the
+		// endpoint sends something the typed client cannot see, and reading the `.d.ts` alone gives
+		// the wrong answer about whether the gate is even buildable.
+		//
+		// It does NOT replace the ceiling. A model that ignores `think` reasons anyway, and no
+		// model measured here ignores it, so that branch is untested rather than handled.
+		think: false,
+		options: { temperature: turn.temperature, num_predict: turn.numPredict }
+	});
+	// `done_reason` has always been on this response and nothing read it. It is the one field that
+	// separates "the ceiling cut the answer off" from "the model produced something unreadable",
+	// which are the same broken JSON string and opposite advice to the person reading the card.
+	// `?.` on the envelope too, whatever its type says: a host answering JSON `null` would
+	// otherwise raise here and come out as `unreachable` (#1610).
+	const message = response?.message;
+	const calls: unknown = message?.tool_calls;
+	return {
+		content: typeof message?.content === 'string' ? message.content : '',
+		toolCalls: Array.isArray(calls)
+			? calls.map((call) => ({
+					id: call?.id,
+					name: call?.function?.name,
+					arguments: call?.function?.arguments
+				}))
+			: [],
+		truncated: response?.done_reason === 'length',
+		finished: response?.done_reason === 'stop'
+	};
+}
+
+/** The Ollama client, whose every request goes through the door's own bounded fetch. */
+function ollamaClient(host: ModelHost): Ollama {
+	return new Ollama({
+		host: host.baseUrl,
+		fetch: (input, init) =>
+			host.fetch(
+				typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+				init ?? {}
+			)
 	});
 }
 
@@ -511,7 +766,8 @@ export async function requestLocalModel<T>(
  *
  * Bounded before any socket: at most `EMBED_MAX_TEXTS` texts of `EMBED_MAX_TEXT_CHARS` characters
  * (a normalised label or a header, never a row), refused by a throw because exceeding them is the
- * caller's mistake. The answer is refused unless it holds exactly one finite vector per text, all
+ * caller's mistake. Ollama only: the other protocol lists no digest, so the required pin refuses it
+ * as `model_unidentified`. The answer is refused unless it holds exactly one finite vector per text, all
  * of one width no wider than `EMBED_MAX_DIMENSIONS`.
  */
 export const EMBED_MAX_TEXTS = 64;
@@ -558,9 +814,9 @@ export async function embedLocalModel(
 		embedder.digest,
 		answerBound,
 		signal,
-		async (client) => {
+		async (host) => {
 			// `truncate: false`: a text the model cannot hold is an error, never a vector of its prefix.
-			const response = await client.embed({
+			const response = await ollamaClient(host).embed({
 				model: embedder.name,
 				input: [...texts],
 				truncate: false
@@ -581,9 +837,16 @@ function embedAnswerSchema(count: number) {
 		});
 }
 
+/** The host a generation may use: its address, and the only way to reach it. */
+interface ModelHost {
+	baseUrl: string;
+	openAi: boolean;
+	fetch: (url: string, init: RequestInit) => Promise<Response>;
+}
+
 /**
- * THE DOOR BOTH CALLS GO THROUGH: everything between « may this run » and « these weights
- * answered », so the chat call and the embedding reader cannot come to disagree about a guard.
+ * THE DOOR EVERY CALL GOES THROUGH: everything between « may this run » and « these weights
+ * answered », so the chat calls and the embedding reader cannot come to disagree about a guard.
  * `generate` does only the call and the reading of its own answer; a failure it returns is passed
  * on, and a value is handed over only once the weights are confirmed unchanged.
  */
@@ -594,7 +857,7 @@ async function throughModelHost<T>(
 	answerBound: number,
 	signal: AbortSignal | undefined,
 	generate: (
-		client: Ollama
+		host: ModelHost
 	) => Promise<{ value: T; unavailable?: undefined } | LocalLlmResult<never>>
 ): Promise<LocalLlmResult<T>> {
 	// The kill switch (#986). Registered BEFORE the halt is read, so a halt written after this line
@@ -620,6 +883,8 @@ async function throughModelHost<T>(
 		const before = await readModelIdentity(baseUrl, model, env, callSignal);
 		if (halt.signal.aborted) return unavailable('halted', true);
 		if (typeof before === 'string') return unavailable(before, true);
+		// A pin nothing can be compared with is not a pin that matched. The boot check says it first.
+		if (pin !== null && before.digest === null) return unavailable('model_unidentified', true);
 		if (pin !== null && before.digest !== pin) return unavailable('model_mismatch', true);
 
 		// Refused rather than replaced by the default (#754): `0x10` used to read as 16 ms. The boot
@@ -627,24 +892,30 @@ async function throughModelHost<T>(
 		const timeoutMs = readIntegerSetting('LLM_TIMEOUT_MS', env);
 		const overflow = { hit: false };
 
-		const client = new Ollama({
-			host: baseUrl,
+		const openAi = llmProvider(env) === 'openai-compatible';
+		const host: ModelHost = {
+			baseUrl,
+			openAi,
 			// Through `fetchModelHost`, which follows no redirect (#215 kept the fetch on the allowlist;
-			// #967 keeps it on the base URL's host) and bounds the body the client reads.
-			fetch: (input, init) =>
+			// #967 keeps it on the base URL's host) and bounds the body read. The key joins here, so no
+			// redirect carries it away and no protocol function handles it.
+			fetch: (url, init) =>
 				fetchModelHost(
-					typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+					url,
 					{
 						...init,
+						...(openAi && {
+							headers: { ...(init.headers as object), ...openAiHeaders(llmApiKey(env)) }
+						}),
 						signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])
 					},
 					answerBound,
 					overflow
 				)
-		});
+		};
 
 		try {
-			const generated = await generate(client);
+			const generated = await generate(host);
 			// A halt landing after the body was read and before the client resolved aborts nothing,
 			// and the checks below would name the answer instead (code pass, item 4). Charged: the
 			// generation ran. No deterministic test reaches that window; the line is kept because it
@@ -653,6 +924,8 @@ async function throughModelHost<T>(
 			if (generated.unavailable) return generated;
 			// Confirmed AFTER the answer, because a pull finishing between the first read and the
 			// generation runs other weights under the first read's record. The generation ran, so charged.
+			// Not on the other protocol: its list holds nothing that a swap would change.
+			if (before.digest === null) return { value: generated.value, model: before };
 			const after = await readModelIdentity(baseUrl, model, env, callSignal);
 			// Charged: the generation ran. C9.6.1's « outputs » is why a complete answer is still not
 			// handed over. A halt landing during this read is caught here; one landing just after the
@@ -670,11 +943,11 @@ async function throughModelHost<T>(
 			// `unreachable` is the fallback rather than a catch-all sentence: the probe answered, so
 			// anything unrecognised here is the connection having failed since, which is the honest
 			// reading and the one whose advice ("check that it is running") stays true.
-			// No work done only where it is KNOWN (404, 503 before generating); the catch-all is not,
+			// No work done only where it is KNOWN (a 4xx, or a 503 before generating); the catch-all is not,
 			// because a 500 or a reset can arrive after the GPU did the whole generation (#535).
 			return unavailable(
 				failureCode(caught, recogniseLocalLlmFailure, LOCAL_LLM_FALLBACK_CODE),
-				isModelNotFound(caught) || isOllamaBusy(caught)
+				refusedBeforeWork(caught)
 			);
 		}
 	} finally {
