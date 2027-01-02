@@ -1,5 +1,50 @@
 # Changelog
 
+## [1.8.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.7.0...budgetpilot-v1.8.0) (2027-01-02)
+
+
+### Features
+
+* **admin:** give and take back the administrator role ([#2001](https://github.com/NonoHM/budgetpilot/issues/2001)) ([1c2bf42](https://github.com/NonoHM/budgetpilot/commit/1c2bf4231722cbd52b825e74aa417720f5427ea8))
+* **admin:** suspend a member, and end a member's sessions ([#2070](https://github.com/NonoHM/budgetpilot/issues/2070)) ([ddd9f43](https://github.com/NonoHM/budgetpilot/commit/ddd9f434589e8e97f2a3089dac6160ba16046603))
+* **ai:** a route for the assistant, and the member's choice ([#2053](https://github.com/NonoHM/budgetpilot/issues/2053)) ([ec25757](https://github.com/NonoHM/budgetpilot/commit/ec2575796e152e4431ac8687ab9d8d7db64a1732))
+* **ai:** answer a member's question with their own data, on the server ([#2009](https://github.com/NonoHM/budgetpilot/issues/2009)) ([81f098a](https://github.com/NonoHM/budgetpilot/commit/81f098a6fa7a45661dd4805b5f50870cd903ebd9)), refs [#1995](https://github.com/NonoHM/budgetpilot/issues/1995) [#1575](https://github.com/NonoHM/budgetpilot/issues/1575) [#1363](https://github.com/NonoHM/budgetpilot/issues/1363)
+* **ai:** give the app the series the assistant's charts draw ([#2047](https://github.com/NonoHM/budgetpilot/issues/2047)) ([84df257](https://github.com/NonoHM/budgetpilot/commit/84df257b976e3264500a2714b4c631dbebbd7516))
+* **assistant:** speak the OpenAI-compatible protocol, and offer tools ([#2005](https://github.com/NonoHM/budgetpilot/issues/2005)) ([1fec8e8](https://github.com/NonoHM/budgetpilot/commit/1fec8e81a4b943cc190f3a55049f176e9bf26788))
+* **auth:** change your own email address, once the new one is confirmed ([#2066](https://github.com/NonoHM/budgetpilot/issues/2066)) ([cecd4b7](https://github.com/NonoHM/budgetpilot/commit/cecd4b70b6c67d4adc86b09be21f9692a9826b32)), refs [#2030](https://github.com/NonoHM/budgetpilot/issues/2030)
+* **auth:** check who may do what in one place, from one table ([#2056](https://github.com/NonoHM/budgetpilot/issues/2056)) ([fc45d86](https://github.com/NonoHM/budgetpilot/commit/fc45d869f94f863eebe827cc2e5186a3fb10cb92))
+* **auth:** choose a forgotten password again by email ([#2046](https://github.com/NonoHM/budgetpilot/issues/2046)) ([cdf80b8](https://github.com/NonoHM/budgetpilot/commit/cdf80b83f9ac86f8fe2d689e03b8f0096aa0642b)), refs [#2029](https://github.com/NonoHM/budgetpilot/issues/2029)
+* **auth:** end a temporary password and say what a reset opens ([#2036](https://github.com/NonoHM/budgetpilot/issues/2036)) ([30f560a](https://github.com/NonoHM/budgetpilot/commit/30f560a817e65e8b36afb68e1e0b78a74b8b4cb0)), refs [#1429](https://github.com/NonoHM/budgetpilot/issues/1429) [#836](https://github.com/NonoHM/budgetpilot/issues/836)
+* **auth:** tell every administrator when the mails about access are turned off ([#2061](https://github.com/NonoHM/budgetpilot/issues/2061)) ([#2063](https://github.com/NonoHM/budgetpilot/issues/2063)) ([ec132d8](https://github.com/NonoHM/budgetpilot/commit/ec132d81a7f9ef8a1983e16841ddf24d71b582bc))
+* **auth:** tell the account's address when its access changes ([#2058](https://github.com/NonoHM/budgetpilot/issues/2058)) ([269de2a](https://github.com/NonoHM/budgetpilot/commit/269de2ac89e0d097e695f182a66dba0df36b477c))
+* **charts:** move a chart to its new period, and slow the motion down ([#2016](https://github.com/NonoHM/budgetpilot/issues/2016)) ([#2059](https://github.com/NonoHM/budgetpilot/issues/2059)) ([a365820](https://github.com/NonoHM/budgetpilot/commit/a365820355b7a553f77b73405c9459b249bbecde))
+* **import:** keep a deleted bank or file transaction deleted ([#1870](https://github.com/NonoHM/budgetpilot/issues/1870)) ([#2074](https://github.com/NonoHM/budgetpilot/issues/2074)) ([be2acba](https://github.com/NonoHM/budgetpilot/commit/be2acba9677f6c8a2fa55284361d9bf1e20a5931))
+* **mail:** give every mail one clean look ([#2064](https://github.com/NonoHM/budgetpilot/issues/2064)) ([df4fd08](https://github.com/NonoHM/budgetpilot/commit/df4fd08e4514a90010c3de4ddde5a4dbb80c4d55))
+* **settings:** choose the colours of incomes and expenses ([#2072](https://github.com/NonoHM/budgetpilot/issues/2072)) ([46c06a9](https://github.com/NonoHM/budgetpilot/commit/46c06a961f1e5dba161faf36ae66ab4210788af9))
+* **ui:** say the detail of a savings goal's curve and of the donut ([#2028](https://github.com/NonoHM/budgetpilot/issues/2028)) ([14344b6](https://github.com/NonoHM/budgetpilot/commit/14344b615a6cb02941f49bc4f12dc523db915b3a)), refs [#2021](https://github.com/NonoHM/budgetpilot/issues/2021) [#1946](https://github.com/NonoHM/budgetpilot/issues/1946)
+
+
+### Bug Fixes
+
+* **auth:** keep Safari signed in on http://localhost ([#2035](https://github.com/NonoHM/budgetpilot/issues/2035)) ([ae8b9cb](https://github.com/NonoHM/budgetpilot/commit/ae8b9cba85c5223ae2f183dc05cd106b00eb5a28)), refs [#2020](https://github.com/NonoHM/budgetpilot/issues/2020)
+* **auth:** stop one IPv6 visitor from locking the others out behind the proxy ([#2008](https://github.com/NonoHM/budgetpilot/issues/2008)) ([d9d8d86](https://github.com/NonoHM/budgetpilot/commit/d9d8d86872d3891742d820a15000cbb574f03ef7)), refs [#1435](https://github.com/NonoHM/budgetpilot/issues/1435)
+* **bank-sync:** keep the same accounts when a bank consent is renewed ([#2003](https://github.com/NonoHM/budgetpilot/issues/2003)) ([e2d2d0b](https://github.com/NonoHM/budgetpilot/commit/e2d2d0b0ca263bfa4f026906bb72d426bd77a781)), refs [#1996](https://github.com/NonoHM/budgetpilot/issues/1996)
+* **bank-sync:** read only the accounts of the connection's own consent ([#1997](https://github.com/NonoHM/budgetpilot/issues/1997)) ([a8a89dd](https://github.com/NonoHM/budgetpilot/commit/a8a89dd28bb3dfa808c5a75e65d056f69452963c))
+* **bank-sync:** withdraw the bank consent when its connection goes ([#2057](https://github.com/NonoHM/budgetpilot/issues/2057)) ([3f57e67](https://github.com/NonoHM/budgetpilot/commit/3f57e674a65da3b0555cf216cf97899a24b96513))
+* dashboard rows that open, Add on Transactions, a close button on sheets ([#2012](https://github.com/NonoHM/budgetpilot/issues/2012)) ([6adec61](https://github.com/NonoHM/budgetpilot/commit/6adec61d48f8915d4d2be09176c36e673bfc52c0))
+* nothing stored twice after a lost answer, nor an import cut from its split ([#2013](https://github.com/NonoHM/budgetpilot/issues/2013)) ([ff2a782](https://github.com/NonoHM/budgetpilot/commit/ff2a782a24f3aa4e53775e3260983993e85f0421))
+* small gaps of the blind tests, lists, refusals, exports by category and receipt search ([#1998](https://github.com/NonoHM/budgetpilot/issues/1998)) ([8ed3bd7](https://github.com/NonoHM/budgetpilot/commit/8ed3bd7e65a11ea99ed66167ee8be6a6b8bac06c))
+* **ui:** make every screen readable, named and usable with large text ([#2043](https://github.com/NonoHM/budgetpilot/issues/2043)) ([6645e16](https://github.com/NonoHM/budgetpilot/commit/6645e164a19544dbed1330f8c99809055e9088e1))
+* **ui:** run every page over plain HTTP on a home network ([#2017](https://github.com/NonoHM/budgetpilot/issues/2017)) ([ee2ad79](https://github.com/NonoHM/budgetpilot/commit/ee2ad791e260ddeede69bd5b3654cfb9edff545c))
+
+
+### Documentation
+
+* **assistant:** choose a local model and design the in-app assistant ([#2004](https://github.com/NonoHM/budgetpilot/issues/2004)) ([461ad4b](https://github.com/NonoHM/budgetpilot/commit/461ad4baa881633f4c5bdd7a6af71e3cf4794f14))
+* **design:** no text that is not needed, the rest behind the info icon ([#2007](https://github.com/NonoHM/budgetpilot/issues/2007)) ([aa3659a](https://github.com/NonoHM/budgetpilot/commit/aa3659a2eb5d0ff415f23d780377c010fe26de2c))
+* **reference:** archive the testing guides security standards leave out ([e3a2d6c](https://github.com/NonoHM/budgetpilot/commit/e3a2d6c9df239721507a579803fa5297594e85ec))
+* **reference:** archive the testing guides security standards leave out ([#2018](https://github.com/NonoHM/budgetpilot/issues/2018)) ([e3a2d6c](https://github.com/NonoHM/budgetpilot/commit/e3a2d6c9df239721507a579803fa5297594e85ec))
+
 ## [1.7.0](https://github.com/NonoHM/budgetpilot/compare/budgetpilot-v1.6.0...budgetpilot-v1.7.0) (2027-01-01)
 
 
